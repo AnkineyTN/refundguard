@@ -22,6 +22,18 @@ export function createRouter(mocking: boolean) {
         { path: "/s/:shopSlug", element: page(() => import("@/features/buyer/RequestFormPage")) },
         { path: "/r/:requestCode", element: page(() => import("@/features/buyer/TrackingPage")) },
         { path: "/r/:requestCode/capture", element: page(() => import("@/features/buyer/CapturePage")) },
+        { path: "/demo", element: page(() => import("@/features/common/DemoPage")) },
+        { path: "/seller/login", element: page(() => import("@/features/seller/LoginPage")) },
+        {
+          path: "/seller",
+          element: page(() => import("@/features/seller/SellerLayout")),
+          children: [
+            { index: true, element: page(() => import("@/features/seller/DashboardPage")) },
+            { path: "requests", element: page(() => import("@/features/seller/QueuePage")) },
+            { path: "requests/:id", element: page(() => import("@/features/seller/VerdictPage")) },
+            { path: "products", element: page(() => import("@/features/seller/ProductsPage")) },
+          ],
+        },
         { path: "*", element: <p className="p-6 text-center">Không tìm thấy trang.</p> },
       ],
     },

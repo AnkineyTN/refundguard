@@ -14,7 +14,7 @@ export function AppLayout({ mocking }: { mocking: boolean }) {
           <span className="text-xs text-slate-500">AI chỉ gợi ý, người bán quyết định</span>
         </div>
       </header>
-      <main className="mx-auto w-full max-w-5xl flex-1 px-3 py-4 sm:px-4 sm:py-6">
+      <main className={`mx-auto w-full max-w-5xl flex-1 px-3 py-4 sm:px-4 sm:py-6 ${mocking ? "pb-16" : ""}`}>
         <Outlet />
       </main>
       {mocking && (
