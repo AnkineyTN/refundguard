@@ -1,0 +1,11 @@
+node_modules/
+.venv/
+__pycache__/
+.env*
+!.env.example
+dist/
+.pytest_cache/
+.ruff_cache/
+.mypy_cache/
+.superpowers/
+.DS_Store
