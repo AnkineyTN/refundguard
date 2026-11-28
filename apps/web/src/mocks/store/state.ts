@@ -121,7 +121,10 @@ export interface FrameRec {
   issuedAt: number;
   receivedAt: number;
   captureMeta: CaptureMeta | null;
+  /** Image stored in IndexedDB under the frame id. */
   hasImage: boolean;
+  /** Seeded frames point at a bundled placeholder instead. */
+  staticUrl?: string;
 }
 
 export interface VerdictRec {

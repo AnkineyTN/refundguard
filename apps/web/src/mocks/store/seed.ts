@@ -1,4 +1,7 @@
+import { generateChallenge } from "./generator";
+import { createRng } from "./rng";
 import { DEFAULT_SETTINGS, type MockState, type ProductRec, type Settings } from "./state";
+import { buildVerdict } from "./verdict";
 
 export const DEMO_SELLER = {
   id: "seller_demo",
@@ -37,7 +40,93 @@ export const SEED_PRODUCTS: ProductRec[] = [
   product("prod_noref", "NOREF-06", "Bình giữ nhiệt", "Bình giữ nhiệt inox 500ml (chưa có ảnh chuẩn).", 0),
 ];
 
-export function seed(settings: Settings = DEFAULT_SETTINGS): MockState {
+/**
+ * Batch-alert demo data (Revision 2 §8: seed only): three MUG-01 crack claims awaiting review in the
+ * last 7 days, each with a completed challenge, placeholder frames and an `accept` verdict, plus one new alert.
+ */
+function seedBatchAlert(s: MockState, now: number): void {
+  const rng = createRng("seed-batch");
+  const ids: string[] = [];
+  for (let n = 0; n < 3; n++) {
+    const createdAt = now - (3 - n) * 86_400_000;
+    const reqId = `req_lot_${n + 1}`;
+    const chlId = `chl_lot_${n + 1}`;
+    ids.push(reqId);
+    s.requests.push({
+      id: reqId,
+      code: ["HS-LT7K2Q", "HS-LT8M3R", "HS-LT9N4S"][n]!,
+      sellerId: DEMO_SELLER.id,
+      productId: "prod_mug",
+      orderCode: `LOT-10${n + 1}`,
+      email: `khach${n + 1}@example.com`,
+      reason: "damaged",
+      description: "Cốc bị nứt ở quai khi mở hộp.",
+      status: "awaiting_review",
+      trackingToken: `tok_lot_${n + 1}`,
+      challengeCount: 1,
+      activeChallengeId: null,
+      sellerMessage: null,
+      decision: null,
+      createdAt,
+      verdictReadyAt: null,
+      scenarioAtSubmit: "all_pass",
+      verdictId: `vrd_lot_${n + 1}`,
+    });
+    s.challenges.push({ id: chlId, requestId: reqId, attemptNo: 1, status: "completed", seed: `lot${n}`, lastActivityAt: createdAt, checks: 4 });
+    const gen = generateChallenge("damaged", rng, `lot${n}`);
+    for (const st of gen.steps) {
+      const stepId = `stp_lot_${n + 1}_${st.index}`;
+      const issuedAt = createdAt + st.index * 30_000;
+      s.steps.push({
+        id: stepId,
+        challengeId: chlId,
+        index: st.index,
+        kind: st.kind,
+        params: st.params,
+        instructionVi: st.instruction_vi,
+        timeLimitS: st.time_limit_s,
+        status: "passed",
+        attempts: 1,
+        issuedAt,
+        deadlineAt: issuedAt + st.time_limit_s * 1000,
+        awaitingRetry: false,
+        keepParams: false,
+      });
+      s.frames.push({
+        id: `frm_lot_${n + 1}_${st.index}`,
+        stepId,
+        attemptNo: 1,
+        params: st.params,
+        outcome: "pass",
+        hintCode: null,
+        issuedAt,
+        receivedAt: issuedAt + 12_000,
+        captureMeta: null,
+        hasImage: false,
+        staticUrl: `/mock-assets/frame-${st.index}.svg`,
+      });
+    }
+    const r = s.requests.at(-1)!;
+    s.verdicts.push({ id: r.verdictId!, requestId: reqId, payload: buildVerdict(s, r, "accept") });
+  }
+  s.batchAlerts.push({
+    id: "alert_mug_crack",
+    sellerId: DEMO_SELLER.id,
+    productId: "prod_mug",
+    defectType: "crack_broken",
+    requestIds: ids,
+    windowStart: now - 7 * 86_400_000,
+    status: "new",
+  });
+}
+
+export function seed(settings: Settings = DEFAULT_SETTINGS, now: number = Date.now()): MockState {
+  const s = seedEmpty(settings);
+  seedBatchAlert(s, now);
+  return s;
+}
+
+export function seedEmpty(settings: Settings = DEFAULT_SETTINGS): MockState {
   return {
     version: 3,
     settings: { ...settings },

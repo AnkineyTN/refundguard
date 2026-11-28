@@ -12,7 +12,7 @@ import {
   type Ctx,
 } from "./buyer";
 import { createRng } from "./rng";
-import { seed } from "./seed";
+import { seedEmpty as seed } from "./seed";
 import { MockError, type MockState, type Scenario } from "./state";
 
 const T0 = Date.parse("2026-11-29T08:00:00.000Z");
