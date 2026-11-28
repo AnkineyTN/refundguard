@@ -1,6 +1,7 @@
 import { readdirSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
+import { bundleSchemas } from "../scripts/bundle.js";
 import { createAjv, defLocations, loadSchemaFiles } from "../scripts/schemas.js";
 
 const contractsDir = join(import.meta.dirname, "..");
@@ -55,6 +56,32 @@ describe("per-file schemas", () => {
   describe.each(invalidExamples)("invalid/%s", (fileName) => {
     it("is rejected", () => {
       const { ok } = validate(defOf(fileName), readExample("invalid", fileName));
+      expect(ok).toBe(false);
+    });
+  });
+});
+
+describe("bundled schema", () => {
+  const bundle = bundleSchemas(files);
+  const bundleAjv = createAjv([bundle]);
+
+  function validateBundled(def: string, data: unknown): { ok: boolean; errors: string } {
+    const validator = bundleAjv.getSchema(`bundle.schema.json#/$defs/${def}`);
+    if (!validator) throw new Error(`no bundled validator for ${def}`);
+    const ok = validator(data) as boolean;
+    return { ok, errors: bundleAjv.errorsText(validator.errors) };
+  }
+
+  describe.each(validExamples)("valid/%s", (fileName) => {
+    it("is valid", () => {
+      const { ok, errors } = validateBundled(defOf(fileName), readExample("valid", fileName));
+      expect(ok, errors).toBe(true);
+    });
+  });
+
+  describe.each(invalidExamples)("invalid/%s", (fileName) => {
+    it("is rejected", () => {
+      const { ok } = validateBundled(defOf(fileName), readExample("invalid", fileName));
       expect(ok).toBe(false);
     });
   });
