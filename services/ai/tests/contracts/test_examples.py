@@ -68,9 +68,7 @@ def test_naive_datetime_rejected() -> None:
 
 def test_primitive_aliases_are_plain_values() -> None:
     """--use-type-alias: list items and nullable fields are plain str/int, not RootModel wrappers."""
-    result = generated.ClassifyResult.model_validate(
-        _load(EXAMPLES / "valid" / "classify_result.physical-damage.json")
-    )
+    result = generated.ClassifyResult.model_validate(_load(EXAMPLES / "valid" / "classify_result.physical-damage.json"))
     first = result.classification.template_ids[0]
     assert type(first) is str
     assert first == "overview_fingers"

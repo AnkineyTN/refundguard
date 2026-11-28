@@ -130,6 +130,8 @@ def build_llm_runner(env: Mapping[str, str] | None = None, *, api_key: str | Non
   | Lỗi SDK khác ngoài bảng (ví dụ `APIResponseValidationError`) | `LLMUnavailableError` |
 
 - **`to_provider_schema`** (`app/llm/schema.py`): structured outputs không hỗ trợ một số từ khóa, nên hàm này chép sâu schema và bỏ chúng đi: `minimum`, `maximum`, `exclusiveMinimum`, `exclusiveMaximum`, `multipleOf`, `minLength`, `maxLength`, `pattern`, `minItems`, `maxItems`, `uniqueItems`, `prefixItems`, `contains`, `default`, `examples`, `title`. Nó cũng đặt `additionalProperties: false` cho mọi object. Giữ `description`, `enum`, `const`, `anyOf`, `$ref`/`$defs`, `format`. Runner vẫn kiểm đầy đủ bằng Pydantic sau khi nhận kết quả.
+  - Mọi object bị ép `additionalProperties: false`, nên model đầu ra của A2–A4 không được dùng trường kiểu `dict[str, X]`: trường đó sẽ chỉ còn nhận `{}`.
+  - `oneOf` và `discriminator` được giữ nguyên nhưng chưa thử với API thật. Muốn dùng thì A1 xác nhận trước.
 
 ### `fake` (`app/llm/fake.py`, dùng trong mọi test)
 
