@@ -10,6 +10,7 @@ Cập nhật: 29/11/2026 (T00). Nguồn: `docs/plan.md` mục 5 và `AGENTS.md` 
 - Kiểm JSON Schema, gọi lại và tính chi phí nằm ở `LLMRunner`, phía trên adapter.
 - Khóa Anthropic lấy từ `TK_ANTHROPIC_API_KEY` và truyền thẳng `api_key=` cho SDK. Không bao giờ dùng tên `ANTHROPIC_API_KEY`, vì Claude Code sẽ dùng biến đó thay cho gói đăng ký.
 - Không ghi log nội dung prompt, lời khiếu nại hay ảnh. Log chỉ gồm tác vụ, hạng, model, số token, độ trễ và mã lỗi.
+- Quy tắc trên áp dụng cả cho log của SDK. `anthropic._base_client` ghi toàn bộ body request ở mức DEBUG, khi tiến trình chạy ở DEBUG hoặc khi đặt `ANTHROPIC_LOG=debug`. Vì vậy adapter gắn một bộ lọc loại mọi bản ghi dưới INFO vào các logger `anthropic.*`. Dùng bộ lọc chứ không dùng `setLevel`, vì mức log có thể bị đặt lại về sau.
 
 ## 2. Interface
 
@@ -106,6 +107,17 @@ def build_llm_runner(env: Mapping[str, str] | None = None, *, api_key: str | Non
   - `max_retries=0`: SDK không tự gọi lại, để runner ghi log từng lần thử.
   - `base_url` ghim cứng, để biến `ANTHROPIC_BASE_URL` trong shell không chuyển hướng được khóa sang nơi khác.
   - Tắt tracing OpenTelemetry của SDK, để lời khiếu nại và ảnh không lọt vào trace span kể cả khi máy đặt `ANTHROPIC_OPEN_TELEMETRY_TRACES_CONTENT_MODE=content`.
+- **Biến môi trường mà SDK tự đọc:**
+
+  | Biến | Xử lý |
+  |---|---|
+  | `ANTHROPIC_API_KEY`, `ANTHROPIC_AUTH_TOKEN` | Vô hiệu nhờ truyền `api_key=` tường minh, kể cả ở bản sao do `with_options` tạo |
+  | `ANTHROPIC_BASE_URL` | Vô hiệu nhờ `base_url=` tường minh |
+  | `ANTHROPIC_OPEN_TELEMETRY*` | Vô hiệu nhờ `open_telemetry=` tường minh |
+  | `ANTHROPIC_CUSTOM_HEADERS` | SDK trộn vào sau header xác thực, nên thay được `x-api-key`, và không tham số nào vô hiệu được. **Có giá trị khác rỗng thì adapter báo `LLMConfigError`** (nêu tên biến, không nêu giá trị), ở lúc dựng client và ở đầu mỗi lời gọi |
+  | `ANTHROPIC_LOG` | Chỉ đọc lúc `import anthropic`; bộ lọc log ở mục 1 chặn phần nội dung |
+  | `ANTHROPIC_PROFILE` và các biến tìm thông tin xác thực khác | Chỉ dùng khi không có khóa tường minh, nên không tác động tới request |
+  | `HTTPS_PROXY`, `SSL_CERT_FILE` (của `httpx2`) | Giữ nguyên: không đổi khóa, header hay host |
 - **Request:**
   - `model`, `max_tokens`, `system`.
   - `messages=[{"role": "user", "content": [<các ảnh>, {"type": "text", "text": user_text}]}]`, ảnh đặt trước câu hỏi, dạng `{"type": "image", "source": {"type": "base64", "media_type": ..., "data": ...}}`.
