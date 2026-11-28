@@ -1,0 +1,240 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "api-buyer.schema.json",
+  "title": "ApiBuyer",
+  "description": "Request and response bodies of the buyer endpoints /api/buyer/* (docs/contracts/api.md). The buyer has no account.",
+  "$defs": {
+    "shop_public": {
+      "title": "ShopPublic",
+      "description": "Response of GET /api/buyer/shops/{shop_id}. Never lists the shop's products.",
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["shop_id", "shop_name"],
+      "properties": {
+        "shop_id": { "$ref": "common.schema.json#/$defs/shop_id" },
+        "shop_name": { "type": "string", "minLength": 1, "maxLength": 80 }
+      }
+    },
+    "order_lookup_request": {
+      "title": "OrderLookupRequest",
+      "description": "Body of POST /api/buyer/shops/{shop_id}/order-lookup. Raw input; the API trims and upper-cases it.",
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["order_code"],
+      "properties": {
+        "order_code": { "type": "string", "minLength": 1, "maxLength": 40 }
+      }
+    },
+    "buyer_product_image": {
+      "title": "BuyerProductImage",
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["url"],
+      "properties": {
+        "url": { "$ref": "common.schema.json#/$defs/web_url" }
+      }
+    },
+    "buyer_product_view": {
+      "title": "BuyerProductView",
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["name", "images"],
+      "properties": {
+        "name": { "type": "string", "minLength": 1, "maxLength": 120 },
+        "images": { "type": "array", "maxItems": 3, "items": { "$ref": "#/$defs/buyer_product_image" } }
+      }
+    },
+    "order_lookup_result": {
+      "title": "OrderLookupResult",
+      "description": "Response of POST /api/buyer/shops/{shop_id}/order-lookup: the product of that one order, for the \"Đúng món này\" step.",
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["order_code", "product"],
+      "properties": {
+        "order_code": { "$ref": "common.schema.json#/$defs/order_code" },
+        "product": { "$ref": "#/$defs/buyer_product_view" }
+      }
+    },
+    "buyer_request_create": {
+      "title": "BuyerRequestCreate",
+      "description": "Body of POST /api/buyer/shops/{shop_id}/requests. No address: docs/plan.md section 0.",
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["order_code", "buyer_name", "buyer_phone", "complaint_text", "consent"],
+      "properties": {
+        "order_code": { "type": "string", "minLength": 1, "maxLength": 40 },
+        "buyer_name": { "type": "string", "minLength": 1, "maxLength": 100 },
+        "buyer_phone": { "$ref": "common.schema.json#/$defs/phone_vn" },
+        "complaint_text": { "type": "string", "minLength": 5, "maxLength": 1000 },
+        "consent": {
+          "type": "boolean",
+          "const": true,
+          "description": "Buyer accepted the data and camera terms."
+        }
+      }
+    },
+    "buyer_request_created": {
+      "title": "BuyerRequestCreated",
+      "description": "Response of POST /api/buyer/shops/{shop_id}/requests. capture_required is false for group (c): show \"Đã gửi, người bán sẽ phản hồi\" and never open the camera.",
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["capture_required", "capture_expires_at"],
+      "properties": {
+        "capture_required": { "type": "boolean" },
+        "capture_expires_at": { "type": ["string", "null"], "format": "date-time" }
+      }
+    },
+    "capture_session_status": {
+      "title": "CaptureSessionStatus",
+      "type": "string",
+      "enum": ["open", "complete", "expired"]
+    },
+    "buyer_beat_state": {
+      "title": "BuyerBeatState",
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["index", "status"],
+      "properties": {
+        "index": { "$ref": "common.schema.json#/$defs/beat_index" },
+        "status": { "$ref": "common.schema.json#/$defs/beat_status" }
+      }
+    },
+    "beat_view": {
+      "title": "BeatView",
+      "description": "Response of POST /api/buyer/session/beats/next. Times come from the server clock; the web app shows the countdown from server_now to deadline_at.",
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "index",
+        "attempt",
+        "max_attempts",
+        "template_id",
+        "instruction_vi",
+        "time_limit_s",
+        "issued_at",
+        "deadline_at",
+        "server_now"
+      ],
+      "properties": {
+        "index": { "$ref": "common.schema.json#/$defs/beat_index" },
+        "attempt": { "$ref": "common.schema.json#/$defs/beat_attempt_no" },
+        "max_attempts": { "type": "integer", "const": 2 },
+        "template_id": { "$ref": "common.schema.json#/$defs/template_id" },
+        "instruction_vi": { "type": "string", "minLength": 1, "maxLength": 300 },
+        "time_limit_s": { "type": "integer", "const": 20 },
+        "issued_at": { "type": "string", "format": "date-time" },
+        "deadline_at": { "type": "string", "format": "date-time" },
+        "server_now": { "type": "string", "format": "date-time" }
+      }
+    },
+    "buyer_session": {
+      "title": "BuyerSession",
+      "description": "Response of GET /api/buyer/session and POST /api/buyer/handoff/redeem. current_beat is the beat in progress, if any.",
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["status", "capture_expires_at", "beats", "current_beat"],
+      "properties": {
+        "status": { "$ref": "#/$defs/capture_session_status" },
+        "capture_expires_at": { "type": "string", "format": "date-time" },
+        "beats": {
+          "type": "array",
+          "minItems": 3,
+          "maxItems": 3,
+          "items": { "$ref": "#/$defs/buyer_beat_state" }
+        },
+        "current_beat": { "anyOf": [{ "$ref": "#/$defs/beat_view" }, { "type": "null" }] }
+      }
+    },
+    "next_beat_request": {
+      "title": "NextBeatRequest",
+      "description": "Body of POST /api/buyer/session/beats/next. Sent only once the camera stream is running.",
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["camera_ready"],
+      "properties": {
+        "camera_ready": { "type": "boolean", "const": true }
+      }
+    },
+    "frame_upload": {
+      "title": "FrameUpload",
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["frame_index", "upload_url"],
+      "properties": {
+        "frame_index": { "type": "integer", "minimum": 0, "maximum": 2 },
+        "upload_url": { "$ref": "common.schema.json#/$defs/web_url" }
+      }
+    },
+    "beat_upload_urls": {
+      "title": "BeatUploadUrls",
+      "description": "Response of POST /api/buyer/session/beats/{index}/upload-urls: 3 presigned PUT URLs that expire at the beat deadline plus the upload grace.",
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["index", "attempt", "content_type", "expires_at", "frames"],
+      "properties": {
+        "index": { "$ref": "common.schema.json#/$defs/beat_index" },
+        "attempt": { "$ref": "common.schema.json#/$defs/beat_attempt_no" },
+        "content_type": { "type": "string", "const": "image/jpeg" },
+        "expires_at": { "type": "string", "format": "date-time" },
+        "frames": {
+          "type": "array",
+          "minItems": 3,
+          "maxItems": 3,
+          "items": { "$ref": "#/$defs/frame_upload" }
+        }
+      }
+    },
+    "beat_complete_request": {
+      "title": "BeatCompleteRequest",
+      "description": "Body of POST /api/buyer/session/beats/{index}/complete, after the 3 frames are uploaded.",
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["attempt", "capture_meta"],
+      "properties": {
+        "attempt": { "$ref": "common.schema.json#/$defs/beat_attempt_no" },
+        "capture_meta": { "$ref": "capture-meta.schema.json#/$defs/capture_meta" }
+      }
+    },
+    "beat_next_step": {
+      "title": "BeatNextStep",
+      "type": "string",
+      "enum": ["next_beat", "retry", "done"]
+    },
+    "beat_complete_result": {
+      "title": "BeatCompleteResult",
+      "description": "Response of POST /api/buyer/session/beats/{index}/complete. The buyer never sees a score or a label.",
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["index", "attempt", "outcome", "hint_vi", "next", "attempts_left"],
+      "properties": {
+        "index": { "$ref": "common.schema.json#/$defs/beat_index" },
+        "attempt": { "$ref": "common.schema.json#/$defs/beat_attempt_no" },
+        "outcome": { "$ref": "common.schema.json#/$defs/beat_attempt_outcome" },
+        "hint_vi": { "type": ["string", "null"], "minLength": 1, "maxLength": 200 },
+        "next": { "$ref": "#/$defs/beat_next_step" },
+        "attempts_left": { "type": "integer", "minimum": 0, "maximum": 1 }
+      }
+    },
+    "handoff_created": {
+      "title": "HandoffCreated",
+      "description": "Response of POST /api/buyer/session/handoff. handoff_url carries a one-time token after '#', valid 10 minutes, with no personal data.",
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["handoff_url", "expires_at"],
+      "properties": {
+        "handoff_url": { "$ref": "common.schema.json#/$defs/web_url" },
+        "expires_at": { "type": "string", "format": "date-time" }
+      }
+    },
+    "handoff_redeem_request": {
+      "title": "HandoffRedeemRequest",
+      "description": "Body of POST /api/buyer/handoff/redeem: the token read from the URL fragment.",
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["token"],
+      "properties": {
+        "token": { "type": "string", "pattern": "^[A-Za-z0-9_-]{43}$" }
+      }
+    }
+  }
+}

@@ -5,12 +5,12 @@
   "$defs": {
     "capture_meta": {
       "title": "CaptureMeta",
-      "description": "Sent by the web app with every frame (camelCase at the BFF, snake_case here).",
+      "description": "Sent by the web app with every beat attempt it completes (snake_case on the wire). Feeds the capture_integrity signal.",
       "type": "object",
       "additionalProperties": false,
       "required": [
-        "captured_at_client",
-        "step_shown_at_client",
+        "beat_shown_at_client",
+        "frame_captured_at_client",
         "camera_label",
         "facing_mode",
         "track_width",
@@ -21,16 +21,29 @@
         "user_agent"
       ],
       "properties": {
-        "captured_at_client": { "type": "string", "format": "date-time" },
-        "step_shown_at_client": { "type": "string", "format": "date-time" },
-        "camera_label": { "type": "string", "description": "MediaStreamTrack.label; may be empty on iOS." },
+        "beat_shown_at_client": { "type": "string", "format": "date-time" },
+        "frame_captured_at_client": {
+          "type": "array",
+          "minItems": 3,
+          "maxItems": 3,
+          "items": { "type": "string", "format": "date-time" }
+        },
+        "camera_label": {
+          "type": "string",
+          "maxLength": 200,
+          "description": "MediaStreamTrack.label; may be empty on iOS."
+        },
         "facing_mode": { "$ref": "#/$defs/facing_mode" },
         "track_width": { "type": "integer", "minimum": 0 },
         "track_height": { "type": "integer", "minimum": 0 },
         "device_is_mobile": { "type": "boolean" },
-        "hidden_count": { "type": "integer", "minimum": 0 },
+        "hidden_count": {
+          "type": "integer",
+          "minimum": 0,
+          "description": "Times the page went to visibilityState hidden during this attempt."
+        },
         "camera_restarted": { "type": "boolean" },
-        "user_agent": { "type": "string" }
+        "user_agent": { "type": "string", "maxLength": 500 }
       }
     },
     "facing_mode": {

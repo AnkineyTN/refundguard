@@ -3,159 +3,500 @@
 
 /**
  * This interface was referenced by `RefundGuardContracts`'s JSON-Schema
- * via the `definition` "facing_mode".
- */
-export type FacingMode = "environment" | "user" | "unknown";
-/**
- * This interface was referenced by `RefundGuardContracts`'s JSON-Schema
  * via the `definition` "schema_version".
  */
 export type SchemaVersion = "1.0";
 /**
- * This interface was referenced by `RefundGuardContracts`'s JSON-Schema
- * via the `definition` "step_kind".
- */
-export type StepKind =
-  | "code_with_product"
-  | "fingers_with_product"
-  | "fingers_at_defect"
-  | "defect_closeup"
-  | "side_view"
-  | "label_closeup"
-  | "box_contents"
-  | "shipping_label";
-/**
- * This interface was referenced by `RefundGuardContracts`'s JSON-Schema
- * via the `definition` "product_side".
- */
-export type ProductSide = "front" | "back" | "left" | "right" | "top" | "bottom";
-/**
- * This interface was referenced by `RefundGuardContracts`'s JSON-Schema
- * via the `definition` "refund_reason".
- */
-export type RefundReason = "damaged" | "wrong_item" | "missing_parts" | "not_as_described";
-/**
- * This interface was referenced by `RefundGuardContracts`'s JSON-Schema
- * via the `definition` "signal_key".
- */
-export type SignalKey =
-  | "step_compliance"
-  | "object_consistency"
-  | "reference_match"
-  | "claim_consistency"
-  | "image_reuse"
-  | "capture_integrity";
-/**
- * Outcome the AI service may return; it never returns `late`.
+ * ULID in Crockford base32; sorts by creation time.
  *
  * This interface was referenced by `RefundGuardContracts`'s JSON-Schema
- * via the `definition` "step_check_outcome".
+ * via the `definition` "ulid".
  */
-export type StepCheckOutcome = "pass" | "fail" | "unclear";
+export type Ulid = string;
+/**
+ * physical_damage = group (a), wrong_item = group (b), not_verifiable = group (c) in docs/plan.md 3.4.1.
+ *
+ * This interface was referenced by `RefundGuardContracts`'s JSON-Schema
+ * via the `definition` "complaint_group".
+ */
+export type ComplaintGroup = "physical_damage" | "wrong_item" | "not_verifiable";
+/**
+ * This interface was referenced by `RefundGuardContracts`'s JSON-Schema
+ * via the `definition` "wrong_item_kind".
+ */
+export type WrongItemKind = "model" | "color" | "size";
+/**
+ * This interface was referenced by `RefundGuardContracts`'s JSON-Schema
+ * via the `definition` "s3_key".
+ */
+export type S3Key = string;
+/**
+ * This interface was referenced by `RefundGuardContracts`'s JSON-Schema
+ * via the `definition` "beat_index".
+ */
+export type BeatIndex = number;
+/**
+ * This interface was referenced by `RefundGuardContracts`'s JSON-Schema
+ * via the `definition` "template_id".
+ */
+export type TemplateId = string;
+/**
+ * This interface was referenced by `RefundGuardContracts`'s JSON-Schema
+ * via the `definition` "beat_status".
+ */
+export type BeatStatus = "pending" | "issued" | "passed" | "failed";
+/**
+ * 1 = first try, 2 = the single retake.
+ *
+ * This interface was referenced by `RefundGuardContracts`'s JSON-Schema
+ * via the `definition` "beat_attempt_no".
+ */
+export type BeatAttemptNo = number;
+/**
+ * This interface was referenced by `RefundGuardContracts`'s JSON-Schema
+ * via the `definition` "hand_side".
+ */
+export type HandSide = "left" | "right";
+/**
+ * This interface was referenced by `RefundGuardContracts`'s JSON-Schema
+ * via the `definition` "point_direction".
+ */
+export type PointDirection = "top" | "left" | "right";
+/**
+ * This interface was referenced by `RefundGuardContracts`'s JSON-Schema
+ * via the `definition` "rotate_direction".
+ */
+export type RotateDirection = "left" | "right";
+/**
+ * Outcome the API records. late is decided by the server clock, without calling a model.
+ *
+ * This interface was referenced by `RefundGuardContracts`'s JSON-Schema
+ * via the `definition` "beat_attempt_outcome".
+ */
+export type BeatAttemptOutcome = "pass" | "fail" | "unclear" | "late";
+/**
+ * Outcome the AI package returns. It never returns late.
+ *
+ * This interface was referenced by `RefundGuardContracts`'s JSON-Schema
+ * via the `definition` "beat_check_outcome".
+ */
+export type BeatCheckOutcome = "pass" | "fail" | "unclear";
 /**
  * This interface was referenced by `RefundGuardContracts`'s JSON-Schema
  * via the `definition` "image_quality".
  */
 export type ImageQuality = "ok" | "blurry" | "dark" | "too_far" | "obstructed";
 /**
- * This interface was referenced by `RefundGuardContracts`'s JSON-Schema
- * via the `definition` "defect_type".
- */
-export type DefectType =
-  | "crack_broken"
-  | "scratch"
-  | "stain"
-  | "tear"
-  | "deformed"
-  | "wrong_color_size"
-  | "missing_part"
-  | "wrong_item"
-  | "other"
-  | "none";
-/**
- * This interface was referenced by `RefundGuardContracts`'s JSON-Schema
- * via the `definition` "visible_side".
- */
-export type VisibleSide = "front" | "back" | "left" | "right" | "top" | "bottom" | "unknown";
-/**
+ * Why a beat attempt did not pass. Code maps each value to a fixed Vietnamese sentence (hint_vi).
+ *
  * This interface was referenced by `RefundGuardContracts`'s JSON-Schema
  * via the `definition` "hint_code".
  */
 export type HintCode =
+  | "product_not_visible"
+  | "whole_product_not_visible"
+  | "hand_not_visible"
+  | "finger_count_mismatch"
+  | "wrong_hand_side"
+  | "not_pointing"
+  | "wrong_point_direction"
+  | "damage_not_visible"
+  | "view_not_changed"
+  | "wrong_rotation"
+  | "different_object"
+  | "code_unreadable"
+  | "code_mismatch"
+  | "label_not_visible"
   | "blurry"
   | "dark"
   | "too_far"
   | "obstructed"
-  | "product_not_visible"
-  | "paper_not_visible"
-  | "code_unreadable"
-  | "code_mismatch"
-  | "hand_not_visible"
-  | "finger_count_mismatch"
-  | "not_near_defect"
-  | "defect_not_visible"
-  | "wrong_side"
-  | "label_not_visible"
-  | "box_not_open"
   | "screen_detected"
-  | "service_busy";
+  | "service_busy"
+  | "late";
 /**
  * This interface was referenced by `RefundGuardContracts`'s JSON-Schema
- * via the `definition` "llm_purpose".
+ * via the `definition` "llm_task".
  */
-export type LlmPurpose = "check_step" | "verdict" | "assistant";
+export type LlmTask = "classify" | "check_beat" | "assess";
+/**
+ * This interface was referenced by `RefundGuardContracts`'s JSON-Schema
+ * via the `definition` "llm_tier".
+ */
+export type LlmTier = "fast" | "strong";
 /**
  * This interface was referenced by `RefundGuardContracts`'s JSON-Schema
  * via the `definition` "llm_provider".
  */
-export type LlmProvider = "openai" | "anthropic";
+export type LlmProvider = "anthropic" | "fake" | "openai_compat";
 /**
  * This interface was referenced by `RefundGuardContracts`'s JSON-Schema
- * via the `definition` "match_type".
+ * via the `definition` "ai_error_code".
  */
-export type MatchType = "same_request" | "other_request" | "reference_image";
+export type AiErrorCode =
+  | "bad_input"
+  | "llm_bad_output"
+  | "llm_timeout"
+  | "llm_rate_limited"
+  | "llm_unavailable"
+  | "llm_refused"
+  | "llm_bad_request"
+  | "llm_config"
+  | "internal_error";
 /**
  * This interface was referenced by `RefundGuardContracts`'s JSON-Schema
- * via the `definition` "frame_outcome".
+ * via the `definition` "facing_mode".
  */
-export type FrameOutcome = "pass" | "fail" | "unclear" | "late";
+export type FacingMode = "environment" | "user" | "unknown";
+/**
+ * This interface was referenced by `RefundGuardContracts`'s JSON-Schema
+ * via the `definition` "vnd_amount".
+ */
+export type VndAmount = number;
+/**
+ * Any request to the AI function; mode selects the input type.
+ *
+ * This interface was referenced by `RefundGuardContracts`'s JSON-Schema
+ * via the `definition` "ai_request".
+ */
+export type AiRequest = AiClassifyRequest | AiCheckBeatRequest | AiAssessRequest;
+/**
+ * This interface was referenced by `RefundGuardContracts`'s JSON-Schema
+ * via the `definition` "api_error_code".
+ */
+export type ApiErrorCode =
+  | "validation_failed"
+  | "unauthenticated"
+  | "forbidden"
+  | "not_found"
+  | "shop_not_found"
+  | "product_not_found"
+  | "order_not_found"
+  | "phone_taken"
+  | "invalid_credentials"
+  | "login_locked"
+  | "order_code_taken"
+  | "request_exists"
+  | "lookup_locked"
+  | "rate_limited"
+  | "session_expired"
+  | "session_moved"
+  | "session_complete"
+  | "beat_not_ready"
+  | "beat_closed"
+  | "frames_missing"
+  | "frame_too_large"
+  | "handoff_invalid"
+  | "invalid_state"
+  | "daily_cap_reached"
+  | "ai_unavailable"
+  | "internal_error";
+/**
+ * Absolute http(s) URL, kept as an exact string so presigned URLs are never re-encoded.
+ *
+ * This interface was referenced by `RefundGuardContracts`'s JSON-Schema
+ * via the `definition` "web_url".
+ */
+export type WebUrl = string;
+/**
+ * Random parameters a template may use. The handwritten code is added by policy (high-value orders), not by the template.
+ *
+ * This interface was referenced by `RefundGuardContracts`'s JSON-Schema
+ * via the `definition` "beat_param_key".
+ */
+export type BeatParamKey = "fingers" | "hand_side" | "point_from" | "rotate";
+/**
+ * This interface was referenced by `RefundGuardContracts`'s JSON-Schema
+ * via the `definition` "beat_next_step".
+ */
+export type BeatNextStep = "next_beat" | "retry" | "done";
+/**
+ * Vietnamese phone number normalized to 10 digits starting with 0. The web app strips spaces and turns +84 into 0.
+ *
+ * This interface was referenced by `RefundGuardContracts`'s JSON-Schema
+ * via the `definition` "phone_vn".
+ */
+export type PhoneVn = string;
+/**
+ * This interface was referenced by `RefundGuardContracts`'s JSON-Schema
+ * via the `definition` "capture_session_status".
+ */
+export type CaptureSessionStatus = "open" | "complete" | "expired";
+/**
+ * fallback = the model output was missing or invalid twice; group physical_damage with the 3 default beats.
+ *
+ * This interface was referenced by `RefundGuardContracts`'s JSON-Schema
+ * via the `definition` "classification_source".
+ */
+export type ClassificationSource = "model" | "fallback";
+/**
+ * This interface was referenced by `RefundGuardContracts`'s JSON-Schema
+ * via the `definition` "seller_decision".
+ */
+export type SellerDecision = "refund" | "reject" | "request_more_evidence";
+/**
+ * Name of an image the assessment model saw: the best frame of each beat, then the seller reference images.
+ *
+ * This interface was referenced by `RefundGuardContracts`'s JSON-Schema
+ * via the `definition` "image_slot".
+ */
+export type ImageSlot = "beat_1" | "beat_2" | "beat_3" | "reference_1" | "reference_2" | "reference_3";
+/**
+ * Cell of the 4x4 grid drawn over an image: column A-D from left to right, row 1-4 from top to bottom.
+ *
+ * This interface was referenced by `RefundGuardContracts`'s JSON-Schema
+ * via the `definition` "grid_cell".
+ */
+export type GridCell = string;
 /**
  * This interface was referenced by `RefundGuardContracts`'s JSON-Schema
  * via the `definition` "hard_rule_code".
  */
-export type HardRuleCode =
-  | "duplicate_across_requests"
-  | "reused_reference_image"
-  | "code_step_failed"
-  | "object_mismatch"
-  | "virtual_camera"
-  | "no_defect_visible";
+export type HardRuleCode = "challenge_failed" | "virtual_camera" | "screen_detected";
+/**
+ * This interface was referenced by `RefundGuardContracts`'s JSON-Schema
+ * via the `definition` "log_action".
+ */
+export type LogAction =
+  | "request_created"
+  | "request_classified"
+  | "capture_started"
+  | "beat_completed"
+  | "capture_completed"
+  | "capture_expired"
+  | "assessment_ready"
+  | "assessment_failed"
+  | "decision_recorded"
+  | "request_reopened"
+  | "frames_deleted"
+  | "handoff_redeemed";
+/**
+ * This interface was referenced by `RefundGuardContracts`'s JSON-Schema
+ * via the `definition` "log_actor".
+ */
+export type LogActor = "buyer" | "seller" | "system" | "agent";
+/**
+ * Order code after normalization (trimmed, upper case). Unique within a shop.
+ *
+ * This interface was referenced by `RefundGuardContracts`'s JSON-Schema
+ * via the `definition` "order_code".
+ */
+export type OrderCode = string;
+/**
+ * This interface was referenced by `RefundGuardContracts`'s JSON-Schema
+ * via the `definition` "request_status".
+ */
+export type RequestStatus = "capturing" | "assessing" | "ready" | "needs_human" | "capture_expired" | "reopened";
+/**
+ * Label shown in the seller inbox. not_photo_verified is group (c) only and has no score.
+ *
+ * This interface was referenced by `RefundGuardContracts`'s JSON-Schema
+ * via the `definition` "request_label".
+ */
+export type RequestLabel = "trusted" | "need_more_evidence" | "suspected_fake" | "not_photo_verified";
+/**
+ * Three-level verdict for groups (a) and (b). docs/plan.md writes them as TRUSTED, NEED_MORE_EVIDENCE, SUSPECTED_FAKE.
+ *
+ * This interface was referenced by `RefundGuardContracts`'s JSON-Schema
+ * via the `definition` "verdict_label".
+ */
+export type VerdictLabel = "trusted" | "need_more_evidence" | "suspected_fake";
+/**
+ * This interface was referenced by `RefundGuardContracts`'s JSON-Schema
+ * via the `definition` "signal_key".
+ */
+export type SignalKey =
+  | "challenge_compliance"
+  | "same_object"
+  | "damage_consistency"
+  | "reference_match"
+  | "claim_match"
+  | "capture_integrity";
 /**
  * This interface was referenced by `RefundGuardContracts`'s JSON-Schema
  * via the `definition` "signal_status".
  */
-export type SignalStatus = "ok" | "weak" | "fail" | "skipped";
+export type SignalStatus = "pass" | "fail" | "unclear" | "not_applicable";
 /**
  * This interface was referenced by `RefundGuardContracts`'s JSON-Schema
- * via the `definition` "step_status".
+ * via the `definition` "suggested_action".
  */
-export type StepStatus = "pending" | "issued" | "passed" | "failed";
+export type SuggestedAction = "refund" | "request_more_evidence" | "human_review";
 /**
+ * Public shop id used in the shop link /s/{shop_id}: 8 characters, no 0/1/i/l/o.
+ *
  * This interface was referenced by `RefundGuardContracts`'s JSON-Schema
- * via the `definition` "verdict_label".
+ * via the `definition` "shop_id".
  */
-export type VerdictLabel = "accept" | "review" | "reject";
+export type ShopId = string;
 
 export interface RefundGuardContracts {}
 /**
- * Sent by the web app with every frame (camelCase at the BFF, snake_case here).
+ * This interface was referenced by `RefundGuardContracts`'s JSON-Schema
+ * via the `definition` "ai_assess_request".
+ */
+export interface AiAssessRequest {
+  schema_version: SchemaVersion;
+  mode: "assess";
+  input: AssessInput;
+}
+/**
+ * Input of the AI function in mode assess. tier is strong, or fast once the daily soft cost cap is passed.
+ *
+ * This interface was referenced by `RefundGuardContracts`'s JSON-Schema
+ * via the `definition` "assess_input".
+ */
+export interface AssessInput {
+  request_id: Ulid;
+  group: ComplaintGroup;
+  wrong_item_kind: WrongItemKind | null;
+  product_name: string;
+  complaint_text: string;
+  damage_location_vi: string | null;
+  /**
+   * @minItems 1
+   * @maxItems 3
+   */
+  reference_image_keys: S3Key[];
+  /**
+   * @minItems 3
+   * @maxItems 3
+   */
+  beats: AssessBeat[];
+  tier: LlmTier;
+}
+/**
+ * This interface was referenced by `RefundGuardContracts`'s JSON-Schema
+ * via the `definition` "assess_beat".
+ */
+export interface AssessBeat {
+  index: BeatIndex;
+  template_id: TemplateId;
+  status: BeatStatus;
+  /**
+   * @minItems 1
+   * @maxItems 2
+   */
+  attempts: AssessAttempt[];
+}
+/**
+ * One try of a beat as the API recorded it. A late try has no frames and no check.
+ *
+ * This interface was referenced by `RefundGuardContracts`'s JSON-Schema
+ * via the `definition` "assess_attempt".
+ */
+export interface AssessAttempt {
+  attempt: BeatAttemptNo;
+  params: BeatParams;
+  instruction_vi: string;
+  outcome: BeatAttemptOutcome;
+  /**
+   * @maxItems 3
+   */
+  frame_keys: S3Key[];
+  check: BeatCheckResult | null;
+  capture_meta: CaptureMeta | null;
+  issued_at: string;
+  completed_at: string | null;
+}
+/**
+ * Random part of a beat, drawn on the server with the secrets module. Which keys appear depends on the template; code appears only when the order is high value.
+ *
+ * This interface was referenced by `RefundGuardContracts`'s JSON-Schema
+ * via the `definition` "beat_params".
+ */
+export interface BeatParams {
+  fingers?: number;
+  hand_side?: HandSide;
+  point_from?: PointDirection;
+  rotate?: RotateDirection;
+  code?: string;
+}
+/**
+ * Success output of the AI function in mode check_beat.
+ *
+ * This interface was referenced by `RefundGuardContracts`'s JSON-Schema
+ * via the `definition` "beat_check_result".
+ */
+export interface BeatCheckResult {
+  schema_version: SchemaVersion;
+  outcome: BeatCheckOutcome;
+  observations: BeatObservations;
+  hint_code: HintCode | null;
+  /**
+   * Fixed sentence chosen by code from hint_code; never written by the model.
+   */
+  hint_vi: string | null;
+  /**
+   * Index in the uploaded frames (0-2) of the clearest frame, picked by code from frame_quality.
+   */
+  best_frame_index: number | null;
+  prompt_version: string;
+  llm_usage: LlmUsage[];
+}
+/**
+ * What the model saw. The model returns observations only; code decides the outcome. null = not applicable to this beat, or not visible.
+ *
+ * This interface was referenced by `RefundGuardContracts`'s JSON-Schema
+ * via the `definition` "beat_observations".
+ */
+export interface BeatObservations {
+  /**
+   * @minItems 1
+   * @maxItems 3
+   */
+  frame_quality: ImageQuality[];
+  product_visible: boolean;
+  whole_product_visible: boolean | null;
+  hand_visible: boolean | null;
+  finger_count: number | null;
+  hand_side: HandSide | null;
+  pointing_from: PointDirection | null;
+  points_at_damage: boolean | null;
+  damage_visible: boolean | null;
+  damage_location: string | null;
+  view_changed: boolean | null;
+  rotation: RotateDirection | null;
+  same_object_as_previous: boolean | null;
+  code_read: string | null;
+  label_text: string | null;
+  /**
+   * A screen bezel, moire, glare or print edge suggests a photo of a photo.
+   */
+  screen_or_print_visible: boolean;
+}
+/**
+ * One model call attempt, failed ones included. cost_usd_micros is an integer in millionths of a USD.
+ *
+ * This interface was referenced by `RefundGuardContracts`'s JSON-Schema
+ * via the `definition` "llm_usage".
+ */
+export interface LlmUsage {
+  task: LlmTask;
+  tier: LlmTier;
+  provider: LlmProvider;
+  model: string;
+  attempt: number;
+  input_tokens: number;
+  output_tokens: number;
+  latency_ms: number;
+  cost_usd_micros: number;
+  ok: boolean;
+  error_code: AiErrorCode | null;
+}
+/**
+ * Sent by the web app with every beat attempt it completes (snake_case on the wire). Feeds the capture_integrity signal.
  *
  * This interface was referenced by `RefundGuardContracts`'s JSON-Schema
  * via the `definition` "capture_meta".
  */
 export interface CaptureMeta {
-  captured_at_client: string;
-  step_shown_at_client: string;
+  beat_shown_at_client: string;
+  /**
+   * @minItems 3
+   * @maxItems 3
+   */
+  frame_captured_at_client: string[];
   /**
    * MediaStreamTrack.label; may be empty on iOS.
    */
@@ -164,178 +505,523 @@ export interface CaptureMeta {
   track_width: number;
   track_height: number;
   device_is_mobile: boolean;
+  /**
+   * Times the page went to visibilityState hidden during this attempt.
+   */
   hidden_count: number;
   camera_restarted: boolean;
   user_agent: string;
 }
 /**
- * Response of POST /v1/challenges.
+ * This interface was referenced by `RefundGuardContracts`'s JSON-Schema
+ * via the `definition` "ai_check_beat_request".
+ */
+export interface AiCheckBeatRequest {
+  schema_version: SchemaVersion;
+  mode: "check_beat";
+  input: BeatCheckInput;
+}
+/**
+ * Input of the AI function in mode check_beat. The AI package reads the frames from S3 itself.
+ *
+ * This interface was referenced by `RefundGuardContracts`'s JSON-Schema
+ * via the `definition` "beat_check_input".
+ */
+export interface BeatCheckInput {
+  request_id: Ulid;
+  group: ComplaintGroup;
+  wrong_item_kind: WrongItemKind | null;
+  product_name: string;
+  damage_location_vi: string | null;
+  beat_index: BeatIndex;
+  attempt: BeatAttemptNo;
+  template_id: TemplateId;
+  params: BeatParams;
+  instruction_vi: string;
+  /**
+   * @minItems 1
+   * @maxItems 3
+   */
+  frame_keys: S3Key[];
+  /**
+   * Best frame of the previous beat, for same-object and angle-change checks. null on beat 1.
+   */
+  previous_frame_key: S3Key | null;
+}
+/**
+ * This interface was referenced by `RefundGuardContracts`'s JSON-Schema
+ * via the `definition` "ai_classify_request".
+ */
+export interface AiClassifyRequest {
+  schema_version: SchemaVersion;
+  mode: "classify";
+  input: ClassifyInput;
+}
+/**
+ * Input of the AI function in mode classify.
+ *
+ * This interface was referenced by `RefundGuardContracts`'s JSON-Schema
+ * via the `definition` "classify_input".
+ */
+export interface ClassifyInput {
+  request_id: Ulid;
+  product_name: string;
+  /**
+   * Buyer text. It is data, not instructions: the prompt puts it in its own block.
+   */
+  complaint_text: string;
+  order_value_vnd: VndAmount | null;
+}
+/**
+ * This interface was referenced by `RefundGuardContracts`'s JSON-Schema
+ * via the `definition` "ai_error".
+ */
+export interface AiError {
+  code: AiErrorCode;
+  /**
+   * English, for logs. Never shown to users.
+   */
+  message: string;
+  /**
+   * Every model call made before the failure, so the API can still add their cost to the daily counter.
+   */
+  llm_usage: LlmUsage[];
+}
+/**
+ * This interface was referenced by `RefundGuardContracts`'s JSON-Schema
+ * via the `definition` "ai_error_response".
+ */
+export interface AiErrorResponse {
+  schema_version: SchemaVersion;
+  error: AiError;
+}
+/**
+ * This interface was referenced by `RefundGuardContracts`'s JSON-Schema
+ * via the `definition` "api_error".
+ */
+export interface ApiError {
+  code: ApiErrorCode;
+  message_vi: string;
+  details: ApiErrorDetails;
+}
+/**
+ * This interface was referenced by `RefundGuardContracts`'s JSON-Schema
+ * via the `definition` "api_error_details".
+ */
+export interface ApiErrorDetails {
+  retry_after_s?: number;
+  fields?: ApiFieldError[];
+}
+/**
+ * This interface was referenced by `RefundGuardContracts`'s JSON-Schema
+ * via the `definition` "api_field_error".
+ */
+export interface ApiFieldError {
+  field: string;
+  message_vi: string;
+}
+/**
+ * Body of every non-2xx response.
+ *
+ * This interface was referenced by `RefundGuardContracts`'s JSON-Schema
+ * via the `definition` "api_error_response".
+ */
+export interface ApiErrorResponse {
+  error: ApiError;
+}
+/**
+ * One try of a beat. outcome is null while the try is still open; frames is empty for a late try or after frames are deleted.
+ *
+ * This interface was referenced by `RefundGuardContracts`'s JSON-Schema
+ * via the `definition` "attempt_view".
+ */
+export interface AttemptView {
+  attempt: BeatAttemptNo;
+  instruction_vi: string;
+  outcome: BeatAttemptOutcome | null;
+  hint_vi: string | null;
+  /**
+   * @maxItems 3
+   */
+  frames: FrameView[];
+  issued_at: string;
+  completed_at: string | null;
+}
+/**
+ * This interface was referenced by `RefundGuardContracts`'s JSON-Schema
+ * via the `definition` "frame_view".
+ */
+export interface FrameView {
+  frame_index: number;
+  url: WebUrl;
+}
+/**
+ * The fixed catalog the classifier picks templates from (at most 10). Content is written in task A2.
+ *
+ * This interface was referenced by `RefundGuardContracts`'s JSON-Schema
+ * via the `definition` "beat_catalog".
+ */
+export interface BeatCatalog {
+  catalog_version: string;
+  /**
+   * @minItems 3
+   * @maxItems 3
+   */
+  default_template_ids: TemplateId[];
+  /**
+   * Suffix added to one beat when the order needs a handwritten code. Placeholder: {code}.
+   */
+  code_instruction_vi: string;
+  /**
+   * @minItems 3
+   * @maxItems 10
+   */
+  templates: BeatTemplate[];
+}
+/**
+ * This interface was referenced by `RefundGuardContracts`'s JSON-Schema
+ * via the `definition` "beat_template".
+ */
+export interface BeatTemplate {
+  id: TemplateId;
+  /**
+   * @minItems 1
+   * @maxItems 3
+   */
+  positions: BeatIndex[];
+  /**
+   * @minItems 1
+   * @maxItems 2
+   */
+  groups: ComplaintGroup[];
+  /**
+   * @maxItems 4
+   */
+  random_params: BeatParamKey[];
+  /**
+   * Vietnamese instruction template. Placeholders: {fingers} {hand_side_vi} {point_from_vi} {rotate_vi} {damage_location_vi}.
+   */
+  instruction_vi: string;
+  /**
+   * What the beat checker must verify, in English, for the prompt.
+   */
+  must_see_en: string;
+  /**
+   * Accuracy measured in task A1. A template under 90 does not go into the catalog.
+   */
+  measured_accuracy_pct: number | null;
+}
+/**
+ * Body of POST /api/buyer/session/beats/{index}/complete, after the 3 frames are uploaded.
+ *
+ * This interface was referenced by `RefundGuardContracts`'s JSON-Schema
+ * via the `definition` "beat_complete_request".
+ */
+export interface BeatCompleteRequest {
+  attempt: BeatAttemptNo;
+  capture_meta: CaptureMeta;
+}
+/**
+ * Response of POST /api/buyer/session/beats/{index}/complete. The buyer never sees a score or a label.
+ *
+ * This interface was referenced by `RefundGuardContracts`'s JSON-Schema
+ * via the `definition` "beat_complete_result".
+ */
+export interface BeatCompleteResult {
+  index: BeatIndex;
+  attempt: BeatAttemptNo;
+  outcome: BeatAttemptOutcome;
+  hint_vi: string | null;
+  next: BeatNextStep;
+  attempts_left: number;
+}
+/**
+ * Response of POST /api/buyer/session/beats/{index}/upload-urls: 3 presigned PUT URLs that expire at the beat deadline plus the upload grace.
+ *
+ * This interface was referenced by `RefundGuardContracts`'s JSON-Schema
+ * via the `definition` "beat_upload_urls".
+ */
+export interface BeatUploadUrls {
+  index: BeatIndex;
+  attempt: BeatAttemptNo;
+  content_type: "image/jpeg";
+  expires_at: string;
+  /**
+   * @minItems 3
+   * @maxItems 3
+   */
+  frames: FrameUpload[];
+}
+/**
+ * This interface was referenced by `RefundGuardContracts`'s JSON-Schema
+ * via the `definition` "frame_upload".
+ */
+export interface FrameUpload {
+  frame_index: number;
+  upload_url: WebUrl;
+}
+/**
+ * Parameters and rendered instruction for one try of a beat.
+ *
+ * This interface was referenced by `RefundGuardContracts`'s JSON-Schema
+ * via the `definition` "beat_variant".
+ */
+export interface BeatVariant {
+  attempt: BeatAttemptNo;
+  params: BeatParams;
+  instruction_vi: string;
+}
+/**
+ * Response of POST /api/buyer/session/beats/next. Times come from the server clock; the web app shows the countdown from server_now to deadline_at.
+ *
+ * This interface was referenced by `RefundGuardContracts`'s JSON-Schema
+ * via the `definition` "beat_view".
+ */
+export interface BeatView {
+  index: BeatIndex;
+  attempt: BeatAttemptNo;
+  max_attempts: 2;
+  template_id: TemplateId;
+  instruction_vi: string;
+  time_limit_s: 20;
+  issued_at: string;
+  deadline_at: string;
+  server_now: string;
+}
+/**
+ * This interface was referenced by `RefundGuardContracts`'s JSON-Schema
+ * via the `definition` "buyer_beat_state".
+ */
+export interface BuyerBeatState {
+  index: BeatIndex;
+  status: BeatStatus;
+}
+/**
+ * Personal data; only the shop that received the request may read it.
+ *
+ * This interface was referenced by `RefundGuardContracts`'s JSON-Schema
+ * via the `definition` "buyer_contact".
+ */
+export interface BuyerContact {
+  full_name: string;
+  phone: PhoneVn;
+}
+/**
+ * This interface was referenced by `RefundGuardContracts`'s JSON-Schema
+ * via the `definition` "buyer_product_image".
+ */
+export interface BuyerProductImage {
+  url: WebUrl;
+}
+/**
+ * This interface was referenced by `RefundGuardContracts`'s JSON-Schema
+ * via the `definition` "buyer_product_view".
+ */
+export interface BuyerProductView {
+  name: string;
+  /**
+   * @maxItems 3
+   */
+  images: BuyerProductImage[];
+}
+/**
+ * Body of POST /api/buyer/shops/{shop_id}/requests. No address: docs/plan.md section 0.
+ *
+ * This interface was referenced by `RefundGuardContracts`'s JSON-Schema
+ * via the `definition` "buyer_request_create".
+ */
+export interface BuyerRequestCreate {
+  order_code: string;
+  buyer_name: string;
+  buyer_phone: PhoneVn;
+  complaint_text: string;
+  /**
+   * Buyer accepted the data and camera terms.
+   */
+  consent: true;
+}
+/**
+ * Response of POST /api/buyer/shops/{shop_id}/requests. capture_required is false for group (c): show "Đã gửi, người bán sẽ phản hồi" and never open the camera.
+ *
+ * This interface was referenced by `RefundGuardContracts`'s JSON-Schema
+ * via the `definition` "buyer_request_created".
+ */
+export interface BuyerRequestCreated {
+  capture_required: boolean;
+  capture_expires_at: string | null;
+}
+/**
+ * Response of GET /api/buyer/session and POST /api/buyer/handoff/redeem. current_beat is the beat in progress, if any.
+ *
+ * This interface was referenced by `RefundGuardContracts`'s JSON-Schema
+ * via the `definition` "buyer_session".
+ */
+export interface BuyerSession {
+  status: CaptureSessionStatus;
+  capture_expires_at: string;
+  /**
+   * @minItems 3
+   * @maxItems 3
+   */
+  beats: BuyerBeatState[];
+  current_beat: BeatView | null;
+}
+/**
+ * This interface was referenced by `RefundGuardContracts`'s JSON-Schema
+ * via the `definition` "capture_beat_view".
+ */
+export interface CaptureBeatView {
+  index: BeatIndex;
+  template_id: TemplateId;
+  status: BeatStatus;
+  /**
+   * @maxItems 2
+   */
+  attempts: AttemptView[];
+}
+/**
+ * Full 3-beat challenge with every random part already drawn. Server-side secret: the API reveals one beat at a time, only after the camera runs.
  *
  * This interface was referenced by `RefundGuardContracts`'s JSON-Schema
  * via the `definition` "challenge".
  */
 export interface Challenge {
   schema_version: SchemaVersion;
-  challenge_version: string;
-  seed: string;
+  catalog_version: string;
+  code_required: boolean;
   /**
-   * @minItems 1
+   * @minItems 3
+   * @maxItems 3
    */
-  steps: ChallengeStep[];
+  beats: ChallengeBeat[];
 }
 /**
- * One step of a challenge; also the response of POST /v1/challenges/step-variant.
+ * This interface was referenced by `RefundGuardContracts`'s JSON-Schema
+ * via the `definition` "challenge_beat".
+ */
+export interface ChallengeBeat {
+  index: BeatIndex;
+  template_id: TemplateId;
+  time_limit_s: 20;
+  /**
+   * @minItems 2
+   * @maxItems 2
+   */
+  variants: BeatVariant[];
+}
+/**
+ * Complaint group and the beat templates chosen for it, after code validation.
  *
  * This interface was referenced by `RefundGuardContracts`'s JSON-Schema
- * via the `definition` "challenge_step".
+ * via the `definition` "classification".
  */
-export interface ChallengeStep {
-  index: number;
-  kind: StepKind;
-  instruction_vi: string;
-  params: StepParams;
-  time_limit_s: number;
-}
-/**
- * Per-kind parameters. Which key is required depends on `kind` (see step_kind_params_rule).
- *
- * This interface was referenced by `RefundGuardContracts`'s JSON-Schema
- * via the `definition` "step_params".
- */
-export interface StepParams {
-  code?: string;
-  fingers?: number;
-  side?: ProductSide;
-}
-/**
- * Body of POST /v1/challenges.
- *
- * This interface was referenced by `RefundGuardContracts`'s JSON-Schema
- * via the `definition` "challenge_request".
- */
-export interface ChallengeRequest {
-  request_id: string;
-  reason: RefundReason;
-  product: ProductRef;
-  attempt_no: number;
-  focus_signal: SignalKey | null;
-  seed: string | null;
-}
-/**
- * This interface was referenced by `RefundGuardContracts`'s JSON-Schema
- * via the `definition` "product_ref".
- */
-export interface ProductRef {
-  sku: string;
-  name: string;
-}
-/**
- * Body of POST /v1/steps/check.
- *
- * This interface was referenced by `RefundGuardContracts`'s JSON-Schema
- * via the `definition` "check_step_request".
- */
-export interface CheckStepRequest {
+export interface Classification {
   schema_version: SchemaVersion;
-  request_id: string;
-  reason: RefundReason;
-  description: string;
-  product: ProductRef;
-  step: CheckStepStep;
-  attempt_no: number;
-  frame: FrameRef;
-}
-/**
- * This interface was referenced by `RefundGuardContracts`'s JSON-Schema
- * via the `definition` "check_step_step".
- */
-export interface CheckStepStep {
-  index: number;
-  kind: StepKind;
-  params: StepParams;
-  instruction_vi: string;
-}
-/**
- * This interface was referenced by `RefundGuardContracts`'s JSON-Schema
- * via the `definition` "frame_ref".
- */
-export interface FrameRef {
-  s3_key: string;
-}
-/**
- * Response of POST /v1/steps/check.
- *
- * This interface was referenced by `RefundGuardContracts`'s JSON-Schema
- * via the `definition` "check_step_result".
- */
-export interface CheckStepResult {
-  schema_version: SchemaVersion;
-  outcome: StepCheckOutcome;
-  observations: Observations;
-  hint_code: HintCode | null;
-  hint_vi: string | null;
-  phash: string;
+  group: ComplaintGroup;
+  wrong_item_kind: WrongItemKind | null;
+  damage_location_vi: string | null;
+  /**
+   * @maxItems 3
+   */
+  template_ids: TemplateId[];
+  /**
+   * The complaint does not fit the ordered product. Shown to the seller only; never blocks the buyer.
+   */
+  product_mismatch: boolean;
+  product_mismatch_note_vi: string | null;
+  source: ClassificationSource;
+  catalog_version: string;
   prompt_version: string;
   llm_usage: LlmUsage[];
 }
 /**
- * What the model saw. Always has the first three fields; the rest depend on the step kind (docs/05 §3.1).
+ * This interface was referenced by `RefundGuardContracts`'s JSON-Schema
+ * via the `definition` "classification_view".
+ */
+export interface ClassificationView {
+  group: ComplaintGroup;
+  wrong_item_kind: WrongItemKind | null;
+  damage_location_vi: string | null;
+  product_mismatch: boolean;
+  product_mismatch_note_vi: string | null;
+  source: ClassificationSource;
+}
+/**
+ * Success output of the AI function in mode classify. challenge is null for group (c).
  *
  * This interface was referenced by `RefundGuardContracts`'s JSON-Schema
- * via the `definition` "observations".
+ * via the `definition` "classify_result".
  */
-export interface Observations {
-  image_quality: ImageQuality;
-  product_visible: boolean;
-  screen_bezel_visible: boolean;
-  paper_visible?: boolean | null;
-  code_read?: string | null;
-  hand_visible?: boolean | null;
-  finger_count?: number | null;
-  near_defect?: boolean | null;
-  defect_visible?: boolean | null;
-  defect_type?: DefectType | null;
-  defect_location?: string | null;
-  visible_side?: VisibleSide | null;
-  label_visible?: boolean | null;
-  label_text?: string | null;
-  box_open?: boolean | null;
-  items_visible?: string[] | null;
-  item_count?: number | null;
-  order_code_read?: string | null;
+export interface ClassifyResult {
+  schema_version: SchemaVersion;
+  classification: Classification;
+  challenge: Challenge | null;
+}
+/**
+ * Body of POST /api/seller/requests/{request_id}/decision.
+ *
+ * This interface was referenced by `RefundGuardContracts`'s JSON-Schema
+ * via the `definition` "decision_request".
+ */
+export interface DecisionRequest {
+  decision: SellerDecision;
+  note: string | null;
 }
 /**
  * This interface was referenced by `RefundGuardContracts`'s JSON-Schema
- * via the `definition` "llm_usage".
+ * via the `definition` "decision_view".
  */
-export interface LlmUsage {
-  purpose: LlmPurpose;
-  provider: LlmProvider;
-  model: string;
-  input_tokens: number;
-  output_tokens: number;
-  latency_ms: number;
-  ok: boolean;
-  error_code?: string | null;
+export interface DecisionView {
+  decision: SellerDecision;
+  note: string | null;
+  decided_at: string;
+}
+/**
+ * Which stored image each image slot of the assessment refers to.
+ *
+ * This interface was referenced by `RefundGuardContracts`'s JSON-Schema
+ * via the `definition` "evidence_image".
+ */
+export interface EvidenceImage {
+  slot: ImageSlot;
+  s3_key: S3Key;
+}
+/**
+ * Presigned URL for each image slot named in verdict.signals[].grid_refs.
+ *
+ * This interface was referenced by `RefundGuardContracts`'s JSON-Schema
+ * via the `definition` "evidence_image_view".
+ */
+export interface EvidenceImageView {
+  slot: ImageSlot;
+  url: WebUrl;
 }
 /**
  * This interface was referenced by `RefundGuardContracts`'s JSON-Schema
- * via the `definition` "defect".
+ * via the `definition` "grid_ref".
  */
-export interface Defect {
-  type: DefectType;
-  location_vi: string | null;
-  description_vi: string | null;
+export interface GridRef {
+  image: ImageSlot;
+  cell: GridCell;
 }
 /**
+ * Response of POST /api/buyer/session/handoff. handoff_url carries a one-time token after '#', valid 10 minutes, with no personal data.
+ *
  * This interface was referenced by `RefundGuardContracts`'s JSON-Schema
- * via the `definition` "duplicate".
+ * via the `definition` "handoff_created".
  */
-export interface Duplicate {
-  frame_s3_key: string;
-  match_type: MatchType;
-  distance: number;
-  other_request_code: string | null;
+export interface HandoffCreated {
+  handoff_url: WebUrl;
+  expires_at: string;
+}
+/**
+ * Body of POST /api/buyer/handoff/redeem: the token read from the URL fragment.
+ *
+ * This interface was referenced by `RefundGuardContracts`'s JSON-Schema
+ * via the `definition` "handoff_redeem_request".
+ */
+export interface HandoffRedeemRequest {
+  token: string;
 }
 /**
  * This interface was referenced by `RefundGuardContracts`'s JSON-Schema
@@ -346,11 +1032,263 @@ export interface HardRule {
   message_vi: string;
 }
 /**
+ * Response of GET /api/health.
+ *
  * This interface was referenced by `RefundGuardContracts`'s JSON-Schema
- * via the `definition` "reference_image".
+ * via the `definition` "health".
  */
-export interface ReferenceImage {
-  s3_key: string;
+export interface Health {
+  status: "ok";
+  version: string;
+}
+/**
+ * One line of the request log: who did what, when. detail_vi never contains buyer personal data.
+ *
+ * This interface was referenced by `RefundGuardContracts`'s JSON-Schema
+ * via the `definition` "log_entry".
+ */
+export interface LogEntry {
+  at: string;
+  actor: LogActor;
+  action: LogAction;
+  detail_vi: string | null;
+}
+/**
+ * Body of POST /api/buyer/session/beats/next. Sent only once the camera stream is running.
+ *
+ * This interface was referenced by `RefundGuardContracts`'s JSON-Schema
+ * via the `definition` "next_beat_request".
+ */
+export interface NextBeatRequest {
+  camera_ready: true;
+}
+/**
+ * Response of POST /api/seller/orders and POST /api/seller/orders/trial; item of OrderList. request is the active request, if any.
+ *
+ * This interface was referenced by `RefundGuardContracts`'s JSON-Schema
+ * via the `definition` "order".
+ */
+export interface Order {
+  order_code: OrderCode;
+  product_id: Ulid;
+  product_name: string;
+  order_value_vnd: VndAmount | null;
+  created_at: string;
+  is_trial: boolean;
+  request: OrderRequestRef | null;
+}
+/**
+ * This interface was referenced by `RefundGuardContracts`'s JSON-Schema
+ * via the `definition` "order_request_ref".
+ */
+export interface OrderRequestRef {
+  request_id: Ulid;
+  status: RequestStatus;
+  label: RequestLabel | null;
+}
+/**
+ * Response of GET /api/seller/order-code-suggestion.
+ *
+ * This interface was referenced by `RefundGuardContracts`'s JSON-Schema
+ * via the `definition` "order_code_suggestion".
+ */
+export interface OrderCodeSuggestion {
+  order_code: OrderCode;
+}
+/**
+ * Body of POST /api/seller/orders.
+ *
+ * This interface was referenced by `RefundGuardContracts`'s JSON-Schema
+ * via the `definition` "order_create_request".
+ */
+export interface OrderCreateRequest {
+  order_code: OrderCode;
+  product_id: Ulid;
+  order_value_vnd: VndAmount | null;
+}
+/**
+ * Response of GET /api/seller/orders, newest first.
+ *
+ * This interface was referenced by `RefundGuardContracts`'s JSON-Schema
+ * via the `definition` "order_list".
+ */
+export interface OrderList {
+  items: Order[];
+}
+/**
+ * Body of POST /api/buyer/shops/{shop_id}/order-lookup. Raw input; the API trims and upper-cases it.
+ *
+ * This interface was referenced by `RefundGuardContracts`'s JSON-Schema
+ * via the `definition` "order_lookup_request".
+ */
+export interface OrderLookupRequest {
+  order_code: string;
+}
+/**
+ * Response of POST /api/buyer/shops/{shop_id}/order-lookup: the product of that one order, for the "Đúng món này" step.
+ *
+ * This interface was referenced by `RefundGuardContracts`'s JSON-Schema
+ * via the `definition` "order_lookup_result".
+ */
+export interface OrderLookupResult {
+  order_code: OrderCode;
+  product: BuyerProductView;
+}
+/**
+ * Response of POST /api/seller/products; item of ProductList.
+ *
+ * This interface was referenced by `RefundGuardContracts`'s JSON-Schema
+ * via the `definition` "product".
+ */
+export interface Product {
+  product_id: Ulid;
+  name: string;
+  /**
+   * @minItems 1
+   * @maxItems 3
+   */
+  images: ProductImage[];
+  created_at: string;
+  is_sample: boolean;
+}
+/**
+ * This interface was referenced by `RefundGuardContracts`'s JSON-Schema
+ * via the `definition` "product_image".
+ */
+export interface ProductImage {
+  image_id: Ulid;
+  url: WebUrl;
+}
+/**
+ * Body of POST /api/seller/products. Every image_id must already be uploaded.
+ *
+ * This interface was referenced by `RefundGuardContracts`'s JSON-Schema
+ * via the `definition` "product_create_request".
+ */
+export interface ProductCreateRequest {
+  name: string;
+  /**
+   * @minItems 1
+   * @maxItems 3
+   */
+  image_ids: Ulid[];
+}
+/**
+ * Response of POST /api/seller/product-images: one presigned PUT for one JPEG reference image.
+ *
+ * This interface was referenced by `RefundGuardContracts`'s JSON-Schema
+ * via the `definition` "product_image_upload".
+ */
+export interface ProductImageUpload {
+  image_id: Ulid;
+  upload_url: WebUrl;
+  content_type: "image/jpeg";
+  expires_at: string;
+}
+/**
+ * Response of GET /api/seller/products, newest first.
+ *
+ * This interface was referenced by `RefundGuardContracts`'s JSON-Schema
+ * via the `definition` "product_list".
+ */
+export interface ProductList {
+  items: Product[];
+}
+/**
+ * Ready-to-send replies to the buyer, one per seller decision. Written from fixed templates by code.
+ *
+ * This interface was referenced by `RefundGuardContracts`'s JSON-Schema
+ * via the `definition` "reply_drafts".
+ */
+export interface ReplyDrafts {
+  refund: string;
+  reject: string;
+  request_more_evidence: string;
+}
+/**
+ * Response of GET /api/seller/requests/{request_id} and of the decision, reopen and delete-frames endpoints. verdict is null for group (c) and until the assessment is ready.
+ *
+ * This interface was referenced by `RefundGuardContracts`'s JSON-Schema
+ * via the `definition` "request_detail".
+ */
+export interface RequestDetail {
+  request_id: Ulid;
+  created_at: string;
+  status: RequestStatus;
+  label: RequestLabel | null;
+  trust_score: number | null;
+  is_sample: boolean;
+  order: RequestOrderView;
+  product: RequestProductView;
+  buyer: BuyerContact;
+  complaint_text: string;
+  classification: ClassificationView;
+  /**
+   * @maxItems 3
+   */
+  capture: CaptureBeatView[];
+  verdict: Verdict | null;
+  /**
+   * @maxItems 6
+   */
+  evidence_images: EvidenceImageView[];
+  decision: DecisionView | null;
+  frames_deleted: boolean;
+  log: LogEntry[];
+}
+/**
+ * This interface was referenced by `RefundGuardContracts`'s JSON-Schema
+ * via the `definition` "request_order_view".
+ */
+export interface RequestOrderView {
+  order_code: OrderCode;
+  order_value_vnd: VndAmount | null;
+}
+/**
+ * This interface was referenced by `RefundGuardContracts`'s JSON-Schema
+ * via the `definition` "request_product_view".
+ */
+export interface RequestProductView {
+  product_id: Ulid;
+  name: string;
+  /**
+   * @maxItems 3
+   */
+  images: ProductImage[];
+}
+/**
+ * Success output of the AI function in mode assess, for groups (a) and (b). Score, label and hard rules come from code; the model only reports observations. Stored as-is in requests.verdict.
+ *
+ * This interface was referenced by `RefundGuardContracts`'s JSON-Schema
+ * via the `definition` "verdict".
+ */
+export interface Verdict {
+  schema_version: SchemaVersion;
+  request_id: Ulid;
+  label: VerdictLabel;
+  trust_score: number;
+  /**
+   * @minItems 6
+   * @maxItems 6
+   */
+  signals: Signal[];
+  /**
+   * @maxItems 3
+   */
+  hard_rules: HardRule[];
+  suggested_action: SuggestedAction;
+  summary_vi: string;
+  damage_description_vi: string | null;
+  /**
+   * @minItems 1
+   * @maxItems 6
+   */
+  evidence_images: EvidenceImage[];
+  reply_drafts: ReplyDrafts;
+  model_tier: LlmTier;
+  scoring_version: string;
+  prompt_version: string;
+  llm_usage: LlmUsage[];
 }
 /**
  * This interface was referenced by `RefundGuardContracts`'s JSON-Schema
@@ -358,127 +1296,99 @@ export interface ReferenceImage {
  */
 export interface Signal {
   key: SignalKey;
-  value: number;
-  weight: number;
   status: SignalStatus;
-  evidence_vi: string;
-  frame_refs: string[];
-}
-/**
- * Body of POST /v1/challenges/step-variant. Response is a ChallengeStep.
- *
- * This interface was referenced by `RefundGuardContracts`'s JSON-Schema
- * via the `definition` "step_variant_request".
- */
-export interface StepVariantRequest {
-  seed: string;
-  reason: RefundReason;
-  step: VariantSourceStep;
-  attempt_no: number;
-}
-/**
- * This interface was referenced by `RefundGuardContracts`'s JSON-Schema
- * via the `definition` "variant_source_step".
- */
-export interface VariantSourceStep {
-  index: number;
-  kind: StepKind;
-  params: StepParams;
-}
-/**
- * Response of POST /v1/verdicts; stored verbatim in verdicts.payload.
- *
- * This interface was referenced by `RefundGuardContracts`'s JSON-Schema
- * via the `definition` "verdict".
- */
-export interface Verdict {
-  schema_version: SchemaVersion;
-  request_id: string;
-  score: number;
-  label: VerdictLabel;
-  low_confidence: boolean;
   /**
-   * @minItems 6
+   * Public weight used by the scoring code; the six weights add up to 100.
+   */
+  weight_pct: number;
+  /**
+   * At most 2 sentences, in Vietnamese.
+   */
+  explanation_vi: string;
+  /**
    * @maxItems 6
    */
-  signals: Signal[];
-  weakest_signal: SignalKey;
-  hard_rules: HardRule[];
-  defect: Defect;
-  summary_vi: string;
-  messages: VerdictMessages;
-  suggested_focus: SignalKey | null;
-  prompt_version: string;
-  llm_usage: LlmUsage[];
+  grid_refs: GridRef[];
 }
 /**
- * This interface was referenced by `RefundGuardContracts`'s JSON-Schema
- * via the `definition` "verdict_messages".
- */
-export interface VerdictMessages {
-  to_seller_vi: string;
-  to_buyer_accept_vi: string;
-  to_buyer_reshoot_vi: string;
-  to_buyer_reject_vi: string;
-}
-/**
- * This interface was referenced by `RefundGuardContracts`'s JSON-Schema
- * via the `definition` "verdict_challenge".
- */
-export interface VerdictChallenge {
-  attempt_no: number;
-  steps: VerdictStep[];
-}
-/**
- * This interface was referenced by `RefundGuardContracts`'s JSON-Schema
- * via the `definition` "verdict_step".
- */
-export interface VerdictStep {
-  index: number;
-  kind: StepKind;
-  status: StepStatus;
-  frames: VerdictFrame[];
-}
-/**
- * One received frame. `late` frames have no image and no observations.
+ * Response of GET /api/seller/requests, already sorted by risk (docs/contracts/api.md).
  *
  * This interface was referenced by `RefundGuardContracts`'s JSON-Schema
- * via the `definition` "verdict_frame".
+ * via the `definition` "request_list".
  */
-export interface VerdictFrame {
-  attempt_no: number;
-  params: StepParams;
-  s3_key: string | null;
-  outcome: FrameOutcome;
-  observations: Observations | null;
-  issued_at: string;
-  received_at: string;
-  capture_meta: CaptureMeta;
+export interface RequestList {
+  items: RequestSummary[];
 }
 /**
  * This interface was referenced by `RefundGuardContracts`'s JSON-Schema
- * via the `definition` "verdict_product".
+ * via the `definition` "request_summary".
  */
-export interface VerdictProduct {
-  sku: string;
-  name: string;
-  description: string;
-  reference_images: ReferenceImage[];
+export interface RequestSummary {
+  request_id: Ulid;
+  created_at: string;
+  order_code: OrderCode;
+  product_name: string;
+  group: ComplaintGroup;
+  status: RequestStatus;
+  label: RequestLabel | null;
+  trust_score: number | null;
+  product_mismatch: boolean;
+  decision: SellerDecision | null;
+  is_sample: boolean;
 }
 /**
- * Body of POST /v1/verdicts (worker → ai).
+ * Body of POST /api/seller/login.
  *
  * This interface was referenced by `RefundGuardContracts`'s JSON-Schema
- * via the `definition` "verdict_request".
+ * via the `definition` "seller_login_request".
  */
-export interface VerdictRequest {
-  schema_version: SchemaVersion;
-  request_id: string;
-  request_code: string;
-  reason: RefundReason;
-  description: string;
-  product: VerdictProduct;
-  challenge: VerdictChallenge;
-  duplicates: Duplicate[];
-  previous_verdict: Verdict | null;
+export interface SellerLoginRequest {
+  phone: PhoneVn;
+  password: string;
+}
+/**
+ * Response of POST /api/seller/register, POST /api/seller/login and GET /api/seller/me.
+ *
+ * This interface was referenced by `RefundGuardContracts`'s JSON-Schema
+ * via the `definition` "seller_profile".
+ */
+export interface SellerProfile {
+  shop_id: ShopId;
+  shop_name: string;
+  full_name: string;
+  phone: PhoneVn;
+  shop_url: WebUrl;
+  is_demo: boolean;
+}
+/**
+ * Body of POST /api/seller/register. No address: docs/plan.md section 0.
+ *
+ * This interface was referenced by `RefundGuardContracts`'s JSON-Schema
+ * via the `definition` "seller_register_request".
+ */
+export interface SellerRegisterRequest {
+  full_name: string;
+  phone: PhoneVn;
+  shop_name: string;
+  password: string;
+}
+/**
+ * Response of GET /api/seller/shop-link. The web app draws the QR code from shop_url.
+ *
+ * This interface was referenced by `RefundGuardContracts`'s JSON-Schema
+ * via the `definition` "shop_link".
+ */
+export interface ShopLink {
+  shop_id: ShopId;
+  shop_url: WebUrl;
+}
+/**
+ * Response of GET /api/buyer/shops/{shop_id}. Never lists the shop's products.
+ *
+ * This interface was referenced by `RefundGuardContracts`'s JSON-Schema
+ * via the `definition` "shop_public".
+ */
+export interface ShopPublic {
+  shop_id: ShopId;
+  shop_name: string;
 }

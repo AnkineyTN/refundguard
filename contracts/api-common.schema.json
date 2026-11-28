@@ -1,0 +1,91 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "api-common.schema.json",
+  "title": "ApiCommon",
+  "description": "Shared HTTP API types (docs/contracts/api.md): error envelope and health check.",
+  "$defs": {
+    "api_error_code": {
+      "title": "ApiErrorCode",
+      "type": "string",
+      "enum": [
+        "validation_failed",
+        "unauthenticated",
+        "forbidden",
+        "not_found",
+        "shop_not_found",
+        "product_not_found",
+        "order_not_found",
+        "phone_taken",
+        "invalid_credentials",
+        "login_locked",
+        "order_code_taken",
+        "request_exists",
+        "lookup_locked",
+        "rate_limited",
+        "session_expired",
+        "session_moved",
+        "session_complete",
+        "beat_not_ready",
+        "beat_closed",
+        "frames_missing",
+        "frame_too_large",
+        "handoff_invalid",
+        "invalid_state",
+        "daily_cap_reached",
+        "ai_unavailable",
+        "internal_error"
+      ]
+    },
+    "api_field_error": {
+      "title": "ApiFieldError",
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["field", "message_vi"],
+      "properties": {
+        "field": { "type": "string", "minLength": 1, "maxLength": 100 },
+        "message_vi": { "type": "string", "minLength": 1, "maxLength": 200 }
+      }
+    },
+    "api_error_details": {
+      "title": "ApiErrorDetails",
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "retry_after_s": { "type": "integer", "minimum": 0 },
+        "fields": { "type": "array", "items": { "$ref": "#/$defs/api_field_error" } }
+      }
+    },
+    "api_error": {
+      "title": "ApiError",
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["code", "message_vi", "details"],
+      "properties": {
+        "code": { "$ref": "#/$defs/api_error_code" },
+        "message_vi": { "type": "string", "minLength": 1, "maxLength": 300 },
+        "details": { "$ref": "#/$defs/api_error_details" }
+      }
+    },
+    "api_error_response": {
+      "title": "ApiErrorResponse",
+      "description": "Body of every non-2xx response.",
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["error"],
+      "properties": {
+        "error": { "$ref": "#/$defs/api_error" }
+      }
+    },
+    "health": {
+      "title": "Health",
+      "description": "Response of GET /api/health.",
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["status", "version"],
+      "properties": {
+        "status": { "type": "string", "const": "ok" },
+        "version": { "type": "string", "minLength": 1, "maxLength": 40 }
+      }
+    }
+  }
+}

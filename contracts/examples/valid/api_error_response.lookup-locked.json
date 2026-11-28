@@ -1,0 +1,9 @@
+{
+  "error": {
+    "code": "lookup_locked",
+    "message_vi": "Bạn đã nhập sai mã đơn quá nhiều lần. Thử lại sau ít phút.",
+    "details": {
+      "retry_after_s": 540
+    }
+  }
+}
