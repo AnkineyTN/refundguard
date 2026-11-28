@@ -1,0 +1,96 @@
+# Hạ tầng (quyết định cho C1)
+
+Cập nhật: 29/11/2026 (T00). Nguồn: `docs/plan.md` mục 4, 5 và việc C1, C4. Phần này chốt công cụ, tên và ràng buộc. Template cụ thể do C1b viết.
+
+## 1. Công cụ và region
+
+- **Hạ tầng dạng mã:** AWS SAM. Template nằm ở `infra/template.yaml`, cấu hình ở `infra/samconfig.toml`.
+- **Region:** `ap-southeast-1` cho mọi tài nguyên; riêng CloudFront là dịch vụ toàn cầu.
+- **Stack:** `thatkhong-{stage}`, với `stage` là `prod` (có thể thêm `dev`). Tên tài nguyên có tiền tố `tk-{stage}-`.
+- **Tên miền:** dùng tên mặc định `*.cloudfront.net`, nên không cần chứng chỉ ACM hay Route 53.
+
+## 2. Sơ đồ
+
+```
+Trình duyệt ─HTTPS─> CloudFront
+  ├─ /*      -> S3 bucket web (OAC); đường dẫn không có đuôi file trả /index.html
+  └─ /api/*  -> API Gateway HTTP API (ANY /api/{proxy+}) -> ApiFunction
+ApiFunction ─Event─> PipelineFunction
+ApiFunction, PipelineFunction ─invoke─> AiFunction        (AI_RUNTIME=lambda)
+                              └────────> AgentCore Runtime (AI_RUNTIME=agentcore)
+ApiFunction, PipelineFunction -> DynamoDB tk-{stage}-*, S3 media
+AiFunction / AgentCore -> S3 media (chỉ đọc), Anthropic API (khóa trong SSM)
+Trình duyệt ─PUT ký sẵn─> S3 media (CORS)
+```
+
+## 3. Hàm Lambda
+
+Mọi hàm chạy Python 3.12 trên arm64.
+
+| Hàm | Mã | Handler | Gọi bởi | Timeout | Bộ nhớ |
+|---|---|---|---|---|---|
+| `ApiFunction` | `services/api` | `app.main.handler` | HTTP API | 29 giây | 512 MB |
+| `PipelineFunction` | `services/api` | `app.pipeline.handler` (C3) | `ApiFunction`, bất đồng bộ, `MaximumRetryAttempts: 0` | 120 giây | 512 MB |
+| `AiFunction` | `services/ai` | `app.entrypoint.handler` (A5) | `ApiFunction`, `PipelineFunction`, đồng bộ | 90 giây | 1024 MB |
+
+**Biến môi trường:**
+
+- `ApiFunction`, `PipelineFunction`: `STAGE`, `TABLE_PREFIX`, `MEDIA_BUCKET`, `PUBLIC_BASE_URL`, `SESSION_KEY_PARAM`, `ORIGIN_VERIFY_SECRET`, `AI_RUNTIME`, `AI_FUNCTION_NAME`, `AI_AGENT_RUNTIME_ARN`, `PIPELINE_FUNCTION_NAME`, `DAILY_COST_SOFT_USD` (0,9), `DAILY_COST_HARD_USD` (1,2).
+- `AiFunction`: `LLM_PROVIDER=anthropic`, `LLM_FAST_MODEL=claude-haiku-5-5`, `LLM_STRONG_MODEL=claude-sonnet-5-5`, các biến `LLM_*` khác theo `llm.md`, `ANTHROPIC_KEY_PARAM`, `MEDIA_BUCKET`, `HIGH_VALUE_ORDER_VND` (1.000.000).
+
+**IAM, quyền vừa đủ:**
+
+- `ApiFunction`:
+  - DynamoDB CRUD trên `table/tk-{stage}-*`;
+  - S3 `GetObject`, `PutObject`, `DeleteObject`, `ListBucket` trên bucket media;
+  - `lambda:InvokeFunction` cho `AiFunction` và `PipelineFunction`;
+  - `bedrock-agentcore:InvokeAgentRuntime` khi dùng AgentCore;
+  - `ssm:GetParameter` cho khóa phiên.
+- `PipelineFunction`: giống `ApiFunction`, trừ quyền gọi chính nó.
+- `AiFunction`: S3 `GetObject` trên `frames/*` và `references/*`; `ssm:GetParameter` cho khóa Anthropic.
+
+## 4. CloudFront
+
+- **Hai origin:** bucket web (qua OAC) và API Gateway (chỉ HTTPS).
+- **Behavior `/api/*`:**
+  - Cache policy `CachingDisabled`.
+  - Origin request policy riêng: chuyển mọi header của người xem trừ `Host`, mọi cookie, mọi query string, cộng header `CloudFront-Viewer-Address`.
+  - Cho mọi method.
+  - Header tùy chỉnh `X-Origin-Verify`, giá trị lấy từ `{{resolve:ssm:/thatkhong/{stage}/origin-verify-secret}}`.
+- **Behavior mặc định:** bucket web, `CachingOptimized`. Một CloudFront Function đổi đường dẫn không có đuôi file (`/s/...`, `/h`, ...) thành `/index.html`.
+- **Response headers policy:** HSTS, `X-Content-Type-Options: nosniff`, `Referrer-Policy: strict-origin-when-cross-origin`, `Permissions-Policy: camera=(self)`.
+- HTTP chuyển hướng sang HTTPS.
+
+## 5. S3
+
+- Bucket media theo `data.md` mục 3: riêng tư, Block Public Access, SSE-S3, lifecycle xóa `frames/` sau 7 ngày, CORS cho `PUT` từ `PUBLIC_BASE_URL`.
+- Bucket web chỉ CloudFront đọc được (OAC).
+
+## 6. SSM Parameter Store
+
+C1a tạo bằng tay; các tham số này không nằm trong template.
+
+| Tên | Kiểu | Dùng cho |
+|---|---|---|
+| `/thatkhong/{stage}/anthropic-api-key` | SecureString | Khóa Anthropic dành riêng cho sản phẩm, đọc bởi `AiFunction` hoặc AgentCore |
+| `/thatkhong/{stage}/session-signing-key` | SecureString | Ký cookie, băm IP và số điện thoại (32 byte ngẫu nhiên, base64) |
+| `/thatkhong/{stage}/origin-verify-secret` | String | CloudFront gắn header, `ApiFunction` so khớp |
+
+## 7. Build và deploy
+
+- **Không đóng gói thẳng trên Windows.** Lambda chạy arm64 và có thư viện native, ví dụ `pydantic-core` (extension Rust). Build trên Windows sẽ lấy wheel của Windows, và Lambda lỗi ngay khi import. Chỉ build và deploy bằng một trong hai cách:
+  - GitHub Actions trên `ubuntu-latest`: workflow deploy do C1b viết, người bấm chạy (`workflow_dispatch`);
+  - `sam build --use-container -t infra/template.yaml`: dùng image build của SAM cho Python 3.12 arm64, cần Docker.
+- **Gói Python** lấy từ `uv.lock` của từng service, ví dụ `uv export --frozen --no-dev --no-emit-project -o requirements.txt` ngay lúc build. C1b chọn cách nối với SAM: `requirements.txt` sinh lúc build, hoặc `BuildMethod: makefile`.
+- **Kiểm template:** `sam validate --lint -t infra/template.yaml`.
+- **Deploy do người làm** (`docs/09-agent-workflow.md`): `sam deploy --config-file infra/samconfig.toml`. Agent không chạy `sam deploy` hay các lệnh `aws`.
+
+## 8. AgentCore và phương án lùi
+
+- C1 kiểm AgentCore Runtime có dùng được ở `ap-southeast-1` trên tài khoản cá nhân không. A5 deploy bằng AgentCore CLI; người chạy lệnh deploy.
+- Nếu không có, hoặc tới tối 30/11 vẫn chưa deploy được: đặt `AI_RUNTIME=lambda` để dùng `AiFunction`, cùng mã và cùng payload (`ai.md` mục 1).
+
+## 9. Ngân sách
+
+- AWS Budgets cảnh báo ở 10, 25 và 50 USD (C1a).
+- Anthropic: nạp trước 17 USD, không bật tự nạp lại. Trần theo ngày nằm ở `data.md` (bộ đếm `cost#<ngày>`).
