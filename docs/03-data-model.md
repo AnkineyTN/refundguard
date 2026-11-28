@@ -78,7 +78,7 @@ Không tạo trong MVP. Phiên bản sau sẽ thêm `orders` (mã đơn, email n
 | Cột | Kiểu | Ghi chú |
 |---|---|---|
 | id | uuid PK | |
-| code | text unique | `HS-` + 6 ký tự base32 (bỏ 0/O/1/I) |
+| code | text unique | `HS-` + 6 ký tự, bảng chữ đúng bằng `[A-HJ-NP-Z2-9]` (A–Z và 2–9, bỏ I, O, 0, 1). Pattern `^HS-[A-HJ-NP-Z2-9]{6}$` trong `contracts/` là nguồn sự thật |
 | seller_id | uuid FK | |
 | order_code | text | Mã đơn người mua nhập, đã chuẩn hóa (trim, viết hoa). **Chưa xác minh** trong MVP |
 | product_id | uuid FK | |
@@ -128,7 +128,7 @@ Ràng buộc: chỉ một hồ sơ đang mở cho mỗi bộ (seller_id, order_c
 ### `frames`
 | Cột | Kiểu | Ghi chú |
 |---|---|---|
-| id | uuid PK | |
+| id | uuid PK | Là `frame_id` trong `VerdictRequest` và `frameId` ở API người bán; `Verdict.signals[].frame_refs` chứa các id này, **không bao giờ** chứa S3 key |
 | step_id | uuid FK | |
 | attempt_no | int | |
 | params_snapshot | jsonb | Tham số của nhịp tại lần thử này |

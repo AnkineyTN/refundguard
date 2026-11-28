@@ -5,7 +5,7 @@
 | Tầng | Công cụ | Phạm vi bắt buộc |
 |---|---|---|
 | Unit — AI | pytest | `generator` (luật sinh, tổ hợp, tham số lần thử 2, seed), `decide_outcome` theo từng kind, `signals`, `hard_rules`, tính điểm và nhãn. Không gọi LLM (dùng fixture quan sát) |
-| Unit — BFF | Jest | Máy trạng thái hồ sơ/thử thách/nhịp, kiểm hạn giờ (đồng hồ giả), rate limit tạo hồ sơ, chuẩn hóa mã đơn, đổi tên trường camelCase ↔ snake_case, phân loại ảnh trùng |
+| Unit — BFF | Jest | Máy trạng thái hồ sơ/thử thách/nhịp, kiểm hạn giờ (đồng hồ giả), rate limit tạo hồ sơ, chuẩn hóa mã đơn, object của `contracts/` đi qua nguyên vẹn (snake_case), phân loại ảnh trùng |
 | Tích hợp — BFF | Jest + Testcontainers (Postgres, Redis) + AI service giả | Toàn bộ API người mua; job `verdict` với AI giả; `analysis_failed` → phân tích lại |
 | Hợp đồng | Kiểm JSON Schema | Ví dụ trong `docs/04` qua được schema; response thật của AI service qua schema (chạy trong CI với fixture) |
 | Web | Vitest + Testing Library | Đồng hồ đếm ngược theo `serverNow`, xử lý `next`, phát hiện thiết bị không có camera |

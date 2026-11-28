@@ -29,13 +29,14 @@
 ├─ AGENTS.md
 ├─ docs/                      # tài liệu (file này trỏ tới)
 ├─ contracts/                 # JSON Schema dùng chung — NGUỒN SỰ THẬT của dữ liệu trao đổi
+│  ├─ bff.openapi.yaml        # OpenAPI 3.1 của BFF (web ↔ BFF), $ref tới các schema dưới
 │  ├─ common.schema.json      # enum + kiểu nhỏ dùng chung
 │  ├─ challenge.schema.json
 │  ├─ check-step.schema.json
 │  ├─ verdict.schema.json
 │  ├─ capture-meta.schema.json
 │  ├─ examples/               # valid/ + invalid/: ví dụ dùng cho test hợp đồng
-│  ├─ generated/              # SINH TỰ ĐỘNG: bundle.schema.json + index.ts (type TS)
+│  ├─ generated/              # SINH TỰ ĐỘNG: bundle.schema.json + index.ts (type TS) + bff.ts (type OpenAPI)
 │  └─ scripts/                # bundle.ts, gen.ts (`pnpm contracts:gen`)
 ├─ apps/
 │  ├─ web/                    # React + Vite + TS (B)
@@ -69,10 +70,10 @@ Quản lý gói: **pnpm workspaces** cho `apps/*` và sinh type từ `contracts/
 
 ## Quy ước
 
-- **Đặt tên trường:** API công khai của BFF dùng `camelCase`; API nội bộ của AI service và JSON Schema trong `contracts/` dùng `snake_case`; BFF chịu trách nhiệm chuyển đổi. Giá trị enum luôn là `lower_snake_case` ở mọi nơi.
+- **Đặt tên trường:** API nội bộ của AI service và JSON Schema trong `contracts/` dùng `snake_case`. Object nào có JSON Schema trong `contracts/` (`Verdict` và mọi thứ lồng trong nó, `CaptureMeta` — trường multipart `meta`, `params` của nhịp) đi qua BFF **nguyên vẹn, giữ `snake_case`**, cả hai chiều; BFF không đổi tên trường của chúng. Chỉ các trường do BFF tự định nghĩa (xem `contracts/bff.openapi.yaml`) mới dùng `camelCase`. Giá trị enum luôn là `lower_snake_case` ở mọi nơi.
 - **TypeScript:** `strict: true`, ESLint + Prettier. NestJS chia module theo miền: `auth`, `buyer`, `seller`, `catalog`, `requests`, `capture`, `analysis`, `notifications`, `storage`, `demo`. Prisma cho DB, migration bằng `prisma migrate`. Kiểm biến môi trường bằng `zod` lúc khởi động.
 - **Python:** 3.12, FastAPI, Pydantic v2, `ruff` + `mypy` + `pytest`.
-- **Web:** React Router, TanStack Query, Tailwind + shadcn/ui. Gọi API qua một client sinh từ type (không gọi `fetch` rải rác).
+- **Web:** React Router, TanStack Query, Tailwind + shadcn/ui. Gọi API qua một client sinh từ type (`openapi-fetch` + `@refundguard/contracts/bff`; không gọi `fetch` rải rác).
 - **Commit:** Conventional Commits (`feat(bff): ...`). Nhánh theo mã việc: `feat/B5-capture-screen`, `fix/C3-verdict-retry`.
 - **Lỗi API:** luôn theo dạng `{ "error": { "code", "message", "details" } }` (xem `docs/04`).
 

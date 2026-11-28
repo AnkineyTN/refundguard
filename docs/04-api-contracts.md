@@ -3,7 +3,8 @@
 Phần 1 là API công khai của BFF (web gọi). Phần 2 là API nội bộ của AI service (chỉ bff/worker gọi). Phần 3 là các schema dùng chung, phải được hiện thực thành file trong `contracts/`.
 
 **Quy ước chung**
-- BFF: tiền tố `/api`, JSON `camelCase`, thời gian ISO 8601 UTC.
+- BFF: tiền tố `/api`, thời gian ISO 8601 UTC. Đặc tả máy đọc được: `contracts/bff.openapi.yaml` (OpenAPI 3.1); type TS sinh ra ở `contracts/generated/bff.ts` (`@refundguard/contracts/bff`). Không thêm trường hay endpoint nào chưa có trong spec.
+- **Quy tắc chữ hoa/thường:** object nào có JSON Schema trong `contracts/` — `Verdict` và mọi thứ lồng trong nó, `CaptureMeta` (trường multipart `meta`), `params` của nhịp — đi qua BFF **nguyên vẹn, ở `snake_case`**, cả hai chiều, và được spec `$ref` thẳng tới schema đó. Chỉ trường do BFF tự định nghĩa mới là `camelCase`. BFF không đổi tên trường của các object contract.
 - AI service: tiền tố `/v1`, JSON `snake_case`.
 - Giá trị enum ở mọi nơi là `lower_snake_case` (xem `03`).
 - Mọi request thay đổi dữ liệu tới BFF phải có header `X-Requested-With: rg-web`.
@@ -17,13 +18,14 @@ Phần 1 là API công khai của BFF (web gọi). Phần 2 là API nội bộ c
 
 | HTTP | `code` | Khi nào |
 |---|---|---|
-| 400 | `VALIDATION_FAILED` | Body sai schema (`details.fields`) |
+| 400 | `VALIDATION_FAILED` | Body sai schema (`details.fields`), kể cả `meta` sai `CaptureMeta` |
 | 401 | `UNAUTHENTICATED` | Thiếu hoặc sai phiên |
 | 403 | `FORBIDDEN` | Không có quyền với tài nguyên |
 | 404 | `NOT_FOUND` | |
 | 409 | `INVALID_STATE` | Sai trạng thái, ví dụ phát nhịp khi thử thách đã `completed` |
 | 409 | `REQUEST_ALREADY_OPEN` | Vi phạm BR-06 |
 | 409 | `NO_ATTEMPTS_LEFT` | Hết lượt nhịp hoặc hết lượt thử thách |
+| 409 | `ALREADY_EXISTS` | Trùng khóa duy nhất; `details.field` (ví dụ SKU trùng → `"sku"`) |
 | 410 | `CHALLENGE_EXPIRED` | |
 | 422 | `STEP_DEADLINE_EXCEEDED` | Khung hình đến sau hạn + grace (vẫn trả kết quả `late` trong `details`) |
 | 413 | `PAYLOAD_TOO_LARGE` | Ảnh vượt giới hạn |
@@ -40,7 +42,7 @@ Phần 1 là API công khai của BFF (web gọi). Phần 2 là API nội bộ c
 | GET | `/api/health` | `{ "status": "ok" }` |
 | GET | `/api/public/config` | `{ "demoMode": true, "maxUploadBytes": 2097152 }` |
 | GET | `/api/public/shops/{shopSlug}` | `{ "shopName", "shopSlug" }` |
-| GET | `/api/public/demo` | Chỉ khi `DEMO_MODE`: tài khoản demo, link shop, mã đơn gợi ý, kịch bản thử |
+| GET | `/api/public/demo` | Chỉ khi `DEMO_MODE` (không thì 404): `{ shopName, shopSlug, shopUrl, seller: { email, password }, suggestedOrderCodes: string[], scenarios: [{ key, titleVi, stepsVi: string[] }] }` |
 
 ### 1.2 Người mua — tạo hồ sơ và phiên
 
@@ -66,7 +68,7 @@ MVP không có OTP (D15). Phiên người mua được cấp khi tạo hồ sơ,
 ```json
 { "requestCode": "HS-7K2Q9M", "status": "draft", "trackingUrl": "https://{domain}/r/HS-7K2Q9M?t=…" }
 ```
-`trackingUrl` chỉ trả về **một lần** ở đây (và trong email). Lỗi: `VALIDATION_FAILED`, `REQUEST_ALREADY_OPEN` (`details.requestCode`), `RATE_LIMITED`.
+`trackingUrl` chỉ trả về ở đây (và trong email); web lưu nó vào `localStorage` theo `requestCode`. Muốn lấy lại: `POST /api/buyer/requests/{requestCode}/tracking-link` (cần cookie `rg_buyer` của hồ sơ này) → đổi token mới, link cũ hết hiệu lực, trả `{ "trackingUrl": "…" }`. Lỗi: `VALIDATION_FAILED`, `REQUEST_ALREADY_OPEN` (`details.requestCode`), `RATE_LIMITED`.
 
 **`POST /api/buyer/track/exchange`** — đổi token trong link theo dõi lấy phiên
 ```json
@@ -83,16 +85,20 @@ MVP không có OTP (D15). Phiên người mua được cấp khi tạo hồ sơ,
 {
   "requestCode": "HS-7K2Q9M",
   "status": "reshoot_requested",
+  "buyerStatus": "reshoot_requested",
   "product": { "sku": "MUG-01", "name": "Cốc sứ trắng 350ml" },
   "reason": "damaged",
   "challengesUsed": 1,
   "challengesMax": 3,
   "activeChallengeId": null,
+  "lastChallengeStatus": "completed",
   "sellerMessage": "Ảnh vết nứt hơi mờ, bạn chụp lại giúp shop nhé.",
   "decision": "reshoot"
 }
 ```
 Người mua không bao giờ thấy điểm, tín hiệu hay nhãn gợi ý.
+- `buyerStatus` do server tính, UI người mua **chỉ** đọc trường này: `in_progress` (draft, capturing) · `under_review` (analyzing, analysis_failed, awaiting_review) · `reshoot_requested` · `accepted` · `rejected`.
+- `activeChallengeId = null` khi `reshoot_requested` hoặc sau khi thử thách `expired`: client phải `POST …/challenges` trước. `lastChallengeStatus` (`active | completed | expired | null`) là trạng thái của thử thách gần nhất.
 
 **`POST /api/buyer/requests/{requestCode}/challenges`** — bắt đầu thử thách (lần đầu, sau khi hết hạn, hoặc khi chụp lại)
 → `201`
@@ -117,11 +123,11 @@ Lỗi: `NO_ATTEMPTS_LEFT`, `INVALID_STATE`.
   "serverNow": "2026-11-29T08:00:00.120Z"
 }
 ```
-Gọi lại khi nhịp đang `issued` và chưa quá hạn → trả lại đúng nhịp đó (idempotent, không tăng lượt). Lỗi: `INVALID_STATE` (thử thách đã xong), `CHALLENGE_EXPIRED`.
+Gọi lại khi nhịp đang `issued` và chưa quá hạn → trả lại đúng nhịp đó (idempotent, không tăng lượt). `params` là `StepParams` nguyên vẹn (snake_case). Lỗi: 409 `INVALID_STATE` (thử thách đã `completed`), 410 `CHALLENGE_EXPIRED` (thử thách đã `expired`).
 
 **`POST /api/buyer/steps/{stepId}/frames`** — `multipart/form-data`
 - `image`: JPEG, cạnh dài ≤ 1280 px, ≤ 2 MB
-- `meta`: chuỗi JSON theo **CaptureMeta** (mục 3.4, dạng camelCase)
+- `meta`: chuỗi JSON theo **CaptureMeta** (mục 3.4), **snake_case nguyên vẹn**. BFF kiểm `meta` theo schema: sai → 400 `VALIDATION_FAILED`, không upload, không tính lượt.
 
 → `200`
 ```json
@@ -143,14 +149,16 @@ Gọi lại khi nhịp đang `issued` và chưa quá hạn → trả lại đún
 | Method | Path | Body / Trả về |
 |---|---|---|
 | POST | `/api/seller/auth/login` | `{ email, password }` → cookie `rg_seller`, `{ sellerId, shopName }` |
-| POST | `/api/seller/auth/logout` | |
+| POST | `/api/seller/auth/demo-login` | Chỉ khi `DEMO_MODE` (không thì 404): đăng nhập tài khoản demo, trả như `login` |
+| POST | `/api/seller/auth/logout` | → `204` |
 | GET | `/api/seller/me` | `{ sellerId, shopName, shopSlug, shopUrl }` |
 | GET | `/api/seller/shop/qr.png` | Ảnh PNG QR của `shopUrl` |
-| GET | `/api/seller/products` | `[{ id, sku, name, description, referenceSource, images: [{ id, url }] }]` |
-| POST | `/api/seller/products` | `{ sku, name, description, isActive }` |
-| PATCH | `/api/seller/products/{id}` | Một phần của trên |
+| GET | `/api/seller/stats` | `{ byStatus: Record<request_status, number>, openBatchAlerts: number }` |
+| GET | `/api/seller/products` | `[{ id, sku, name, description, isActive, referenceSource, images: [{ id, url }] }]` |
+| POST | `/api/seller/products` | `{ sku, name, description, isActive }` → `201` Product. SKU trùng → 409 `ALREADY_EXISTS` (`details.field = "sku"`) |
+| PATCH | `/api/seller/products/{id}` | Một phần của trên → Product |
 | POST | `/api/seller/products/{id}/images` | multipart `image` (JPEG ≤ 5 MB) → `{ id, url }` |
-| DELETE | `/api/seller/products/{id}/images/{imageId}` | |
+| DELETE | `/api/seller/products/{id}/images/{imageId}` | → `204` |
 
 *(sau MVP)* `/api/seller/orders` (danh sách, thêm, import CSV) và `/api/seller/requests/{id}/confirm-order`.
 
@@ -181,14 +189,18 @@ Gọi lại khi nhịp đang `issued` và chưa quá hạn → trả lại đún
     "attemptNo": 1, "status": "completed",
     "steps": [{
       "index": 0, "kind": "code_with_product", "status": "passed",
-      "frames": [{ "attemptNo": 1, "url": "…", "outcome": "pass", "params": { "code": "K7M4" }, "issuedAt": "…", "receivedAt": "…" }]
+      "frames": [{ "frameId": "…", "attemptNo": 1, "url": "…", "outcome": "pass", "params": { "code": "K7M4" }, "issuedAt": "…", "receivedAt": "…" }]
     }]
   }],
-  "verdict": { "...": "Verdict (mục 3.3) chuyển sang camelCase" },
+  "verdict": { "...": "Verdict (mục 3.3), nguyên vẹn snake_case, hoặc null" },
   "batchAlert": null,
   "canReshoot": true
 }
 ```
+
+- `frameId` = `frames.id`; `verdict.signals[].frame_refs` chứa các `frameId` này. S3 key không bao giờ ra khỏi backend. Frame `late` có `url: null`.
+- URL ảnh (khung hình, ảnh chuẩn) được ký mới ở **mỗi** lần GET. Web: `staleTime` 5 phút, refetch khi focus, refetch một lần khi `<img>` lỗi.
+- `batchAlert`: object `BatchAlert` (xem bảng dưới) hoặc `null`.
 
 **`POST /api/seller/requests/{id}/decision`**
 ```json
@@ -198,9 +210,9 @@ Gọi lại khi nhịp đang `issued` và chưa quá hạn → trả lại đún
 
 | Method | Path | Mô tả |
 |---|---|---|
-| POST | `/api/seller/requests/{id}/retry-analysis` | Chỉ khi `analysis_failed` |
-| GET | `/api/seller/batch-alerts?status=new` | `[{ id, product, defectType, requestCount, requestCodes, windowStart, status }]` |
-| PATCH | `/api/seller/batch-alerts/{id}` | `{ status: "confirmed" \| "dismissed" }` |
+| POST | `/api/seller/requests/{id}/retry-analysis` | Chỉ khi `analysis_failed` → `{ status: "analyzing" }` |
+| GET | `/api/seller/batch-alerts?status=new` | `BatchAlert[]`; `BatchAlert = { id, product: { sku, name }, defectType, requestCount, requestCodes, windowStart, status }` |
+| PATCH | `/api/seller/batch-alerts/{id}` | `{ status: "confirmed" \| "dismissed" }` → `BatchAlert` |
 | POST | `/api/seller/assistant/messages` (P1) | `{ message, history: [{ role, content }] }` → `{ answer, citedRequestCodes: [] }` |
 
 ## 2. API nội bộ của AI service
@@ -338,7 +350,7 @@ VerdictRequest (worker → ai):
     "steps": [{
       "index": 1, "kind": "fingers_at_defect", "status": "passed",
       "frames": [{
-        "attempt_no": 1, "params": { "fingers": 3 }, "s3_key": "…", "outcome": "pass",
+        "frame_id": "…", "attempt_no": 1, "params": { "fingers": 3 }, "s3_key": "…", "outcome": "pass",
         "observations": { "…": "…" },
         "issued_at": "…", "received_at": "…",
         "capture_meta": { "…": "CaptureMeta" }
@@ -383,22 +395,23 @@ Verdict (ai → worker, lưu nguyên vào `verdicts.payload`):
 }
 ```
 - `signals[].key` ∈ `step_compliance | object_consistency | reference_match | claim_consistency | image_reuse | capture_integrity`.
+- `signals[].frame_refs`: danh sách `frame_id` (= `frames.id`, có trong mỗi khung hình của `VerdictRequest`), không bao giờ là S3 key.
 - `signals[].status` ∈ `ok | weak | fail | skipped`. `skipped` khi không có ảnh chuẩn: `weight` được chia lại cho các tín hiệu còn lại, và `low_confidence=true`.
 - `hard_rules[]`: `{ "code", "message_vi" }`, với `code` ∈ `duplicate_across_requests | reused_reference_image | code_step_failed | object_mismatch | virtual_camera | no_defect_visible` (ý nghĩa ở `05` mục 4.3).
 - `defect.type` thuộc enum `defect_type` ở `03`; worker lưu vào `verdicts.defect_type` để dùng cho cảnh báo lô.
 
 ### 3.4 CaptureMeta — `capture-meta.schema.json`
 
-Do web gửi kèm mỗi khung hình (camelCase ở BFF, bff lưu nguyên trong `frames.capture_meta` và chuyển sang snake_case khi gửi cho AI).
+Do web gửi kèm mỗi khung hình, **snake_case nguyên vẹn** ở mọi chặng: web → BFF (kiểm theo schema) → `frames.capture_meta` → AI. Bắt buộc theo nghĩa nghiệp vụ: `captured_at_client`, `step_shown_at_client`, `hidden_count`; schema hiện yêu cầu đủ mọi trường dưới đây, web luôn gửi đủ.
 
 | Trường | Kiểu | Ghi chú |
 |---|---|---|
-| `capturedAtClient` | ISO string | Đồng hồ thiết bị lúc bấm chụp |
-| `stepShownAtClient` | ISO string | Lúc nhịp hiện lên màn hình |
-| `cameraLabel` | string | `MediaStreamTrack.label`; có thể rỗng trên iOS |
-| `facingMode` | `environment` \| `user` \| `unknown` | Từ `getSettings()` |
-| `trackWidth` / `trackHeight` | int | Độ phân giải luồng video |
-| `deviceIsMobile` | boolean | Từ `navigator.userAgentData?.mobile` hoặc UA |
-| `hiddenCount` | int | Số lần `visibilitychange` sang `hidden` trong nhịp này |
-| `cameraRestarted` | boolean | Luồng camera bị dừng/khởi động lại trong nhịp |
-| `userAgent` | string | |
+| `captured_at_client` | ISO string | Đồng hồ thiết bị lúc bấm chụp |
+| `step_shown_at_client` | ISO string | Lúc nhịp hiện lên màn hình |
+| `camera_label` | string | `MediaStreamTrack.label`; có thể rỗng trên iOS |
+| `facing_mode` | `environment` \| `user` \| `unknown` | Từ `getSettings()` |
+| `track_width` / `track_height` | int | Độ phân giải luồng video |
+| `device_is_mobile` | boolean | Từ `navigator.userAgentData?.mobile` hoặc UA |
+| `hidden_count` | int | Số lần `visibilitychange` sang `hidden` trong nhịp này |
+| `camera_restarted` | boolean | Luồng camera bị dừng/khởi động lại trong nhịp |
+| `user_agent` | string | |

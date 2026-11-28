@@ -129,6 +129,8 @@ LLM lỗi hoặc timeout → AI service trả HTTP 503; bff đổi thành `uncle
 
 Không có câu hỏi nào về việc ảnh có phải do AI tạo hay không.
 
+**Tham chiếu khung hình:** mỗi khung hình trong `VerdictRequest` có `frame_id` (= `frames.id`). `signals[].frame_refs` chỉ chứa các `frame_id` này, không bao giờ chứa S3 key.
+
 ### 4.2 Sáu tín hiệu (giá trị 0–1, do code tính)
 
 | key | Trọng số mặc định | Cách tính |
