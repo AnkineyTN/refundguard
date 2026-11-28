@@ -509,6 +509,9 @@ Order follows C2/C3 delivery (docs/07). Each step: set `VITE_API_REAL=<ids>` on 
 
 New gaps found during implementation are appended as G16+ (`TEMPORARY` defaults marked).
 
+- **G16 (owner A) — `TEMPORARY`:** the verdict examples in `docs/04` §3.3 and `contracts/examples/valid/verdict.{docs,no-reference}.json` break the `docs/05` §4.3 formula (stated 86 vs computed 89; 74 vs 80, whose label would then be `accept`; `reference_match` 0.75 marked `ok` although < 0.8 is `weak`). Default: the mock uses its own four fixtures in `apps/web/src/mocks/fixtures/verdicts/`, checked against the formula by `verdict.test.ts`. Fix the examples before A4's golden tests rely on them.
+- **G17 — `TEMPORARY`:** after a reload, W-14 has no step count (`BuyerRequest` has no `stepCount`; only `StartChallengeResponse` does). Default: the web shows `/4`, because `docs/05` §2.2 always makes 4 steps. Add `stepCount` to `BuyerRequest` if P1 focus challenges (3 steps) ship.
+
 ## 12. Risks & cuts
 
 | Risk | Mitigation |
