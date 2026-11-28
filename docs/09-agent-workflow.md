@@ -29,7 +29,7 @@ Cập nhật: 28/11/2026. Áp dụng cho Claude Code, Kiro, Copilot CLI, Codex v
 
 - Mọi test chạy offline:
   - `services/ai`: `LLM_PROVIDER=fake`. `FakeLLMClient` trả fixture và giả lập JSON sai, timeout, 429.
-  - `services/api`: DynamoDB và S3 dùng `moto`; gói AI dùng `LLM_PROVIDER=fake`.
+  - `services/api`: DynamoDB và S3 dùng `moto`; hàm AI dùng `AI_RUNTIME=fake`, trả nội dung từ `contracts/examples/valid/`.
   - `apps/web`: gọi API qua mock sinh từ ví dụ trong `contracts/`.
 - Không test nào gọi API Anthropic thật hay tài nguyên AWS thật.
 - Đo bằng mô hình thật (A1, A3, A6) do người chạy, bằng khóa riêng cho việc thử, vì mọi lời gọi đều trừ vào 17 USD ngân sách.
