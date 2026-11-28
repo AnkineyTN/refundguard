@@ -8,7 +8,11 @@
     "sku": "MUG-01",
     "name": "Cốc sứ trắng 350ml",
     "description": "Cốc sứ trắng, quai tròn, logo in dưới đáy.",
-    "reference_images": [{ "s3_key": "references/0193a1c2-0000-7000-8000-00000000aaaa/0193a1c2-0000-7000-8000-00000000bbbb/ref-1.jpg" }]
+    "reference_images": [
+      {
+        "s3_key": "references/0193a1c2-0000-7000-8000-00000000aaaa/0193a1c2-0000-7000-8000-00000000bbbb/ref-1.jpg"
+      }
+    ]
   },
   "challenge": {
     "attempt_no": 1,
@@ -19,8 +23,11 @@
         "status": "passed",
         "frames": [
           {
+            "frame_id": "0193a1c2-7f00-7000-8000-0000000f0001",
             "attempt_no": 1,
-            "params": { "code": "K7M4" },
+            "params": {
+              "code": "K7M4"
+            },
             "s3_key": null,
             "outcome": "late",
             "observations": null,
@@ -40,8 +47,11 @@
             }
           },
           {
+            "frame_id": "0193a1c2-7f00-7000-8000-0000000f0002",
             "attempt_no": 2,
-            "params": { "code": "R4MX" },
+            "params": {
+              "code": "R4MX"
+            },
             "s3_key": "frames/0193a1c2-7f00-7000-8000-000000000001/0-2.jpg",
             "outcome": "pass",
             "observations": {
@@ -74,8 +84,11 @@
         "status": "passed",
         "frames": [
           {
+            "frame_id": "0193a1c2-7f00-7000-8000-0000000f0101",
             "attempt_no": 1,
-            "params": { "fingers": 3 },
+            "params": {
+              "fingers": 3
+            },
             "s3_key": "frames/0193a1c2-7f00-7000-8000-000000000001/1-1.jpg",
             "outcome": "pass",
             "observations": {

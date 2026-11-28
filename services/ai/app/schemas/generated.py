@@ -150,6 +150,10 @@ class SchemaVersion(RootModel[Literal["1.0"]]):
     root: Literal["1.0"] = Field(..., title="SchemaVersion")
 
 
+class FrameRef1(RootModel[str]):
+    root: str = Field(..., min_length=1)
+
+
 class SignalKey(StrEnum):
     step_compliance = "step_compliance"
     object_consistency = "object_consistency"
@@ -353,7 +357,9 @@ class Signal(BaseModel):
     weight: float = Field(..., ge=0.0, le=1.0)
     status: SignalStatus
     evidence_vi: str
-    frame_refs: list[str]
+    frame_refs: list[FrameRef1] = Field(
+        ..., description="`frame_id`s of the frames this evidence is based on. Never S3 keys."
+    )
 
 
 class StepVariantRequest(BaseModel):
@@ -390,6 +396,7 @@ class VerdictFrame(BaseModel):
     model_config = ConfigDict(
         extra="forbid",
     )
+    frame_id: str = Field(..., min_length=1)
     attempt_no: int = Field(..., ge=1)
     params: StepParams
     s3_key: str | None

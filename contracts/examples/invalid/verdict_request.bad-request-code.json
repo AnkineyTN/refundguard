@@ -23,6 +23,7 @@
         "status": "passed",
         "frames": [
           {
+            "frame_id": "0193a1c2-7f00-7000-8000-0000000f0001",
             "attempt_no": 1,
             "params": {
               "code": "K7M4"
@@ -46,6 +47,7 @@
             }
           },
           {
+            "frame_id": "0193a1c2-7f00-7000-8000-0000000f0002",
             "attempt_no": 2,
             "params": {
               "code": "R4MX"
@@ -82,6 +84,7 @@
         "status": "passed",
         "frames": [
           {
+            "frame_id": "0193a1c2-7f00-7000-8000-0000000f0101",
             "attempt_no": 1,
             "params": {
               "fingers": 3

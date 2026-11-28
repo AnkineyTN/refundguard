@@ -362,6 +362,9 @@ export interface Signal {
   weight: number;
   status: SignalStatus;
   evidence_vi: string;
+  /**
+   * `frame_id`s of the frames this evidence is based on. Never S3 keys.
+   */
   frame_refs: string[];
 }
 /**
@@ -440,12 +443,13 @@ export interface VerdictStep {
   frames: VerdictFrame[];
 }
 /**
- * One received frame. `late` frames have no image and no observations.
+ * One received frame. `late` frames have no image and no observations. `frame_id` is `frames.id`; `Signal.frame_refs` point at it.
  *
  * This interface was referenced by `RefundGuardContracts`'s JSON-Schema
  * via the `definition` "verdict_frame".
  */
 export interface VerdictFrame {
+  frame_id: string;
   attempt_no: number;
   params: StepParams;
   s3_key: string | null;

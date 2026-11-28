@@ -801,9 +801,11 @@
           "type": "string"
         },
         "frame_refs": {
+          "description": "`frame_id`s of the frames this evidence is based on. Never S3 keys.",
           "type": "array",
           "items": {
-            "type": "string"
+            "type": "string",
+            "minLength": 1
           }
         }
       }
@@ -1162,10 +1164,11 @@
     },
     "verdict_frame": {
       "title": "VerdictFrame",
-      "description": "One received frame. `late` frames have no image and no observations.",
+      "description": "One received frame. `late` frames have no image and no observations. `frame_id` is `frames.id`; `Signal.frame_refs` point at it.",
       "type": "object",
       "additionalProperties": false,
       "required": [
+        "frame_id",
         "attempt_no",
         "params",
         "s3_key",
@@ -1176,6 +1179,10 @@
         "capture_meta"
       ],
       "properties": {
+        "frame_id": {
+          "type": "string",
+          "minLength": 1
+        },
         "attempt_no": {
           "type": "integer",
           "minimum": 1

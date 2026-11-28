@@ -76,10 +76,11 @@
     },
     "verdict_frame": {
       "title": "VerdictFrame",
-      "description": "One received frame. `late` frames have no image and no observations.",
+      "description": "One received frame. `late` frames have no image and no observations. `frame_id` is `frames.id`; `Signal.frame_refs` point at it.",
       "type": "object",
       "additionalProperties": false,
       "required": [
+        "frame_id",
         "attempt_no",
         "params",
         "s3_key",
@@ -90,6 +91,7 @@
         "capture_meta"
       ],
       "properties": {
+        "frame_id": { "type": "string", "minLength": 1 },
         "attempt_no": { "type": "integer", "minimum": 1 },
         "params": { "$ref": "common.schema.json#/$defs/step_params" },
         "s3_key": { "type": ["string", "null"] },
@@ -128,7 +130,11 @@
         "weight": { "type": "number", "minimum": 0, "maximum": 1 },
         "status": { "$ref": "#/$defs/signal_status" },
         "evidence_vi": { "type": "string" },
-        "frame_refs": { "type": "array", "items": { "type": "string" } }
+        "frame_refs": {
+          "description": "`frame_id`s of the frames this evidence is based on. Never S3 keys.",
+          "type": "array",
+          "items": { "type": "string", "minLength": 1 }
+        }
       }
     },
     "signal_status": {

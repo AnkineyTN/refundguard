@@ -28,7 +28,7 @@
       "status": "ok",
       "evidence_vi": "Khớp hình dáng, màu; logo đáy chưa thấy.",
       "frame_refs": [
-        "frames/0193a1c2-7f00-7000-8000-000000000001/3-1.jpg"
+        "0193a1c2-7f00-7000-8000-0000000f0301"
       ]
     },
     {
@@ -38,8 +38,8 @@
       "status": "ok",
       "evidence_vi": "Vết nứt ở quai, khớp mô tả; cùng vị trí ở 2 khung.",
       "frame_refs": [
-        "frames/0193a1c2-7f00-7000-8000-000000000001/1-1.jpg",
-        "frames/0193a1c2-7f00-7000-8000-000000000001/2-1.jpg"
+        "0193a1c2-7f00-7000-8000-0000000f0101",
+        "0193a1c2-7f00-7000-8000-0000000f0201"
       ]
     },
     {
