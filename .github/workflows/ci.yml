@@ -38,4 +38,7 @@ jobs:
       - run: pnpm --filter web typecheck
       - run: pnpm --filter web test
       - name: No file input in buyer chunks (AGENTS rule 7)
-        run: pnpm --filter web build:mock && ! grep -l 'type:"file"' apps/web/dist/assets/*.js | grep -v -i seller
+        run: |
+          pnpm --filter web build:mock
+          hits=$(grep -lE 'type:\s*(`file`|"file")' apps/web/dist/assets/*.js | grep -v '/ProductsPage-' || true)
+          test -z "$hits" || { echo "file input in non-seller chunk: $hits"; exit 1; }
