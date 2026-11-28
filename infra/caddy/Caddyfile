@@ -1,0 +1,33 @@
+# infra/caddy/Caddyfile (docs/06 §4)
+{
+	email {$ACME_EMAIL}
+}
+
+{$DOMAIN} {
+	encode zstd gzip
+	header {
+		Strict-Transport-Security "max-age=31536000"
+		X-Content-Type-Options "nosniff"
+		Referrer-Policy "strict-origin-when-cross-origin"
+		Permissions-Policy "camera=(self)"
+	}
+
+	handle /api/* {
+		request_body {
+			max_size 6MB
+		}
+		reverse_proxy bff:3000 {
+			header_up X-Request-Id {http.request.uuid}
+		}
+	}
+
+	# The MSW worker must never be cached stale, or a mock build keeps an old handler set.
+	@msw path /mockServiceWorker.js
+	header @msw Cache-Control "no-cache"
+
+	handle {
+		root * /srv/web
+		try_files {path} /index.html
+		file_server
+	}
+}

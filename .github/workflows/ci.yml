@@ -23,3 +23,19 @@ jobs:
       - run: pnpm --filter @refundguard/contracts test
       - run: uv run pytest tests/contracts
         working-directory: services/ai
+
+  web:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: pnpm/action-setup@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm --filter web lint
+      - run: pnpm --filter web typecheck
+      - run: pnpm --filter web test
+      - name: No file input in buyer chunks (AGENTS rule 7)
+        run: pnpm --filter web build:mock && ! grep -l 'type:"file"' apps/web/dist/assets/*.js | grep -v -i seller

@@ -105,9 +105,11 @@ volumes: { caddy_data: {}, caddy_config: {}, pgdata: {}, redisdata: {} }
 
 ```dockerfile
 FROM node:22-alpine AS web
+# build (real BFF) | build:mock (MSW in the bundle; staging until the BFF lands)
+ARG WEB_BUILD=build
 WORKDIR /repo
 COPY . .
-RUN corepack enable && pnpm install --frozen-lockfile && pnpm --filter web build
+RUN corepack enable && pnpm install --frozen-lockfile && pnpm --filter web $WEB_BUILD
 
 FROM caddy:2-alpine
 COPY infra/caddy/Caddyfile /etc/caddy/Caddyfile
@@ -136,6 +138,9 @@ COPY --from=web /repo/apps/web/dist /srv/web
     }
   }
 
+  @msw path /mockServiceWorker.js
+  header @msw Cache-Control "no-cache"
+
   handle {
     root * /srv/web
     try_files {path} /index.html
@@ -143,6 +148,8 @@ COPY --from=web /repo/apps/web/dist /srv/web
   }
 }
 ```
+
+Staging chạy bản mock: `docker compose build --build-arg WEB_BUILD=build:mock caddy`. Bản mock giữ dữ liệu trong trình duyệt (localStorage + IndexedDB), không dùng BFF.
 
 ## 5. Biến môi trường
 
