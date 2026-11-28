@@ -5,7 +5,7 @@ Cập nhật: 29/11/2026 (T00). Nguồn: `docs/plan.md` mục 3, 4 và việc C2
 ## 1. Quy ước
 
 - **Một tên miền:** web và API cùng chạy sau một tên miền CloudFront. Mọi endpoint có tiền tố `/api`. Web gọi đường dẫn tương đối (`fetch("/api/...")` qua client sinh từ type), nên không cần CORS và cookie là first-party.
-- **JSON:** body là JSON (`Content-Type: application/json`), tên trường `snake_case`, giá trị enum `lower_snake_case`. Thời gian theo ISO 8601 UTC có `Z`, ví dụ `2026-11-29T08:02:00.000Z`. Tiền là số nguyên VND.
+- **JSON:** body là JSON, tên trường `snake_case`, giá trị enum `lower_snake_case`. Mọi request có body phải gửi header `Content-Type: application/json`; thiếu hoặc sai header thì `400 validation_failed`. Kiểu được kiểm chặt: `"5"` không được nhận thay cho số 5, và khóa lạ bị từ chối. Thời gian theo ISO 8601 UTC có `Z`, ví dụ `2026-11-29T08:02:00.000Z`. Tiền là số nguyên VND.
 - **Kiểu dữ liệu:**
   - Web: `import type { BeatView } from "@refundguard/contracts/types"`.
   - `services/api`: `from app.schemas.generated import BeatView`.
@@ -66,7 +66,13 @@ Mọi phản hồi không phải 2xx có body `ApiErrorResponse`: `{"error": {"c
 | 503 | `daily_cap_reached` | Vượt trần chi phí theo ngày |
 | 500 | `internal_error` | Lỗi khác |
 
-## 4. Endpoint người bán
+## 4. Endpoint hệ thống
+
+| # | Method và path | Body | 2xx | Ghi chú |
+|---|---|---|---|---|
+| 0 | `GET /api/health` | — | 200 `Health` | Không cần cookie, không đọc DynamoDB. `version` lấy từ biến `APP_VERSION` (mặc định `0.1.0`, tối đa 40 ký tự) |
+
+## 5. Endpoint người bán
 
 Mọi endpoint trừ đăng ký và đăng nhập cần cookie `tk_seller`. Shop chỉ đọc và sửa được dữ liệu có `shop_id` của chính mình.
 
@@ -103,7 +109,7 @@ Ghi chú:
 - **Quyết định (15):** ghi đè quyết định trước nếu có; mỗi lần ghi thêm một dòng nhật ký `decision_recorded`. Nghi giả luôn do người quyết định; API không tự hoàn tiền.
 - **Mở lại (16):** yêu cầu chuyển `reopened`, xóa `active_request_id` của đơn để người mua gửi được yêu cầu mới bằng cùng mã đơn. Dùng khi người lạ gửi hộ, hoặc khi cần người mua chụp lại.
 
-## 5. Endpoint người mua
+## 6. Endpoint người mua
 
 Người mua không có tài khoản. Bước (20) cấp cookie `tk_buyer`; các bước sau dùng cookie đó.
 
@@ -153,7 +159,7 @@ Người mua không có tài khoản. Bước (20) cấp cookie `tk_buyer`; các
 6. Nếu người mua bỏ dở nhịp đang chạy, lần gọi (24) tiếp theo ghi nhịp đó là `late` rồi xử lý như bước 5.
 7. Người mua không bao giờ thấy điểm, nhãn hay tín hiệu.
 
-## 6. Nội bộ
+## 7. Nội bộ
 
 - **Hàm AI:** API gọi qua `AI_RUNTIME` (`agentcore` | `lambda` | `fake`). Payload xem `ai.md`. Trong test của `services/api`, `AI_RUNTIME=fake` trả nội dung từ `contracts/examples/valid/`.
 - **`PipelineFunction`:** API gọi bất đồng bộ (`InvocationType=Event`) với `{"shop_id", "request_id"}`. Hàm này dựng `AssessInput` từ DynamoDB, gọi hàm AI ở chế độ `assess` (hạng `fast` khi đã vượt trần mềm), rồi ghi `verdict`, `label`, `trust_score`, `status: ready`. Lỗi hoặc quá thời gian thì ghi `status: needs_human`, và vẫn cộng chi phí từ `error.llm_usage`.

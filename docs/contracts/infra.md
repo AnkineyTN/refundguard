@@ -36,6 +36,7 @@ Mọi hàm chạy Python 3.12 trên arm64.
 **Biến môi trường:**
 
 - `ApiFunction`, `PipelineFunction`: `STAGE`, `TABLE_PREFIX`, `MEDIA_BUCKET`, `PUBLIC_BASE_URL`, `SESSION_KEY_PARAM`, `ORIGIN_VERIFY_SECRET`, `AI_RUNTIME`, `AI_FUNCTION_NAME`, `AI_AGENT_RUNTIME_ARN`, `PIPELINE_FUNCTION_NAME`, `DAILY_COST_SOFT_USD` (0,9), `DAILY_COST_HARD_USD` (1,2).
+- `ApiFunction` đọc thêm `APP_VERSION`: phiên bản trả trong `GET /api/health`, mặc định `0.1.0`, tối đa 40 ký tự.
 - `AiFunction`: `LLM_PROVIDER=anthropic`, `LLM_FAST_MODEL=claude-haiku-5-5`, `LLM_STRONG_MODEL=claude-sonnet-5-5`, các biến `LLM_*` khác theo `llm.md`, `ANTHROPIC_KEY_PARAM`, `MEDIA_BUCKET`, `HIGH_VALUE_ORDER_VND` (1.000.000).
 
 **IAM, quyền vừa đủ:**
