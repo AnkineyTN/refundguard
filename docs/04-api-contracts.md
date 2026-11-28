@@ -252,6 +252,8 @@ Mọi request phải có header `X-Internal-Token: {AI_SERVICE_TOKEN}` và nên 
 - Mọi object có `additionalProperties: false`. Trường có thể null: kiểu nguyên thủy dùng `"type": ["string", "null"]`, tham chiếu dùng `anyOf: [{ "$ref" }, { "type": "null" }]`.
 - Luật liên trường **chỉ** kiểm bằng JSON Schema validator (ajv), không có trong type TS hay Pydantic: `kind` ↔ `params` (`step_kind_params_rule`) và nhịp 0 luôn là `code_with_product` (`challenge_first_step_rule`). Bộ sinh thử thách ở AI service phải tự bảo đảm hai luật này.
 - Ví dụ hợp lệ/không hợp lệ nằm trong `contracts/examples/`, được test ở cả hai phía.
+- **Kiểm lúc chạy (BFF):** nạp `@refundguard/contracts/bundle.schema.json` vào `new Ajv2020({ strictTuples: false })` + `ajv-formats`, rồi lấy validator bằng `bundle.schema.json#/$defs/<tên>`.
+- **Xuất JSON (AI service):** luôn dùng `app.schemas.contract_json.to_contract_json(model)` (hoặc `response_model_exclude_unset=True` trên route FastAPI). Không dùng `model_dump()` trơn — nó xuất `"code": null` cho trường tùy chọn và vi phạm schema — và không dùng `exclude_none=True` vì nó bỏ mất trường bắt buộc có thể null như `hint_code`.
 
 ### 3.1 Challenge — `challenge.schema.json`
 ```json

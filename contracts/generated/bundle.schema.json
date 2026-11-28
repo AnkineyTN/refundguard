@@ -99,7 +99,6 @@
       ]
     },
     "challenge_first_step_rule": {
-      "x-validation-only": true,
       "description": "Step 0 is always code_with_product (docs/05 §2.2).",
       "type": "object",
       "properties": {
@@ -856,7 +855,6 @@
       ]
     },
     "step_kind_params_rule": {
-      "x-validation-only": true,
       "description": "Links `kind` to the shape of `params`. Enforced by JSON Schema validators only; stripped before codegen.",
       "type": "object",
       "allOf": [

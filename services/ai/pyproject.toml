@@ -13,6 +13,7 @@ dev = [
     "ruff>=0.8",
     "mypy>=1.13",
     "datamodel-code-generator>=0.26",
+    "jsonschema[format-nongpl]>=4.23",
 ]
 
 [tool.uv]

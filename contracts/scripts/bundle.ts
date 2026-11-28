@@ -73,6 +73,22 @@ export function bundleSchemas(files: SchemaFile[]): JsonSchema {
   };
 }
 
+/**
+ * Copy of the bundle for runtime validators: same rules, minus the project-only
+ * `x-validation-only` marker, so a plain Ajv2020 (strict) can load it.
+ */
+export function toPublishedSchema(bundle: JsonSchema): JsonSchema {
+  const copy = structuredClone(bundle);
+  const strip = (node: unknown): void => {
+    if (Array.isArray(node)) return node.forEach(strip);
+    if (!isObject(node)) return;
+    delete node["x-validation-only"];
+    Object.values(node).forEach(strip);
+  };
+  strip(copy);
+  return copy;
+}
+
 /** Copy of the bundle without validation-only defs, for type generators. */
 export function toCodegenSchema(bundle: JsonSchema): JsonSchema {
   const copy = structuredClone(bundle);
