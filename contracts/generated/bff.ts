@@ -510,18 +510,18 @@ export type components = {
          */
         capture_meta: {
             /** @description MediaStreamTrack.label; may be empty on iOS. */
-            camera_label: string;
-            camera_restarted: boolean;
+            camera_label?: string;
+            camera_restarted?: boolean;
             /** Format: date-time */
             captured_at_client: string;
-            device_is_mobile: boolean;
-            facing_mode: components["schemas"]["facing_mode"];
+            device_is_mobile?: boolean;
+            facing_mode?: components["schemas"]["facing_mode"];
             hidden_count: number;
             /** Format: date-time */
             step_shown_at_client: string;
-            track_height: number;
-            track_width: number;
-            user_agent: string;
+            track_height?: number;
+            track_width?: number;
+            user_agent?: string;
         };
         /**
          * Challenge

@@ -402,7 +402,7 @@ Verdict (ai → worker, lưu nguyên vào `verdicts.payload`):
 
 ### 3.4 CaptureMeta — `capture-meta.schema.json`
 
-Do web gửi kèm mỗi khung hình, **snake_case nguyên vẹn** ở mọi chặng: web → BFF (kiểm theo schema) → `frames.capture_meta` → AI. Bắt buộc theo nghĩa nghiệp vụ: `captured_at_client`, `step_shown_at_client`, `hidden_count`; schema hiện yêu cầu đủ mọi trường dưới đây, web luôn gửi đủ.
+Do web gửi kèm mỗi khung hình, **snake_case nguyên vẹn** ở mọi chặng: web → BFF (kiểm theo schema) → `frames.capture_meta` → AI. Chỉ `captured_at_client`, `step_shown_at_client`, `hidden_count` là bắt buộc; các trường còn lại tùy chọn (web gửi đủ khi đọc được).
 
 | Trường | Kiểu | Ghi chú |
 |---|---|---|

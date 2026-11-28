@@ -8,18 +8,7 @@
       "description": "Sent by the web app with every frame (camelCase at the BFF, snake_case here).",
       "type": "object",
       "additionalProperties": false,
-      "required": [
-        "captured_at_client",
-        "step_shown_at_client",
-        "camera_label",
-        "facing_mode",
-        "track_width",
-        "track_height",
-        "device_is_mobile",
-        "hidden_count",
-        "camera_restarted",
-        "user_agent"
-      ],
+      "required": ["captured_at_client", "step_shown_at_client", "hidden_count"],
       "properties": {
         "captured_at_client": { "type": "string", "format": "date-time" },
         "step_shown_at_client": { "type": "string", "format": "date-time" },

@@ -254,14 +254,14 @@ class CaptureMeta(BaseModel):
     )
     captured_at_client: AwareDatetime
     step_shown_at_client: AwareDatetime
-    camera_label: str = Field(..., description="MediaStreamTrack.label; may be empty on iOS.")
-    facing_mode: FacingMode
-    track_width: int = Field(..., ge=0)
-    track_height: int = Field(..., ge=0)
-    device_is_mobile: bool
+    camera_label: str | None = Field(None, description="MediaStreamTrack.label; may be empty on iOS.")
+    facing_mode: FacingMode | None = None
+    track_width: int | None = Field(None, ge=0)
+    track_height: int | None = Field(None, ge=0)
+    device_is_mobile: bool | None = None
     hidden_count: int = Field(..., ge=0)
-    camera_restarted: bool
-    user_agent: str
+    camera_restarted: bool | None = None
+    user_agent: str | None = None
 
 
 class ChallengeRequest(BaseModel):

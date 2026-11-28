@@ -159,14 +159,14 @@ export interface CaptureMeta {
   /**
    * MediaStreamTrack.label; may be empty on iOS.
    */
-  camera_label: string;
-  facing_mode: FacingMode;
-  track_width: number;
-  track_height: number;
-  device_is_mobile: boolean;
+  camera_label?: string;
+  facing_mode?: FacingMode;
+  track_width?: number;
+  track_height?: number;
+  device_is_mobile?: boolean;
   hidden_count: number;
-  camera_restarted: boolean;
-  user_agent: string;
+  camera_restarted?: boolean;
+  user_agent?: string;
 }
 /**
  * Response of POST /v1/challenges.
