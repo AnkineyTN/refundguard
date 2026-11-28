@@ -29,10 +29,14 @@
 ├─ AGENTS.md
 ├─ docs/                      # tài liệu (file này trỏ tới)
 ├─ contracts/                 # JSON Schema dùng chung — NGUỒN SỰ THẬT của dữ liệu trao đổi
+│  ├─ common.schema.json      # enum + kiểu nhỏ dùng chung
 │  ├─ challenge.schema.json
 │  ├─ check-step.schema.json
 │  ├─ verdict.schema.json
-│  └─ capture-meta.schema.json
+│  ├─ capture-meta.schema.json
+│  ├─ examples/               # valid/ + invalid/: ví dụ dùng cho test hợp đồng
+│  ├─ generated/              # SINH TỰ ĐỘNG: bundle.schema.json + index.ts (type TS)
+│  └─ scripts/                # bundle.ts, gen.ts (`pnpm contracts:gen`)
 ├─ apps/
 │  ├─ web/                    # React + Vite + TS (B)
 │  └─ bff/                    # NestJS: entry `main.ts` (API) và `worker.ts` (BullMQ) (C)
@@ -83,6 +87,7 @@ pnpm --filter bff dev:worker     # BullMQ worker
 pnpm --filter web dev            # Vite ở :5173, proxy /api -> :3000
 cd services/ai && uv run fastapi dev app/main.py --port 8000
 pnpm contracts:gen               # sinh type TS + model Pydantic từ contracts/
+pnpm contracts:check             # sinh lại và báo lỗi nếu file sinh ra chưa được commit (chạy trong CI)
 pnpm test && (cd services/ai && uv run pytest)
 ```
 

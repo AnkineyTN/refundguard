@@ -109,8 +109,8 @@ Lỗi: `NO_ATTEMPTS_LEFT`, `INVALID_STATE`.
   "index": 0,
   "kind": "code_with_product",
   "attemptNo": 1,
-  "instructionVi": "Viết mã K7Q2 lên một tờ giấy, đặt cạnh sản phẩm và chụp sao cho thấy rõ cả hai.",
-  "params": { "code": "K7Q2" },
+  "instructionVi": "Viết mã K7M4 lên một tờ giấy, đặt cạnh sản phẩm và chụp sao cho thấy rõ cả hai.",
+  "params": { "code": "K7M4" },
   "timeLimitS": 60,
   "issuedAt": "2026-11-29T08:00:00.000Z",
   "deadlineAt": "2026-11-29T08:01:00.000Z",
@@ -181,7 +181,7 @@ Gọi lại khi nhịp đang `issued` và chưa quá hạn → trả lại đún
     "attemptNo": 1, "status": "completed",
     "steps": [{
       "index": 0, "kind": "code_with_product", "status": "passed",
-      "frames": [{ "attemptNo": 1, "url": "…", "outcome": "pass", "params": { "code": "K7Q2" }, "issuedAt": "…", "receivedAt": "…" }]
+      "frames": [{ "attemptNo": 1, "url": "…", "outcome": "pass", "params": { "code": "K7M4" }, "issuedAt": "…", "receivedAt": "…" }]
     }]
   }],
   "verdict": { "...": "Verdict (mục 3.3) chuyển sang camelCase" },
@@ -232,7 +232,7 @@ Mọi request phải có header `X-Internal-Token: {AI_SERVICE_TOKEN}` và nên 
 
 **`POST /v1/challenges/step-variant`**
 ```json
-{ "seed": "…", "reason": "damaged", "step": { "index": 0, "kind": "code_with_product", "params": { "code": "K7Q2" } }, "attempt_no": 2 }
+{ "seed": "…", "reason": "damaged", "step": { "index": 0, "kind": "code_with_product", "params": { "code": "K7M4" } }, "attempt_no": 2 }
 ```
 → `{ "index": 0, "kind": "code_with_product", "instruction_vi": "…", "params": { "code": "R4MX" }, "time_limit_s": 60 }`
 
@@ -246,6 +246,13 @@ Mọi request phải có header `X-Internal-Token: {AI_SERVICE_TOKEN}` và nên 
 
 Định dạng dưới đây là ví dụ + bảng trường. Khi hiện thực, viết thành JSON Schema draft 2020-12 và sinh type bằng `json-schema-to-typescript` (TS) và `datamodel-code-generator` (Pydantic).
 
+**Cách hiện thực (X0):**
+- Enum và kiểu nhỏ dùng chung (`refund_reason`, `step_kind`, `step_params`, `llm_usage`, …) nằm trong `contracts/common.schema.json`; các file khác tham chiếu bằng `common.schema.json#/$defs/<tên>`. Mỗi `$def` có `title` PascalCase, là tên type được sinh ra.
+- `pnpm contracts:gen` gộp mọi file thành `contracts/generated/bundle.schema.json` (chỉ còn `$ref` nội bộ), rồi sinh `contracts/generated/index.ts` (import qua `@refundguard/contracts/types`) và `services/ai/app/schemas/generated.py`. File sinh ra được commit; `pnpm contracts:check` (chạy trong CI) báo lỗi nếu chúng cũ.
+- Mọi object có `additionalProperties: false`. Trường có thể null: kiểu nguyên thủy dùng `"type": ["string", "null"]`, tham chiếu dùng `anyOf: [{ "$ref" }, { "type": "null" }]`.
+- Luật liên trường **chỉ** kiểm bằng JSON Schema validator (ajv), không có trong type TS hay Pydantic: `kind` ↔ `params` (`step_kind_params_rule`) và nhịp 0 luôn là `code_with_product` (`challenge_first_step_rule`). Bộ sinh thử thách ở AI service phải tự bảo đảm hai luật này.
+- Ví dụ hợp lệ/không hợp lệ nằm trong `contracts/examples/`, được test ở cả hai phía.
+
 ### 3.1 Challenge — `challenge.schema.json`
 ```json
 {
@@ -253,7 +260,7 @@ Mọi request phải có header `X-Internal-Token: {AI_SERVICE_TOKEN}` và nên 
   "challenge_version": "catalog-2026-11-28",
   "seed": "b1f3…",
   "steps": [
-    { "index": 0, "kind": "code_with_product", "instruction_vi": "Viết mã K7Q2 lên một tờ giấy, đặt cạnh sản phẩm…", "params": { "code": "K7Q2" }, "time_limit_s": 60 },
+    { "index": 0, "kind": "code_with_product", "instruction_vi": "Viết mã K7M4 lên một tờ giấy, đặt cạnh sản phẩm…", "params": { "code": "K7M4" }, "time_limit_s": 60 },
     { "index": 1, "kind": "fingers_at_defect", "instruction_vi": "Giơ 3 ngón tay ngay cạnh chỗ bị lỗi…", "params": { "fingers": 3 }, "time_limit_s": 20 },
     { "index": 2, "kind": "defect_closeup", "instruction_vi": "Chụp cận cảnh chỗ bị lỗi…", "params": {}, "time_limit_s": 20 },
     { "index": 3, "kind": "side_view", "instruction_vi": "Xoay sản phẩm, chụp mặt sau…", "params": { "side": "back" }, "time_limit_s": 20 }
@@ -336,7 +343,7 @@ VerdictRequest (worker → ai):
       }]
     }]
   },
-  "duplicates": [{ "frame_s3_key": "…", "match_type": "other_request", "distance": 2, "other_request_code": "HS-ABC123" }],
+  "duplicates": [{ "frame_s3_key": "…", "match_type": "other_request", "distance": 2, "other_request_code": "HS-ABC234" }],
   "previous_verdict": null
 }
 ```

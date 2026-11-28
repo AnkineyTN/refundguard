@@ -117,7 +117,7 @@ Ràng buộc: chỉ một hồ sơ đang mở cho mỗi bộ (seller_id, order_c
 | challenge_id | uuid FK | |
 | step_index | int | 0..n-1, unique (challenge_id, step_index) |
 | kind | step_kind | |
-| params | jsonb | Tham số của lần thử hiện tại, ví dụ `{"code":"K7Q2"}` |
+| params | jsonb | Tham số của lần thử hiện tại, ví dụ `{"code":"K7M4"}` |
 | instruction_vi | text | Hướng dẫn của lần thử hiện tại |
 | time_limit_s | int | |
 | status | step_status | |
