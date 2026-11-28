@@ -36,7 +36,7 @@ Cập nhật: 29/11/2026 (T00). Nguồn: `docs/plan.md` mục 3, 4 và việc C2
 | IP người mua | Lấy từ header `CloudFront-Viewer-Address` (bỏ phần cổng), lưu dạng HMAC-SHA256 rút gọn, không lưu IP thô |
 | Chặn gọi thẳng API Gateway | CloudFront gắn header `X-Origin-Verify` với giá trị bí mật trong SSM `/thatkhong/{stage}/origin-verify-secret`. Lambda trả `403 forbidden` nếu header sai. Khi chạy local và trong test, biến `ORIGIN_VERIFY_SECRET` rỗng nên bỏ qua kiểm tra này |
 | CSRF | Cookie `SameSite=Lax`, và API chỉ nhận body JSON |
-| Trần chi phí | Vượt trần cứng theo ngày thì không tạo phiên mới: `503 daily_cap_reached` (C4) |
+| Trần chi phí | Vượt trần cứng theo ngày thì không nhận yêu cầu mới: `503 daily_cap_reached` ở bước gửi yêu cầu (C4). Phiên đang chụp dở vẫn chụp tiếp được |
 
 ## 3. Mã lỗi
 
@@ -115,7 +115,7 @@ Người mua không có tài khoản. Bước (20) cấp cookie `tk_buyer`; các
 | 21 | `GET /api/buyer/session` | — | 200 `BuyerSession` | `unauthenticated`, `session_expired`, `session_moved` |
 | 22 | `POST /api/buyer/session/handoff` | — | 201 `HandoffCreated` | `session_complete`, `session_expired` |
 | 23 | `POST /api/buyer/handoff/redeem` | `HandoffRedeemRequest` | 200 `BuyerSession`, đặt cookie | `handoff_invalid` |
-| 24 | `POST /api/buyer/session/beats/next` | `NextBeatRequest` | 200 `BeatView` | `session_complete`, `session_expired`, `session_moved`, `daily_cap_reached` |
+| 24 | `POST /api/buyer/session/beats/next` | `NextBeatRequest` | 200 `BeatView` | `session_complete`, `session_expired`, `session_moved` |
 | 25 | `POST /api/buyer/session/beats/{index}/upload-urls` | — | 200 `BeatUploadUrls` | `beat_not_ready`, `beat_closed` |
 | 26 | `POST /api/buyer/session/beats/{index}/complete` | `BeatCompleteRequest` | 200 `BeatCompleteResult` | `invalid_state`, `frames_missing`, `frame_too_large` |
 | 27 | `DELETE /api/buyer/session/frames` | — | 204 | — |
