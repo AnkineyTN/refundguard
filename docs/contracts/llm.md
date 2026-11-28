@@ -47,8 +47,7 @@ class LLMClient(Protocol):
     def complete_json(self, call: LLMCall) -> RawLLMResponse: ...
 
 # app/llm/runner.py
-@dataclass(frozen=True)
-class LLMResult(Generic[T]):
+class LLMResult[T: BaseModel]:                      # generic kiểu PEP 695
     output: T                                       # model Pydantic đã kiểm
     usages: list[LlmUsage]                          # mỗi lần thử một dòng, kể cả lần lỗi
     model: str
@@ -62,7 +61,12 @@ def build_llm_runner(env: Mapping[str, str] | None = None, *, api_key: str | Non
                      provider: str | None = None) -> LLMRunner: ...
 ```
 
-**Lỗi** (`app/llm/errors.py`). Mọi lỗi kế thừa `LLMError`, có thuộc tính `code: AiErrorCode` và `usages: list[LlmUsage]` (mọi lần thử trước khi lỗi, để C4 vẫn cộng được chi phí).
+**Lỗi** (`app/llm/errors.py`). Mọi lỗi kế thừa `LLMError`, với các thuộc tính:
+
+- `code: AiErrorCode`.
+- `message`: không bao giờ rỗng (rỗng thì lấy mã lỗi), tối đa 500 ký tự, đúng ràng buộc của `AiError.message`, nên A5 đưa thẳng vào `AiErrorResponse` được.
+- `usages: list[LlmUsage]`: mọi lần thử trước khi lỗi, để C4 vẫn cộng được chi phí.
+- `input_tokens`, `output_tokens`, `served_model`: adapter điền khi API đã trả lời mà vẫn tính là lỗi (từ chối, bị cắt ở `max_tokens`). Nhờ vậy runner vẫn tính tiền cho lần thử đó, thay vì ghi 0.
 
 | Lớp | `code` | Runner gọi lại? |
 |---|---|---|
@@ -78,7 +82,7 @@ def build_llm_runner(env: Mapping[str, str] | None = None, *, api_key: str | Non
 
 1. **Chọn hạng:** `classify` → `fast`, `check_beat` → `fast`, `assess` → `strong`. Tham số `tier` ghi đè, ví dụ `assess` dùng `fast` sau trần mềm.
 2. **Model, timeout, `max_output_tokens`** lấy theo hạng và tác vụ (mục 3).
-3. **Lỗi tạm thời** (timeout, 429, 5xx/mất kết nối): gọi lại tối đa `LLM_MAX_RETRIES` lần. Chờ `min(8, 0.5·2^n)` giây cộng jitter ngẫu nhiên tối đa 0,25 giây; nếu có `retry_after_s` thì chờ theo đó, tối đa 8 giây.
+3. **Lỗi tạm thời** (timeout, 429, 5xx/mất kết nối): gọi lại tối đa `LLM_MAX_RETRIES` lần. Chờ `min(8, 0.5·2^n)` giây, với `n` đếm từ 0 (lần gọi lại đầu chờ 0,5 giây), cộng jitter ngẫu nhiên tối đa 0,25 giây. Nếu có `retry_after_s` thì chờ đúng giá trị đó (tối đa 8 giây) thay cho backoff, không cộng jitter.
 4. **Đầu ra sai** (`json.loads` hoặc `output_model.model_validate` lỗi): gọi lại 1 lần. `user_text` được nối thêm câu "Your previous answer did not match the required JSON schema: <lỗi đầu tiên, ≤ 300 ký tự>. Answer again with JSON only." Sai lần nữa thì `LLMBadOutputError`.
 5. **Mỗi lần thử** sinh một `LlmUsage`: `attempt` đếm tăng trong một lần `run`; token lấy từ phản hồi (0 nếu không có phản hồi); `latency_ms` đo bằng đồng hồ monotonic; `cost_usd_micros` theo bảng giá của model thực sự trả lời.
 
@@ -98,7 +102,10 @@ def build_llm_runner(env: Mapping[str, str] | None = None, *, api_key: str | Non
 
 ### `anthropic` (`app/llm/anthropic_client.py`, module duy nhất import `anthropic`)
 
-- Tạo client bằng `anthropic.Anthropic(api_key=<khóa>, max_retries=0)`. SDK không tự gọi lại, để runner ghi log từng lần thử. Mỗi lời gọi đặt timeout bằng `client.with_options(timeout=call.timeout_s)`.
+- Tạo client bằng `anthropic.Anthropic(api_key=<khóa>, max_retries=0, base_url="https://api.anthropic.com", open_telemetry={"traces": False, "propagation": False})`. Mỗi lời gọi đặt timeout bằng `client.with_options(timeout=call.timeout_s)`.
+  - `max_retries=0`: SDK không tự gọi lại, để runner ghi log từng lần thử.
+  - `base_url` ghim cứng, để biến `ANTHROPIC_BASE_URL` trong shell không chuyển hướng được khóa sang nơi khác.
+  - Tắt tracing OpenTelemetry của SDK, để lời khiếu nại và ảnh không lọt vào trace span kể cả khi máy đặt `ANTHROPIC_OPEN_TELEMETRY_TRACES_CONTENT_MODE=content`.
 - **Request:**
   - `model`, `max_tokens`, `system`.
   - `messages=[{"role": "user", "content": [<các ảnh>, {"type": "text", "text": user_text}]}]`, ảnh đặt trước câu hỏi, dạng `{"type": "image", "source": {"type": "base64", "media_type": ..., "data": ...}}`.
@@ -107,7 +114,7 @@ def build_llm_runner(env: Mapping[str, str] | None = None, *, api_key: str | Non
 - **Fallback phía server tắt theo mặc định** (`LLM_STRONG_FALLBACKS=off`). Bị từ chối thì runner nhận `LLMRefusedError`, và yêu cầu chuyển `needs_human`. Đặt `LLM_STRONG_FALLBACKS=default` thì hạng strong gọi `client.beta.messages.create(..., betas=["server-side-fallback-2026-07-01"], fallbacks="default")`; chi phí vẫn tính theo `response.model`.
 - **Phản hồi:**
   - `stop_reason == "refusal"` → `LLMRefusedError`.
-  - `stop_reason == "max_tokens"` → `LLMBadOutputError` (JSON bị cắt).
+  - `stop_reason` là `"max_tokens"` hoặc `"model_context_window_exceeded"` → `LLMBadOutputError` (JSON bị cắt).
   - Còn lại lấy khối `text` đầu tiên, cùng `usage.input_tokens`, `usage.output_tokens` và `response.model`.
 - **Đổi lỗi SDK.** Xét theo đúng thứ tự dưới đây, vì `APITimeoutError` là lớp con của `APIConnectionError`:
 
@@ -119,6 +126,8 @@ def build_llm_runner(env: Mapping[str, str] | None = None, *, api_key: str | Non
   | `BadRequestError` | `LLMBadRequestError` |
   | `InternalServerError`, `APIStatusError` có mã ≥ 500, `APIConnectionError` | `LLMUnavailableError` |
   | `APIStatusError` khác | `LLMBadRequestError` |
+  | `CredentialsError` | `LLMConfigError` |
+  | Lỗi SDK khác ngoài bảng (ví dụ `APIResponseValidationError`) | `LLMUnavailableError` |
 
 - **`to_provider_schema`** (`app/llm/schema.py`): structured outputs không hỗ trợ một số từ khóa, nên hàm này chép sâu schema và bỏ chúng đi: `minimum`, `maximum`, `exclusiveMinimum`, `exclusiveMaximum`, `multipleOf`, `minLength`, `maxLength`, `pattern`, `minItems`, `maxItems`, `uniqueItems`, `prefixItems`, `contains`, `default`, `examples`, `title`. Nó cũng đặt `additionalProperties: false` cho mọi object. Giữ `description`, `enum`, `const`, `anyOf`, `$ref`/`$defs`, `format`. Runner vẫn kiểm đầy đủ bằng Pydantic sau khi nhận kết quả.
 
@@ -138,6 +147,7 @@ def build_llm_runner(env: Mapping[str, str] | None = None, *, api_key: str | Non
 - Hết kịch bản thì trả `fixtures[task]`; không có fixture thì báo `LLMConfigError`. `FakeLLMClient.from_fixture_dir(path)` đọc các file `<task>.json`.
 - Mọi `LLMCall` được ghi vào `fake.calls` để test kiểm prompt, ảnh, hạng và model.
 - Với `LLM_PROVIDER=fake`, model mặc định là `fake-fast` / `fake-strong`, giá bằng 0. Fixture đọc từ thư mục `FAKE_LLM_FIXTURES` nếu biến này được đặt.
+- A2–A4 dựng runner giả bằng `from app.llm.fake import FakeLLMClient, FakeJSON, fake_runner` (không chờ thật khi gọi lại), hoặc `build_llm_runner({"LLM_PROVIDER": "fake"})`.
 
 ### `openai_compat`
 
@@ -154,7 +164,7 @@ P2, chỉ để thí nghiệm, chưa viết. Factory báo `LLMConfigError`.
 | `LLM_TIMEOUT_FAST_S`, `LLM_TIMEOUT_STRONG_S` | `10`, `45` | Giây, cho mỗi lần thử |
 | `LLM_MAX_RETRIES` | `2` | Số lần gọi lại khi gặp lỗi tạm thời |
 | `LLM_MAX_TOKENS_CLASSIFY`, `LLM_MAX_TOKENS_CHECK_BEAT`, `LLM_MAX_TOKENS_ASSESS` | `512`, `1024`, `4096` | |
-| `LLM_PRICES_JSON` | — | Ghi đè bảng giá, ví dụ `{"claude-haiku-5-5": {"input": 0.1, "output": 0.5}}` |
+| `LLM_PRICES_JSON` | — | Ghi đè bảng giá, ví dụ `{"claude-haiku-5-5": {"input": 0.1, "output": 0.5}}`. Mỗi mục thay hẳn giá của model đó. Khóa tùy chọn `long_above_tokens`, `long_input`, `long_output` cho mức giá khi lời gọi vượt số token vào; khóa lạ bị từ chối |
 | `TK_ANTHROPIC_API_KEY` | — | Chỉ khi chạy local, nằm trong `services/ai/.env` (đã gitignore) |
 | `ANTHROPIC_KEY_PARAM` | — | Trên Lambda/AgentCore: tên tham số SSM `/thatkhong/{stage}/anthropic-api-key`. Entrypoint (A5) đọc một lần lúc khởi động rồi gọi `build_llm_runner(api_key=...)` |
 | `FAKE_LLM_FIXTURES` | — | Thư mục fixture cho `fake` |
@@ -171,7 +181,10 @@ USD trên 1 triệu token, gọi thẳng Anthropic API (`docs/plan.md` mục 5, 
 | `claude-opus-5-5` | 4 | 20 | Như trên |
 
 - `cost_usd_micros = ceil(input_tokens × giá_vào + output_tokens × giá_ra)`. Với giá tính bằng USD trên 1 triệu token, giá đó cũng chính là số micro-USD cho mỗi token.
-- Model được cấu hình mà không có giá thì báo `LLMConfigError` ngay khi khởi động. Model lạ do API trả về (fallback) thì tính theo giá đắt nhất trong bảng và ghi cảnh báo.
+- Model được cấu hình mà không có giá thì báo `LLMConfigError` ngay khi khởi động.
+- Model có hậu tố ngày (ví dụ `claude-haiku-5-5-20261001`) tính theo giá của model gốc. Nếu không, mọi lần gọi sẽ bị tính giá đắt nhất, và trần chi phí ngày của C4 chạm sớm khoảng 20 lần.
+- Model lạ do API trả về (fallback) thì tính theo giá đắt nhất trong bảng và ghi cảnh báo.
+- Giá tính bằng `Decimal` rồi mới làm tròn lên, nên không dính sai số của số thực.
 
 ## 7. Ràng buộc Anthropic API (tra ngày 29/11/2026)
 
@@ -205,6 +218,14 @@ Script `services/ai/scripts/llm_smoke.py` gọi mô hình thật một lần: g�
 4. Mã thoát: `0` khi thành công; `1` khi lớp LLM báo lỗi (in `code`); `2` khi sai tham số hoặc thiếu cấu hình.
 
 Mặc định script thu ảnh vào khung 1024 × 768 (giữ tỷ lệ, JPEG chất lượng 85) bằng Pillow, giống trình duyệt, để số token khớp với sản phẩm thật.
+
+**A1 cần xác nhận khi chạy thật.** Các điểm này test offline không kiểm được:
+
+- Haiku 5.5 nhận `thinking: {type: "disabled"}` cùng effort `low`.
+- `output_config.format` chấp nhận schema đã làm sạch.
+- Số token của một ảnh 1024 × 768 so với ước lượng 1.036 (smoke in sẵn `estimated_tokens`).
+- `response.model` có hậu tố ngày hay không (xem `usage.model` trong kết quả smoke).
+- Nếu bật `LLM_STRONG_FALLBACKS=default`: hạng strong gửi được `fallbacks="default"` cùng structured outputs.
 
 ## 9. Test offline
 
