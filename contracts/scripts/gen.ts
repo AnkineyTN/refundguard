@@ -5,7 +5,8 @@ import { dirname, join, resolve } from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
 import { compile } from "json-schema-to-typescript";
 import { bundleSchemas, toCodegenSchema, toPublishedSchema } from "./bundle.js";
-import { loadSchemaFiles, type JsonSchema } from "./schemas.js";
+import { generateBffTs, loadOpenApi, resolveOpenApi } from "./openapi.js";
+import { defLocations, loadSchemaFiles, type JsonSchema } from "./schemas.js";
 
 const contractsDir = resolve(dirname(fileURLToPath(import.meta.url)), "..");
 export const repoRoot = resolve(contractsDir, "..");
@@ -66,14 +67,17 @@ function writeText(path: string, content: string): void {
 }
 
 async function main(): Promise<void> {
-  const bundle = bundleSchemas(loadSchemaFiles(contractsDir));
+  const files = loadSchemaFiles(contractsDir);
+  const bundle = bundleSchemas(files);
   const codegen = toCodegenSchema(bundle);
   const generatedDir = join(contractsDir, "generated");
 
   writeText(join(generatedDir, "bundle.schema.json"), JSON.stringify(toPublishedSchema(bundle), null, 2) + "\n");
   writeText(join(generatedDir, "index.ts"), await generateTs(codegen));
+  const bff = resolveOpenApi(loadOpenApi(join(contractsDir, "bff.openapi.yaml")), codegen, defLocations(files));
+  writeText(join(generatedDir, "bff.ts"), await generateBffTs(bff));
   generatePython(codegen, join(repoRoot, "services", "ai", "app", "schemas", "generated.py"));
-  console.log("contracts:gen → contracts/generated/{bundle.schema.json,index.ts}, services/ai/app/schemas/generated.py");
+  console.log("contracts:gen → contracts/generated/{bundle.schema.json,index.ts,bff.ts}, services/ai/app/schemas/generated.py");
 }
 
 if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {

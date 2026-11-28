@@ -1,0 +1,796 @@
+openapi: 3.1.0
+info:
+  title: RefundGuard BFF
+  version: "1.0"
+  description: |
+    Public API of the BFF (`/api/*`), called only by `apps/web`. Source of truth together with
+    `docs/04-api-contracts.md` §1.
+
+    Casing rule: objects owned by a JSON Schema in `contracts/` (`Verdict` and everything nested in it,
+    `CaptureMeta`, step `params`) pass through UNCHANGED in snake_case and are `$ref`-ed from those files.
+    Every field the BFF defines itself is camelCase. Enum values are lower_snake_case everywhere.
+
+    Every mutating request must send `X-Requested-With: rg-web`. Sessions are the `rg_buyer` / `rg_seller`
+    cookies. Every error uses `ErrorEnvelope`.
+servers:
+  - url: /
+tags:
+  - name: public
+  - name: buyer
+  - name: seller
+
+paths:
+  /api/health:
+    get:
+      tags: [public]
+      operationId: health
+      responses:
+        "200": { description: OK, content: { application/json: { schema: { $ref: "#/components/schemas/Health" } } } }
+        default: { $ref: "#/components/responses/Error" }
+
+  /api/public/config:
+    get:
+      tags: [public]
+      operationId: publicConfig
+      responses:
+        "200": { description: OK, content: { application/json: { schema: { $ref: "#/components/schemas/PublicConfig" } } } }
+        default: { $ref: "#/components/responses/Error" }
+
+  /api/public/shops/{shopSlug}:
+    get:
+      tags: [public]
+      operationId: publicShop
+      parameters: [{ $ref: "#/components/parameters/ShopSlug" }]
+      responses:
+        "200": { description: OK, content: { application/json: { schema: { $ref: "#/components/schemas/PublicShop" } } } }
+        default: { $ref: "#/components/responses/Error" }
+
+  /api/public/shops/{shopSlug}/products:
+    get:
+      tags: [public]
+      operationId: publicProducts
+      description: Active SKUs only (`is_active`).
+      parameters:
+        - { $ref: "#/components/parameters/ShopSlug" }
+        - { name: q, in: query, required: false, schema: { type: string } }
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema: { type: array, items: { $ref: "#/components/schemas/PublicProduct" } }
+        default: { $ref: "#/components/responses/Error" }
+
+  /api/public/demo:
+    get:
+      tags: [public]
+      operationId: publicDemo
+      description: 404 unless `DEMO_MODE`.
+      responses:
+        "200": { description: OK, content: { application/json: { schema: { $ref: "#/components/schemas/PublicDemo" } } } }
+        default: { $ref: "#/components/responses/Error" }
+
+  /api/buyer/requests:
+    post:
+      tags: [buyer]
+      operationId: createRequest
+      description: Sets the `rg_buyer` cookie. Errors VALIDATION_FAILED, REQUEST_ALREADY_OPEN (`details.requestCode`), RATE_LIMITED (`details.retryAfterS`).
+      requestBody:
+        required: true
+        content: { application/json: { schema: { $ref: "#/components/schemas/CreateRequestBody" } } }
+      responses:
+        "201": { description: Created, content: { application/json: { schema: { $ref: "#/components/schemas/CreateRequestResponse" } } } }
+        default: { $ref: "#/components/responses/Error" }
+
+  /api/buyer/track/exchange:
+    post:
+      tags: [buyer]
+      operationId: trackExchange
+      description: Exchanges the tracking-link token for an `rg_buyer` cookie scoped to this request.
+      requestBody:
+        required: true
+        content: { application/json: { schema: { $ref: "#/components/schemas/TrackExchangeBody" } } }
+      responses:
+        "200": { description: OK, content: { application/json: { schema: { $ref: "#/components/schemas/TrackExchangeResponse" } } } }
+        default: { $ref: "#/components/responses/Error" }
+
+  /api/buyer/requests/{requestCode}:
+    get:
+      tags: [buyer]
+      operationId: buyerRequest
+      parameters: [{ $ref: "#/components/parameters/RequestCode" }]
+      responses:
+        "200": { description: OK, content: { application/json: { schema: { $ref: "#/components/schemas/BuyerRequest" } } } }
+        default: { $ref: "#/components/responses/Error" }
+
+  /api/buyer/requests/{requestCode}/tracking-link:
+    post:
+      tags: [buyer]
+      operationId: rotateTrackingLink
+      description: Requires `rg_buyer` for this request. Rotates the token; the old link stops working.
+      parameters: [{ $ref: "#/components/parameters/RequestCode" }]
+      responses:
+        "200": { description: OK, content: { application/json: { schema: { $ref: "#/components/schemas/TrackingLinkResponse" } } } }
+        default: { $ref: "#/components/responses/Error" }
+
+  /api/buyer/requests/{requestCode}/challenges:
+    post:
+      tags: [buyer]
+      operationId: startChallenge
+      description: Allowed when `activeChallengeId` is null and the request is `draft`, `capturing` (previous challenge expired) or `reshoot_requested`. Errors NO_ATTEMPTS_LEFT, INVALID_STATE.
+      parameters: [{ $ref: "#/components/parameters/RequestCode" }]
+      responses:
+        "201": { description: Created, content: { application/json: { schema: { $ref: "#/components/schemas/StartChallengeResponse" } } } }
+        default: { $ref: "#/components/responses/Error" }
+
+  /api/buyer/challenges/{challengeId}/next-step:
+    post:
+      tags: [buyer]
+      operationId: nextStep
+      description: |
+        Idempotent while the current step is `issued` and not past deadline + grace. Errors: 409 INVALID_STATE
+        (challenge completed), 410 CHALLENGE_EXPIRED (challenge expired).
+      parameters:
+        - { name: challengeId, in: path, required: true, schema: { type: string } }
+      responses:
+        "200": { description: OK, content: { application/json: { schema: { $ref: "#/components/schemas/NextStepResponse" } } } }
+        default: { $ref: "#/components/responses/Error" }
+
+  /api/buyer/steps/{stepId}/frames:
+    post:
+      tags: [buyer]
+      operationId: uploadFrame
+      description: |
+        `meta` is validated against CaptureMeta: invalid → 400 VALIDATION_FAILED, nothing stored, attempt not counted.
+        Late → 422 STEP_DEADLINE_EXCEEDED with `details` = FrameResult (`outcome: "late"`).
+      parameters:
+        - { name: stepId, in: path, required: true, schema: { type: string } }
+      requestBody:
+        required: true
+        content:
+          multipart/form-data:
+            schema: { $ref: "#/components/schemas/UploadFrameBody" }
+      responses:
+        "200": { description: OK, content: { application/json: { schema: { $ref: "#/components/schemas/FrameResult" } } } }
+        default: { $ref: "#/components/responses/Error" }
+
+  /api/seller/auth/login:
+    post:
+      tags: [seller]
+      operationId: sellerLogin
+      requestBody:
+        required: true
+        content: { application/json: { schema: { $ref: "#/components/schemas/SellerLoginBody" } } }
+      responses:
+        "200": { description: OK, content: { application/json: { schema: { $ref: "#/components/schemas/SellerSession" } } } }
+        default: { $ref: "#/components/responses/Error" }
+
+  /api/seller/auth/demo-login:
+    post:
+      tags: [seller]
+      operationId: sellerDemoLogin
+      description: 404 unless `DEMO_MODE`. Logs in as the seeded demo seller.
+      responses:
+        "200": { description: OK, content: { application/json: { schema: { $ref: "#/components/schemas/SellerSession" } } } }
+        default: { $ref: "#/components/responses/Error" }
+
+  /api/seller/auth/logout:
+    post:
+      tags: [seller]
+      operationId: sellerLogout
+      responses:
+        "204": { description: Logged out }
+        default: { $ref: "#/components/responses/Error" }
+
+  /api/seller/me:
+    get:
+      tags: [seller]
+      operationId: sellerMe
+      responses:
+        "200": { description: OK, content: { application/json: { schema: { $ref: "#/components/schemas/SellerMe" } } } }
+        default: { $ref: "#/components/responses/Error" }
+
+  /api/seller/shop/qr.png:
+    get:
+      tags: [seller]
+      operationId: sellerShopQr
+      responses:
+        "200": { description: PNG QR code of `shopUrl`, content: { image/png: { schema: { type: string, format: binary } } } }
+        default: { $ref: "#/components/responses/Error" }
+
+  /api/seller/stats:
+    get:
+      tags: [seller]
+      operationId: sellerStats
+      responses:
+        "200": { description: OK, content: { application/json: { schema: { $ref: "#/components/schemas/SellerStats" } } } }
+        default: { $ref: "#/components/responses/Error" }
+
+  /api/seller/products:
+    get:
+      tags: [seller]
+      operationId: sellerProducts
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema: { type: array, items: { $ref: "#/components/schemas/SellerProduct" } }
+        default: { $ref: "#/components/responses/Error" }
+    post:
+      tags: [seller]
+      operationId: createProduct
+      description: Duplicate SKU → 409 ALREADY_EXISTS with `details.field = "sku"`.
+      requestBody:
+        required: true
+        content: { application/json: { schema: { $ref: "#/components/schemas/CreateProductBody" } } }
+      responses:
+        "201": { description: Created, content: { application/json: { schema: { $ref: "#/components/schemas/SellerProduct" } } } }
+        default: { $ref: "#/components/responses/Error" }
+
+  /api/seller/products/{productId}:
+    patch:
+      tags: [seller]
+      operationId: patchProduct
+      parameters: [{ $ref: "#/components/parameters/ProductId" }]
+      requestBody:
+        required: true
+        content: { application/json: { schema: { $ref: "#/components/schemas/PatchProductBody" } } }
+      responses:
+        "200": { description: OK, content: { application/json: { schema: { $ref: "#/components/schemas/SellerProduct" } } } }
+        default: { $ref: "#/components/responses/Error" }
+
+  /api/seller/products/{productId}/images:
+    post:
+      tags: [seller]
+      operationId: uploadReferenceImage
+      parameters: [{ $ref: "#/components/parameters/ProductId" }]
+      requestBody:
+        required: true
+        content:
+          multipart/form-data:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [image]
+              properties:
+                image: { type: string, format: binary, description: "JPEG ≤ 5 MB" }
+      responses:
+        "201": { description: Created, content: { application/json: { schema: { $ref: "#/components/schemas/ProductImage" } } } }
+        default: { $ref: "#/components/responses/Error" }
+
+  /api/seller/products/{productId}/images/{imageId}:
+    delete:
+      tags: [seller]
+      operationId: deleteReferenceImage
+      parameters:
+        - { $ref: "#/components/parameters/ProductId" }
+        - { name: imageId, in: path, required: true, schema: { type: string } }
+      responses:
+        "204": { description: Deleted }
+        default: { $ref: "#/components/responses/Error" }
+
+  /api/seller/requests:
+    get:
+      tags: [seller]
+      operationId: sellerRequests
+      parameters:
+        - { name: status, in: query, required: false, schema: { $ref: "#/components/schemas/RequestStatus" } }
+        - { name: cursor, in: query, required: false, schema: { type: string } }
+      responses:
+        "200": { description: OK, content: { application/json: { schema: { $ref: "#/components/schemas/SellerRequestList" } } } }
+        default: { $ref: "#/components/responses/Error" }
+
+  /api/seller/requests/{requestId}:
+    get:
+      tags: [seller]
+      operationId: sellerRequest
+      description: Frame and reference URLs are freshly presigned on every GET.
+      parameters: [{ $ref: "#/components/parameters/RequestId" }]
+      responses:
+        "200": { description: OK, content: { application/json: { schema: { $ref: "#/components/schemas/SellerRequestDetail" } } } }
+        default: { $ref: "#/components/responses/Error" }
+
+  /api/seller/requests/{requestId}/decision:
+    post:
+      tags: [seller]
+      operationId: decideRequest
+      description: Errors INVALID_STATE, NO_ATTEMPTS_LEFT (reshoot without attempts left).
+      parameters: [{ $ref: "#/components/parameters/RequestId" }]
+      requestBody:
+        required: true
+        content: { application/json: { schema: { $ref: "#/components/schemas/DecisionBody" } } }
+      responses:
+        "200": { description: OK, content: { application/json: { schema: { $ref: "#/components/schemas/RequestStatusResponse" } } } }
+        default: { $ref: "#/components/responses/Error" }
+
+  /api/seller/requests/{requestId}/retry-analysis:
+    post:
+      tags: [seller]
+      operationId: retryAnalysis
+      description: "Only from `analysis_failed`, otherwise INVALID_STATE. Returns `{ status: analyzing }`."
+      parameters: [{ $ref: "#/components/parameters/RequestId" }]
+      responses:
+        "200": { description: OK, content: { application/json: { schema: { $ref: "#/components/schemas/RequestStatusResponse" } } } }
+        default: { $ref: "#/components/responses/Error" }
+
+  /api/seller/batch-alerts:
+    get:
+      tags: [seller]
+      operationId: batchAlerts
+      parameters:
+        - { name: status, in: query, required: false, schema: { $ref: "#/components/schemas/BatchAlertStatus" } }
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema: { type: array, items: { $ref: "#/components/schemas/BatchAlert" } }
+        default: { $ref: "#/components/responses/Error" }
+
+  /api/seller/batch-alerts/{alertId}:
+    patch:
+      tags: [seller]
+      operationId: patchBatchAlert
+      parameters:
+        - { name: alertId, in: path, required: true, schema: { type: string } }
+      requestBody:
+        required: true
+        content: { application/json: { schema: { $ref: "#/components/schemas/PatchBatchAlertBody" } } }
+      responses:
+        "200": { description: OK, content: { application/json: { schema: { $ref: "#/components/schemas/BatchAlert" } } } }
+        default: { $ref: "#/components/responses/Error" }
+
+components:
+  parameters:
+    ShopSlug: { name: shopSlug, in: path, required: true, schema: { type: string } }
+    RequestCode: { name: requestCode, in: path, required: true, schema: { type: string, pattern: "^HS-[A-HJ-NP-Z2-9]{6}$" } }
+    RequestId: { name: requestId, in: path, required: true, schema: { type: string } }
+    ProductId: { name: productId, in: path, required: true, schema: { type: string } }
+
+  responses:
+    Error:
+      description: Error envelope (docs/04 §0)
+      content: { application/json: { schema: { $ref: "#/components/schemas/ErrorEnvelope" } } }
+
+  schemas:
+    ErrorCode:
+      type: string
+      enum:
+        - VALIDATION_FAILED
+        - UNAUTHENTICATED
+        - FORBIDDEN
+        - NOT_FOUND
+        - INVALID_STATE
+        - REQUEST_ALREADY_OPEN
+        - NO_ATTEMPTS_LEFT
+        - ALREADY_EXISTS
+        - CHALLENGE_EXPIRED
+        - STEP_DEADLINE_EXCEEDED
+        - PAYLOAD_TOO_LARGE
+        - UNSUPPORTED_MEDIA
+        - RATE_LIMITED
+        - AI_UNAVAILABLE
+    ErrorEnvelope:
+      type: object
+      additionalProperties: false
+      required: [error]
+      properties:
+        error:
+          type: object
+          additionalProperties: false
+          required: [code, message, details]
+          properties:
+            code: { $ref: "#/components/schemas/ErrorCode" }
+            message: { type: string }
+            details: { type: object, additionalProperties: true }
+
+    RequestStatus:
+      type: string
+      enum: [draft, capturing, analyzing, analysis_failed, awaiting_review, reshoot_requested, accepted, rejected]
+    BuyerStatus:
+      description: "Server-computed: in_progress (draft, capturing) · under_review (analyzing, analysis_failed, awaiting_review) · reshoot_requested · accepted · rejected."
+      type: string
+      enum: [in_progress, under_review, reshoot_requested, accepted, rejected]
+    ChallengeStatus: { type: string, enum: [active, completed, expired] }
+    Decision: { type: string, enum: [accept, reshoot, reject] }
+    ReferenceSource: { type: string, enum: [pre_upload, post_claim] }
+    BatchAlertStatus: { type: string, enum: [new, confirmed, dismissed] }
+
+    Health:
+      type: object
+      additionalProperties: false
+      required: [status]
+      properties: { status: { type: string, const: ok } }
+    PublicConfig:
+      type: object
+      additionalProperties: false
+      required: [demoMode, maxUploadBytes]
+      properties:
+        demoMode: { type: boolean }
+        maxUploadBytes: { type: integer }
+    PublicShop:
+      type: object
+      additionalProperties: false
+      required: [shopName, shopSlug]
+      properties:
+        shopName: { type: string }
+        shopSlug: { type: string }
+    PublicProduct:
+      type: object
+      additionalProperties: false
+      required: [productId, sku, name, thumbnailUrl]
+      properties:
+        productId: { type: string }
+        sku: { type: string }
+        name: { type: string }
+        thumbnailUrl: { type: ["string", "null"] }
+    DemoScenario:
+      type: object
+      additionalProperties: false
+      required: [key, titleVi, stepsVi]
+      properties:
+        key: { type: string }
+        titleVi: { type: string }
+        stepsVi: { type: array, items: { type: string } }
+    PublicDemo:
+      type: object
+      additionalProperties: false
+      required: [shopName, shopSlug, shopUrl, seller, suggestedOrderCodes, scenarios]
+      properties:
+        shopName: { type: string }
+        shopSlug: { type: string }
+        shopUrl: { type: string }
+        seller:
+          type: object
+          additionalProperties: false
+          required: [email, password]
+          properties:
+            email: { type: string }
+            password: { type: string }
+        suggestedOrderCodes: { type: array, items: { type: string } }
+        scenarios: { type: array, items: { $ref: "#/components/schemas/DemoScenario" } }
+
+    CreateRequestBody:
+      type: object
+      additionalProperties: false
+      required: [shopSlug, orderCode, email, productId, reason, description]
+      properties:
+        shopSlug: { type: string }
+        orderCode: { type: string, minLength: 3, maxLength: 40 }
+        email: { type: string, format: email }
+        productId: { type: string }
+        reason: { $ref: "./common.schema.json#/$defs/refund_reason" }
+        description: { type: string, maxLength: 500 }
+    CreateRequestResponse:
+      type: object
+      additionalProperties: false
+      required: [requestCode, status, trackingUrl]
+      properties:
+        requestCode: { type: string }
+        status: { $ref: "#/components/schemas/RequestStatus" }
+        trackingUrl: { type: string }
+    TrackExchangeBody:
+      type: object
+      additionalProperties: false
+      required: [requestCode, token]
+      properties:
+        requestCode: { type: string }
+        token: { type: string }
+    TrackExchangeResponse:
+      type: object
+      additionalProperties: false
+      required: [requestCode]
+      properties: { requestCode: { type: string } }
+    TrackingLinkResponse:
+      type: object
+      additionalProperties: false
+      required: [trackingUrl]
+      properties: { trackingUrl: { type: string } }
+    BuyerRequest:
+      description: The buyer never sees score, signals or label. The buyer UI reads only `buyerStatus` for status.
+      type: object
+      additionalProperties: false
+      required:
+        - requestCode
+        - status
+        - buyerStatus
+        - product
+        - reason
+        - challengesUsed
+        - challengesMax
+        - activeChallengeId
+        - lastChallengeStatus
+        - sellerMessage
+        - decision
+      properties:
+        requestCode: { type: string }
+        status: { $ref: "#/components/schemas/RequestStatus" }
+        buyerStatus: { $ref: "#/components/schemas/BuyerStatus" }
+        product: { $ref: "./common.schema.json#/$defs/product_ref" }
+        reason: { $ref: "./common.schema.json#/$defs/refund_reason" }
+        challengesUsed: { type: integer, minimum: 0 }
+        challengesMax: { type: integer, minimum: 1 }
+        activeChallengeId: { type: ["string", "null"], description: "null in reshoot_requested and after a challenge expired: POST …/challenges first." }
+        lastChallengeStatus:
+          anyOf: [{ $ref: "#/components/schemas/ChallengeStatus" }, { type: "null" }]
+        sellerMessage: { type: ["string", "null"] }
+        decision:
+          anyOf: [{ $ref: "#/components/schemas/Decision" }, { type: "null" }]
+    ChallengeStepSummary:
+      type: object
+      additionalProperties: false
+      required: [index, kind, status]
+      properties:
+        index: { type: integer, minimum: 0 }
+        kind: { $ref: "./common.schema.json#/$defs/step_kind" }
+        status: { $ref: "./common.schema.json#/$defs/step_status" }
+    StartChallengeResponse:
+      type: object
+      additionalProperties: false
+      required: [challengeId, attemptNo, stepCount, steps]
+      properties:
+        challengeId: { type: string }
+        attemptNo: { type: integer, minimum: 1, maximum: 3 }
+        stepCount: { type: integer, minimum: 1 }
+        steps: { type: array, items: { $ref: "#/components/schemas/ChallengeStepSummary" } }
+    NextStepResponse:
+      type: object
+      additionalProperties: false
+      required: [stepId, index, kind, attemptNo, instructionVi, params, timeLimitS, issuedAt, deadlineAt, serverNow]
+      properties:
+        stepId: { type: string }
+        index: { type: integer, minimum: 0 }
+        kind: { $ref: "./common.schema.json#/$defs/step_kind" }
+        attemptNo: { type: integer, minimum: 1 }
+        instructionVi: { type: string }
+        params: { $ref: "./common.schema.json#/$defs/step_params" }
+        timeLimitS: { type: integer, minimum: 1 }
+        issuedAt: { type: string, format: date-time }
+        deadlineAt: { type: string, format: date-time }
+        serverNow: { type: string, format: date-time }
+    UploadFrameBody:
+      type: object
+      additionalProperties: false
+      required: [image, meta]
+      properties:
+        image: { type: string, format: binary, description: "JPEG, long edge ≤ 1280 px, ≤ maxUploadBytes" }
+        meta:
+          type: string
+          description: JSON string of CaptureMeta (contracts/capture-meta.schema.json), snake_case, unchanged.
+          contentMediaType: application/json
+    FrameResult:
+      type: object
+      additionalProperties: false
+      required: [attemptNo, outcome, hintVi, stepStatus, next, challengeStatus]
+      properties:
+        attemptNo: { type: integer, minimum: 1 }
+        outcome: { $ref: "./common.schema.json#/$defs/frame_outcome" }
+        hintVi: { type: ["string", "null"] }
+        stepStatus: { $ref: "./common.schema.json#/$defs/step_status" }
+        next: { type: string, enum: [retry, next_step, challenge_completed] }
+        challengeStatus: { $ref: "#/components/schemas/ChallengeStatus" }
+
+    SellerLoginBody:
+      type: object
+      additionalProperties: false
+      required: [email, password]
+      properties:
+        email: { type: string }
+        password: { type: string }
+    SellerSession:
+      type: object
+      additionalProperties: false
+      required: [sellerId, shopName]
+      properties:
+        sellerId: { type: string }
+        shopName: { type: string }
+    SellerMe:
+      type: object
+      additionalProperties: false
+      required: [sellerId, shopName, shopSlug, shopUrl]
+      properties:
+        sellerId: { type: string }
+        shopName: { type: string }
+        shopSlug: { type: string }
+        shopUrl: { type: string }
+    SellerStats:
+      type: object
+      additionalProperties: false
+      required: [byStatus, openBatchAlerts]
+      properties:
+        byStatus:
+          type: object
+          additionalProperties: false
+          required: [draft, capturing, analyzing, analysis_failed, awaiting_review, reshoot_requested, accepted, rejected]
+          properties:
+            draft: { type: integer, minimum: 0 }
+            capturing: { type: integer, minimum: 0 }
+            analyzing: { type: integer, minimum: 0 }
+            analysis_failed: { type: integer, minimum: 0 }
+            awaiting_review: { type: integer, minimum: 0 }
+            reshoot_requested: { type: integer, minimum: 0 }
+            accepted: { type: integer, minimum: 0 }
+            rejected: { type: integer, minimum: 0 }
+        openBatchAlerts: { type: integer, minimum: 0 }
+    ProductImage:
+      type: object
+      additionalProperties: false
+      required: [id, url]
+      properties:
+        id: { type: string }
+        url: { type: string }
+    SellerProduct:
+      type: object
+      additionalProperties: false
+      required: [id, sku, name, description, isActive, referenceSource, images]
+      properties:
+        id: { type: string }
+        sku: { type: string }
+        name: { type: string }
+        description: { type: string }
+        isActive: { type: boolean }
+        referenceSource:
+          anyOf: [{ $ref: "#/components/schemas/ReferenceSource" }, { type: "null" }]
+        images: { type: array, items: { $ref: "#/components/schemas/ProductImage" } }
+    CreateProductBody:
+      type: object
+      additionalProperties: false
+      required: [sku, name, description, isActive]
+      properties:
+        sku: { type: string, minLength: 1 }
+        name: { type: string, minLength: 1 }
+        description: { type: string }
+        isActive: { type: boolean }
+    PatchProductBody:
+      type: object
+      additionalProperties: false
+      properties:
+        sku: { type: string, minLength: 1 }
+        name: { type: string, minLength: 1 }
+        description: { type: string }
+        isActive: { type: boolean }
+
+    RequestFlags:
+      type: object
+      additionalProperties: false
+      required: [batchAlertId, hardRules, lowConfidence]
+      properties:
+        batchAlertId: { type: ["string", "null"] }
+        hardRules: { type: array, items: { $ref: "./verdict.schema.json#/$defs/hard_rule_code" } }
+        lowConfidence: { type: boolean }
+    SellerRequestListItem:
+      type: object
+      additionalProperties: false
+      required: [id, code, createdAt, status, product, reason, score, label, orderCode, flags]
+      properties:
+        id: { type: string }
+        code: { type: string }
+        createdAt: { type: string, format: date-time }
+        status: { $ref: "#/components/schemas/RequestStatus" }
+        product: { $ref: "./common.schema.json#/$defs/product_ref" }
+        reason: { $ref: "./common.schema.json#/$defs/refund_reason" }
+        score: { type: ["integer", "null"], description: "From the latest Verdict; null before a verdict exists." }
+        label:
+          anyOf: [{ $ref: "./verdict.schema.json#/$defs/verdict_label" }, { type: "null" }]
+        orderCode: { type: string }
+        flags: { $ref: "#/components/schemas/RequestFlags" }
+    SellerRequestList:
+      type: object
+      additionalProperties: false
+      required: [items, nextCursor]
+      properties:
+        items: { type: array, items: { $ref: "#/components/schemas/SellerRequestListItem" } }
+        nextCursor: { type: ["string", "null"] }
+    SellerFrame:
+      type: object
+      additionalProperties: false
+      required: [frameId, attemptNo, url, outcome, params, issuedAt, receivedAt]
+      properties:
+        frameId: { type: string, description: "frames.id — what Verdict signals[].frame_refs point at." }
+        attemptNo: { type: integer, minimum: 1 }
+        url: { type: ["string", "null"], description: "Freshly presigned; null for late frames (no image)." }
+        outcome: { $ref: "./common.schema.json#/$defs/frame_outcome" }
+        params: { $ref: "./common.schema.json#/$defs/step_params" }
+        issuedAt: { type: string, format: date-time }
+        receivedAt: { type: string, format: date-time }
+    SellerStep:
+      type: object
+      additionalProperties: false
+      required: [index, kind, status, frames]
+      properties:
+        index: { type: integer, minimum: 0 }
+        kind: { $ref: "./common.schema.json#/$defs/step_kind" }
+        status: { $ref: "./common.schema.json#/$defs/step_status" }
+        frames: { type: array, items: { $ref: "#/components/schemas/SellerFrame" } }
+    SellerChallenge:
+      type: object
+      additionalProperties: false
+      required: [attemptNo, status, steps]
+      properties:
+        attemptNo: { type: integer, minimum: 1, maximum: 3 }
+        status: { $ref: "#/components/schemas/ChallengeStatus" }
+        steps: { type: array, items: { $ref: "#/components/schemas/SellerStep" } }
+    SellerRequestProduct:
+      type: object
+      additionalProperties: false
+      required: [sku, name, description, referenceImages, referenceSource]
+      properties:
+        sku: { type: string }
+        name: { type: string }
+        description: { type: string }
+        referenceImages:
+          type: array
+          items:
+            type: object
+            additionalProperties: false
+            required: [url]
+            properties: { url: { type: string } }
+        referenceSource:
+          anyOf: [{ $ref: "#/components/schemas/ReferenceSource" }, { type: "null" }]
+    SellerRequestDetail:
+      type: object
+      additionalProperties: false
+      required:
+        - id
+        - code
+        - createdAt
+        - status
+        - buyerEmail
+        - orderCode
+        - buyerInputVerified
+        - product
+        - reason
+        - description
+        - challenges
+        - verdict
+        - batchAlert
+        - canReshoot
+      properties:
+        id: { type: string }
+        code: { type: string }
+        createdAt: { type: string, format: date-time }
+        status: { $ref: "#/components/schemas/RequestStatus" }
+        buyerEmail: { type: string }
+        orderCode: { type: string }
+        buyerInputVerified: { type: boolean }
+        product: { $ref: "#/components/schemas/SellerRequestProduct" }
+        reason: { $ref: "./common.schema.json#/$defs/refund_reason" }
+        description: { type: string }
+        challenges: { type: array, items: { $ref: "#/components/schemas/SellerChallenge" } }
+        verdict:
+          description: The latest Verdict, unchanged (snake_case).
+          anyOf: [{ $ref: "./verdict.schema.json#/$defs/verdict" }, { type: "null" }]
+        batchAlert:
+          anyOf: [{ $ref: "#/components/schemas/BatchAlert" }, { type: "null" }]
+        canReshoot: { type: boolean }
+    DecisionBody:
+      type: object
+      additionalProperties: false
+      required: [decision, messageToBuyer]
+      properties:
+        decision: { $ref: "#/components/schemas/Decision" }
+        messageToBuyer: { type: string, maxLength: 1000 }
+    RequestStatusResponse:
+      type: object
+      additionalProperties: false
+      required: [status]
+      properties: { status: { $ref: "#/components/schemas/RequestStatus" } }
+    BatchAlert:
+      type: object
+      additionalProperties: false
+      required: [id, product, defectType, requestCount, requestCodes, windowStart, status]
+      properties:
+        id: { type: string }
+        product: { $ref: "./common.schema.json#/$defs/product_ref" }
+        defectType: { $ref: "./common.schema.json#/$defs/defect_type" }
+        requestCount: { type: integer, minimum: 1 }
+        requestCodes: { type: array, items: { type: string } }
+        windowStart: { type: string, format: date-time }
+        status: { $ref: "#/components/schemas/BatchAlertStatus" }
+    PatchBatchAlertBody:
+      type: object
+      additionalProperties: false
+      required: [status]
+      properties:
+        status: { type: string, enum: [confirmed, dismissed] }

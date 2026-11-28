@@ -11,12 +11,15 @@
     "ajv": "^8.20.0",
     "ajv-formats": "^3.0.1",
     "json-schema-to-typescript": "^16.0.0",
+    "openapi-typescript": "^7.13.0",
     "tsx": "^4.23.15",
-    "typescript": "^7.0.2",
-    "vitest": "^5.1.2"
+    "typescript": "^5.9.3",
+    "vitest": "^5.1.2",
+    "yaml": "^2.9.1"
   },
   "exports": {
     "./types": "./generated/index.ts",
-    "./bundle.schema.json": "./generated/bundle.schema.json"
+    "./bundle.schema.json": "./generated/bundle.schema.json",
+    "./bff": "./generated/bff.ts"
   }
 }
