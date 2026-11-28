@@ -1,0 +1,89 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "challenge.schema.json",
+  "$ref": "#/$defs/challenge",
+  "$defs": {
+    "challenge": {
+      "title": "Challenge",
+      "description": "Response of POST /v1/challenges.",
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["schema_version", "challenge_version", "seed", "steps"],
+      "properties": {
+        "schema_version": { "$ref": "common.schema.json#/$defs/schema_version" },
+        "challenge_version": { "type": "string", "minLength": 1 },
+        "seed": { "type": "string", "minLength": 1 },
+        "steps": { "type": "array", "minItems": 1, "items": { "$ref": "#/$defs/challenge_step" } }
+      },
+      "allOf": [{ "$ref": "#/$defs/challenge_first_step_rule" }]
+    },
+    "challenge_step": {
+      "title": "ChallengeStep",
+      "description": "One step of a challenge; also the response of POST /v1/challenges/step-variant.",
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["index", "kind", "instruction_vi", "params", "time_limit_s"],
+      "properties": {
+        "index": { "type": "integer", "minimum": 0 },
+        "kind": { "$ref": "common.schema.json#/$defs/step_kind" },
+        "instruction_vi": { "type": "string", "minLength": 1 },
+        "params": { "$ref": "common.schema.json#/$defs/step_params" },
+        "time_limit_s": { "type": "integer", "minimum": 1 }
+      },
+      "allOf": [{ "$ref": "common.schema.json#/$defs/step_kind_params_rule" }]
+    },
+    "challenge_request": {
+      "title": "ChallengeRequest",
+      "description": "Body of POST /v1/challenges.",
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["request_id", "reason", "product", "attempt_no", "focus_signal", "seed"],
+      "properties": {
+        "request_id": { "type": "string", "minLength": 1 },
+        "reason": { "$ref": "common.schema.json#/$defs/refund_reason" },
+        "product": { "$ref": "common.schema.json#/$defs/product_ref" },
+        "attempt_no": { "type": "integer", "minimum": 1, "maximum": 3 },
+        "focus_signal": { "anyOf": [{ "$ref": "common.schema.json#/$defs/signal_key" }, { "type": "null" }] },
+        "seed": { "type": ["string", "null"] }
+      }
+    },
+    "step_variant_request": {
+      "title": "StepVariantRequest",
+      "description": "Body of POST /v1/challenges/step-variant. Response is a ChallengeStep.",
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["seed", "reason", "step", "attempt_no"],
+      "properties": {
+        "seed": { "type": "string", "minLength": 1 },
+        "reason": { "$ref": "common.schema.json#/$defs/refund_reason" },
+        "step": { "$ref": "#/$defs/variant_source_step" },
+        "attempt_no": { "type": "integer", "minimum": 2 }
+      }
+    },
+    "variant_source_step": {
+      "title": "VariantSourceStep",
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["index", "kind", "params"],
+      "properties": {
+        "index": { "type": "integer", "minimum": 0 },
+        "kind": { "$ref": "common.schema.json#/$defs/step_kind" },
+        "params": { "$ref": "common.schema.json#/$defs/step_params" }
+      },
+      "allOf": [{ "$ref": "common.schema.json#/$defs/step_kind_params_rule" }]
+    },
+    "challenge_first_step_rule": {
+      "x-validation-only": true,
+      "description": "Step 0 is always code_with_product (docs/05 §2.2).",
+      "type": "object",
+      "properties": {
+        "steps": {
+          "type": "array",
+          "prefixItems": [
+            { "type": "object", "properties": { "kind": { "const": "code_with_product" } }, "required": ["kind"] }
+          ]
+        }
+      }
+    }
+  }
+}

@@ -1,0 +1,203 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "common.schema.json",
+  "title": "Common",
+  "description": "Shared enums and small types used by every RefundGuard contract. No root type.",
+  "$defs": {
+    "schema_version": {
+      "title": "SchemaVersion",
+      "type": "string",
+      "const": "1.0"
+    },
+    "refund_reason": {
+      "title": "RefundReason",
+      "type": "string",
+      "enum": ["damaged", "wrong_item", "missing_parts", "not_as_described"]
+    },
+    "step_kind": {
+      "title": "StepKind",
+      "type": "string",
+      "enum": [
+        "code_with_product",
+        "fingers_with_product",
+        "fingers_at_defect",
+        "defect_closeup",
+        "side_view",
+        "label_closeup",
+        "box_contents",
+        "shipping_label"
+      ]
+    },
+    "step_status": {
+      "title": "StepStatus",
+      "type": "string",
+      "enum": ["pending", "issued", "passed", "failed"]
+    },
+    "frame_outcome": {
+      "title": "FrameOutcome",
+      "type": "string",
+      "enum": ["pass", "fail", "unclear", "late"]
+    },
+    "step_check_outcome": {
+      "title": "StepCheckOutcome",
+      "description": "Outcome the AI service may return; it never returns `late`.",
+      "type": "string",
+      "enum": ["pass", "fail", "unclear"]
+    },
+    "image_quality": {
+      "title": "ImageQuality",
+      "type": "string",
+      "enum": ["ok", "blurry", "dark", "too_far", "obstructed"]
+    },
+    "product_side": {
+      "title": "ProductSide",
+      "type": "string",
+      "enum": ["front", "back", "left", "right", "top", "bottom"]
+    },
+    "visible_side": {
+      "title": "VisibleSide",
+      "type": "string",
+      "enum": ["front", "back", "left", "right", "top", "bottom", "unknown"]
+    },
+    "defect_type": {
+      "title": "DefectType",
+      "type": "string",
+      "enum": [
+        "crack_broken",
+        "scratch",
+        "stain",
+        "tear",
+        "deformed",
+        "wrong_color_size",
+        "missing_part",
+        "wrong_item",
+        "other",
+        "none"
+      ]
+    },
+    "signal_key": {
+      "title": "SignalKey",
+      "type": "string",
+      "enum": [
+        "step_compliance",
+        "object_consistency",
+        "reference_match",
+        "claim_consistency",
+        "image_reuse",
+        "capture_integrity"
+      ]
+    },
+    "hint_code": {
+      "title": "HintCode",
+      "type": "string",
+      "enum": [
+        "blurry",
+        "dark",
+        "too_far",
+        "obstructed",
+        "product_not_visible",
+        "paper_not_visible",
+        "code_unreadable",
+        "code_mismatch",
+        "hand_not_visible",
+        "finger_count_mismatch",
+        "not_near_defect",
+        "defect_not_visible",
+        "wrong_side",
+        "label_not_visible",
+        "box_not_open",
+        "screen_detected",
+        "service_busy"
+      ]
+    },
+    "llm_purpose": {
+      "title": "LlmPurpose",
+      "type": "string",
+      "enum": ["check_step", "verdict", "assistant"]
+    },
+    "llm_provider": {
+      "title": "LlmProvider",
+      "type": "string",
+      "enum": ["openai", "anthropic"]
+    },
+    "llm_usage": {
+      "title": "LlmUsage",
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["purpose", "provider", "model", "input_tokens", "output_tokens", "latency_ms", "ok"],
+      "properties": {
+        "purpose": { "$ref": "#/$defs/llm_purpose" },
+        "provider": { "$ref": "#/$defs/llm_provider" },
+        "model": { "type": "string", "minLength": 1 },
+        "input_tokens": { "type": "integer", "minimum": 0 },
+        "output_tokens": { "type": "integer", "minimum": 0 },
+        "latency_ms": { "type": "integer", "minimum": 0 },
+        "ok": { "type": "boolean" },
+        "error_code": { "type": ["string", "null"] }
+      }
+    },
+    "product_ref": {
+      "title": "ProductRef",
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["sku", "name"],
+      "properties": {
+        "sku": { "type": "string", "minLength": 1 },
+        "name": { "type": "string", "minLength": 1 }
+      }
+    },
+    "step_params": {
+      "title": "StepParams",
+      "description": "Per-kind parameters. Which key is required depends on `kind` (see step_kind_params_rule).",
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "code": { "type": "string", "pattern": "^[ACDEFHJKMNPRTUVWXY34679]{4}$" },
+        "fingers": { "type": "integer", "minimum": 1, "maximum": 5 },
+        "side": { "$ref": "#/$defs/product_side" }
+      }
+    },
+    "step_kind_params_rule": {
+      "x-validation-only": true,
+      "description": "Links `kind` to the shape of `params`. Enforced by JSON Schema validators only; stripped before codegen.",
+      "type": "object",
+      "allOf": [
+        {
+          "if": { "type": "object", "required": ["kind"], "properties": { "kind": { "const": "code_with_product" } } },
+          "then": {
+            "type": "object",
+            "properties": { "params": { "type": "object", "required": ["code"], "maxProperties": 1 } }
+          }
+        },
+        {
+          "if": {
+            "type": "object",
+            "required": ["kind"],
+            "properties": { "kind": { "enum": ["fingers_with_product", "fingers_at_defect"] } }
+          },
+          "then": {
+            "type": "object",
+            "properties": { "params": { "type": "object", "required": ["fingers"], "maxProperties": 1 } }
+          }
+        },
+        {
+          "if": { "type": "object", "required": ["kind"], "properties": { "kind": { "const": "side_view" } } },
+          "then": {
+            "type": "object",
+            "properties": { "params": { "type": "object", "required": ["side"], "maxProperties": 1 } }
+          }
+        },
+        {
+          "if": {
+            "type": "object",
+            "required": ["kind"],
+            "properties": {
+              "kind": { "enum": ["defect_closeup", "label_closeup", "box_contents", "shipping_label"] }
+            }
+          },
+          "then": { "type": "object", "properties": { "params": { "type": "object", "maxProperties": 0 } } }
+        }
+      ]
+    }
+  }
+}

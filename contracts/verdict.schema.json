@@ -1,0 +1,228 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "verdict.schema.json",
+  "$ref": "#/$defs/verdict",
+  "$defs": {
+    "verdict_request": {
+      "title": "VerdictRequest",
+      "description": "Body of POST /v1/verdicts (worker → ai).",
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "schema_version",
+        "request_id",
+        "request_code",
+        "reason",
+        "description",
+        "product",
+        "challenge",
+        "duplicates",
+        "previous_verdict"
+      ],
+      "properties": {
+        "schema_version": { "$ref": "common.schema.json#/$defs/schema_version" },
+        "request_id": { "type": "string", "minLength": 1 },
+        "request_code": { "type": "string", "pattern": "^HS-[A-HJ-NP-Z2-9]{6}$" },
+        "reason": { "$ref": "common.schema.json#/$defs/refund_reason" },
+        "description": { "type": "string", "maxLength": 500 },
+        "product": { "$ref": "#/$defs/verdict_product" },
+        "challenge": { "$ref": "#/$defs/verdict_challenge" },
+        "duplicates": { "type": "array", "items": { "$ref": "#/$defs/duplicate" } },
+        "previous_verdict": { "anyOf": [{ "$ref": "#/$defs/verdict" }, { "type": "null" }] }
+      }
+    },
+    "verdict_product": {
+      "title": "VerdictProduct",
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["sku", "name", "description", "reference_images"],
+      "properties": {
+        "sku": { "type": "string", "minLength": 1 },
+        "name": { "type": "string", "minLength": 1 },
+        "description": { "type": "string" },
+        "reference_images": { "type": "array", "items": { "$ref": "#/$defs/reference_image" } }
+      }
+    },
+    "reference_image": {
+      "title": "ReferenceImage",
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["s3_key"],
+      "properties": {
+        "s3_key": { "type": "string", "minLength": 1 }
+      }
+    },
+    "verdict_challenge": {
+      "title": "VerdictChallenge",
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["attempt_no", "steps"],
+      "properties": {
+        "attempt_no": { "type": "integer", "minimum": 1, "maximum": 3 },
+        "steps": { "type": "array", "items": { "$ref": "#/$defs/verdict_step" } }
+      }
+    },
+    "verdict_step": {
+      "title": "VerdictStep",
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["index", "kind", "status", "frames"],
+      "properties": {
+        "index": { "type": "integer", "minimum": 0 },
+        "kind": { "$ref": "common.schema.json#/$defs/step_kind" },
+        "status": { "$ref": "common.schema.json#/$defs/step_status" },
+        "frames": { "type": "array", "items": { "$ref": "#/$defs/verdict_frame" } }
+      }
+    },
+    "verdict_frame": {
+      "title": "VerdictFrame",
+      "description": "One received frame. `late` frames have no image and no observations.",
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "attempt_no",
+        "params",
+        "s3_key",
+        "outcome",
+        "observations",
+        "issued_at",
+        "received_at",
+        "capture_meta"
+      ],
+      "properties": {
+        "attempt_no": { "type": "integer", "minimum": 1 },
+        "params": { "$ref": "common.schema.json#/$defs/step_params" },
+        "s3_key": { "type": ["string", "null"] },
+        "outcome": { "$ref": "common.schema.json#/$defs/frame_outcome" },
+        "observations": { "anyOf": [{ "$ref": "check-step.schema.json#/$defs/observations" }, { "type": "null" }] },
+        "issued_at": { "type": "string", "format": "date-time" },
+        "received_at": { "type": "string", "format": "date-time" },
+        "capture_meta": { "$ref": "capture-meta.schema.json#/$defs/capture_meta" }
+      }
+    },
+    "duplicate": {
+      "title": "Duplicate",
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["frame_s3_key", "match_type", "distance", "other_request_code"],
+      "properties": {
+        "frame_s3_key": { "type": "string", "minLength": 1 },
+        "match_type": { "$ref": "#/$defs/match_type" },
+        "distance": { "type": "integer", "minimum": 0, "maximum": 64 },
+        "other_request_code": { "type": ["string", "null"] }
+      }
+    },
+    "match_type": {
+      "title": "MatchType",
+      "type": "string",
+      "enum": ["same_request", "other_request", "reference_image"]
+    },
+    "signal": {
+      "title": "Signal",
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["key", "value", "weight", "status", "evidence_vi", "frame_refs"],
+      "properties": {
+        "key": { "$ref": "common.schema.json#/$defs/signal_key" },
+        "value": { "type": "number", "minimum": 0, "maximum": 1 },
+        "weight": { "type": "number", "minimum": 0, "maximum": 1 },
+        "status": { "$ref": "#/$defs/signal_status" },
+        "evidence_vi": { "type": "string" },
+        "frame_refs": { "type": "array", "items": { "type": "string" } }
+      }
+    },
+    "signal_status": {
+      "title": "SignalStatus",
+      "type": "string",
+      "enum": ["ok", "weak", "fail", "skipped"]
+    },
+    "verdict_label": {
+      "title": "VerdictLabel",
+      "type": "string",
+      "enum": ["accept", "review", "reject"]
+    },
+    "hard_rule": {
+      "title": "HardRule",
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["code", "message_vi"],
+      "properties": {
+        "code": { "$ref": "#/$defs/hard_rule_code" },
+        "message_vi": { "type": "string", "minLength": 1 }
+      }
+    },
+    "hard_rule_code": {
+      "title": "HardRuleCode",
+      "type": "string",
+      "enum": [
+        "duplicate_across_requests",
+        "reused_reference_image",
+        "code_step_failed",
+        "object_mismatch",
+        "virtual_camera",
+        "no_defect_visible"
+      ]
+    },
+    "defect": {
+      "title": "Defect",
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["type", "location_vi", "description_vi"],
+      "properties": {
+        "type": { "$ref": "common.schema.json#/$defs/defect_type" },
+        "location_vi": { "type": ["string", "null"] },
+        "description_vi": { "type": ["string", "null"] }
+      }
+    },
+    "verdict_messages": {
+      "title": "VerdictMessages",
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["to_seller_vi", "to_buyer_accept_vi", "to_buyer_reshoot_vi", "to_buyer_reject_vi"],
+      "properties": {
+        "to_seller_vi": { "type": "string", "minLength": 1 },
+        "to_buyer_accept_vi": { "type": "string", "minLength": 1 },
+        "to_buyer_reshoot_vi": { "type": "string", "minLength": 1 },
+        "to_buyer_reject_vi": { "type": "string", "minLength": 1 }
+      }
+    },
+    "verdict": {
+      "title": "Verdict",
+      "description": "Response of POST /v1/verdicts; stored verbatim in verdicts.payload.",
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "schema_version",
+        "request_id",
+        "score",
+        "label",
+        "low_confidence",
+        "signals",
+        "weakest_signal",
+        "hard_rules",
+        "defect",
+        "summary_vi",
+        "messages",
+        "suggested_focus",
+        "prompt_version",
+        "llm_usage"
+      ],
+      "properties": {
+        "schema_version": { "$ref": "common.schema.json#/$defs/schema_version" },
+        "request_id": { "type": "string", "minLength": 1 },
+        "score": { "type": "integer", "minimum": 0, "maximum": 100 },
+        "label": { "$ref": "#/$defs/verdict_label" },
+        "low_confidence": { "type": "boolean" },
+        "signals": { "type": "array", "minItems": 6, "maxItems": 6, "items": { "$ref": "#/$defs/signal" } },
+        "weakest_signal": { "$ref": "common.schema.json#/$defs/signal_key" },
+        "hard_rules": { "type": "array", "items": { "$ref": "#/$defs/hard_rule" } },
+        "defect": { "$ref": "#/$defs/defect" },
+        "summary_vi": { "type": "string" },
+        "messages": { "$ref": "#/$defs/verdict_messages" },
+        "suggested_focus": { "anyOf": [{ "$ref": "common.schema.json#/$defs/signal_key" }, { "type": "null" }] },
+        "prompt_version": { "type": "string", "minLength": 1 },
+        "llm_usage": { "type": "array", "items": { "$ref": "common.schema.json#/$defs/llm_usage" } }
+      }
+    }
+  }
+}

@@ -1,0 +1,120 @@
+{
+  "schema_version": "1.0",
+  "request_id": "0193a1c2-7f00-7000-8000-000000000001",
+  "request_code": "HS-7K2Q9M",
+  "reason": "damaged",
+  "description": "Cốc bị nứt ở quai khi mở hộp.",
+  "product": {
+    "sku": "MUG-01",
+    "name": "Cốc sứ trắng 350ml",
+    "description": "Cốc sứ trắng, quai tròn, logo in dưới đáy.",
+    "reference_images": [{ "s3_key": "references/0193a1c2-0000-7000-8000-00000000aaaa/0193a1c2-0000-7000-8000-00000000bbbb/ref-1.jpg" }]
+  },
+  "challenge": {
+    "attempt_no": 1,
+    "steps": [
+      {
+        "index": 0,
+        "kind": "code_with_product",
+        "status": "passed",
+        "frames": [
+          {
+            "attempt_no": 1,
+            "params": { "code": "K7M4" },
+            "s3_key": null,
+            "outcome": "late",
+            "observations": null,
+            "issued_at": "2026-11-29T08:00:00.000Z",
+            "received_at": "2026-11-29T08:01:05.400Z",
+            "capture_meta": {
+              "captured_at_client": "2026-11-29T08:01:04.900Z",
+              "step_shown_at_client": "2026-11-29T08:00:00.230Z",
+              "camera_label": "",
+              "facing_mode": "environment",
+              "track_width": 1920,
+              "track_height": 1080,
+              "device_is_mobile": true,
+              "hidden_count": 0,
+              "camera_restarted": false,
+              "user_agent": "Mozilla/5.0 (iPhone; CPU iPhone OS 18_1 like Mac OS X)"
+            }
+          },
+          {
+            "attempt_no": 2,
+            "params": { "code": "R4MX" },
+            "s3_key": "frames/0193a1c2-7f00-7000-8000-000000000001/0-2.jpg",
+            "outcome": "pass",
+            "observations": {
+              "image_quality": "ok",
+              "product_visible": true,
+              "screen_bezel_visible": false,
+              "paper_visible": true,
+              "code_read": "R4MX"
+            },
+            "issued_at": "2026-11-29T08:01:10.000Z",
+            "received_at": "2026-11-29T08:01:48.120Z",
+            "capture_meta": {
+              "captured_at_client": "2026-11-29T08:01:47.700Z",
+              "step_shown_at_client": "2026-11-29T08:01:10.200Z",
+              "camera_label": "",
+              "facing_mode": "environment",
+              "track_width": 1920,
+              "track_height": 1080,
+              "device_is_mobile": true,
+              "hidden_count": 1,
+              "camera_restarted": false,
+              "user_agent": "Mozilla/5.0 (iPhone; CPU iPhone OS 18_1 like Mac OS X)"
+            }
+          }
+        ]
+      },
+      {
+        "index": 1,
+        "kind": "fingers_at_defect",
+        "status": "passed",
+        "frames": [
+          {
+            "attempt_no": 1,
+            "params": { "fingers": 3 },
+            "s3_key": "frames/0193a1c2-7f00-7000-8000-000000000001/1-1.jpg",
+            "outcome": "pass",
+            "observations": {
+              "image_quality": "ok",
+              "product_visible": true,
+              "screen_bezel_visible": false,
+              "hand_visible": true,
+              "finger_count": 3,
+              "near_defect": true,
+              "defect_visible": true,
+              "defect_type": "crack_broken",
+              "defect_location": "quai cốc, phía trên"
+            },
+            "issued_at": "2026-11-29T08:02:00.000Z",
+            "received_at": "2026-11-29T08:02:12.300Z",
+            "capture_meta": {
+              "captured_at_client": "2026-11-29T08:02:11.950Z",
+              "step_shown_at_client": "2026-11-29T08:02:00.180Z",
+              "camera_label": "",
+              "facing_mode": "environment",
+              "track_width": 1920,
+              "track_height": 1080,
+              "device_is_mobile": true,
+              "hidden_count": 0,
+              "camera_restarted": false,
+              "user_agent": "Mozilla/5.0 (iPhone; CPU iPhone OS 18_1 like Mac OS X)"
+            }
+          }
+        ]
+      }
+    ]
+  },
+  "duplicates": [
+    {
+      "frame_s3_key": "frames/0193a1c2-7f00-7000-8000-000000000001/1-1.jpg",
+      "match_type": "other_request",
+      "distance": 2,
+      "other_request_code": "HS-ABC234"
+    }
+  ],
+  "previous_verdict": null
+}

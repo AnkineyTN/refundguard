@@ -1,0 +1,9 @@
+{
+  "index": 2,
+  "kind": "defect_closeup",
+  "instruction_vi": "Chụp cận cảnh chỗ bị lỗi, giữ máy cách khoảng một gang tay.",
+  "params": {
+    "fingers": 3
+  },
+  "time_limit_s": 20
+}

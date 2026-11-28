@@ -1,0 +1,7 @@
+{
+  "index": 0,
+  "kind": "code_with_product",
+  "instruction_vi": "Viết mã R4MX lên một tờ giấy, đặt cạnh sản phẩm và chụp sao cho thấy rõ cả hai.",
+  "params": { "code": "R4MX" },
+  "time_limit_s": 60
+}

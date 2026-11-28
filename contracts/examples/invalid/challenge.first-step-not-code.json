@@ -1,0 +1,25 @@
+{
+  "schema_version": "1.0",
+  "challenge_version": "catalog-2026-11-28",
+  "seed": "b1f3c09a7d2e4f51",
+  "steps": [
+    {
+      "index": 0,
+      "kind": "fingers_at_defect",
+      "instruction_vi": "Giơ 3 ngón tay ngay cạnh chỗ bị lỗi và chụp.",
+      "params": {
+        "fingers": 3
+      },
+      "time_limit_s": 20
+    },
+    {
+      "index": 1,
+      "kind": "code_with_product",
+      "instruction_vi": "Viết mã K7M4 lên một tờ giấy, đặt cạnh sản phẩm và chụp sao cho thấy rõ cả hai.",
+      "params": {
+        "code": "K7M4"
+      },
+      "time_limit_s": 60
+    }
+  ]
+}

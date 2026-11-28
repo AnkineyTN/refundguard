@@ -1,0 +1,99 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "check-step.schema.json",
+  "$ref": "#/$defs/check_step_result",
+  "$defs": {
+    "check_step_request": {
+      "title": "CheckStepRequest",
+      "description": "Body of POST /v1/steps/check.",
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["schema_version", "request_id", "reason", "description", "product", "step", "attempt_no", "frame"],
+      "properties": {
+        "schema_version": { "$ref": "common.schema.json#/$defs/schema_version" },
+        "request_id": { "type": "string", "minLength": 1 },
+        "reason": { "$ref": "common.schema.json#/$defs/refund_reason" },
+        "description": { "type": "string", "maxLength": 500 },
+        "product": { "$ref": "common.schema.json#/$defs/product_ref" },
+        "step": { "$ref": "#/$defs/check_step_step" },
+        "attempt_no": { "type": "integer", "minimum": 1 },
+        "frame": { "$ref": "#/$defs/frame_ref" }
+      }
+    },
+    "check_step_step": {
+      "title": "CheckStepStep",
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["index", "kind", "params", "instruction_vi"],
+      "properties": {
+        "index": { "type": "integer", "minimum": 0 },
+        "kind": { "$ref": "common.schema.json#/$defs/step_kind" },
+        "params": { "$ref": "common.schema.json#/$defs/step_params" },
+        "instruction_vi": { "type": "string", "minLength": 1 }
+      },
+      "allOf": [{ "$ref": "common.schema.json#/$defs/step_kind_params_rule" }]
+    },
+    "frame_ref": {
+      "title": "FrameRef",
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["s3_key"],
+      "properties": {
+        "s3_key": { "type": "string", "minLength": 1 }
+      }
+    },
+    "observations": {
+      "title": "Observations",
+      "description": "What the model saw. Always has the first three fields; the rest depend on the step kind (docs/05 §3.1).",
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["image_quality", "product_visible", "screen_bezel_visible"],
+      "properties": {
+        "image_quality": { "$ref": "common.schema.json#/$defs/image_quality" },
+        "product_visible": { "type": "boolean" },
+        "screen_bezel_visible": { "type": "boolean" },
+        "paper_visible": { "type": ["boolean", "null"] },
+        "code_read": { "type": ["string", "null"] },
+        "hand_visible": { "type": ["boolean", "null"] },
+        "finger_count": { "type": ["integer", "null"], "minimum": 0 },
+        "near_defect": { "type": ["boolean", "null"] },
+        "defect_visible": { "type": ["boolean", "null"] },
+        "defect_type": { "anyOf": [{ "$ref": "common.schema.json#/$defs/defect_type" }, { "type": "null" }] },
+        "defect_location": { "type": ["string", "null"] },
+        "visible_side": { "anyOf": [{ "$ref": "common.schema.json#/$defs/visible_side" }, { "type": "null" }] },
+        "label_visible": { "type": ["boolean", "null"] },
+        "label_text": { "type": ["string", "null"] },
+        "box_open": { "type": ["boolean", "null"] },
+        "items_visible": { "type": ["array", "null"], "items": { "type": "string" } },
+        "item_count": { "type": ["integer", "null"], "minimum": 0 },
+        "order_code_read": { "type": ["string", "null"] }
+      }
+    },
+    "check_step_result": {
+      "title": "CheckStepResult",
+      "description": "Response of POST /v1/steps/check.",
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "schema_version",
+        "outcome",
+        "observations",
+        "hint_code",
+        "hint_vi",
+        "phash",
+        "prompt_version",
+        "llm_usage"
+      ],
+      "properties": {
+        "schema_version": { "$ref": "common.schema.json#/$defs/schema_version" },
+        "outcome": { "$ref": "common.schema.json#/$defs/step_check_outcome" },
+        "observations": { "$ref": "#/$defs/observations" },
+        "hint_code": { "anyOf": [{ "$ref": "common.schema.json#/$defs/hint_code" }, { "type": "null" }] },
+        "hint_vi": { "type": ["string", "null"] },
+        "phash": { "type": "string", "pattern": "^[0-9a-f]{16}$" },
+        "prompt_version": { "type": "string", "minLength": 1 },
+        "llm_usage": { "type": "array", "items": { "$ref": "common.schema.json#/$defs/llm_usage" } }
+      }
+    }
+  }
+}
