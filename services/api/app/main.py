@@ -32,10 +32,19 @@ _MAX_LOGGED_FRAMES = 12
 LambdaHandler = Callable[[dict[str, Any], object], dict[str, Any]]
 
 
-def _verify_origin(request: Request, secret: str) -> None:
-    """CloudFront adds `X-Origin-Verify`; a call that skips CloudFront lacks it. An empty secret turns this off."""
+LOCAL_STAGE = "local"
+
+
+def _verify_origin(request: Request, secret: str, stage: str) -> None:
+    """CloudFront adds `X-Origin-Verify`; a call that skips CloudFront lacks it.
+
+    An empty secret turns the check off on the local stage only. On a deployed stage it is a configuration error, so
+    every request fails closed (500) instead of leaving API Gateway open to direct calls.
+    """
     if not secret:
-        return
+        if stage == LOCAL_STAGE:
+            return
+        raise ConfigError(f"ORIGIN_VERIFY_SECRET is empty on stage {stage!r}; refusing every request")
     provided = request.header(ORIGIN_VERIFY_HEADER) or ""
     # Bytes, so a header with non-ASCII characters is a mismatch instead of a TypeError.
     if not hmac.compare_digest(provided.encode("utf-8", "surrogatepass"), secret.encode("utf-8")):
@@ -86,7 +95,7 @@ def create_handler(router: Router) -> LambdaHandler:
             settings = get_settings()
             request = Request.from_event(event)
             method = request.method
-            _verify_origin(request, settings.origin_verify_secret)
+            _verify_origin(request, settings.origin_verify_secret, settings.stage)
             match = router.resolve(request.method, request.path)
             if match is None:
                 raise not_found()

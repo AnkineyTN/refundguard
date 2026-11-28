@@ -121,6 +121,11 @@ def test_invalid_base64_is_a_400_and_only_when_the_body_is_read() -> None:
         ("[2001:DB8:0:0:0:0:0:1]:443", "2001:db8::1"),
         ("2001:db8::1", "2001:db8::1"),
         ("2001:db8::1:46532", "2001:db8::1"),  # a bare IPv6 address followed by a port
+        # A short port is also a valid last IPv6 group; CloudFront always appends the port, so it is dropped.
+        ("2001:db8::1:443", "2001:db8::1"),
+        ("2001:db8::abcd:80", "2001:db8::abcd"),
+        ("2001:db8::1:8080", "2001:db8::1"),
+        ("2001:db8:0:0:0:0:0:1:5000", "2001:db8::1"),
         ("::1", "::1"),
     ],
 )
@@ -133,6 +138,13 @@ def test_viewer_address_drops_the_port(viewer: str, expected: str) -> None:
 )
 def test_unusable_viewer_address_is_none(viewer: str) -> None:
     assert parse_viewer_address(viewer) is None
+
+
+def test_one_ipv6_client_on_many_ports_is_one_ip() -> None:
+    """The lookup lock counts per IP: the source port must never split one client into many."""
+    ports = ["80", "443", "8080", "46532", "65535"]
+    assert {parse_viewer_address(f"2001:db8::1:{port}") for port in ports} == {"2001:db8::1"}
+    assert {parse_viewer_address(f"[2001:db8::1]:{port}") for port in ports} == {"2001:db8::1"}
 
 
 def test_resolve_client_ip_prefers_the_cloudfront_header() -> None:

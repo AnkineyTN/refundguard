@@ -41,20 +41,27 @@ def _normalize_ip(candidate: str) -> str | None:
 def parse_viewer_address(value: str) -> str | None:
     """The IP in a `CloudFront-Viewer-Address` value, without the port, or None if there is none.
 
-    Handles `1.2.3.4:5678`, `1.2.3.4`, `[2001:db8::1]:5678`, `[2001:db8::1]`, a bare `2001:db8::1`, and a bare IPv6
-    address followed by `:port`. The result is normalized, so one client always yields one string.
+    CloudFront always appends the source port: `1.2.3.4:5678`, `[2001:db8::1]:5678`, or a bare `2001:db8::1:5678`.
+    In the bare IPv6 form a short port such as `:443` is also a valid last group of the address, so a trailing
+    `:<digits>` is taken as the port whenever what precedes it is an address. Values without a port (`1.2.3.4`,
+    `2001:db8::1`, `::1`) are accepted too. The result is normalized, so one client always yields one string;
+    keeping the port would give every request its own "IP" and defeat the lookup lock (AGENTS.md rule 7).
     """
     text = value.strip()
     if text.startswith("["):
         end = text.find("]")
         return _normalize_ip(text[1:end]) if end > 0 else None
-    if text.count(":") == 1:  # IPv4:port
+    colons = text.count(":")
+    if colons == 0:  # IPv4 without a port
+        return _normalize_ip(text)
+    if colons == 1:  # IPv4:port
         return _normalize_ip(text.partition(":")[0])
-    direct = _normalize_ip(text)  # IPv4 without a port, or IPv6 without brackets or port
-    if direct is not None:
-        return direct
-    head, separator, port = text.rpartition(":")
-    return _normalize_ip(head) if separator and port.isdigit() else None
+    head, _, port = text.rpartition(":")  # bare IPv6: the last group is the port when it is all digits
+    if port.isdigit() and int(port) <= 65535:
+        without_port = _normalize_ip(head)
+        if without_port is not None:
+            return without_port
+    return _normalize_ip(text)  # bare IPv6 without a port
 
 
 def resolve_client_ip(event: Mapping[str, Any]) -> str | None:
