@@ -1,0 +1,103 @@
+"""DynamoDB access.
+
+- `table_name("orders")` is `{TABLE_PREFIX}orders`; `table("orders")` is the boto3 Table bound to that name.
+- One boto3 resource, and its client, is built per Lambda container and reused by every invocation.
+  `dynamodb_client()` is the resource's own client, which takes plain Python values (no `{"S": ...}` wrappers),
+  so it also serves `transact_write_items` and `update_item`.
+- boto3 returns every number as `Decimal`. data.md allows integers only, so reads go through `decimals_to_int`;
+  `get_item` already does.
+"""
+
+from __future__ import annotations
+
+from collections.abc import Mapping, Sequence
+from decimal import Decimal
+from functools import cache
+from typing import TYPE_CHECKING, Any
+
+import boto3
+from botocore.config import Config
+
+from app.config import get_settings
+from app.tables import TABLE_NAMES, TableName
+
+if TYPE_CHECKING:
+    from mypy_boto3_dynamodb.client import DynamoDBClient
+    from mypy_boto3_dynamodb.service_resource import DynamoDBServiceResource, Table
+
+# The Lambda has 29 seconds in total. A single-item DynamoDB call takes milliseconds, so fail fast and retry
+# a little: 3 attempts of at most 2 s to connect and 5 s to read stay well inside the budget.
+_CLIENT_CONFIG = Config(connect_timeout=2, read_timeout=5, retries={"max_attempts": 3, "mode": "standard"})
+
+
+@cache
+def _resource(region: str) -> DynamoDBServiceResource:
+    return boto3.resource("dynamodb", region_name=region, config=_CLIENT_CONFIG)
+
+
+def reset_cache() -> None:
+    """Forget the cached boto3 objects. Tests call this so each one builds its client inside its own moto context."""
+    _resource.cache_clear()
+
+
+def dynamodb_resource() -> DynamoDBServiceResource:
+    return _resource(get_settings().aws_region)
+
+
+def dynamodb_client() -> DynamoDBClient:
+    return dynamodb_resource().meta.client
+
+
+def table_name(name: TableName) -> str:
+    """The physical table name for a logical one, e.g. `orders` -> `tk-prod-orders`."""
+    if name not in TABLE_NAMES:
+        raise ValueError(f"unknown table: {name!r}")
+    return f"{get_settings().table_prefix}{name}"
+
+
+def table(name: TableName) -> Table:
+    return dynamodb_resource().Table(table_name(name))
+
+
+def decimals_to_int(value: Any) -> Any:
+    """Copy of `value` with every `Decimal` replaced by an `int`, through dicts, lists and sets.
+
+    A number with a fractional part cannot be read as an integer: data.md stores integers only, so that is a data
+    error and raises ValueError.
+    """
+    if isinstance(value, Decimal):
+        try:
+            numerator, denominator = value.as_integer_ratio()
+        except (ValueError, OverflowError) as error:  # NaN and Infinity
+            raise ValueError("DynamoDB number is not a finite integer") from error
+        if denominator != 1:
+            raise ValueError("DynamoDB number is not an integer (data.md stores integers only)")
+        return numerator
+    if isinstance(value, dict):
+        return {key: decimals_to_int(item) for key, item in value.items()}
+    if isinstance(value, list):
+        return [decimals_to_int(item) for item in value]
+    if isinstance(value, set):
+        return {decimals_to_int(item) for item in value}
+    return value
+
+
+def get_item(
+    name: TableName,
+    key: Mapping[str, str],
+    *,
+    attributes: Sequence[str] | None = None,
+    consistent: bool = True,
+) -> dict[str, Any] | None:
+    """One item by its full key, with numbers as `int`, or None.
+
+    `attributes` limits what DynamoDB sends back (placeholders keep reserved words such as `name` and `status`
+    safe). Reads are strongly consistent by default: a shop or order created a moment ago must be found.
+    """
+    params: dict[str, Any] = {"Key": dict(key), "ConsistentRead": consistent}
+    if attributes:
+        placeholders = {f"#a{index}": attribute for index, attribute in enumerate(attributes)}
+        params["ProjectionExpression"] = ", ".join(placeholders)
+        params["ExpressionAttributeNames"] = placeholders
+    item = table(name).get_item(**params).get("Item")
+    return None if item is None else decimals_to_int(dict(item))

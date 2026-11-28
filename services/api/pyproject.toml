@@ -1,0 +1,40 @@
+[project]
+name = "refundguard-api"
+version = "0.1.0"
+description = "RefundGuard API service: one Lambda behind an API Gateway HTTP API"
+requires-python = ">=3.12,<3.13"
+dependencies = [
+    "pydantic>=2.9",
+    "boto3>=1.35",
+]
+
+[dependency-groups]
+dev = [
+    "pytest>=8",
+    "ruff>=0.8",
+    "mypy>=1.13",
+    "moto[dynamodb,s3]>=5",
+    "boto3-stubs[dynamodb,s3]>=1.35",
+    "jsonschema[format-nongpl]>=4.23",
+]
+
+[tool.uv]
+package = false
+
+[tool.ruff]
+target-version = "py312"
+line-length = 120
+extend-exclude = ["app/schemas/generated.py"]
+
+[tool.mypy]
+python_version = "3.12"
+strict = true
+plugins = ["pydantic.mypy"]
+
+# Only the tests use jsonschema, and it ships no stubs; `mypy app` never loads it.
+[[tool.mypy.overrides]]
+module = ["jsonschema", "jsonschema.*"]
+ignore_missing_imports = true
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
