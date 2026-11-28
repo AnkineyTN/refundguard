@@ -2,8 +2,11 @@
   "name": "refundguard",
   "private": true,
   "packageManager": "pnpm@11.21.0",
-  "engines": { "node": ">=22" },
+  "engines": {
+    "node": ">=22"
+  },
   "scripts": {
-    "test": "pnpm -r test"
+    "test": "pnpm -r test",
+    "contracts:gen": "pnpm --filter @refundguard/contracts gen"
   }
 }

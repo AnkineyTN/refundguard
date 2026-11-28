@@ -1,0 +1,1390 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "bundle.schema.json",
+  "title": "RefundGuardContracts",
+  "type": "object",
+  "additionalProperties": false,
+  "$defs": {
+    "capture_meta": {
+      "title": "CaptureMeta",
+      "description": "Sent by the web app with every frame (camelCase at the BFF, snake_case here).",
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "captured_at_client",
+        "step_shown_at_client",
+        "camera_label",
+        "facing_mode",
+        "track_width",
+        "track_height",
+        "device_is_mobile",
+        "hidden_count",
+        "camera_restarted",
+        "user_agent"
+      ],
+      "properties": {
+        "captured_at_client": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "step_shown_at_client": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "camera_label": {
+          "type": "string",
+          "description": "MediaStreamTrack.label; may be empty on iOS."
+        },
+        "facing_mode": {
+          "$ref": "#/$defs/facing_mode"
+        },
+        "track_width": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "track_height": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "device_is_mobile": {
+          "type": "boolean"
+        },
+        "hidden_count": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "camera_restarted": {
+          "type": "boolean"
+        },
+        "user_agent": {
+          "type": "string"
+        }
+      }
+    },
+    "challenge": {
+      "title": "Challenge",
+      "description": "Response of POST /v1/challenges.",
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "schema_version",
+        "challenge_version",
+        "seed",
+        "steps"
+      ],
+      "properties": {
+        "schema_version": {
+          "$ref": "#/$defs/schema_version"
+        },
+        "challenge_version": {
+          "type": "string",
+          "minLength": 1
+        },
+        "seed": {
+          "type": "string",
+          "minLength": 1
+        },
+        "steps": {
+          "type": "array",
+          "minItems": 1,
+          "items": {
+            "$ref": "#/$defs/challenge_step"
+          }
+        }
+      },
+      "allOf": [
+        {
+          "$ref": "#/$defs/challenge_first_step_rule"
+        }
+      ]
+    },
+    "challenge_first_step_rule": {
+      "x-validation-only": true,
+      "description": "Step 0 is always code_with_product (docs/05 §2.2).",
+      "type": "object",
+      "properties": {
+        "steps": {
+          "type": "array",
+          "prefixItems": [
+            {
+              "type": "object",
+              "properties": {
+                "kind": {
+                  "const": "code_with_product"
+                }
+              },
+              "required": [
+                "kind"
+              ]
+            }
+          ]
+        }
+      }
+    },
+    "challenge_request": {
+      "title": "ChallengeRequest",
+      "description": "Body of POST /v1/challenges.",
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "request_id",
+        "reason",
+        "product",
+        "attempt_no",
+        "focus_signal",
+        "seed"
+      ],
+      "properties": {
+        "request_id": {
+          "type": "string",
+          "minLength": 1
+        },
+        "reason": {
+          "$ref": "#/$defs/refund_reason"
+        },
+        "product": {
+          "$ref": "#/$defs/product_ref"
+        },
+        "attempt_no": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 3
+        },
+        "focus_signal": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/signal_key"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "seed": {
+          "type": [
+            "string",
+            "null"
+          ]
+        }
+      }
+    },
+    "challenge_step": {
+      "title": "ChallengeStep",
+      "description": "One step of a challenge; also the response of POST /v1/challenges/step-variant.",
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "index",
+        "kind",
+        "instruction_vi",
+        "params",
+        "time_limit_s"
+      ],
+      "properties": {
+        "index": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "kind": {
+          "$ref": "#/$defs/step_kind"
+        },
+        "instruction_vi": {
+          "type": "string",
+          "minLength": 1
+        },
+        "params": {
+          "$ref": "#/$defs/step_params"
+        },
+        "time_limit_s": {
+          "type": "integer",
+          "minimum": 1
+        }
+      },
+      "allOf": [
+        {
+          "$ref": "#/$defs/step_kind_params_rule"
+        }
+      ]
+    },
+    "check_step_request": {
+      "title": "CheckStepRequest",
+      "description": "Body of POST /v1/steps/check.",
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "schema_version",
+        "request_id",
+        "reason",
+        "description",
+        "product",
+        "step",
+        "attempt_no",
+        "frame"
+      ],
+      "properties": {
+        "schema_version": {
+          "$ref": "#/$defs/schema_version"
+        },
+        "request_id": {
+          "type": "string",
+          "minLength": 1
+        },
+        "reason": {
+          "$ref": "#/$defs/refund_reason"
+        },
+        "description": {
+          "type": "string",
+          "maxLength": 500
+        },
+        "product": {
+          "$ref": "#/$defs/product_ref"
+        },
+        "step": {
+          "$ref": "#/$defs/check_step_step"
+        },
+        "attempt_no": {
+          "type": "integer",
+          "minimum": 1
+        },
+        "frame": {
+          "$ref": "#/$defs/frame_ref"
+        }
+      }
+    },
+    "check_step_result": {
+      "title": "CheckStepResult",
+      "description": "Response of POST /v1/steps/check.",
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "schema_version",
+        "outcome",
+        "observations",
+        "hint_code",
+        "hint_vi",
+        "phash",
+        "prompt_version",
+        "llm_usage"
+      ],
+      "properties": {
+        "schema_version": {
+          "$ref": "#/$defs/schema_version"
+        },
+        "outcome": {
+          "$ref": "#/$defs/step_check_outcome"
+        },
+        "observations": {
+          "$ref": "#/$defs/observations"
+        },
+        "hint_code": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/hint_code"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "hint_vi": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "phash": {
+          "type": "string",
+          "pattern": "^[0-9a-f]{16}$"
+        },
+        "prompt_version": {
+          "type": "string",
+          "minLength": 1
+        },
+        "llm_usage": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/llm_usage"
+          }
+        }
+      }
+    },
+    "check_step_step": {
+      "title": "CheckStepStep",
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "index",
+        "kind",
+        "params",
+        "instruction_vi"
+      ],
+      "properties": {
+        "index": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "kind": {
+          "$ref": "#/$defs/step_kind"
+        },
+        "params": {
+          "$ref": "#/$defs/step_params"
+        },
+        "instruction_vi": {
+          "type": "string",
+          "minLength": 1
+        }
+      },
+      "allOf": [
+        {
+          "$ref": "#/$defs/step_kind_params_rule"
+        }
+      ]
+    },
+    "defect": {
+      "title": "Defect",
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "type",
+        "location_vi",
+        "description_vi"
+      ],
+      "properties": {
+        "type": {
+          "$ref": "#/$defs/defect_type"
+        },
+        "location_vi": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "description_vi": {
+          "type": [
+            "string",
+            "null"
+          ]
+        }
+      }
+    },
+    "defect_type": {
+      "title": "DefectType",
+      "type": "string",
+      "enum": [
+        "crack_broken",
+        "scratch",
+        "stain",
+        "tear",
+        "deformed",
+        "wrong_color_size",
+        "missing_part",
+        "wrong_item",
+        "other",
+        "none"
+      ]
+    },
+    "duplicate": {
+      "title": "Duplicate",
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "frame_s3_key",
+        "match_type",
+        "distance",
+        "other_request_code"
+      ],
+      "properties": {
+        "frame_s3_key": {
+          "type": "string",
+          "minLength": 1
+        },
+        "match_type": {
+          "$ref": "#/$defs/match_type"
+        },
+        "distance": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 64
+        },
+        "other_request_code": {
+          "type": [
+            "string",
+            "null"
+          ]
+        }
+      }
+    },
+    "facing_mode": {
+      "title": "FacingMode",
+      "type": "string",
+      "enum": [
+        "environment",
+        "user",
+        "unknown"
+      ]
+    },
+    "frame_outcome": {
+      "title": "FrameOutcome",
+      "type": "string",
+      "enum": [
+        "pass",
+        "fail",
+        "unclear",
+        "late"
+      ]
+    },
+    "frame_ref": {
+      "title": "FrameRef",
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "s3_key"
+      ],
+      "properties": {
+        "s3_key": {
+          "type": "string",
+          "minLength": 1
+        }
+      }
+    },
+    "hard_rule": {
+      "title": "HardRule",
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "code",
+        "message_vi"
+      ],
+      "properties": {
+        "code": {
+          "$ref": "#/$defs/hard_rule_code"
+        },
+        "message_vi": {
+          "type": "string",
+          "minLength": 1
+        }
+      }
+    },
+    "hard_rule_code": {
+      "title": "HardRuleCode",
+      "type": "string",
+      "enum": [
+        "duplicate_across_requests",
+        "reused_reference_image",
+        "code_step_failed",
+        "object_mismatch",
+        "virtual_camera",
+        "no_defect_visible"
+      ]
+    },
+    "hint_code": {
+      "title": "HintCode",
+      "type": "string",
+      "enum": [
+        "blurry",
+        "dark",
+        "too_far",
+        "obstructed",
+        "product_not_visible",
+        "paper_not_visible",
+        "code_unreadable",
+        "code_mismatch",
+        "hand_not_visible",
+        "finger_count_mismatch",
+        "not_near_defect",
+        "defect_not_visible",
+        "wrong_side",
+        "label_not_visible",
+        "box_not_open",
+        "screen_detected",
+        "service_busy"
+      ]
+    },
+    "image_quality": {
+      "title": "ImageQuality",
+      "type": "string",
+      "enum": [
+        "ok",
+        "blurry",
+        "dark",
+        "too_far",
+        "obstructed"
+      ]
+    },
+    "llm_provider": {
+      "title": "LlmProvider",
+      "type": "string",
+      "enum": [
+        "openai",
+        "anthropic"
+      ]
+    },
+    "llm_purpose": {
+      "title": "LlmPurpose",
+      "type": "string",
+      "enum": [
+        "check_step",
+        "verdict",
+        "assistant"
+      ]
+    },
+    "llm_usage": {
+      "title": "LlmUsage",
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "purpose",
+        "provider",
+        "model",
+        "input_tokens",
+        "output_tokens",
+        "latency_ms",
+        "ok"
+      ],
+      "properties": {
+        "purpose": {
+          "$ref": "#/$defs/llm_purpose"
+        },
+        "provider": {
+          "$ref": "#/$defs/llm_provider"
+        },
+        "model": {
+          "type": "string",
+          "minLength": 1
+        },
+        "input_tokens": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "output_tokens": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "latency_ms": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "ok": {
+          "type": "boolean"
+        },
+        "error_code": {
+          "type": [
+            "string",
+            "null"
+          ]
+        }
+      }
+    },
+    "match_type": {
+      "title": "MatchType",
+      "type": "string",
+      "enum": [
+        "same_request",
+        "other_request",
+        "reference_image"
+      ]
+    },
+    "observations": {
+      "title": "Observations",
+      "description": "What the model saw. Always has the first three fields; the rest depend on the step kind (docs/05 §3.1).",
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "image_quality",
+        "product_visible",
+        "screen_bezel_visible"
+      ],
+      "properties": {
+        "image_quality": {
+          "$ref": "#/$defs/image_quality"
+        },
+        "product_visible": {
+          "type": "boolean"
+        },
+        "screen_bezel_visible": {
+          "type": "boolean"
+        },
+        "paper_visible": {
+          "type": [
+            "boolean",
+            "null"
+          ]
+        },
+        "code_read": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "hand_visible": {
+          "type": [
+            "boolean",
+            "null"
+          ]
+        },
+        "finger_count": {
+          "type": [
+            "integer",
+            "null"
+          ],
+          "minimum": 0
+        },
+        "near_defect": {
+          "type": [
+            "boolean",
+            "null"
+          ]
+        },
+        "defect_visible": {
+          "type": [
+            "boolean",
+            "null"
+          ]
+        },
+        "defect_type": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/defect_type"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "defect_location": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "visible_side": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/visible_side"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "label_visible": {
+          "type": [
+            "boolean",
+            "null"
+          ]
+        },
+        "label_text": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "box_open": {
+          "type": [
+            "boolean",
+            "null"
+          ]
+        },
+        "items_visible": {
+          "type": [
+            "array",
+            "null"
+          ],
+          "items": {
+            "type": "string"
+          }
+        },
+        "item_count": {
+          "type": [
+            "integer",
+            "null"
+          ],
+          "minimum": 0
+        },
+        "order_code_read": {
+          "type": [
+            "string",
+            "null"
+          ]
+        }
+      }
+    },
+    "product_ref": {
+      "title": "ProductRef",
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "sku",
+        "name"
+      ],
+      "properties": {
+        "sku": {
+          "type": "string",
+          "minLength": 1
+        },
+        "name": {
+          "type": "string",
+          "minLength": 1
+        }
+      }
+    },
+    "product_side": {
+      "title": "ProductSide",
+      "type": "string",
+      "enum": [
+        "front",
+        "back",
+        "left",
+        "right",
+        "top",
+        "bottom"
+      ]
+    },
+    "reference_image": {
+      "title": "ReferenceImage",
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "s3_key"
+      ],
+      "properties": {
+        "s3_key": {
+          "type": "string",
+          "minLength": 1
+        }
+      }
+    },
+    "refund_reason": {
+      "title": "RefundReason",
+      "type": "string",
+      "enum": [
+        "damaged",
+        "wrong_item",
+        "missing_parts",
+        "not_as_described"
+      ]
+    },
+    "schema_version": {
+      "title": "SchemaVersion",
+      "type": "string",
+      "const": "1.0"
+    },
+    "signal": {
+      "title": "Signal",
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "key",
+        "value",
+        "weight",
+        "status",
+        "evidence_vi",
+        "frame_refs"
+      ],
+      "properties": {
+        "key": {
+          "$ref": "#/$defs/signal_key"
+        },
+        "value": {
+          "type": "number",
+          "minimum": 0,
+          "maximum": 1
+        },
+        "weight": {
+          "type": "number",
+          "minimum": 0,
+          "maximum": 1
+        },
+        "status": {
+          "$ref": "#/$defs/signal_status"
+        },
+        "evidence_vi": {
+          "type": "string"
+        },
+        "frame_refs": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        }
+      }
+    },
+    "signal_key": {
+      "title": "SignalKey",
+      "type": "string",
+      "enum": [
+        "step_compliance",
+        "object_consistency",
+        "reference_match",
+        "claim_consistency",
+        "image_reuse",
+        "capture_integrity"
+      ]
+    },
+    "signal_status": {
+      "title": "SignalStatus",
+      "type": "string",
+      "enum": [
+        "ok",
+        "weak",
+        "fail",
+        "skipped"
+      ]
+    },
+    "step_check_outcome": {
+      "title": "StepCheckOutcome",
+      "description": "Outcome the AI service may return; it never returns `late`.",
+      "type": "string",
+      "enum": [
+        "pass",
+        "fail",
+        "unclear"
+      ]
+    },
+    "step_kind": {
+      "title": "StepKind",
+      "type": "string",
+      "enum": [
+        "code_with_product",
+        "fingers_with_product",
+        "fingers_at_defect",
+        "defect_closeup",
+        "side_view",
+        "label_closeup",
+        "box_contents",
+        "shipping_label"
+      ]
+    },
+    "step_kind_params_rule": {
+      "x-validation-only": true,
+      "description": "Links `kind` to the shape of `params`. Enforced by JSON Schema validators only; stripped before codegen.",
+      "type": "object",
+      "allOf": [
+        {
+          "if": {
+            "type": "object",
+            "required": [
+              "kind"
+            ],
+            "properties": {
+              "kind": {
+                "const": "code_with_product"
+              }
+            }
+          },
+          "then": {
+            "type": "object",
+            "properties": {
+              "params": {
+                "type": "object",
+                "required": [
+                  "code"
+                ],
+                "maxProperties": 1
+              }
+            }
+          }
+        },
+        {
+          "if": {
+            "type": "object",
+            "required": [
+              "kind"
+            ],
+            "properties": {
+              "kind": {
+                "enum": [
+                  "fingers_with_product",
+                  "fingers_at_defect"
+                ]
+              }
+            }
+          },
+          "then": {
+            "type": "object",
+            "properties": {
+              "params": {
+                "type": "object",
+                "required": [
+                  "fingers"
+                ],
+                "maxProperties": 1
+              }
+            }
+          }
+        },
+        {
+          "if": {
+            "type": "object",
+            "required": [
+              "kind"
+            ],
+            "properties": {
+              "kind": {
+                "const": "side_view"
+              }
+            }
+          },
+          "then": {
+            "type": "object",
+            "properties": {
+              "params": {
+                "type": "object",
+                "required": [
+                  "side"
+                ],
+                "maxProperties": 1
+              }
+            }
+          }
+        },
+        {
+          "if": {
+            "type": "object",
+            "required": [
+              "kind"
+            ],
+            "properties": {
+              "kind": {
+                "enum": [
+                  "defect_closeup",
+                  "label_closeup",
+                  "box_contents",
+                  "shipping_label"
+                ]
+              }
+            }
+          },
+          "then": {
+            "type": "object",
+            "properties": {
+              "params": {
+                "type": "object",
+                "maxProperties": 0
+              }
+            }
+          }
+        }
+      ]
+    },
+    "step_params": {
+      "title": "StepParams",
+      "description": "Per-kind parameters. Which key is required depends on `kind` (see step_kind_params_rule).",
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "code": {
+          "type": "string",
+          "pattern": "^[ACDEFHJKMNPRTUVWXY34679]{4}$"
+        },
+        "fingers": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 5
+        },
+        "side": {
+          "$ref": "#/$defs/product_side"
+        }
+      }
+    },
+    "step_status": {
+      "title": "StepStatus",
+      "type": "string",
+      "enum": [
+        "pending",
+        "issued",
+        "passed",
+        "failed"
+      ]
+    },
+    "step_variant_request": {
+      "title": "StepVariantRequest",
+      "description": "Body of POST /v1/challenges/step-variant. Response is a ChallengeStep.",
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "seed",
+        "reason",
+        "step",
+        "attempt_no"
+      ],
+      "properties": {
+        "seed": {
+          "type": "string",
+          "minLength": 1
+        },
+        "reason": {
+          "$ref": "#/$defs/refund_reason"
+        },
+        "step": {
+          "$ref": "#/$defs/variant_source_step"
+        },
+        "attempt_no": {
+          "type": "integer",
+          "minimum": 2
+        }
+      }
+    },
+    "variant_source_step": {
+      "title": "VariantSourceStep",
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "index",
+        "kind",
+        "params"
+      ],
+      "properties": {
+        "index": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "kind": {
+          "$ref": "#/$defs/step_kind"
+        },
+        "params": {
+          "$ref": "#/$defs/step_params"
+        }
+      },
+      "allOf": [
+        {
+          "$ref": "#/$defs/step_kind_params_rule"
+        }
+      ]
+    },
+    "verdict": {
+      "title": "Verdict",
+      "description": "Response of POST /v1/verdicts; stored verbatim in verdicts.payload.",
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "schema_version",
+        "request_id",
+        "score",
+        "label",
+        "low_confidence",
+        "signals",
+        "weakest_signal",
+        "hard_rules",
+        "defect",
+        "summary_vi",
+        "messages",
+        "suggested_focus",
+        "prompt_version",
+        "llm_usage"
+      ],
+      "properties": {
+        "schema_version": {
+          "$ref": "#/$defs/schema_version"
+        },
+        "request_id": {
+          "type": "string",
+          "minLength": 1
+        },
+        "score": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 100
+        },
+        "label": {
+          "$ref": "#/$defs/verdict_label"
+        },
+        "low_confidence": {
+          "type": "boolean"
+        },
+        "signals": {
+          "type": "array",
+          "minItems": 6,
+          "maxItems": 6,
+          "items": {
+            "$ref": "#/$defs/signal"
+          }
+        },
+        "weakest_signal": {
+          "$ref": "#/$defs/signal_key"
+        },
+        "hard_rules": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/hard_rule"
+          }
+        },
+        "defect": {
+          "$ref": "#/$defs/defect"
+        },
+        "summary_vi": {
+          "type": "string"
+        },
+        "messages": {
+          "$ref": "#/$defs/verdict_messages"
+        },
+        "suggested_focus": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/signal_key"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "prompt_version": {
+          "type": "string",
+          "minLength": 1
+        },
+        "llm_usage": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/llm_usage"
+          }
+        }
+      }
+    },
+    "verdict_challenge": {
+      "title": "VerdictChallenge",
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "attempt_no",
+        "steps"
+      ],
+      "properties": {
+        "attempt_no": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 3
+        },
+        "steps": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/verdict_step"
+          }
+        }
+      }
+    },
+    "verdict_frame": {
+      "title": "VerdictFrame",
+      "description": "One received frame. `late` frames have no image and no observations.",
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "attempt_no",
+        "params",
+        "s3_key",
+        "outcome",
+        "observations",
+        "issued_at",
+        "received_at",
+        "capture_meta"
+      ],
+      "properties": {
+        "attempt_no": {
+          "type": "integer",
+          "minimum": 1
+        },
+        "params": {
+          "$ref": "#/$defs/step_params"
+        },
+        "s3_key": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "outcome": {
+          "$ref": "#/$defs/frame_outcome"
+        },
+        "observations": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/observations"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "issued_at": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "received_at": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "capture_meta": {
+          "$ref": "#/$defs/capture_meta"
+        }
+      }
+    },
+    "verdict_label": {
+      "title": "VerdictLabel",
+      "type": "string",
+      "enum": [
+        "accept",
+        "review",
+        "reject"
+      ]
+    },
+    "verdict_messages": {
+      "title": "VerdictMessages",
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "to_seller_vi",
+        "to_buyer_accept_vi",
+        "to_buyer_reshoot_vi",
+        "to_buyer_reject_vi"
+      ],
+      "properties": {
+        "to_seller_vi": {
+          "type": "string",
+          "minLength": 1
+        },
+        "to_buyer_accept_vi": {
+          "type": "string",
+          "minLength": 1
+        },
+        "to_buyer_reshoot_vi": {
+          "type": "string",
+          "minLength": 1
+        },
+        "to_buyer_reject_vi": {
+          "type": "string",
+          "minLength": 1
+        }
+      }
+    },
+    "verdict_product": {
+      "title": "VerdictProduct",
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "sku",
+        "name",
+        "description",
+        "reference_images"
+      ],
+      "properties": {
+        "sku": {
+          "type": "string",
+          "minLength": 1
+        },
+        "name": {
+          "type": "string",
+          "minLength": 1
+        },
+        "description": {
+          "type": "string"
+        },
+        "reference_images": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/reference_image"
+          }
+        }
+      }
+    },
+    "verdict_request": {
+      "title": "VerdictRequest",
+      "description": "Body of POST /v1/verdicts (worker → ai).",
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "schema_version",
+        "request_id",
+        "request_code",
+        "reason",
+        "description",
+        "product",
+        "challenge",
+        "duplicates",
+        "previous_verdict"
+      ],
+      "properties": {
+        "schema_version": {
+          "$ref": "#/$defs/schema_version"
+        },
+        "request_id": {
+          "type": "string",
+          "minLength": 1
+        },
+        "request_code": {
+          "type": "string",
+          "pattern": "^HS-[A-HJ-NP-Z2-9]{6}$"
+        },
+        "reason": {
+          "$ref": "#/$defs/refund_reason"
+        },
+        "description": {
+          "type": "string",
+          "maxLength": 500
+        },
+        "product": {
+          "$ref": "#/$defs/verdict_product"
+        },
+        "challenge": {
+          "$ref": "#/$defs/verdict_challenge"
+        },
+        "duplicates": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/duplicate"
+          }
+        },
+        "previous_verdict": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/verdict"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        }
+      }
+    },
+    "verdict_step": {
+      "title": "VerdictStep",
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "index",
+        "kind",
+        "status",
+        "frames"
+      ],
+      "properties": {
+        "index": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "kind": {
+          "$ref": "#/$defs/step_kind"
+        },
+        "status": {
+          "$ref": "#/$defs/step_status"
+        },
+        "frames": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/verdict_frame"
+          }
+        }
+      }
+    },
+    "visible_side": {
+      "title": "VisibleSide",
+      "type": "string",
+      "enum": [
+        "front",
+        "back",
+        "left",
+        "right",
+        "top",
+        "bottom",
+        "unknown"
+      ]
+    }
+  }
+}

@@ -10,8 +10,10 @@ export interface SchemaFile {
   schema: JsonSchema;
 }
 
-// ajv-formats ships CJS; under NodeNext the default import is the module namespace.
-const addFormats = (addFormatsModule as unknown as { default?: typeof addFormatsModule }).default ?? addFormatsModule;
+// ajv-formats ships CJS; under NodeNext the default import may be the module namespace.
+type AddFormats = (ajv: Ajv2020) => Ajv2020;
+const addFormatsInterop = addFormatsModule as unknown as AddFormats & { default?: AddFormats };
+const addFormats: AddFormats = addFormatsInterop.default ?? addFormatsInterop;
 
 /** Reads every `*.schema.json` in `dir`, sorted by file name. */
 export function loadSchemaFiles(dir: string): SchemaFile[] {
