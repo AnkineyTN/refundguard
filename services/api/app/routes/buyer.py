@@ -1,4 +1,4 @@
-"""Buyer endpoints (docs/contracts/api.md section 5). The buyer has no account."""
+"""Buyer endpoints (docs/contracts/api.md section 6). The buyer has no account."""
 
 from __future__ import annotations
 

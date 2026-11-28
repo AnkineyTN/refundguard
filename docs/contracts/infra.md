@@ -33,6 +33,11 @@ Mọi hàm chạy Python 3.12 trên arm64.
 | `PipelineFunction` | `services/api` | `app.pipeline.handler` (C3) | `ApiFunction`, bất đồng bộ, `MaximumRetryAttempts: 0` | 120 giây | 512 MB |
 | `AiFunction` | `services/ai` | `app.entrypoint.handler` (A5) | `ApiFunction`, `PipelineFunction`, đồng bộ | 90 giây | 1024 MB |
 
+**API Gateway:**
+
+- HTTP API với route `ANY /api/{proxy+}` và stage `$default`, tức không có tên stage. Router của `ApiFunction` khớp trên `rawPath`; stage có tên sẽ thêm tiền tố `/<stage>` vào `rawPath`, và mọi route trả 404.
+- `ORIGIN_VERIFY_SECRET` bắt buộc ở mọi stage đã deploy. `STAGE` khác `local` mà biến này rỗng thì `ApiFunction` từ chối mọi request (`500 internal_error`) và ghi log lỗi cấu hình.
+
 **Biến môi trường:**
 
 - `ApiFunction`, `PipelineFunction`: `STAGE`, `TABLE_PREFIX`, `MEDIA_BUCKET`, `PUBLIC_BASE_URL`, `SESSION_KEY_PARAM`, `ORIGIN_VERIFY_SECRET`, `AI_RUNTIME`, `AI_FUNCTION_NAME`, `AI_AGENT_RUNTIME_ARN`, `PIPELINE_FUNCTION_NAME`, `DAILY_COST_SOFT_USD` (0,9), `DAILY_COST_HARD_USD` (1,2).

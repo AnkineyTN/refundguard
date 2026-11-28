@@ -30,6 +30,28 @@ def test_no_secret_configured_skips_the_check() -> None:
     assert call(headers={"x-origin-verify": "anything"})["statusCode"] == 200
 
 
+@pytest.mark.parametrize("stage", ["prod", "dev"])
+def test_deployed_stage_without_secret_fails_closed(
+    stage: str, monkeypatch: pytest.MonkeyPatch, caplog: pytest.LogCaptureFixture
+) -> None:
+    """A deployed stage that forgot the secret must refuse every request instead of leaving the API open."""
+    monkeypatch.setenv("STAGE", stage)
+    monkeypatch.delenv("ORIGIN_VERIFY_SECRET", raising=False)
+    with caplog.at_level(logging.ERROR):
+        response = call(headers={"x-origin-verify": "anything"})
+    assert response["statusCode"] == 500
+    assert error_code(response) == "internal_error"
+    assert_matches_schema("api_error_response", json_body(response))
+    assert "ORIGIN_VERIFY_SECRET" in caplog.text
+    assert call("/api/no/such/path")["statusCode"] == 500  # no route is reachable, not even to probe for a 404
+
+
+def test_local_stage_without_secret_skips_the_check(monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setenv("STAGE", "local")
+    monkeypatch.delenv("ORIGIN_VERIFY_SECRET", raising=False)
+    assert call()["statusCode"] == 200
+
+
 def test_missing_header_is_forbidden(secret: str) -> None:
     response = call()
     assert response["statusCode"] == 403
