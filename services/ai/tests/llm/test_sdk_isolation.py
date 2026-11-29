@@ -162,6 +162,8 @@ def test_control_without_the_filter_the_sdk_does_log_the_whole_request(
 ) -> None:
     """If this fails the SDK stopped logging request bodies: the filter may be unnecessary, so revisit it."""
     monkeypatch.setenv("ANTHROPIC_LOG", "debug")
+    # AnthropicClient() puts the filter back on every SDK logger; keep it off for this control.
+    monkeypatch.setattr(anthropic_client, "silence_sdk_debug_logs", lambda: ())
     with without_the_filter(), everything_at_debug(caplog):
         adapter_over()[0].complete_json(canary_call())
     text = logged_text(caplog.records)
@@ -279,3 +281,17 @@ def test_control_without_the_guard_the_variable_replaces_the_key_on_the_wire(mon
     assert request.headers["x-api-key"] == "AMBIENT-KEY-6643"
     assert request.headers["authorization"] == "Bearer AMBIENT-TOKEN-6643"
     assert request.headers["anthropic-beta"] == "ambient-beta-6643"
+
+
+def test_loggers_registered_after_import_are_filtered_when_a_client_is_built() -> None:
+    """An SDK module imported later (for example anthropic.lib.tools._memories) only creates its logger then."""
+    from tests.llm.fake_sdk import FakeSDK
+
+    late = logging.getLogger("anthropic.lib.late_import_probe")
+    late.removeFilter(anthropic_client.SDK_LOG_FILTER)
+    try:
+        assert anthropic_client.SDK_LOG_FILTER not in late.filters
+        anthropic_client.AnthropicClient(client=FakeSDK(outcomes=[]))  # type: ignore[arg-type]
+        assert anthropic_client.SDK_LOG_FILTER in late.filters
+    finally:
+        late.removeFilter(anthropic_client.SDK_LOG_FILTER)

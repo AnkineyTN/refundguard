@@ -129,6 +129,8 @@ class AnthropicClient:
 
         ``client`` replaces the SDK client, for tests that use a fake one.
         """
+        # Again here, not only at import: an SDK module imported later creates its logger then.
+        silence_sdk_debug_logs()
         if client is None:
             if api_key is None or not api_key.strip():
                 raise LLMConfigError("an Anthropic API key is required")
