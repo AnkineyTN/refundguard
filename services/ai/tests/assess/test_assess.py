@@ -359,7 +359,7 @@ def test_images_are_sent_in_slot_order_with_their_names_and_a_grid() -> None:
     assert len(call.images) == 5
     for image in _decoded(client):
         assert image.format == "JPEG"
-        assert image.width <= 1024 and image.height <= 768
+        assert max(image.size) <= 1024 and min(image.size) <= 768
 
 
 def test_a_large_frame_is_shrunk_to_fit_1024_by_768_and_gets_a_grid() -> None:
@@ -378,6 +378,29 @@ def test_a_large_frame_is_shrunk_to_fit_1024_by_768_and_gets_a_grid() -> None:
         whitest = ImageChops.darker(ImageChops.darker(red, green), blue)
         white = whitest.point(lambda v: 255 if v > 200 else 0).histogram()[255]
         assert white >= 20, "the cell label A1 is drawn in white"
+
+
+@pytest.mark.parametrize(
+    ("size", "expected"),
+    [
+        ((768, 1024), (768, 1024)),  # a portrait frame of the largest allowed size keeps its size
+        ((1500, 2000), (768, 1024)),
+        ((1200, 1600), (768, 1024)),
+        ((1600, 1200), (1024, 768)),
+        ((1024, 768), (1024, 768)),
+        ((600, 800), (600, 800)),  # a small frame is never enlarged
+    ],
+)
+def test_a_frame_fits_a_long_side_of_1024_and_a_short_side_of_768_either_way_up(
+    size: tuple[int, int], expected: tuple[int, int]
+) -> None:
+    """api.md: long side <= 1024, short side <= 768. Buyers mostly hold the phone upright, so a portrait frame must
+    not be squeezed into 1024 x 768 (576 x 768)."""
+    from tests.assess.helpers import jpeg
+
+    reader = StubReader(data=jpeg(*size, (0, 0, 0)))
+    _, client, _ = run_assess(make_input(), reader=reader)
+    assert {image.size for image in _decoded(client)} == {expected}
 
 
 def test_the_complaint_is_in_its_own_data_block_and_cannot_close_it() -> None:

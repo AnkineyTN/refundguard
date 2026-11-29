@@ -11,8 +11,9 @@ from PIL import Image, ImageDraw, ImageFont, UnidentifiedImageError
 from app.assess.errors import AssessError
 from app.schemas.generated import AiErrorCode, AssessAttempt, AssessBeat, AssessInput, BeatAttemptOutcome, ImageSlot
 
-MAX_WIDTH = 1024
-MAX_HEIGHT = 768
+# api.md: a frame has a long side of at most 1024 px and a short side of at most 768 px, held either way up.
+LONG_SIDE = 1024
+SHORT_SIDE = 768
 GRID_COLUMNS = "ABCD"
 GRID_ROWS = "1234"
 JPEG_QUALITY = 85
@@ -122,13 +123,15 @@ def collect_images(assess_input: AssessInput, reader: FrameReader) -> tuple[list
 
 
 def draw_grid(data: bytes, slot: ImageSlot) -> bytes:
-    """Shrink to fit 1024 x 768 when larger, draw a 4x4 grid with the cell labels A1-D4, return a JPEG."""
+    """Shrink to fit 1024 x 768 (768 x 1024 for a portrait picture) when larger, draw a 4x4 grid with the cell
+    labels A1-D4, return a JPEG."""
     try:
         with Image.open(io.BytesIO(data)) as opened:
             image = opened.convert("RGB")
     except (UnidentifiedImageError, OSError, ValueError) as error:
         raise AssessError(AiErrorCode.internal_error, f"image {slot.value} is not a readable picture") from error
-    image.thumbnail((MAX_WIDTH, MAX_HEIGHT), Image.Resampling.LANCZOS)
+    box = (LONG_SIDE, SHORT_SIDE) if image.width >= image.height else (SHORT_SIDE, LONG_SIDE)
+    image.thumbnail(box, Image.Resampling.LANCZOS)
     width, height = image.size
     draw = ImageDraw.Draw(image)
     font = ImageFont.load_default(size=max(12, min(width, height) // 22))
