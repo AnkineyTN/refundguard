@@ -30,7 +30,7 @@
           "product_name": "Bình gốm men lam",
           "group": "physical_damage",
           "label": "trusted",
-          "trust_score": 91,
+          "trust_score": 100,
           "decision": null
         },
         {
@@ -38,7 +38,7 @@
           "product_name": "Đĩa gốm men lam",
           "group": "wrong_item",
           "label": "need_more_evidence",
-          "trust_score": 58,
+          "trust_score": 91,
           "decision": null
         },
         {
@@ -52,7 +52,7 @@
       ],
       "status": "ready",
       "label": "need_more_evidence",
-      "trust_score": 58,
+      "trust_score": 91,
       "product_mismatch": false,
       "is_sample": false
     },
