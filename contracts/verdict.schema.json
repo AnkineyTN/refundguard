@@ -39,9 +39,10 @@
       "title": "AssessBeat",
       "type": "object",
       "additionalProperties": false,
-      "required": ["index", "template_id", "status", "attempts"],
+      "required": ["index", "role", "template_id", "status", "attempts"],
       "properties": {
         "index": { "$ref": "common.schema.json#/$defs/beat_index" },
+        "role": { "$ref": "common.schema.json#/$defs/beat_role" },
         "template_id": { "$ref": "common.schema.json#/$defs/template_id" },
         "status": { "$ref": "common.schema.json#/$defs/beat_status" },
         "attempts": {
@@ -54,11 +55,13 @@
     },
     "assess_input": {
       "title": "AssessInput",
-      "description": "Input of the AI function in mode assess. tier is strong, or fast once the daily soft cost cap is passed.",
+      "description": "Input of the AI function in mode assess, for one item of group (a) or (b): the pipeline calls assess once per such item. beats holds only the beats of this item: the overview beat of its group, its closeup, and the rotate beat when the server picked this item. tier is strong, or fast once the daily soft cost cap is passed.",
       "type": "object",
       "additionalProperties": false,
       "required": [
         "request_id",
+        "order_code",
+        "product_id",
         "group",
         "wrong_item_kind",
         "product_name",
@@ -70,6 +73,8 @@
       ],
       "properties": {
         "request_id": { "$ref": "common.schema.json#/$defs/ulid" },
+        "order_code": { "$ref": "common.schema.json#/$defs/order_code" },
+        "product_id": { "$ref": "common.schema.json#/$defs/ulid" },
         "group": { "$ref": "common.schema.json#/$defs/complaint_group" },
         "wrong_item_kind": { "anyOf": [{ "$ref": "common.schema.json#/$defs/wrong_item_kind" }, { "type": "null" }] },
         "product_name": { "type": "string", "minLength": 1, "maxLength": 120 },
@@ -83,7 +88,7 @@
         },
         "beats": {
           "type": "array",
-          "minItems": 3,
+          "minItems": 2,
           "maxItems": 3,
           "items": { "$ref": "#/$defs/assess_beat" }
         },
@@ -152,12 +157,13 @@
     },
     "verdict": {
       "title": "Verdict",
-      "description": "Success output of the AI function in mode assess, for groups (a) and (b). Score, label and hard rules come from code; the model only reports observations. Stored as-is in requests.verdict.",
+      "description": "Success output of the AI function in mode assess: the verdict of one item of group (a) or (b). Score, label and hard rules come from code; the model only reports observations. Stored as-is in requests.items[].verdict.",
       "type": "object",
       "additionalProperties": false,
       "required": [
         "schema_version",
         "request_id",
+        "product_id",
         "label",
         "trust_score",
         "signals",
@@ -175,6 +181,7 @@
       "properties": {
         "schema_version": { "$ref": "common.schema.json#/$defs/schema_version" },
         "request_id": { "$ref": "common.schema.json#/$defs/ulid" },
+        "product_id": { "$ref": "common.schema.json#/$defs/ulid" },
         "label": { "$ref": "common.schema.json#/$defs/verdict_label" },
         "trust_score": { "type": "integer", "minimum": 0, "maximum": 100 },
         "signals": {

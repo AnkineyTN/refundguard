@@ -20,7 +20,7 @@ def test_defaults_match_the_contract() -> None:
         timeout_fast_s=10.0,
         timeout_strong_s=45.0,
         max_retries=2,
-        max_tokens_classify=512,
+        max_tokens_classify=2048,
         max_tokens_check_beat=1024,
         max_tokens_assess=4096,
     )
@@ -116,7 +116,7 @@ def test_helpers_pick_values_by_tier_and_task() -> None:
     assert settings.model_for(LlmTier.strong) == "claude-sonnet-5-5"
     assert settings.timeout_for(LlmTier.fast) == 3.0
     assert settings.timeout_for(LlmTier.strong) == 30.0
-    assert settings.max_tokens_for(LlmTask.classify) == 512
+    assert settings.max_tokens_for(LlmTask.classify) == 2048
     assert settings.max_tokens_for(LlmTask.check_beat) == 1024
     assert settings.max_tokens_for(LlmTask.assess) == 4096
 

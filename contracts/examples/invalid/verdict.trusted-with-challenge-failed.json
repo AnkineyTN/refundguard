@@ -1,6 +1,7 @@
 {
   "schema_version": "1.0",
   "request_id": "01KB2Y3J6Q8W4N5T7V9XAC0DEF",
+  "product_id": "01KB2X9R4M7P3Q5S8T2V6W0YZA",
   "label": "trusted",
   "trust_score": 93,
   "signals": [
@@ -18,11 +19,11 @@
       "explanation_vi": "Cùng một chiếc bình men lam ở cả 3 nhịp: hoa văn và vết mẻ trùng nhau.",
       "grid_refs": [
         {
-          "image": "beat_1",
+          "image": "overview",
           "cell": "B2"
         },
         {
-          "image": "beat_3",
+          "image": "rotate",
           "cell": "C2"
         }
       ]
@@ -34,11 +35,11 @@
       "explanation_vi": "Vết mẻ nằm cùng chỗ ở nhịp 2 và nhịp 3, mép vỡ trông tự nhiên.",
       "grid_refs": [
         {
-          "image": "beat_2",
+          "image": "closeup",
           "cell": "B1"
         },
         {
-          "image": "beat_3",
+          "image": "rotate",
           "cell": "B1"
         }
       ]
@@ -62,7 +63,7 @@
       "explanation_vi": "Lời khiếu nại nói mẻ ở miệng bình, ảnh cho thấy đúng vị trí đó.",
       "grid_refs": [
         {
-          "image": "beat_2",
+          "image": "closeup",
           "cell": "B1"
         }
       ]
@@ -86,15 +87,15 @@
   "damage_description_vi": "Miệng bình mẻ một miếng khoảng 1 cm, mép sắc.",
   "evidence_images": [
     {
-      "slot": "beat_1",
+      "slot": "overview",
       "s3_key": "frames/k7m4q2xa/01KB2Y3J6Q8W4N5T7V9XAC0DEF/b1-a2-f1.jpg"
     },
     {
-      "slot": "beat_2",
+      "slot": "closeup",
       "s3_key": "frames/k7m4q2xa/01KB2Y3J6Q8W4N5T7V9XAC0DEF/b2-a1-f2.jpg"
     },
     {
-      "slot": "beat_3",
+      "slot": "rotate",
       "s3_key": "frames/k7m4q2xa/01KB2Y3J6Q8W4N5T7V9XAC0DEF/b3-a2-f0.jpg"
     },
     {

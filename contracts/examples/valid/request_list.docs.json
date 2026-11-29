@@ -4,39 +4,96 @@
       "request_id": "01KB30B4C6D8E0F2G4H6J8K0M2",
       "created_at": "2026-11-29T06:12:44.000Z",
       "order_code": "DH-9T3W5X",
-      "product_name": "Áo thun cotton xanh",
-      "group": "wrong_item",
+      "items": [
+        {
+          "product_id": "01KB2XC6E8G0J2M4P6R8T0W2Y4",
+          "product_name": "Áo thun cotton xanh",
+          "group": "wrong_item",
+          "label": "suspected_fake",
+          "trust_score": 31,
+          "decision": null
+        }
+      ],
       "status": "ready",
       "label": "suspected_fake",
       "trust_score": 31,
       "product_mismatch": false,
-      "decision": null,
       "is_sample": true
+    },
+    {
+      "request_id": "01KB33C5D7E9F1G3H5J7K9M1N3",
+      "created_at": "2026-11-29T08:40:00.000Z",
+      "order_code": "DH-8N4P6Q",
+      "items": [
+        {
+          "product_id": "01KB2X9R4M7P3Q5S8T2V6W0YZA",
+          "product_name": "Bình gốm men lam",
+          "group": "physical_damage",
+          "label": "trusted",
+          "trust_score": 91,
+          "decision": null
+        },
+        {
+          "product_id": "01KB2XB4D6F8H0K2M4P6R8T0VW",
+          "product_name": "Đĩa gốm men lam",
+          "group": "wrong_item",
+          "label": "need_more_evidence",
+          "trust_score": 58,
+          "decision": null
+        },
+        {
+          "product_id": "01KB2W7N3P5R7T9V1X3Z5B7D9F",
+          "product_name": "Cốc sứ trắng",
+          "group": "not_verifiable",
+          "label": "not_photo_verified",
+          "trust_score": null,
+          "decision": "refund"
+        }
+      ],
+      "status": "ready",
+      "label": "need_more_evidence",
+      "trust_score": 58,
+      "product_mismatch": false,
+      "is_sample": false
     },
     {
       "request_id": "01KB2Y3J6Q8W4N5T7V9XAC0DEF",
       "created_at": "2026-11-29T08:00:05.120Z",
       "order_code": "DH-7K2Q9M",
-      "product_name": "Bình gốm men lam",
-      "group": "physical_damage",
+      "items": [
+        {
+          "product_id": "01KB2X9R4M7P3Q5S8T2V6W0YZA",
+          "product_name": "Bình gốm men lam",
+          "group": "physical_damage",
+          "label": "trusted",
+          "trust_score": 93,
+          "decision": null
+        }
+      ],
       "status": "ready",
       "label": "trusted",
       "trust_score": 93,
       "product_mismatch": false,
-      "decision": null,
       "is_sample": false
     },
     {
       "request_id": "01KB31A2B3C4D5E6F7G8H9J0K1",
       "created_at": "2026-11-29T08:20:01.000Z",
       "order_code": "DH-2M6Q8V",
-      "product_name": "Bình gốm men lam",
-      "group": "physical_damage",
+      "items": [
+        {
+          "product_id": "01KB2X9R4M7P3Q5S8T2V6W0YZA",
+          "product_name": "Bình gốm men lam",
+          "group": "physical_damage",
+          "label": null,
+          "trust_score": null,
+          "decision": null
+        }
+      ],
       "status": "capturing",
       "label": null,
       "trust_score": null,
       "product_mismatch": false,
-      "decision": null,
       "is_sample": false
     }
   ]

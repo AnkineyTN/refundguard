@@ -91,7 +91,7 @@ def build_llm_runner(env: Mapping[str, str] | None = None, *, api_key: str | Non
 
 | Tác vụ | Hạng | Model (deploy) | `max_tokens` (mặc định) | Timeout |
 |---|---|---|---|---|
-| `classify` | `fast` | `claude-haiku-5-5` | 512 (`LLM_MAX_TOKENS_CLASSIFY`) | `LLM_TIMEOUT_FAST_S` = 10 giây |
+| `classify` | `fast` | `claude-haiku-5-5` | 2048 (`LLM_MAX_TOKENS_CLASSIFY`), đủ cho 10 món | `LLM_TIMEOUT_FAST_S` = 10 giây |
 | `check_beat` | `fast` | `claude-haiku-5-5` | 1024 (`LLM_MAX_TOKENS_CHECK_BEAT`) | 10 giây |
 | `assess` | `strong` (hoặc `fast` sau trần mềm) | `claude-sonnet-5-5` | 4096 (`LLM_MAX_TOKENS_ASSESS`) | `LLM_TIMEOUT_STRONG_S` = 45 giây |
 
@@ -177,7 +177,7 @@ P2, chỉ để thí nghiệm, chưa viết. Factory báo `LLMConfigError`.
 | `LLM_STRONG_FALLBACKS` | `off` | `off` \| `default` |
 | `LLM_TIMEOUT_FAST_S`, `LLM_TIMEOUT_STRONG_S` | `10`, `45` | Giây, cho mỗi lần thử |
 | `LLM_MAX_RETRIES` | `2` | Số lần gọi lại khi gặp lỗi tạm thời |
-| `LLM_MAX_TOKENS_CLASSIFY`, `LLM_MAX_TOKENS_CHECK_BEAT`, `LLM_MAX_TOKENS_ASSESS` | `512`, `1024`, `4096` | |
+| `LLM_MAX_TOKENS_CLASSIFY`, `LLM_MAX_TOKENS_CHECK_BEAT`, `LLM_MAX_TOKENS_ASSESS` | `2048`, `1024`, `4096` | |
 | `LLM_PRICES_JSON` | — | Ghi đè bảng giá, ví dụ `{"claude-haiku-5-5": {"input": 0.1, "output": 0.5}}`. Mỗi mục thay hẳn giá của model đó. Khóa tùy chọn `long_above_tokens`, `long_input`, `long_output` cho mức giá khi lời gọi vượt số token vào; khóa lạ bị từ chối |
 | `TK_ANTHROPIC_API_KEY` | — | Chỉ khi chạy local, nằm trong `services/ai/.env` (đã gitignore) |
 | `ANTHROPIC_KEY_PARAM` | — | Trên Lambda/AgentCore: tên tham số SSM `/thatkhong/{stage}/anthropic-api-key`. Entrypoint (A5) đọc một lần lúc khởi động rồi gọi `build_llm_runner(api_key=...)` |

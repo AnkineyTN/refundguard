@@ -7,9 +7,9 @@
 **Thật Không?** (repo: `refundguard`) là web app xác thực bằng chứng hình ảnh cho yêu cầu hoàn hàng, dự thi MoMo Tech Contest 2026.
 
 - Người bán đăng ký, tạo sản phẩm và đơn, in link và mã QR cố định của shop.
-- Người mua mở link, nhập mã đơn (hệ thống tra mã trước khi gọi AI), viết khiếu nại. AI phân loại khiếu nại thành 3 nhóm và chọn mẫu nhịp.
-- Người mua chụp 3 nhịp thử thách bằng camera trình duyệt; server giữ phần ngẫu nhiên và hạn giờ.
-- Claude Haiku 5.5 kiểm tra từng nhịp, Claude Sonnet 5.5 thẩm định 6 tín hiệu; code tính điểm và nhãn.
+- Người mua mở link, nhập mã đơn (hệ thống tra mã trước khi gọi AI), chọn một hoặc nhiều món và viết khiếu nại cho từng món. AI phân loại từng món vào 3 nhóm.
+- Người mua chụp các nhịp thử thách bằng camera trình duyệt (1 món: 3 nhịp; nhiều món thì thêm nhịp); server giữ phần ngẫu nhiên và hạn giờ.
+- Claude Haiku 5.5 kiểm tra từng nhịp, Claude Sonnet 5.5 thẩm định 6 tín hiệu cho từng món; code tính điểm và nhãn.
 - Kết luận vào hộp "Yêu cầu hoàn hàng" của người bán; người bán quyết định.
 
 **Mốc:** đóng băng tính năng 12:00 ngày 02/12/2026; nộp bài trước 23:59:59 ngày 03/12/2026; sản phẩm chạy được tới hết 11/12/2026.

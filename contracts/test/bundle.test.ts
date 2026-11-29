@@ -74,7 +74,7 @@ describe("toCodegenSchema", () => {
       expect(def.title, name).toBeTypeOf("string");
     }
     for (const rule of [
-      "classification_group_rule",
+      "classification_item_rule",
       "challenge_beats_rule",
       "verdict_signals_rule",
       "verdict_hard_rules_rule",
@@ -83,6 +83,7 @@ describe("toCodegenSchema", () => {
     }
     for (const ref of collectRefs(codegen)) expect(defs).toHaveProperty(ref.slice("#/$defs/".length));
     expect(defs.challenge).not.toHaveProperty("allOf");
+    expect(defs.classification_item).not.toHaveProperty("allOf");
     expect(defs.verdict).not.toHaveProperty("allOf");
     // the input bundle is not mutated
     expect(bundle.$defs).toHaveProperty("challenge_beats_rule");

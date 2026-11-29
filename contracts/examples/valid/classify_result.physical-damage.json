@@ -2,18 +2,17 @@
   "schema_version": "1.0",
   "classification": {
     "schema_version": "1.0",
-    "group": "physical_damage",
-    "wrong_item_kind": null,
-    "damage_location_vi": "miệng bình",
-    "template_ids": [
-      "overview_fingers",
-      "closeup_point",
-      "rotate_view"
+    "items": [
+      {
+        "product_id": "01KB2X9R4M7P3Q5S8T2V6W0YZA",
+        "group": "physical_damage",
+        "wrong_item_kind": null,
+        "damage_location_vi": "miệng bình",
+        "product_mismatch": false,
+        "product_mismatch_note_vi": null
+      }
     ],
-    "product_mismatch": false,
-    "product_mismatch_note_vi": null,
     "source": "model",
-    "catalog_version": "catalog-2026-11-29",
     "prompt_version": "classify-v1",
     "llm_usage": [
       {
@@ -38,7 +37,11 @@
     "beats": [
       {
         "index": 1,
+        "role": "overview",
         "template_id": "overview_fingers",
+        "product_ids": [
+          "01KB2X9R4M7P3Q5S8T2V6W0YZA"
+        ],
         "time_limit_s": 20,
         "variants": [
           {
@@ -63,7 +66,11 @@
       },
       {
         "index": 2,
+        "role": "closeup",
         "template_id": "closeup_point",
+        "product_ids": [
+          "01KB2X9R4M7P3Q5S8T2V6W0YZA"
+        ],
         "time_limit_s": 20,
         "variants": [
           {
@@ -84,7 +91,11 @@
       },
       {
         "index": 3,
+        "role": "rotate",
         "template_id": "rotate_view",
+        "product_ids": [
+          "01KB2X9R4M7P3Q5S8T2V6W0YZA"
+        ],
         "time_limit_s": 20,
         "variants": [
           {

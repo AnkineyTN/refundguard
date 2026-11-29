@@ -51,37 +51,37 @@ Mọi khóa đều kiểu chuỗi (`S`).
 - `items`: danh sách 1–10 map `{product_id, product_name}` theo thứ tự người bán nhập, không trùng `product_id`. Tên sản phẩm được chép lúc tạo đơn để hiện danh sách. Ảnh vẫn đọc từ `products`; MVP không có thao tác xóa sản phẩm, nên mọi món luôn trỏ tới một sản phẩm còn tồn tại.
 - `active_requests`: map `product_id → request_id` của các yêu cầu đang giữ khóa, mỗi món tối đa 1. Tạo sẵn `{}` lúc tạo đơn, vì DynamoDB chỉ cho `SET` một đường dẫn lồng khi map cha đã có.
 - Tạo đơn: Put với `attribute_not_exists(order_code)`. Mã đơn nhờ vậy là duy nhất trong shop; hai shop vẫn có thể dùng trùng mã.
-- **Mỗi món một yêu cầu:** `UPDATE SET active_requests.#pid = :rid`, điều kiện `attribute_exists(order_code) AND attribute_not_exists(active_requests.#pid)`, với `ExpressionAttributeNames` `{"#pid": <product_id>}`. Phải dùng tên thay thế vì ULID bắt đầu bằng chữ số, không viết thẳng vào biểu thức được. Món thuộc đơn hay không thì code kiểm trên `items` trước khi ghi; `items` không đổi sau khi tạo đơn.
-- Mở lại: `REMOVE active_requests.#pid`, điều kiện `active_requests.#pid = :rid`. Chỉ món đó được mở khóa; các món khác giữ nguyên.
+- **Mỗi món một yêu cầu đang mở:** khi gửi yêu cầu, khóa mọi món của yêu cầu bằng **một** `UPDATE SET active_requests.#p0 = :rid, active_requests.#p1 = :rid, ...`, điều kiện `attribute_exists(order_code) AND attribute_not_exists(active_requests.#p0) AND attribute_not_exists(active_requests.#p1) ...`, với `ExpressionAttributeNames` `{"#p0": <product_id>, ...}`. Phải là một thao tác, vì `TransactWriteItems` không cho hai thao tác trên cùng một item. Phải dùng tên thay thế vì ULID bắt đầu bằng chữ số, không viết thẳng vào biểu thức được. Món thuộc đơn hay không thì code kiểm trên `items` trước khi ghi; `items` không đổi sau khi tạo đơn.
+- Mở lại: một `REMOVE active_requests.#p0, active_requests.#p1, ...` cho mọi món của yêu cầu, điều kiện `active_requests.#p0 = :rid AND ...`. Món của các yêu cầu khác giữ nguyên.
 
 ### `requests`
 
 | Thuộc tính | Nội dung |
 |---|---|
 | `shop_id`, `request_id` | Khóa; `request_id` là ULID nên tự xếp theo thời gian |
-| `order_code`, `product_id`, `product_name` | Đơn và món bị khiếu nại (nhóm c: món bị thiếu) |
+| `order_code` | Mã đơn |
 | `buyer_name`, `buyer_phone` | Dữ liệu cá nhân, chỉ shop này đọc |
-| `complaint_text` | Lời khiếu nại |
 | `client_ip_hash` | IP đã băm |
-| `group`, `classification` | Nhóm và JSON `Classification` |
-| `status`, `label`, `trust_score` | Trạng thái, nhãn hộp yêu cầu, điểm (không có với nhóm c) |
-| `capture` | Tóm tắt các nhịp theo dạng `CaptureBeatView`, nhưng lưu S3 key thay cho URL |
-| `verdict` | JSON `Verdict` nguyên vẹn (nhóm a, b) |
-| `decision` | `{decision, note, decided_at}` |
+| `items` | Danh sách 1–10 map, mỗi món: `product_id`, `product_name` (chép lúc gửi), `complaint_text`, `classification` (JSON `ClassificationItem`), `verdict` (JSON `Verdict`, chỉ món nhóm a, b sau khi thẩm định), `label`, `trust_score`, `decision` (`{decision, note, decided_at}`) |
+| `classification_source`, `prompt_version` | Nguồn (`model` \| `fallback`) và phiên bản prompt của lần phân loại |
+| `status`, `label`, `trust_score` | Trạng thái; nhãn tệ nhất và điểm thấp nhất trong các món, dùng để xếp hộp yêu cầu |
+| `assess_tier`, `cost_estimate_micros` | Hạng thẩm định và ước tính chi phí, chốt lúc gửi yêu cầu (`api.md`, bước gửi yêu cầu) |
+| `capture` | Tóm tắt các nhịp (3–15) theo dạng `CaptureBeatView`, nhưng lưu S3 key thay cho URL |
 | `frames_deleted`, `is_sample` | Cờ |
 | `created_at`, `updated_at`, `capture_expires_at`, `assessed_at` | Thời điểm |
 
 - Tạo yêu cầu: một `TransactWriteItems` gồm 3 thao tác:
-  1. Update `orders` để khóa món, như mô tả ở trên.
+  1. Update `orders` để khóa mọi món của yêu cầu trong một thao tác, như mô tả ở trên.
   2. Put `requests` với `attribute_not_exists(request_id)`.
-  3. Put `capture_sessions`, chỉ với nhóm (a) và (b).
+  3. Put `capture_sessions`, chỉ khi có món nhóm (a) hoặc (b).
+- Item lớn nhất (10 món, 14 nhịp) khoảng 150 KB, dưới giới hạn 400 KB của DynamoDB.
 
 ### `capture_sessions`
 
 | Thuộc tính | Nội dung |
 |---|---|
 | `request_id`, `shop_id` | Khóa và shop |
-| `challenge` | JSON `Challenge` đủ 3 nhịp và 2 biến thể. **Bí mật**: chỉ API đọc |
+| `challenge` | JSON `Challenge`: 3–15 nhịp, mỗi nhịp 2 biến thể. **Bí mật**: chỉ API đọc |
 | `beats` | Trạng thái từng nhịp: `status`, `attempt`, `issued_at`, `deadline_at`, các lần thử đã xong |
 | `current_index` | Nhịp đang chụp |
 | `device_nonce` | Khớp với `dev` trong cookie `tk_buyer` |
@@ -118,8 +118,9 @@ Một bảng cho mọi bộ đếm, cộng dồn bằng `ADD` nguyên tử.
 
 - `ip_hash` và `phone_hash` là HMAC-SHA256 rút gọn 32 ký tự hex, ký bằng khóa phiên.
 - Trần chi phí (C4) đọc `cost#<hôm nay>`:
-  - vượt `DAILY_COST_SOFT_USD` (mặc định 0,9): bước thẩm định chuyển sang hạng `fast`;
-  - vượt `DAILY_COST_HARD_USD` (mặc định 1,2): không nhận yêu cầu hoặc phiên mới.
+  - lúc gửi yêu cầu: đã chạm `DAILY_COST_HARD_USD` (mặc định 1,2) thì không nhận yêu cầu mới. Chi phí ngày cộng ước tính hạng `strong` vượt `DAILY_COST_SOFT_USD` (mặc định 0,9) thì yêu cầu được thẩm định bằng hạng `fast` (`api.md`, bước gửi yêu cầu);
+  - lúc thẩm định: chi phí ngày đã vượt trần mềm thì cũng hạ xuống `fast`.
+- Ước tính không ghi vào bộ đếm; bộ đếm chỉ cộng chi phí thật của từng lần gọi.
 
 ## 3. S3
 

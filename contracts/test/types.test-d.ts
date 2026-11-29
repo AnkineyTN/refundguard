@@ -6,13 +6,21 @@ import type {
   BeatView,
   BuyerOrderItem,
   BuyerRequestCreate,
+  BuyerRequestItem,
   CaptureMeta,
+  Challenge,
+  ChallengeBeat,
+  ClassificationItem,
+  DecisionItem,
+  DecisionRequest,
   Order,
   OrderCreateRequest,
   OrderItem,
   OrderLookupResult,
   OrderRequestRef,
   RequestDetail,
+  RequestItemView,
+  RequestSummary,
   RequestLabel,
   Signal,
   Verdict,
@@ -22,9 +30,11 @@ import type {
 test("BeatView accepts a server beat and rejects unknown keys", () => {
   const beat = {
     index: 2,
+    role: "closeup",
     attempt: 1,
     max_attempts: 2,
     template_id: "closeup_point",
+    product_names: ["Bình gốm men lam"],
     instruction_vi: "Đưa máy lại gần, dùng ngón trỏ chỉ vào miệng bình từ phía trên.",
     time_limit_s: 20,
     issued_at: "2026-11-29T08:02:00.000Z",
@@ -82,12 +92,12 @@ test("CaptureMeta is snake_case only", () => {
 
 test("array, nullable and union shapes", () => {
   expectTypeOf<Verdict["signals"]>().toEqualTypeOf<Signal[]>();
-  expectTypeOf<RequestDetail["verdict"]>().toEqualTypeOf<Verdict | null>();
+  expectTypeOf<RequestItemView["verdict"]>().toEqualTypeOf<Verdict | null>();
   expectTypeOf<RequestDetail["trust_score"]>().toEqualTypeOf<number | null>();
   expectTypeOf<AiRequest["mode"]>().toEqualTypeOf<"classify" | "check_beat" | "assess">();
 });
 
-test("an order has 1-N items and the buyer names the item of each request", () => {
+test("an order has 1-N items, each with its own request lock", () => {
   expectTypeOf<Order["items"]>().toEqualTypeOf<OrderItem[]>();
   expectTypeOf<Order["active_requests"]>().toEqualTypeOf<OrderRequestRef[]>();
   expectTypeOf<OrderRequestRef["product_id"]>().toEqualTypeOf<string>();
@@ -95,13 +105,27 @@ test("an order has 1-N items and the buyer names the item of each request", () =
   expectTypeOf<OrderLookupResult["items"]>().toEqualTypeOf<BuyerOrderItem[]>();
   expectTypeOf<BuyerOrderItem["has_active_request"]>().toEqualTypeOf<boolean>();
 
-  // @ts-expect-error product_id is required: the buyer picks one item, also for group (c)
+});
+
+test("one request covers several items, each with its own result and decision", () => {
+  expectTypeOf<BuyerRequestCreate["items"]>().toEqualTypeOf<BuyerRequestItem[]>();
+  expectTypeOf<BuyerRequestItem["product_id"]>().toEqualTypeOf<string>();
+  expectTypeOf<RequestDetail["items"]>().toEqualTypeOf<RequestItemView[]>();
+  expectTypeOf<RequestItemView["classification"]>().toEqualTypeOf<ClassificationItem>();
+  expectTypeOf<RequestItemView["verdict"]>().toEqualTypeOf<Verdict | null>();
+  expectTypeOf<RequestSummary["label"]>().toEqualTypeOf<RequestLabel | null>();
+  expectTypeOf<DecisionRequest["items"]>().toEqualTypeOf<DecisionItem[]>();
+  expectTypeOf<Challenge["beats"]>().toEqualTypeOf<ChallengeBeat[]>();
+  expectTypeOf<ChallengeBeat["role"]>().toEqualTypeOf<"overview" | "closeup" | "rotate">();
+
   const body: BuyerRequestCreate = {
     order_code: "DH-7K2Q9M",
     buyer_name: "Trần Văn Minh",
     buyer_phone: "0987654321",
-    complaint_text: "Bình giao tới bị mẻ ở miệng bình.",
     consent: true,
+    items: [{ product_id: "01KB2X9R4M7P3Q5S8T2V6W0YZA", complaint_text: "Bình giao tới bị mẻ ở miệng bình." }],
+    // @ts-expect-error the complaint belongs to each item, not to the request
+    complaint_text: "Bình giao tới bị mẻ ở miệng bình.",
   };
   void body;
 });

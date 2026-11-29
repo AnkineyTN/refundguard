@@ -36,7 +36,7 @@ Cập nhật: 29/11/2026 (T00). Nguồn: `docs/plan.md` mục 3, 4 và việc C2
 | IP người mua | Lấy từ header `CloudFront-Viewer-Address`. CloudFront luôn gắn cổng nguồn ở cuối, kể cả với IPv6 không có ngoặc vuông (`2001:db8::1:443`); API bỏ phần cổng trước khi dùng. Khi đếm lần tra sai và giới hạn tần suất (C2b, C4), IPv6 tính theo prefix /64, vì một máy dễ đổi địa chỉ trong cùng /64. Lưu dạng HMAC-SHA256 rút gọn, không lưu IP thô |
 | Chặn gọi thẳng API Gateway | CloudFront gắn header `X-Origin-Verify` với giá trị bí mật trong SSM `/thatkhong/{stage}/origin-verify-secret`. Lambda trả `403 forbidden` nếu header sai. Chỉ stage `local` (chạy local, test) được để biến `ORIGIN_VERIFY_SECRET` rỗng để bỏ qua kiểm tra. Stage đã deploy mà biến rỗng thì mọi request trả `500 internal_error` (fail closed), thay vì để API mở |
 | CSRF | Cookie `SameSite=Lax`, và API chỉ nhận body JSON |
-| Trần chi phí | Vượt trần cứng theo ngày thì không nhận yêu cầu mới: `503 daily_cap_reached` ở bước gửi yêu cầu (C4). Phiên đang chụp dở vẫn chụp tiếp được |
+| Trần chi phí | Ở bước gửi yêu cầu (20): chi phí ngày đã chạm trần cứng thì `503 daily_cap_reached`, không gọi mô hình nào. Dưới trần thì API ước tính chi phí của yêu cầu trước khi mở camera; ngân sách còn lại tới trần mềm không đủ thì mọi món được thẩm định bằng hạng `fast` (Haiku). Phiên đang chụp dở vẫn chụp tiếp được (C4) |
 
 ## 3. Mã lỗi
 
@@ -51,7 +51,7 @@ Mọi phản hồi không phải 2xx có body `ApiErrorResponse`: `{"error": {"c
 | 404 | `not_found`, `shop_not_found`, `product_not_found`, `order_not_found` | Không có tài nguyên |
 | 409 | `phone_taken` | Số điện thoại đã đăng ký |
 | 409 | `order_code_taken` | Mã đơn đã có trong shop |
-| 409 | `request_exists` | Món này đã có yêu cầu đang mở ("Món này đã gửi yêu cầu"). Ở bước tra mã đơn (19), chỉ trả khi mọi món của đơn đều đã có yêu cầu ("Đơn này đã gửi yêu cầu") |
+| 409 | `request_exists` | Khi gửi yêu cầu: có món đã nằm trong một yêu cầu đang mở ("Món này đã gửi yêu cầu"). Khi tra mã đơn (19): mọi món của đơn đều đã có yêu cầu ("Đơn này đã gửi yêu cầu") |
 | 409 | `beat_not_ready` | Xin URL tải ảnh cho nhịp chưa được phát |
 | 409 | `session_complete` | Đã chụp xong 3 nhịp |
 | 409 | `session_moved` | Phiên đã chuyển sang thiết bị khác |
@@ -60,7 +60,7 @@ Mọi phản hồi không phải 2xx có body `ApiErrorResponse`: `{"error": {"c
 | 410 | `beat_closed` | Đã quá hạn nhịp cộng 5 giây |
 | 410 | `handoff_invalid` | Token chuyển thiết bị sai, đã dùng hoặc hết hạn |
 | 413 | `frame_too_large` | Khung hình lớn hơn 1,5 MB |
-| 422 | `product_not_in_order` | `product_id` khi gửi yêu cầu không phải một món của đơn |
+| 422 | `product_not_in_order` | Khi gửi yêu cầu, có `product_id` không phải một món của đơn |
 | 422 | `frames_missing` | Báo xong nhịp nhưng thiếu khung hình trên S3; không tính lần thử |
 | 429 | `login_locked`, `lookup_locked`, `rate_limited` | Bị khóa tạm hoặc giới hạn tần suất; có `details.retry_after_s` |
 | 502 | `ai_unavailable` | Không gọi được hàm AI khi tạo yêu cầu; người mua gửi lại được |
@@ -106,14 +106,15 @@ Ghi chú:
   - `product_id` lặp lại thì `400 validation_failed`. Model Pydantic sinh ra bỏ qua `uniqueItems`, nên route tự kiểm.
   - API chép tên sản phẩm vào từng món (`items[].product_name`) và tạo sẵn `active_requests: {}` (`data.md`, bảng `orders`).
 - **Đơn dùng thử (C5):** tạo đơn có mã gợi ý ngẫu nhiên, gồm 1 hoặc 2 sản phẩm mẫu (`is_sample`) chọn ngẫu nhiên trong shop. Shop chỉ có 1 sản phẩm mẫu thì đơn có 1 món; chưa có sản phẩm mẫu nào thì `product_not_found`. Tài khoản dùng thử dùng nút này để mỗi giám khảo có một mã đơn riêng.
-- **Danh sách đơn (12):** `active_requests` của mỗi đơn là các yêu cầu đang giữ khóa, mỗi món tối đa 1, kèm trạng thái và nhãn. Yêu cầu đã mở lại không nằm trong đó.
+- **Danh sách đơn (12):** `active_requests` của mỗi đơn liệt kê từng món đang bị khóa, kèm yêu cầu giữ khóa (một yêu cầu có thể giữ nhiều món), trạng thái của yêu cầu và nhãn của món. Yêu cầu đã mở lại không nằm trong đó.
 - **Hộp yêu cầu (13):**
-  - Không truyền `label` thì trả mọi yêu cầu trừ nhóm (c). `label=not_photo_verified` là tab "Chưa xác thực bằng ảnh". `status=` lọc thêm theo trạng thái.
-  - Thứ tự xếp theo rủi ro: `needs_human` → `suspected_fake` → `need_more_evidence` → `trusted` → `assessing` → `capturing` → `capture_expired` → `reopened`. Cùng hạng thì `trust_score` thấp đứng trước, rồi mới tới yêu cầu mới hơn.
+  - Nhãn của yêu cầu là nhãn tệ nhất trong các món, xếp từ tệ tới tốt: `suspected_fake` → `need_more_evidence` → `not_photo_verified` → `trusted`. `trust_score` của yêu cầu là điểm thấp nhất trong các món có điểm. Cả hai là null cho tới khi mọi món đều có nhãn.
+  - Không truyền `label` thì trả mọi yêu cầu có ít nhất một món nhóm (a) hoặc (b). `label=<nhãn>` trả các yêu cầu có ít nhất một món mang nhãn đó; `label=not_photo_verified` là tab "Chưa xác thực bằng ảnh". `status=` lọc thêm theo trạng thái.
+  - Thứ tự xếp theo rủi ro: `needs_human` → `suspected_fake` → `need_more_evidence` → `not_photo_verified` → `trusted` → `assessing` → `capturing` → `capture_expired` → `reopened`. Cùng hạng thì `trust_score` thấp đứng trước, rồi mới tới yêu cầu mới hơn.
   - MVP không phân trang; trả tối đa 500 yêu cầu mới nhất.
-- **Trang kết luận (14):** URL ảnh là presigned GET hạn 15 phút, sinh lại mỗi lần gọi. Khi `status` là `assessing`, web gọi lại endpoint này mỗi 2 giây. `verdict` là null với nhóm (c), và cho tới khi thẩm định xong.
-- **Quyết định (15):** ghi đè quyết định trước nếu có; mỗi lần ghi thêm một dòng nhật ký `decision_recorded`. Nghi giả luôn do người quyết định; API không tự hoàn tiền.
-- **Mở lại (16):** yêu cầu chuyển `reopened`, và chỉ khóa của món đó được xóa (`active_requests.<product_id>` trong bảng `orders`). Các món khác của đơn giữ nguyên yêu cầu của chúng. Người mua gửi được yêu cầu mới cho món đó bằng cùng mã đơn. Dùng khi người lạ gửi hộ, hoặc khi cần người mua chụp lại.
+- **Trang kết luận (14):** URL ảnh là presigned GET hạn 15 phút, sinh lại mỗi lần gọi. Khi `status` là `assessing`, web gọi lại endpoint này mỗi 2 giây. Mỗi món có kết luận riêng (`items[].verdict`); `verdict` là null với món nhóm (c), và cho tới khi món đó thẩm định xong. Ảnh căn cứ của mỗi món đặt tên theo vai trò nhịp: `overview`, `closeup`, `rotate` (khi server chọn món đó cho nhịp đổi góc) và `reference_1`–`reference_3`.
+- **Quyết định (15):** body liệt kê quyết định của một hoặc nhiều món; món không có trong body giữ quyết định cũ. `product_id` lặp lại hoặc không thuộc yêu cầu thì `400 validation_failed`. Mỗi món ghi thêm một dòng nhật ký `decision_recorded`. Tin nhắn soạn sẵn nằm trong kết luận của từng món (`items[].verdict.reply_drafts`). Nghi giả luôn do người quyết định; API không tự hoàn tiền.
+- **Mở lại (16):** yêu cầu chuyển `reopened`, và khóa của mọi món trong yêu cầu được xóa (`active_requests.<product_id>` trong bảng `orders`). Món của các yêu cầu khác giữ nguyên. Người mua gửi được yêu cầu mới cho các món đó bằng cùng mã đơn. Dùng khi người lạ gửi hộ, hoặc khi cần người mua chụp lại.
 
 ## 6. Endpoint người mua
 
@@ -137,33 +138,45 @@ Người mua không có tài khoản. Bước (20) cấp cookie `tk_buyer`; các
 1. Chuẩn hóa mã đơn (bỏ khoảng trắng, viết hoa) rồi kiểm khóa IP. Không có đơn thì `order_not_found` và tính một lần tra sai.
 2. Trả mọi món của đơn theo thứ tự người bán nhập. Mỗi món gồm tên, ảnh gốc (URL GET ký sẵn, hạn 15 phút) và `has_active_request` (món đã có trong `active_requests` của đơn). Ảnh đọc từ bảng `products` bằng một `BatchGetItem`.
 3. Mọi món đều đã có yêu cầu thì trả `409 request_exists`, thay cho danh sách.
-4. Web hiện các món để người mua chọn món cần khiếu nại; thiếu hàng (nhóm c) thì chọn món bị thiếu. Món có `has_active_request: true` hiện mờ, kèm dòng "Món này đã gửi yêu cầu", và không chọn được.
+4. Web hiện các món để người mua chọn một hoặc nhiều món, mỗi món một lời khiếu nại; thiếu hàng (nhóm c) thì chọn món bị thiếu. Món có `has_active_request: true` hiện mờ, kèm dòng "Món này đã gửi yêu cầu", và không chọn được.
 
 ### Gửi yêu cầu (20)
 
 1. Chuẩn hóa mã đơn (bỏ khoảng trắng, viết hoa) rồi kiểm khóa IP. Không có đơn thì `order_not_found` và tính một lần tra sai.
-2. `product_id` không phải một món của đơn thì `422 product_not_in_order`; lỗi này không tính là lần tra sai. Món đó đã có trong `active_requests` thì `409 request_exists`.
-3. Gọi hàm AI ở chế độ `classify` với tên của món đó. Gói AI tự lùi về 3 nhịp mặc định khi mô hình lỗi. Chỉ khi không gọi được chính hàm AI thì trả `ai_unavailable`, và chưa khóa món.
-4. Ghi trong một `TransactWriteItems`:
-   - khóa món bằng `SET active_requests.#pid = :rid`, điều kiện `attribute_not_exists(active_requests.#pid)` (`#pid` là `product_id`);
+2. Kiểm `items`. Một yêu cầu có từ 1 món tới mọi món chưa có yêu cầu của đơn (tối đa 10), và cùng mã đơn gửi được nhiều lần, mỗi lần cho các món còn lại.
+   - `product_id` lặp lại: `400 validation_failed`. Schema không diễn tả được luật này, nên route tự kiểm.
+   - `product_id` không phải món của đơn: `422 product_not_in_order`, không tính là lần tra sai.
+   - Có món đã nằm trong `active_requests`: `409 request_exists`.
+3. Chi phí ngày (`cost#<hôm nay>`) đã chạm `DAILY_COST_HARD_USD` thì trả `503 daily_cap_reached`, chưa gọi mô hình nào.
+4. Gọi hàm AI ở chế độ `classify` một lần cho mọi món. Khi mô hình lỗi, gói AI tự lùi: mọi món thành `physical_damage`. Chỉ khi không gọi được chính hàm AI thì trả `ai_unavailable`, và chưa khóa món nào.
+5. Mọi món đều nhóm (c): yêu cầu ở trạng thái `ready`, mọi món mang nhãn `not_photo_verified`; trả `capture_required: false`, web hiện "Đã gửi, người bán sẽ phản hồi" và không mở camera.
+6. Còn lại thì ước tính chi phí trước khi mở camera. Gọi n là số món nhóm (a) và (b), số nhịp B = ⌈n/4⌉ + n + 1:
+   - ước tính = 2 × B × `COST_EST_CHECK_BEAT_MICROS` + n × chi phí một lần thẩm định của hạng đó (`COST_EST_ASSESS_STRONG_MICROS` hoặc `COST_EST_ASSESS_FAST_MICROS`); hệ số 2 tính cả lần chụp lại;
+   - chi phí ngày cộng ước tính hạng `strong` không vượt `DAILY_COST_SOFT_USD` thì `assess_tier: strong`; vượt thì `assess_tier: fast` (Haiku);
+   - yêu cầu lưu `assess_tier` và ước tính; `PipelineFunction` dùng đúng hạng đó.
+7. Ghi trong một `TransactWriteItems`:
+   - khóa mọi món bằng **một** thao tác Update trên item `orders` (`TransactWriteItems` không cho hai thao tác trên cùng một item): `SET active_requests.#p0 = :rid, active_requests.#p1 = :rid, ...`, điều kiện `attribute_not_exists(active_requests.#p0) AND attribute_not_exists(active_requests.#p1) ...`;
    - tạo yêu cầu;
-   - tạo phiên chụp nếu là nhóm (a) hoặc (b).
+   - tạo phiên chụp nếu có món nhóm (a) hoặc (b).
 
-   Hai người gửi cùng lúc cho cùng một món thì chỉ một người thành công; người kia nhận `request_exists`. Hai món khác nhau của cùng một đơn thì cả hai đều thành công.
-5. Nhóm (c): yêu cầu ở trạng thái `ready` với nhãn `not_photo_verified`; trả `capture_required: false`, web hiện "Đã gửi, người bán sẽ phản hồi" và không mở camera.
+   Hai người gửi cùng lúc có chung một món thì chỉ một người thành công; người kia nhận `request_exists`. Hai yêu cầu không chung món nào của cùng một đơn thì cả hai đều thành công.
+8. Cả bước này phải xong dưới 29 giây (giới hạn của API Gateway), kể cả lần gọi `classify`.
 
-### Luồng chụp 3 nhịp (21–26)
+### Luồng chụp (21–26)
+
+Số nhịp B = ⌈n/4⌉ + n + 1, với n là số món nhóm (a) và (b). Server chia các món thành nhóm tối đa 4 món, theo thứ tự trong yêu cầu. Mỗi nhóm có 1 nhịp toàn cảnh, rồi 1 nhịp cận cảnh cho từng món của nhóm. Nhịp cuối là nhịp đổi góc cho một món server chọn ngẫu nhiên; món này chỉ lộ khi tới nhịp đó. 1 món = 3 nhịp, 4 món = 6 nhịp, 10 món = 14 nhịp. Mỗi nhịp hạn 20 giây và được chụp lại 1 lần.
 
 1. Web mở camera và xin quyền. Chỉ khi luồng video đã chạy mới gọi (24) với `{"camera_ready": true}`. Server lộ nhịp kế tiếp, bắt đầu tính giờ và trả `BeatView`, ví dụ:
 
    ```json
-   { "index": 2, "attempt": 1, "max_attempts": 2, "template_id": "closeup_point",
+   { "index": 2, "role": "closeup", "attempt": 1, "max_attempts": 2, "template_id": "closeup_point",
+     "product_names": ["Bình gốm men lam"],
      "instruction_vi": "Đưa máy lại gần, dùng ngón trỏ chỉ vào miệng bình từ phía trên.",
      "time_limit_s": 20, "issued_at": "2026-11-29T08:02:00.000Z",
      "deadline_at": "2026-11-29T08:02:20.000Z", "server_now": "2026-11-29T08:02:00.050Z" }
    ```
 
-   Gọi lại khi nhịp đang chạy thì nhận đúng nhịp đó. Nhịp sau chỉ lộ khi nhịp trước đã xong (đạt, hoặc trượt sau 2 lần).
+   Gọi lại khi nhịp đang chạy thì nhận đúng nhịp đó. Nhịp sau chỉ lộ khi nhịp trước đã xong (đạt, hoặc trượt sau 2 lần). `product_names` cho biết nhịp này chụp món nào: mọi món của nhóm với nhịp toàn cảnh, một món với nhịp cận cảnh và đổi góc.
 2. Gọi (25) để lấy 3 URL `PUT`. Các URL hết hạn ở `deadline_at` + 5 giây.
 3. Web tự lấy 3 khung hình từ camera qua canvas. Khung hình thu nhỏ để cạnh dài ≤ 1024 px và cạnh ngắn ≤ 768 px, JPEG ≤ 1,5 MB. Mỗi khung `PUT` lên URL của nó với header `Content-Type: image/jpeg`. Luồng người mua không có `<input type="file">`.
 4. Gọi (26) với `attempt` và `capture_meta`. Server kiểm đủ 3 khung trên S3 và kiểm giờ:
@@ -173,11 +186,11 @@ Người mua không có tài khoản. Bước (20) cấp cookie `tk_buyer`; các
 5. `next` trong kết quả cho biết bước tiếp theo:
    - `retry`: gọi lại (24) để nhận lần thử 2. Lần thử 2 có tham số ngẫu nhiên mới.
    - `next_beat`: sang nhịp tiếp theo.
-   - `done`: đã xong 3 nhịp. Yêu cầu chuyển `assessing`, API giao việc thẩm định cho `PipelineFunction`, và web hiện "Đã gửi, người bán sẽ phản hồi".
+   - `done`: đã xong mọi nhịp. Yêu cầu chuyển `assessing`, API giao việc thẩm định cho `PipelineFunction`, và web hiện "Đã gửi, người bán sẽ phản hồi".
 6. Nếu người mua bỏ dở nhịp đang chạy, lần gọi (24) tiếp theo ghi nhịp đó là `late` rồi xử lý như bước 5.
 7. Người mua không bao giờ thấy điểm, nhãn hay tín hiệu.
 
 ## 7. Nội bộ
 
 - **Hàm AI:** API gọi qua `AI_RUNTIME` (`agentcore` | `lambda` | `fake`). Payload xem `ai.md`. Trong test của `services/api`, `AI_RUNTIME=fake` trả nội dung từ `contracts/examples/valid/`.
-- **`PipelineFunction`:** API gọi bất đồng bộ (`InvocationType=Event`) với `{"shop_id", "request_id"}`. Hàm này dựng `AssessInput` từ DynamoDB, gọi hàm AI ở chế độ `assess` (hạng `fast` khi đã vượt trần mềm), rồi ghi `verdict`, `label`, `trust_score`, `status: ready`. Lỗi hoặc quá thời gian thì ghi `status: needs_human`, và vẫn cộng chi phí từ `error.llm_usage`.
+- **`PipelineFunction`:** API gọi bất đồng bộ (`InvocationType=Event`) với `{"shop_id", "request_id"}`. Với từng món nhóm (a) và (b), hàm này dựng một `AssessInput` (nhịp toàn cảnh của nhóm chứa món, nhịp cận cảnh của món, nhịp đổi góc nếu server chọn món đó, ảnh gốc của món) rồi gọi hàm AI ở chế độ `assess`. Tối đa `ASSESS_CONCURRENCY` (mặc định 3) lời gọi chạy cùng lúc, với hạng `assess_tier` đã lưu; lúc thẩm định mà chi phí ngày đã vượt trần mềm thì hạ xuống `fast`. Mỗi món xong thì ghi `items[].verdict`, `label`, `trust_score`. Xong hết thì ghi nhãn và điểm của yêu cầu (nhãn tệ nhất, điểm thấp nhất) và `status: ready`. Món nào lỗi hoặc quá thời gian thì không có kết luận, và yêu cầu chuyển `status: needs_human`; các món khác giữ kết luận. Chi phí của mọi lần gọi, kể cả lần lỗi (`error.llm_usage`), đều cộng vào bộ đếm ngày.

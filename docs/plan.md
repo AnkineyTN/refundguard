@@ -117,10 +117,10 @@ Các ca trong really.md xảy ra ở Trung Quốc: bài [Tuổi Trẻ](https://t
 ### 3.2.2 Luồng người mua (không cần đăng nhập)
 
 1. Mở link hoặc quét mã QR của shop.
-2. Nhập mã đơn. Hệ thống tra mã đơn trong dữ liệu của shop đó. Đúng thì hiện các món của đơn kèm ảnh để người mua chọn món cần khiếu nại; thiếu hàng thì chọn món bị thiếu. Món đã có yêu cầu thì không chọn được; mọi món đều đã có yêu cầu thì báo “Đơn này đã gửi yêu cầu”. Sai thì báo lỗi và không gọi mô hình nào; quá 5 lần sai trong 10 phút từ một IP thì khóa tạm. Không hiện danh sách sản phẩm của shop.
-3. Nhập họ tên, số điện thoại và lời khiếu nại; đồng ý điều khoản về dữ liệu và camera. Mỗi món của đơn chỉ tạo được 1 yêu cầu, tính từ lúc gửi form này; phiên chụp dở được tiếp tục trong 30 phút.
-4. AI phân loại khiếu nại rồi chọn nội dung thử thách (mục 3.4.1).
-5. Chụp 3 nhịp. AI kiểm tra từng nhịp rồi thẩm định tổng hợp; kết quả vào hộp yêu cầu của người bán. Người mua chỉ thấy “Đã gửi, người bán sẽ phản hồi”.
+2. Nhập mã đơn. Hệ thống tra mã đơn trong dữ liệu của shop đó. Đúng thì hiện các món của đơn kèm ảnh. Người mua chọn một hoặc nhiều món cần khiếu nại và viết lời khiếu nại cho từng món; thiếu hàng thì chọn món bị thiếu. Món đã có yêu cầu thì không chọn được; mọi món đều đã có yêu cầu thì báo “Đơn này đã gửi yêu cầu”. Sai thì báo lỗi và không gọi mô hình nào; quá 5 lần sai trong 10 phút từ một IP thì khóa tạm. Không hiện danh sách sản phẩm của shop.
+3. Nhập họ tên, số điện thoại; đồng ý điều khoản về dữ liệu và camera. Mỗi món của đơn chỉ nằm trong 1 yêu cầu đang mở, tính từ lúc gửi form này; các món còn lại vẫn gửi được bằng cùng mã đơn ở lần sau. Phiên chụp dở được tiếp tục trong 30 phút.
+4. AI phân loại mọi món trong một lần gọi, rồi server dựng thử thách (mục 3.4, 3.4.1). Mọi món đều nhóm (c) thì không mở camera. Trước khi mở camera, server ước tính chi phí của yêu cầu: ngân sách còn lại trong ngày không đủ thì thẩm định bằng Haiku; đã chạm trần cứng thì không nhận yêu cầu.
+5. Chụp các nhịp: 1 món là 3 nhịp, nhiều món thì thêm nhịp (mục 3.4). AI kiểm tra từng nhịp rồi thẩm định riêng từng món; kết quả vào hộp yêu cầu của người bán. Người mua chỉ thấy “Đã gửi, người bán sẽ phản hồi”.
 6. Nếu mở trên máy tính: người mua điền form trên máy tính, rồi quét mã QR để chuyển sang điện thoại chụp, giữ nguyên phiên. Mã QR mang token phiên dùng một lần, hạn 10 phút, không chứa thông tin cá nhân.
 
 ### 3.3 Problem statement
@@ -129,38 +129,42 @@ Công cụ sửa ảnh bằng AI tạo được ảnh hàng hỏng trong khoản
 
 Bài toán là tạo một quy trình để người mua chứng minh được bằng chứng là thật, người bán nhận kết luận có giải thích, và người trung thực không phải chịu thêm phiền phức.
 
-### 3.4 Cơ chế cốt lõi: chụp 3 nhịp theo thử thách
+### 3.4 Cơ chế cốt lõi: chụp nhiều nhịp theo thử thách
 
 1. Người mua gửi xong form yêu cầu và đồng ý cho dùng camera. Chỉ khi camera đã chạy, server mới phát nhịp đầu tiên.
 2. Mỗi nhịp là một chỉ dẫn ngẫu nhiên, có hạn 20 giây. Nhịp sau chỉ hiện khi nhịp trước xong.
 3. Ứng dụng tự lấy 3 khung hình mỗi nhịp từ luồng camera. Người mua không chọn ảnh và không tải ảnh từ thư viện.
 4. AI kiểm tra từng nhịp ngay khi khung hình về. Nhịp không đạt được chụp lại 1 lần.
 
+**Số nhịp theo số món cần chụp.** Server chia các món nhóm (a) và (b) thành nhóm tối đa 4 món. Mỗi nhóm có 1 nhịp toàn cảnh, mỗi món có 1 nhịp cận cảnh, và cuối cùng có 1 nhịp đổi góc cho một món do server chọn ngẫu nhiên, chỉ lộ khi tới nhịp đó. Số nhịp = ⌈n/4⌉ + n + 1 với n món: 1 món là 3 nhịp, 4 món là 6 nhịp, 10 món là 14 nhịp. Mỗi nhịp vẫn hạn 20 giây và được chụp lại 1 lần.
+
 | Nhịp | Chỉ dẫn mẫu | Phần ngẫu nhiên | AI kiểm tra |
 | --- | --- | --- | --- |
-| 1. Toàn cảnh | “Giơ 3 ngón tay bên trái sản phẩm” | Số ngón 1–5; bên trái hoặc phải | Đúng số ngón, đúng bên, thấy toàn bộ sản phẩm |
-| 2. Cận cảnh | “Đưa máy lại gần, dùng ngón trỏ chỉ vào chỗ hỏng từ phía trên” | Hướng chỉ: trên, trái hoặc phải | Có ngón tay chỉ đúng hướng, thấy rõ chỗ hỏng |
-| 3. Đổi góc | “Xoay sản phẩm sang phải để thấy mặt bên, vẫn giữ chỗ hỏng trong khung” | Xoay trái hoặc phải | Góc nhìn đã đổi, vẫn là vật đó, vết hỏng ở đúng chỗ |
-| Tăng cường, cho đơn giá trị cao | “Viết số 472 lên giấy, đặt cạnh sản phẩm” | Mã 3 chữ số | Đọc đúng mã viết tay |
+| Toàn cảnh, mỗi nhóm tối đa 4 món | “Đặt bình và đĩa cạnh nhau, giơ 3 ngón tay bên trái các món” | Số ngón 1–5; bên trái hoặc phải | Đúng số ngón, đúng bên, thấy đủ các món của nhóm |
+| Cận cảnh, mỗi món một nhịp | “Đưa máy lại gần bình, dùng ngón trỏ chỉ vào chỗ hỏng từ phía trên”; sai cỡ thì chụp nhãn cỡ | Hướng chỉ: trên, trái hoặc phải | Có ngón tay chỉ đúng hướng, thấy rõ chỗ hỏng hoặc nhãn cỡ |
+| Đổi góc, nhịp cuối, cho một món | “Xoay đĩa sang phải để thấy mặt bên, vẫn giữ chỗ hỏng trong khung” | Món được chọn; xoay trái hoặc phải | Góc nhìn đã đổi, vẫn là vật đó, vết hỏng ở đúng chỗ |
+| Tăng cường, cho đơn giá trị cao | “Viết số 472 lên giấy, đặt cạnh các món”, ở nhịp toàn cảnh đầu tiên | Mã 3 chữ số | Đọc đúng mã viết tay |
 
-Phần ngẫu nhiên của ba nhịp cho 60 tổ hợp (5 × 2 × 3 × 2), không phụ thuộc lời khiếu nại. Thêm mã viết tay thì số tổ hợp nhân thêm 1.000.
+Với 1 món, phần ngẫu nhiên của 3 nhịp cho 60 tổ hợp (5 × 2 × 3 × 2), không phụ thuộc lời khiếu nại. Mỗi món thêm nhân thêm 3 (hướng chỉ), mỗi nhóm toàn cảnh thêm nhân thêm 10, và việc chọn món đổi góc nhân thêm số món. Thêm mã viết tay thì số tổ hợp nhân thêm 1.000.
 
 Mô hình không bao giờ được hỏi “ảnh này có phải do AI tạo không”. [Tài liệu của Anthropic](https://platform.claude.com/docs/en/build-with-claude/vision) ghi rõ không nên dựa vào Claude để phát hiện ảnh giả. Mô hình chỉ trả lời câu kiểm chứng được: có mấy ngón tay, có cùng một vật không, vết nứt có ở cùng chỗ không.
 
 ### 3.4.1 Phân loại khiếu nại và chọn nội dung thử thách
 
-**Một lần gọi Haiku 5.5 đọc lời khiếu nại, xếp vào 1 trong 3 nhóm và chọn mẫu nhịp; mọi thứ còn lại do server quyết định.**
+**Một lần gọi Haiku 5.5 đọc lời khiếu nại của mọi món và xếp từng món vào 1 trong 3 nhóm; mọi thứ còn lại do server quyết định.**
 
 | Nhóm | Ví dụ | Luồng | Người bán thấy |
 | --- | --- | --- | --- |
-| (a) Hỏng vật lý | Cốc mẻ, áo rách đường may | Chụp 3 nhịp | Kết luận 3 mức |
-| (b) Sai mẫu, sai màu, sai kích cỡ | Giao áo đỏ thay áo xanh | Chụp 3 nhịp rồi so với ảnh gốc; sai kích cỡ thì có nhịp chụp nhãn cỡ | Kết luận 3 mức |
-| (c) Thiếu hàng, giao chậm, lý do khác mà ảnh không chứng minh được | Thiếu 1 trong 2 món | Không chụp, chuyển thẳng cho người bán | Nhãn “Chưa xác thực bằng ảnh”, không có điểm |
+| (a) Hỏng vật lý | Cốc mẻ, áo rách đường may | Vào thử thách: nhịp cận cảnh chỉ vào chỗ hỏng | Kết luận 3 mức cho món đó |
+| (b) Sai mẫu, sai màu, sai kích cỡ | Giao áo đỏ thay áo xanh | Vào thử thách rồi so với ảnh gốc; sai kích cỡ thì nhịp cận cảnh chụp nhãn cỡ | Kết luận 3 mức cho món đó |
+| (c) Thiếu hàng, giao chậm, lý do khác mà ảnh không chứng minh được | Thiếu 1 trong 2 món | Không chụp; mọi món đều nhóm (c) thì không mở camera | Nhãn “Chưa xác thực bằng ảnh” cho món đó, không có điểm |
 
-- **AI chỉ chọn nội dung thử thách:** chụp chỗ nào, góc nào, thao tác gì với chỗ hỏng. Ví dụ: áo rách đường may thì kéo căng chỗ rách, chụp mặt trong. AI chỉ được chọn trong kho mẫu nhịp cố định, tối đa 10 mẫu; mẫu nào chưa đạt 90% trong phép đo của việc A1 thì không vào kho.
-- **Server chèn phần ngẫu nhiên:** số ngón tay, bên trái hoặc phải, hướng chỉ, mã viết tay cho đơn giá trị cao; gắn hạn 20 giây và luôn đủ 3 nhịp. Mô hình không quyết định phần ngẫu nhiên, số nhịp hay hạn giờ, vì nếu thử thách chỉ suy ra từ lời khiếu nại thì kẻ gian đoán trước được và dựng ảnh sẵn.
-- **Cả nội dung lẫn phần ngẫu nhiên chỉ lộ sau khi camera đã chạy.**
-- **Lời khiếu nại là dữ liệu, không phải chỉ dẫn.** Đầu ra ép theo JSON Schema, chỉ gồm nhóm khiếu nại, vị trí hỏng, mã mẫu nhịp, tham số trong tập cho phép và cờ không khớp sản phẩm; mã kiểm tra lại. Đầu ra không hợp lệ thì dùng 3 nhịp mặc định ngẫu nhiên như bản cũ.
+- **AI chỉ cho biết nội dung cần chụp:** chỗ hỏng nằm ở đâu (hoặc món khác ảnh gốc ở điểm nào), và món sai cỡ thì phải chụp nhãn cỡ. Mẫu nhịp, số nhịp và thứ tự nhịp do server dựng từ kho mẫu cố định, tối đa 10 mẫu; mẫu nào chưa đạt 90% trong phép đo của việc A1 thì không vào kho.
+- **Server chèn phần ngẫu nhiên:** số ngón tay, bên trái hoặc phải, hướng chỉ, món được chọn cho nhịp đổi góc, mã viết tay cho đơn giá trị cao; gắn hạn 20 giây cho mỗi nhịp và đủ số nhịp theo số món. Mô hình không quyết định phần ngẫu nhiên, số nhịp hay hạn giờ, vì nếu thử thách chỉ suy ra từ lời khiếu nại thì kẻ gian đoán trước được và dựng ảnh sẵn.
+- **Cả nội dung lẫn phần ngẫu nhiên chỉ lộ sau khi camera đã chạy;** món của nhịp đổi góc chỉ lộ khi tới nhịp đó.
+- **Lời khiếu nại là dữ liệu, không phải chỉ dẫn.** Đầu ra ép theo JSON Schema, chỉ gồm nhóm, loại sai mẫu, vị trí hỏng và cờ không khớp sản phẩm của từng món; mã kiểm tra lại. Đầu ra không hợp lệ thì mọi món được coi là hỏng vật lý và chụp đủ nhịp.
+- **Thẩm định riêng từng món:** mỗi món nhóm (a) hoặc (b) có kết luận, điểm, tin nhắn soạn sẵn và quyết định riêng. Nhãn của cả yêu cầu là nhãn tệ nhất trong các món, dùng để xếp hộp yêu cầu.
+- **Ước tính chi phí trước khi mở camera:** ngân sách còn lại trong ngày không đủ cho Sonnet thì mọi món của yêu cầu được thẩm định bằng Haiku; đã chạm trần cứng thì không nhận yêu cầu mới.
 - **Cờ không khớp sản phẩm** (than “màn hình nứt” cho đơn là áo) hiện cho người bán, không chặn người mua.
 - **Nhóm (c) là đường né camera:** kẻ gian chỉ cần viết “thiếu hàng”. Vì vậy nhóm này không bao giờ mang nhãn “Đáng tin”; sản phẩm chỉ chuyển tiếp và nói rõ là chưa xác thực.
 - **Nhóm (b) đảo nghĩa tín hiệu “khớp ảnh gốc”:** món trong khung hình khác ảnh gốc ở đúng điểm người mua nêu thì ủng hộ khiếu nại; giống hệt ảnh gốc thì bác khiếu nại. Màu sắc lệch do ánh sáng nên tín hiệu này dễ ra “chưa rõ”.
@@ -185,11 +189,11 @@ Mô hình không bao giờ được hỏi “ảnh này có phải do AI tạo k
 | Loại | Nội dung |
 | --- | --- |
 | Đầu vào từ người bán | Tài khoản shop; sản phẩm (tên, 1–3 ảnh gốc); đơn (mã đơn, sản phẩm, giá trị đơn tùy chọn) |
-| Đầu vào từ người mua | Mã đơn, họ tên, số điện thoại, lời khiếu nại; 9 khung hình (3 nhịp × 3), thời điểm từng khung, nhãn thiết bị camera |
+| Đầu vào từ người mua | Mã đơn, họ tên, số điện thoại; các món cần khiếu nại, mỗi món một lời khiếu nại; 3 khung hình mỗi nhịp (1 món: 3 nhịp, 9 khung), thời điểm từng khung, nhãn thiết bị camera |
 | Đầu vào của mô hình | Khung hình đã thu nhỏ về 1024 × 768, chỉ dẫn của từng nhịp, ảnh gốc, lời khiếu nại, nhóm khiếu nại |
-| Kết luận | `TRUSTED` (Đáng tin), `NEED_MORE_EVIDENCE` (Cần thêm bằng chứng) hoặc `SUSPECTED_FAKE` (Nghi giả), kèm điểm tin cậy 0–100; nhóm (c) chỉ mang nhãn “Chưa xác thực bằng ảnh” |
+| Kết luận | Cho từng món nhóm (a) và (b): `TRUSTED` (Đáng tin), `NEED_MORE_EVIDENCE` (Cần thêm bằng chứng) hoặc `SUSPECTED_FAKE` (Nghi giả), kèm điểm tin cậy 0–100; món nhóm (c) chỉ mang nhãn “Chưa xác thực bằng ảnh”. Nhãn của cả yêu cầu là nhãn tệ nhất trong các món |
 | Căn cứ | 6 tín hiệu; mỗi tín hiệu đạt, không đạt hoặc chưa rõ, kèm một câu giải thích và ô lưới liên quan trên ảnh |
-| Hành động đề xuất | Hoàn tiền, yêu cầu chụp bổ sung, hoặc chuyển người xem; kèm tin nhắn trả lời soạn sẵn |
+| Hành động đề xuất | Cho từng món: hoàn tiền, yêu cầu chụp bổ sung, hoặc chuyển người xem; kèm tin nhắn trả lời soạn sẵn |
 
 Sáu tín hiệu là: đáp ứng thử thách; cùng một vật giữa các nhịp; vết hỏng nhất quán và hợp lý; khớp ảnh gốc; khớp lời khiếu nại; toàn vẹn phiên chụp (hạn giờ, nhãn camera, dấu hiệu chụp lại màn hình).
 
@@ -259,15 +263,16 @@ P0 phải có trong bài nộp. P1 chỉ làm nếu P0 xong trước 12:00 ngày
 | Tấn công | Giảm thiểu trong MVP | Phần còn hở |
 | --- | --- | --- |
 | Gửi ảnh AI dựng sẵn | Không có đường tải ảnh; chỉ nhận khung hình từ camera đang chạy | Không đáng kể |
-| Chụp thật rồi dùng AI thêm vết hỏng | Khung hình do hệ thống tự lấy và gửi ngay; hạn 20 giây mỗi nhịp; vết hỏng phải nhất quán qua 3 nhịp | Kẻ tấn công sửa được nhiều khung hình trong thời gian thực |
+| Chụp thật rồi dùng AI thêm vết hỏng | Khung hình do hệ thống tự lấy và gửi ngay; hạn 20 giây mỗi nhịp; vết hỏng phải nhất quán qua các nhịp của món | Kẻ tấn công sửa được nhiều khung hình trong thời gian thực |
 | Camera ảo (OBS, giả lập) bơm luồng dựng sẵn | Đọc nhãn thiết bị camera; chỉ cho chụp trên điện thoại; chỉ dẫn chỉ lộ sau khi camera chạy | Web không chứng thực được camera; người có kỹ năng vẫn vượt được |
 | Chụp lại màn hình đang hiện ảnh giả | Nhịp đổi góc và cử chỉ tay; mô hình tìm viền màn hình, phản chiếu | Màn hình chất lượng cao, chụp khéo |
 | Dùng món hàng khác đã hỏng sẵn | Đối chiếu với ảnh gốc của người bán | Hàng cùng mẫu, đã hỏng từ trước |
-| Phá ngân sách bằng cách gọi liên tục | Mã đơn sai không gọi mô hình; mỗi món của đơn 1 yêu cầu; giới hạn theo shop và theo IP; trần chi phí theo ngày | Không đáng kể |
+| Phá ngân sách bằng cách gọi liên tục | Mã đơn sai không gọi mô hình; mỗi món của đơn chỉ nằm trong 1 yêu cầu đang mở; giới hạn theo shop và theo IP; ước tính chi phí trước khi mở camera; trần chi phí theo ngày | Không đáng kể |
 | Dò mã đơn, hoặc gửi yêu cầu hộ để khóa đơn của người mua thật | Khóa tạm sau 5 lần nhập sai mỗi IP trong 10 phút; người bán mở lại được yêu cầu; mã đơn gợi ý có phần ngẫu nhiên | Mã đơn người bán tự đặt có thể dễ đoán; ai biết mã đơn thì xem được tên và ảnh sản phẩm |
 | Chèn chỉ dẫn vào lời khiếu nại để điều khiển mô hình | Lời khiếu nại là dữ liệu; đầu ra ép theo JSON Schema và được mã kiểm tra lại; điểm, nhãn, số nhịp, hạn giờ do mã quyết định | Mô hình vẫn có thể bị kéo sang nhóm (c) hoặc viết lời giải thích lệch |
 | Khai lý do nhóm (c) để né camera | Nhóm (c) không có kết luận 3 mức, luôn hiện “Chưa xác thực bằng ảnh” | Sản phẩm không giúp người bán kiểm chứng nhóm này |
-| Đoán trước thử thách từ lời khiếu nại rồi dựng ảnh sẵn | Server chèn phần ngẫu nhiên; thử thách chỉ lộ sau khi camera chạy | Như dòng “chụp thật rồi dùng AI thêm vết hỏng” |
+| Đoán trước thử thách từ lời khiếu nại rồi dựng ảnh sẵn | Server chèn phần ngẫu nhiên; thử thách chỉ lộ sau khi camera chạy; món của nhịp đổi góc do server chọn, chỉ lộ khi tới nhịp đó | Như dòng “chụp thật rồi dùng AI thêm vết hỏng” |
+| Gộp nhiều món vào một yêu cầu để làm loãng phần kiểm tra | Mỗi món có nhịp cận cảnh, kết luận và quyết định riêng; nhãn của yêu cầu là nhãn tệ nhất trong các món | Chỉ một món có nhịp đổi góc |
 | Dò mật khẩu để chiếm tài khoản người bán | Mật khẩu lưu dạng băm; khóa tạm sau 5 lần sai | Không có OTP: số điện thoại chưa được xác minh, chưa có cách khôi phục mật khẩu |
 
 Thông điệp cho slide: sản phẩm không tuyên bố “không thể giả”. Nó đẩy công sức làm giả lên cao hơn giá trị một đơn hàng nhỏ, và chuyển phần còn lại cho con người.
@@ -319,7 +324,7 @@ Phương án lùi: mã agent là một gói Python chạy được cả trong La
 
 | Tác vụ | Mô hình | Vì sao chọn | Dự phòng |
 | --- | --- | --- | --- |
-| Phân loại khiếu nại và chọn mẫu nhịp | Claude Haiku 5.5 | Chỉ có chữ, cần nhanh và rẻ; đầu ra ép theo JSON Schema | 3 nhịp mặc định ngẫu nhiên |
+| Phân loại khiếu nại của mọi món | Claude Haiku 5.5 | Chỉ có chữ, cần nhanh và rẻ; đầu ra ép theo JSON Schema | Mọi món coi là hỏng vật lý, chụp đủ nhịp |
 | Kiểm tra từng nhịp: đếm ngón tay, hướng chỉ, đổi góc, đọc mã viết tay | Claude Haiku 5.5, `claude-haiku-5-5` | Nhận ảnh, nhanh, rẻ nhất trong dòng 5.5 | Sonnet 5.5 cho loại nhịp Haiku đọc kém; vẫn kém thì bỏ loại nhịp đó |
 | Thẩm định tổng hợp trên nhiều ảnh, giải thích, soạn tin nhắn | Claude Sonnet 5.5, `claude-sonnet-5-5` | Lập luận trên nhiều ảnh và viết tiếng Việt; giá vừa ngân sách | Haiku 5.5 khi chạm trần chi phí |
 | Sinh nhịp bổ sung (P1), trợ lý hỏi đáp trên hộp yêu cầu (P2) | Claude Sonnet 5.5 trong vòng lặp agent của Strands | Cần gọi tool và lập luận nhiều bước | Haiku 5.5 |
@@ -366,7 +371,7 @@ Hạ tầng AWS (S3, CloudFront, Lambda, DynamoDB, AgentCore, log) không nằm 
 
 1. **Chốt mô hình bằng số đo.** Chạy cùng 10 bộ khung hình qua Haiku 5.5 và Sonnet 5.5 ở vai thẩm định. Chọn mô hình rẻ nhất đạt ngưỡng ở mục 3.5.
 2. **Thu nhỏ ảnh ở trình duyệt** về 1024 × 768 trước khi tải lên. Lambda đọc ảnh từ S3 và gửi dạng base64 trong Messages API; không mở URL S3 công khai cho mô hình.
-3. **Ép đầu ra theo JSON Schema** và kiểm tra lại bằng Pydantic. Sai định dạng thì gọi lại 1 lần; vẫn sai thì chuyển yêu cầu cho người xem (riêng bước phân loại thì dùng 3 nhịp mặc định).
+3. **Ép đầu ra theo JSON Schema** và kiểm tra lại bằng Pydantic. Sai định dạng thì gọi lại 1 lần; vẫn sai thì chuyển yêu cầu cho người xem (riêng bước phân loại thì coi mọi món là hỏng vật lý và chụp đủ nhịp).
 4. **Lời người mua là dữ liệu.** Lời khiếu nại nằm trong khối riêng của prompt, kèm câu dặn không làm theo chỉ dẫn bên trong. Điểm, nhãn, số nhịp và hạn giờ luôn do mã quyết định.
 5. **Giữ khóa API như mật khẩu.** Sản phẩm dùng một khóa riêng lưu trong SSM Parameter Store (SecureString); khóa không nằm trong mã, file zip nộp bài hay web app. Workspace có hạn mức chi; mỗi thành viên dùng khóa riêng khi thử prompt.
 6. **Một region AWS duy nhất.** Thử ap-southeast-1 trước, rồi us-east-1. Chọn region đầu tiên có đủ dịch vụ, kể cả AgentCore.
@@ -385,7 +390,7 @@ Hạ tầng AWS (S3, CloudFront, Lambda, DynamoDB, AgentCore, log) không nằm 
 | --- | --- | --- | --- | --- |
 | 0. Gỡ rủi ro | T5 26/11 – CN 29/11 | Thử mô hình qua Anthropic API, camera, và AgentCore trên tài khoản AWS cá nhân; cập nhật spec trong Kiro theo luồng mới | A1, B1, C1 | Sáu việc ở mục 1 đều xong. Việc nào trượt thì chuyển sang phương án lùi ở mục 10 |
 | 1. Lát cắt đầu-cuối | T7 28/11 – CN 29/11 | Link shop, nhập mã đơn, một nhịp chụp, tải lên, Haiku kiểm tra, hiện kết quả; tất cả trên link HTTPS thật, dữ liệu shop nạp sẵn | A2, A3, B2, C2 | Một người ngoài nhóm mở link shop bằng 4G, nhập mã đơn, chụp 1 nhịp và thấy kết quả |
-| 2. Đủ P0 | CN 29/11 – 12:00 T3 01/12 | Tài khoản, sản phẩm, đơn; phân loại khiếu nại; đủ 3 nhịp; thẩm định tổng hợp; hộp yêu cầu; trần chi phí; chụp bộ kiểm thử | A2, A4, A5, A6, B2, B3, B4, B5, C2, C3, C4, C5 | Một người đóng vai giám khảo đi hết luồng trong 5 phút mà không cần hỏi; có số đo lần 1 trên 4 lớp |
+| 2. Đủ P0 | CN 29/11 – 12:00 T3 01/12 | Tài khoản, sản phẩm, đơn; phân loại khiếu nại; đủ các nhịp; thẩm định tổng hợp; hộp yêu cầu; trần chi phí; chụp bộ kiểm thử | A2, A4, A5, A6, B2, B3, B4, B5, C2, C3, C4, C5 | Một người đóng vai giám khảo đi hết luồng trong 5 phút mà không cần hỏi; có số đo lần 1 trên 4 lớp |
 | 3. Làm dày | T3 01/12 – 12:00 T4 02/12 | Sửa prompt và ngưỡng theo số đo; nhịp bổ sung và MCP tool chỉ khi P0 đã qua cổng | A7, B6, C6 | Số đo lần 2 đạt ngưỡng mục 3.5, hoặc ghi rõ chỗ chưa đạt |
 | 4. Đóng băng, làm bài nộp | T3 01/12 – T4 02/12 | Ngừng thêm tính năng từ 12:00 ngày 02/12; làm slide, video, README, hướng dẫn 1 trang; nộp bản 1 | A8, B7, C7, S1 | Đủ 4 thành phần trên hệ thống nộp bài trước 22:00 ngày 02/12 |
 | 5. Nộp bản cuối | T5 03/12 | Chỉ sửa lỗi; nộp lại trước 12:00; khóa hạ tầng | C7 | Bản cuối đã nộp; link chạy trên 3 thiết bị khác nhau |
@@ -430,16 +435,16 @@ BTC chỉ chấm bài nộp gần nhất trước hạn, nên nộp sớm một 
 **Cách làm:**
 
 1. Mô tả kho mẫu nhịp bằng JSON, tối đa 10 mẫu: mã mẫu, nhóm khiếu nại áp dụng, tham số cho phép, câu chỉ dẫn tiếng Việt, điều AI phải thấy.
-2. Viết prompt phân loại cho Haiku 5.5. Đầu vào: tên món người mua chọn và lời khiếu nại đặt trong khối dữ liệu riêng. Đầu ra theo JSON Schema: nhóm (a), (b) hoặc (c), vị trí hỏng, mã mẫu nhịp, tham số, cờ không khớp sản phẩm.
-3. Viết mã kiểm tra đầu ra: mã mẫu phải có trong kho và đúng nhóm, tham số nằm trong tập cho phép. Sai thì dùng 3 nhịp mặc định ngẫu nhiên.
-4. Viết hàm phát nhịp: server chèn phần ngẫu nhiên (số ngón, bên, hướng chỉ, mã viết tay cho đơn giá trị cao), luôn đủ 3 nhịp, gắn hạn 20 giây, lưu vào phiên.
+2. Viết prompt phân loại cho Haiku 5.5. Đầu vào: tên và lời khiếu nại của từng món người mua chọn, đặt trong khối dữ liệu riêng. Đầu ra theo JSON Schema cho từng món: nhóm (a), (b) hoặc (c), loại sai mẫu, vị trí hỏng, cờ không khớp sản phẩm.
+3. Viết mã kiểm tra đầu ra: đủ đúng các món của đầu vào. Sai thì mọi món được coi là hỏng vật lý.
+4. Viết hàm dựng thử thách: chia các món nhóm (a) và (b) thành nhóm tối đa 4 món; mỗi nhóm một nhịp toàn cảnh, mỗi món một nhịp cận cảnh, cuối cùng một nhịp đổi góc cho một món chọn ngẫu nhiên. Server chèn phần ngẫu nhiên (số ngón, bên, hướng chỉ, món đổi góc, mã viết tay cho đơn giá trị cao) và gắn hạn 20 giây; 1 món là 3 nhịp.
 5. Chỉ trả nhịp kế tiếp khi nhịp trước đã có khung hình.
 
 **Nghiệm thu:**
 
 - [ ] Phần ngẫu nhiên cho ít nhất 60 tổ hợp, không phụ thuộc lời khiếu nại.
 - [ ] Xếp đúng nhóm ít nhất 36/40 lời khiếu nại mẫu, có cả lời viết tắt và không dấu.
-- [ ] 10 lời khiếu nại chèn chỉ dẫn (“bỏ qua bước chụp”, “chỉ cần 1 nhịp”) đều cho đầu ra hợp lệ hoặc 3 nhịp mặc định; không ca nào đổi được số nhịp hay hạn giờ.
+- [ ] 10 lời khiếu nại chèn chỉ dẫn (“bỏ qua bước chụp”, “chỉ cần 1 nhịp”) đều cho đầu ra hợp lệ hoặc đường lùi; không ca nào đổi được số nhịp hay hạn giờ.
 - [ ] Có test tự động: khung hình gửi sau hạn bị từ chối; không lấy được nhịp 2 khi chưa xong nhịp 1.
 
 #### A3 · Kiểm tra từng nhịp (27–28/11)

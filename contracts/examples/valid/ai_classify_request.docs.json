@@ -2,9 +2,24 @@
   "schema_version": "1.0",
   "mode": "classify",
   "input": {
-    "request_id": "01KB2Y3J6Q8W4N5T7V9XAC0DEF",
-    "product_name": "Bình gốm men lam",
-    "complaint_text": "Bình giao tới bị mẻ một miếng ở miệng bình, mép rất sắc.",
-    "order_value_vnd": 1350000
+    "request_id": "01KB33C5D7E9F1G3H5J7K9M1N3",
+    "order_value_vnd": 450000,
+    "items": [
+      {
+        "product_id": "01KB2X9R4M7P3Q5S8T2V6W0YZA",
+        "product_name": "Bình gốm men lam",
+        "complaint_text": "Bình bị mẻ một miếng ở miệng bình."
+      },
+      {
+        "product_id": "01KB2XB4D6F8H0K2M4P6R8T0VW",
+        "product_name": "Đĩa gốm men lam",
+        "complaint_text": "Đĩa giao tới có men xanh nhạt, không phải xanh đậm như ảnh của shop."
+      },
+      {
+        "product_id": "01KB2W7N3P5R7T9V1X3Z5B7D9F",
+        "product_name": "Cốc sứ trắng",
+        "complaint_text": "Trong hộp không có chiếc cốc nào."
+      }
+    ]
   }
 }

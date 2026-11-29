@@ -1,4 +1,9 @@
 {
-  "decision": "refund",
-  "note": null
+  "items": [
+    {
+      "product_id": "01KB2X9R4M7P3Q5S8T2V6W0YZA",
+      "decision": "refund",
+      "note": null
+    }
+  ]
 }
