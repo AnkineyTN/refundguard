@@ -13,7 +13,7 @@ Trạng thái: `todo`, `doing`, `review`, `changes`, `merged`, `cut`.
 | A1 | Chọn mô hình bằng số đo | AI | Thái | todo | — | — |  |
 | A2 | Phân loại mọi món một lần + bộ dựng thử thách 3–15 nhịp | AI | kiro | merged | gộp vào `feat/T00-multi-item-requests` (`3ce588c`, chờ PR #4) | hợp đồng nhiều món | Kiro: A2 + A4 dùng chung 71,30 credit (kể cả vòng sửa 1). Review vòng 2: APPROVE |
 | A3 | Kiểm tra từng nhịp (mã + prompt; đo 60 khung do người) | AI | kiro | doing | `feat/A3-kiro`, từ `main` (`c26aa7d`) | hợp đồng nhiều món, A2 |  |
-| A4 | Thẩm định từng món + công thức điểm | AI | kiro | doing | `feat/A4-kiro` đã gộp `main` (`498c706`); Kiro đang cập nhật theo T02, sau đó review vòng 2 | hợp đồng nhiều món | Kiro: A2 + A4 dùng chung 71,30 credit (kể cả vòng sửa 1). Review vòng 1: REQUEST_CHANGES; vòng 2 đang kiểm |
+| A4 | Thẩm định từng món + công thức điểm | AI | kiro | merged | gộp vào `feat/T02-integration` (`ab0b10d`) | hợp đồng nhiều món | Review vòng 2: APPROVE (913 test). Kiro: chờ số credit sau A3 và cập nhật A4 |
 | A5 | Entrypoint AgentCore, chạy được trong Lambda (deploy do người) | Hạ tầng | kiro | todo | — | A3, A4, C1b |  |
 | A6 | Script đánh giá 4 lớp (chụp bộ kiểm thử: cả nhóm) | AI | kiro (script) | todo | — | A4 |  |
 | A7 | Nhịp bổ sung (P1), trợ lý hỏi đáp (P2) | AI | — | todo | — | P0 xong |  |
