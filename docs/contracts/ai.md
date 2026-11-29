@@ -58,7 +58,7 @@ Cập nhật: 29/11/2026 (T00). Nguồn: `docs/plan.md` mục 3.4, 3.4.1, 3.6 v�
   | Khóa | Giá trị | Dùng cho |
   |---|---|---|
   | `fingers` | 1–5 | Giơ ngón tay ở nhịp toàn cảnh |
-  | `hand_side` | `left` \| `right` | Tay ở bên nào các món |
+  | `hand_side` | `left` \| `right` | Tay ở bên trái hay bên phải của các món, nhìn từ camera (bên trái của ảnh là bên trái) |
   | `point_from` | `top` \| `left` \| `right` | Hướng chỉ vào chỗ hỏng hoặc nhãn cỡ |
   | `rotate` | `left` \| `right` | Hướng xoay món ở nhịp đổi góc |
   | `code` | 3 chữ số | Mã viết tay, chỉ ở nhịp toàn cảnh đầu tiên, khi `order_value_vnd` ≥ `HIGH_VALUE_ORDER_VND` (mặc định 1.000.000đ); khi đó `code_required: true` |
@@ -117,7 +117,7 @@ Cập nhật: 29/11/2026 (T00). Nguồn: `docs/plan.md` mục 3.4, 3.4.1, 3.6 v�
   - `trust_score` = tổng (trọng số × tỷ lệ) / tổng trọng số của các tín hiệu được tính, làm tròn nửa lên. Không có tín hiệu nào được tính thì điểm là 0.
   - `challenge_compliance` (code): `pass` khi mọi nhịp của món có ít nhất một lần thử `pass`; ngược lại `fail`. Không có `unclear`.
   - `capture_integrity` (code): `fail` khi nhãn camera khớp danh sách camera ảo (`VIRTUAL_CAMERA_PATTERNS`, so khớp không phân biệt hoa thường: `obs`, `manycam`, `xsplit`, `splitcam`, `snap camera`, `camo`, `ndi`, `droidcam`, `iriun`, `epoccam`, `vcam`, `mmhmm`, `streamlabs`, `webcamoid`, `v4l2loopback`, `unity video capture`, `virtual cam`, `virtual camera`, `virtual webcam`; mỗi mẫu khớp theo từ nguyên vẹn, nên "Virtual Reality Headset" không khớp), hoặc có dấu hiệu chụp lại màn hình hay ảnh in (quan sát `screen_or_print_visible` của lời gọi `assess`, hoặc của kiểm tra nhịp ở lần thử có khung hình). Còn lại là `unclear` khi có một trong: từ 2 lần thử quá giờ trở lên, tổng `hidden_count` từ 2 trở lên, `camera_restarted`, giờ máy lệch giờ server quá 60 giây (so `beat_shown_at_client` với `issued_at`), lần thử có khung hình mà thiếu `capture_meta`. Không có điều nào thì `pass`.
-  - `same_object` là `not_applicable` khi món có dưới 2 ảnh chụp. `damage_consistency` là `not_applicable` với nhóm (b). Không có ảnh chụp nào thì không gọi mô hình: `same_object`, `reference_match`, `claim_match` và (nhóm (a)) `damage_consistency` là `unclear`, với lời giải thích "Chưa có ảnh chụp nào để đối chiếu".
+  - `same_object` là `not_applicable` khi món có đúng 1 ảnh chụp. `damage_consistency` là `not_applicable` với nhóm (b). Không có ảnh chụp nào thì không gọi mô hình: `same_object`, `reference_match`, `claim_match` và (nhóm (a)) `damage_consistency` là `unclear`, với lời giải thích "Chưa có ảnh chụp nào để đối chiếu".
   - Nhóm (b) đọc ngược `reference_match`: mô hình trả "giống ảnh gốc ở điểm người mua nêu" (`yes`) thì tín hiệu là `fail`, "khác" (`no`) thì là `pass`. Nhóm (a) đọc xuôi.
   - **Nhãn**, xét theo thứ tự:
     1. Có luật cứng `virtual_camera`: `suspected_fake`.
@@ -134,10 +134,10 @@ Cập nhật: 29/11/2026 (T00). Nguồn: `docs/plan.md` mục 3.4, 3.4.1, 3.6 v�
   |---|---|---|
   | `challenge_failed` | Có nhịp của món `failed` (trượt cả 2 lần, kể cả quá giờ) | Không thể `trusted` |
   | `virtual_camera` | Nhãn camera khớp danh sách camera ảo (OBS, ManyCam, ...) | Luôn `suspected_fake` |
-  | `duplicate_unit` | Khung cận cảnh của đơn vị này cho thấy cùng một vật với một đơn vị khác cùng sản phẩm (`sibling_*`) | Không thể `trusted`; Không tự đẩy xuống `suspected_fake` (xem mục **Điểm**) |
+  | `duplicate_unit` | Khung cận cảnh của đơn vị này cho thấy cùng một vật với một đơn vị khác cùng sản phẩm (`sibling_*`) | Không thể `trusted`, không tự đẩy xuống `suspected_fake` (xem mục **Điểm**) |
   | `screen_detected` | Có dấu hiệu chụp lại màn hình hoặc ảnh in | Không thể `trusted`, không tự đẩy xuống `suspected_fake` |
 
-  Schema có luật chỉ ajv kiểm: `hard_rules` chứa `challenge_failed` hoặc `virtual_camera` thì `label` không thể là `trusted`.
+  Schema có luật chỉ ajv kiểm: `hard_rules` chứa bất kỳ luật nào trong bảng thì `label` không thể là `trusted`.
 - **Hành động đề xuất:** `trusted` → `refund`; `need_more_evidence` → `request_more_evidence`; `suspected_fake` → `human_review`.
 - **Tin nhắn trả lời:** `reply_drafts` của từng món có sẵn 3 câu theo 3 quyết định (`refund`, `reject`, `request_more_evidence`). Code soạn từ mẫu cố định, điền mã đơn và tên món.
 - Nhãn của cả yêu cầu là nhãn tệ nhất trong các món, do API tính (`api.md` mục 5).
@@ -163,7 +163,7 @@ TS và Pydantic không biểu diễn được các luật dưới đây, nên co
 | `classification_item_rule` | Chỉ món nhóm (b) có `wrong_item_kind` | A2 |
 | `challenge_beats_rule` | Nhịp đánh số 1..n theo thứ tự; nhịp 1 là toàn cảnh; đúng một nhịp đổi góc; nhịp cận cảnh và đổi góc chỉ có một món; biến thể 1 rồi biến thể 2 | A2 |
 | `verdict_signals_rule` | Đủ 6 tín hiệu, mỗi key đúng một lần | A4 |
-| `verdict_hard_rules_rule` | Có `challenge_failed` hoặc `virtual_camera` thì không `trusted` | A4 |
+| `verdict_hard_rules_rule` | Có `challenge_failed`, `virtual_camera`, `screen_detected` hoặc `duplicate_unit` thì không `trusted` | A4 |
 
 Có các luật mà cả schema cũng không diễn tả được, nên chỉ code bảo đảm:
 
