@@ -1,0 +1,44 @@
+{
+  "schema_version": "1.0",
+  "outcome": "pass",
+  "observations": {
+    "frame_quality": [
+      "ok",
+      "ok"
+    ],
+    "product_visible": true,
+    "whole_product_visible": false,
+    "hand_visible": true,
+    "finger_count": 1,
+    "hand_side": null,
+    "pointing_from": "top",
+    "points_at_damage": true,
+    "damage_visible": true,
+    "damage_location": "miệng bình, phía trước",
+    "view_changed": null,
+    "rotation": null,
+    "same_object_as_previous": true,
+    "code_read": null,
+    "label_text": null,
+    "screen_or_print_visible": false
+  },
+  "hint_code": null,
+  "hint_vi": null,
+  "best_frame_index": 2,
+  "prompt_version": "check-beat-v1",
+  "llm_usage": [
+    {
+      "task": "check_beat",
+      "tier": "fast",
+      "provider": "anthropic",
+      "model": "claude-haiku-5-5",
+      "attempt": 1,
+      "input_tokens": 2610,
+      "output_tokens": 160,
+      "latency_ms": 1850,
+      "cost_usd_micros": 341,
+      "ok": true,
+      "error_code": null
+    }
+  ]
+}

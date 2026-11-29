@@ -1,0 +1,75 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "ai-envelope.schema.json",
+  "title": "AiEnvelope",
+  "description": "Payloads of the AI function (Lambda invoke or AgentCore). A success response is ClassifyResult, BeatCheckResult or Verdict, depending on mode; a failure is AiErrorResponse.",
+  "$defs": {
+    "ai_classify_request": {
+      "title": "AiClassifyRequest",
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["schema_version", "mode", "input"],
+      "properties": {
+        "schema_version": { "$ref": "common.schema.json#/$defs/schema_version" },
+        "mode": { "type": "string", "const": "classify" },
+        "input": { "$ref": "classification.schema.json#/$defs/classify_input" }
+      }
+    },
+    "ai_check_beat_request": {
+      "title": "AiCheckBeatRequest",
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["schema_version", "mode", "input"],
+      "properties": {
+        "schema_version": { "$ref": "common.schema.json#/$defs/schema_version" },
+        "mode": { "type": "string", "const": "check_beat" },
+        "input": { "$ref": "beat-check.schema.json#/$defs/beat_check_input" }
+      }
+    },
+    "ai_assess_request": {
+      "title": "AiAssessRequest",
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["schema_version", "mode", "input"],
+      "properties": {
+        "schema_version": { "$ref": "common.schema.json#/$defs/schema_version" },
+        "mode": { "type": "string", "const": "assess" },
+        "input": { "$ref": "verdict.schema.json#/$defs/assess_input" }
+      }
+    },
+    "ai_request": {
+      "title": "AiRequest",
+      "description": "Any request to the AI function; mode selects the input type.",
+      "oneOf": [
+        { "$ref": "#/$defs/ai_classify_request" },
+        { "$ref": "#/$defs/ai_check_beat_request" },
+        { "$ref": "#/$defs/ai_assess_request" }
+      ]
+    },
+    "ai_error": {
+      "title": "AiError",
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["code", "message", "llm_usage"],
+      "properties": {
+        "code": { "$ref": "common.schema.json#/$defs/ai_error_code" },
+        "message": { "type": "string", "minLength": 1, "maxLength": 500, "description": "English, for logs. Never shown to users." },
+        "llm_usage": {
+          "description": "Every model call made before the failure, so the API can still add their cost to the daily counter.",
+          "type": "array",
+          "items": { "$ref": "common.schema.json#/$defs/llm_usage" }
+        }
+      }
+    },
+    "ai_error_response": {
+      "title": "AiErrorResponse",
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["schema_version", "error"],
+      "properties": {
+        "schema_version": { "$ref": "common.schema.json#/$defs/schema_version" },
+        "error": { "$ref": "#/$defs/ai_error" }
+      }
+    }
+  }
+}

@@ -1,11 +1,11 @@
-"""The generated Pydantic models accept every valid contract example and reject the invalid ones."""
+"""The generated Pydantic models accept every valid contract example and the rules they can express."""
 
 import json
 from pathlib import Path
 from typing import Any
 
 import pytest
-from pydantic import BaseModel, ValidationError
+from pydantic import TypeAdapter, ValidationError
 
 from app.schemas import generated
 
@@ -15,12 +15,16 @@ EXAMPLES = CONTRACTS / "examples"
 BUNDLE = json.loads((CONTRACTS / "generated" / "bundle.schema.json").read_text(encoding="utf-8"))
 TITLES: dict[str, str] = {name: d["title"] for name, d in BUNDLE["$defs"].items() if "title" in d}
 
-# Cross-field rules that only JSON Schema validators enforce (x-validation-only defs).
-# The A2 challenge generator must enforce these in code.
+# Every invalid example breaks a rule that only JSON Schema validators enforce: a cross-field rule in an
+# x-validation-only def, or uniqueItems, which datamodel-codegen drops. Pydantic accepts them, so the code
+# that produces or receives the payload must enforce these rules: classification -> A2, challenge -> A2,
+# verdict -> A4, order_create_request (no repeated product_id) -> the POST /api/seller/orders route (C2b).
 AJV_ONLY = {
-    "challenge.first-step-not-code",
-    "challenge_step.code-kind-missing-code",
-    "challenge_step.plain-kind-with-params",
+    "classification.not-verifiable-with-templates",
+    "challenge.beats-out-of-order",
+    "order_create_request.duplicate-product",
+    "verdict.duplicate-signal-key",
+    "verdict.trusted-with-challenge-failed",
 }
 
 
@@ -28,11 +32,9 @@ def _examples(kind: str) -> list[Path]:
     return sorted((EXAMPLES / kind).glob("*.json"))
 
 
-def _model_for(path: Path) -> type[BaseModel]:
+def _adapter(path: Path) -> TypeAdapter[Any]:
     def_name = path.name.split(".")[0]
-    model = getattr(generated, TITLES[def_name])
-    assert isinstance(model, type) and issubclass(model, BaseModel), f"{TITLES[def_name]} is not a model"
-    return model
+    return TypeAdapter(getattr(generated, TITLES[def_name]))
 
 
 def _load(path: Path) -> Any:
@@ -41,23 +43,39 @@ def _load(path: Path) -> Any:
 
 @pytest.mark.parametrize("path", _examples("valid"), ids=lambda p: p.stem)
 def test_valid_example_parses(path: Path) -> None:
-    _model_for(path).model_validate(_load(path))
+    _adapter(path).validate_python(_load(path))
 
 
-@pytest.mark.parametrize(
-    "path",
-    [p for p in _examples("invalid") if p.stem not in AJV_ONLY],
-    ids=lambda p: p.stem,
-)
-def test_invalid_example_rejected(path: Path) -> None:
+def test_invalid_examples_are_the_ajv_only_cases() -> None:
+    assert {p.stem for p in _examples("invalid")} == AJV_ONLY
+
+
+@pytest.mark.parametrize("path", _examples("invalid"), ids=lambda p: p.stem)
+def test_ajv_only_case_passes_pydantic(path: Path) -> None:
+    """Documents the gap: these must be rejected by the producing code, not by the model classes."""
+    _adapter(path).validate_python(_load(path))
+
+
+def test_unknown_key_rejected() -> None:
+    meta = _load(EXAMPLES / "valid" / "beat_complete_request.docs.json")["capture_meta"]
     with pytest.raises(ValidationError):
-        _model_for(path).model_validate(_load(path))
+        generated.CaptureMeta.model_validate({**meta, "hiddenCount": 0})
 
 
-def test_ajv_only_cases_exist() -> None:
-    stems = {p.stem for p in _examples("invalid")}
-    assert AJV_ONLY <= stems
+def test_naive_datetime_rejected() -> None:
+    meta = _load(EXAMPLES / "valid" / "beat_complete_request.docs.json")["capture_meta"]
+    with pytest.raises(ValidationError):
+        generated.CaptureMeta.model_validate({**meta, "beat_shown_at_client": "2026-11-29T08:02:00"})
+
+
+def test_primitive_aliases_are_plain_values() -> None:
+    """--use-type-alias: list items and nullable fields are plain str/int, not RootModel wrappers."""
+    result = generated.ClassifyResult.model_validate(_load(EXAMPLES / "valid" / "classify_result.physical-damage.json"))
+    first = result.classification.template_ids[0]
+    assert type(first) is str
+    assert first == "overview_fingers"
 
 
 def test_enums_subclass_str() -> None:
-    assert generated.StepKind("code_with_product") == "code_with_product"
+    assert generated.ComplaintGroup("physical_damage") == "physical_damage"
+    assert generated.SignalStatus.pass_ == "pass"

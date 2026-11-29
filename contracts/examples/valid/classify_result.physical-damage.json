@@ -1,0 +1,108 @@
+{
+  "schema_version": "1.0",
+  "classification": {
+    "schema_version": "1.0",
+    "group": "physical_damage",
+    "wrong_item_kind": null,
+    "damage_location_vi": "miệng bình",
+    "template_ids": [
+      "overview_fingers",
+      "closeup_point",
+      "rotate_view"
+    ],
+    "product_mismatch": false,
+    "product_mismatch_note_vi": null,
+    "source": "model",
+    "catalog_version": "catalog-2026-11-29",
+    "prompt_version": "classify-v1",
+    "llm_usage": [
+      {
+        "task": "classify",
+        "tier": "fast",
+        "provider": "anthropic",
+        "model": "claude-haiku-5-5",
+        "attempt": 1,
+        "input_tokens": 1480,
+        "output_tokens": 190,
+        "latency_ms": 920,
+        "cost_usd_micros": 243,
+        "ok": true,
+        "error_code": null
+      }
+    ]
+  },
+  "challenge": {
+    "schema_version": "1.0",
+    "catalog_version": "catalog-2026-11-29",
+    "code_required": true,
+    "beats": [
+      {
+        "index": 1,
+        "template_id": "overview_fingers",
+        "time_limit_s": 20,
+        "variants": [
+          {
+            "attempt": 1,
+            "params": {
+              "fingers": 3,
+              "hand_side": "left",
+              "code": "472"
+            },
+            "instruction_vi": "Giơ 3 ngón tay bên trái sản phẩm, để thấy toàn bộ sản phẩm trong khung. Đặt cạnh sản phẩm tờ giấy ghi số 472."
+          },
+          {
+            "attempt": 2,
+            "params": {
+              "fingers": 5,
+              "hand_side": "right",
+              "code": "819"
+            },
+            "instruction_vi": "Giơ 5 ngón tay bên phải sản phẩm, để thấy toàn bộ sản phẩm trong khung. Đặt cạnh sản phẩm tờ giấy ghi số 819."
+          }
+        ]
+      },
+      {
+        "index": 2,
+        "template_id": "closeup_point",
+        "time_limit_s": 20,
+        "variants": [
+          {
+            "attempt": 1,
+            "params": {
+              "point_from": "top"
+            },
+            "instruction_vi": "Đưa máy lại gần, dùng ngón trỏ chỉ vào miệng bình từ phía trên."
+          },
+          {
+            "attempt": 2,
+            "params": {
+              "point_from": "left"
+            },
+            "instruction_vi": "Đưa máy lại gần, dùng ngón trỏ chỉ vào miệng bình từ bên trái."
+          }
+        ]
+      },
+      {
+        "index": 3,
+        "template_id": "rotate_view",
+        "time_limit_s": 20,
+        "variants": [
+          {
+            "attempt": 1,
+            "params": {
+              "rotate": "right"
+            },
+            "instruction_vi": "Xoay sản phẩm sang phải để thấy mặt bên, vẫn giữ miệng bình trong khung."
+          },
+          {
+            "attempt": 2,
+            "params": {
+              "rotate": "left"
+            },
+            "instruction_vi": "Xoay sản phẩm sang trái để thấy mặt bên, vẫn giữ miệng bình trong khung."
+          }
+        ]
+      }
+    ]
+  }
+}

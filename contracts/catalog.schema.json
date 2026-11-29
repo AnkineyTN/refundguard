@@ -1,0 +1,93 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "catalog.schema.json",
+  "$ref": "#/$defs/beat_catalog",
+  "$defs": {
+    "beat_param_key": {
+      "title": "BeatParamKey",
+      "description": "Random parameters a template may use. The handwritten code is added by policy (high-value orders), not by the template.",
+      "type": "string",
+      "enum": ["fingers", "hand_side", "point_from", "rotate"]
+    },
+    "beat_template": {
+      "title": "BeatTemplate",
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "id",
+        "positions",
+        "groups",
+        "random_params",
+        "instruction_vi",
+        "must_see_en",
+        "measured_accuracy_pct"
+      ],
+      "properties": {
+        "id": { "$ref": "common.schema.json#/$defs/template_id" },
+        "positions": {
+          "type": "array",
+          "minItems": 1,
+          "maxItems": 3,
+          "items": { "$ref": "common.schema.json#/$defs/beat_index" }
+        },
+        "groups": {
+          "type": "array",
+          "minItems": 1,
+          "maxItems": 2,
+          "items": { "$ref": "common.schema.json#/$defs/complaint_group" }
+        },
+        "random_params": {
+          "type": "array",
+          "maxItems": 4,
+          "items": { "$ref": "#/$defs/beat_param_key" }
+        },
+        "instruction_vi": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 300,
+          "description": "Vietnamese instruction template. Placeholders: {fingers} {hand_side_vi} {point_from_vi} {rotate_vi} {damage_location_vi}."
+        },
+        "must_see_en": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 500,
+          "description": "What the beat checker must verify, in English, for the prompt."
+        },
+        "measured_accuracy_pct": {
+          "type": ["integer", "null"],
+          "minimum": 0,
+          "maximum": 100,
+          "description": "Accuracy measured in task A1. A template under 90 does not go into the catalog."
+        }
+      }
+    },
+    "beat_catalog": {
+      "title": "BeatCatalog",
+      "description": "The fixed catalog the classifier picks templates from (at most 10). Content is written in task A2.",
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["catalog_version", "default_template_ids", "code_instruction_vi", "templates"],
+      "properties": {
+        "catalog_version": { "type": "string", "minLength": 1, "maxLength": 40 },
+        "default_template_ids": {
+          "type": "array",
+          "minItems": 3,
+          "maxItems": 3,
+          "items": { "$ref": "common.schema.json#/$defs/template_id" }
+        },
+        "code_instruction_vi": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 200,
+          "description": "Suffix added to one beat when the order needs a handwritten code. Placeholder: {code}."
+        },
+        "templates": {
+          "type": "array",
+          "minItems": 3,
+          "maxItems": 10,
+          "items": { "$ref": "#/$defs/beat_template" }
+        }
+      }
+    }
+  }
+}

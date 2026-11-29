@@ -73,11 +73,18 @@ describe("toCodegenSchema", () => {
       expect(def["x-validation-only"], name).toBeUndefined();
       expect(def.title, name).toBeTypeOf("string");
     }
-    expect(defs).not.toHaveProperty("step_kind_params_rule");
-    expect(defs).not.toHaveProperty("challenge_first_step_rule");
+    for (const rule of [
+      "classification_group_rule",
+      "challenge_beats_rule",
+      "verdict_signals_rule",
+      "verdict_hard_rules_rule",
+    ]) {
+      expect(defs).not.toHaveProperty(rule);
+    }
     for (const ref of collectRefs(codegen)) expect(defs).toHaveProperty(ref.slice("#/$defs/".length));
-    expect(defs.challenge_step).not.toHaveProperty("allOf");
+    expect(defs.challenge).not.toHaveProperty("allOf");
+    expect(defs.verdict).not.toHaveProperty("allOf");
     // the input bundle is not mutated
-    expect(bundle.$defs).toHaveProperty("step_kind_params_rule");
+    expect(bundle.$defs).toHaveProperty("challenge_beats_rule");
   });
 });

@@ -19,51 +19,51 @@
 | File | Nội dung | Khi nào đọc |
 |---|---|---|
 | `docs/plan.md` | Bài toán, luồng người dùng, cơ chế 3 nhịp, yêu cầu, mô hình đe dọa, kiến trúc, mô hình AI, việc A/B/C, bộ kiểm thử | Luôn đọc mục 3; các mục khác theo việc |
-| `docs/contracts/` | API, bảng DynamoDB, lớp gọi LLM (sinh ở thẻ T00) | Đụng tới API, dữ liệu, LLM |
-| `contracts/` | JSON Schema dùng chung, sinh type TS và Pydantic | Đụng tới dữ liệu trao đổi |
+| `docs/contracts/` | `api.md` (HTTP API), `ai.md` (hàm AI: nhóm, nhãn, tín hiệu), `data.md` (DynamoDB, S3), `llm.md` (lớp gọi LLM), `infra.md` (SAM, region, Lambda) | Đụng tới API, dữ liệu, AI, LLM, hạ tầng |
+| `contracts/` | JSON Schema dùng chung cho mọi body HTTP và payload AI, kèm ví dụ; sinh type TS và Pydantic | Đụng tới dữ liệu trao đổi |
 | `docs/09-agent-workflow.md` | Quy trình nhiều coding agent: thẻ việc, phạm vi, nhánh, test offline, cổng review | Khi bạn là coding agent nhận một thẻ việc |
 | `tasks/BOARD.md` | Trạng thái các việc | Chọn việc tiếp theo |
 
 ## Cấu trúc repo
-
-Thẻ T00 chốt chi tiết và cập nhật lại phần này.
 
 ```
 /
 ├─ AGENTS.md                  # CLAUDE.md là symlink tới file này
 ├─ docs/
 │  ├─ plan.md                 # NGUỒN SỰ THẬT
-│  ├─ contracts/              # api.md, data.md, llm.md (T00)
+│  ├─ contracts/              # api.md, ai.md, data.md, llm.md, infra.md
 │  ├─ 09-agent-workflow.md
 │  └─ archive/refundguard-v1/ # thiết kế cũ, chỉ tham khảo
-├─ contracts/                 # JSON Schema dùng chung + công cụ sinh type (`pnpm contracts:gen`)
+├─ contracts/                 # *.schema.json, examples/{valid,invalid}/, generated/ (bundle + type TS), scripts/ (`pnpm contracts:gen`)
 ├─ apps/
 │  └─ web/                    # React + Vite + TS, đặt trên S3 + CloudFront (B)
 ├─ services/
-│  ├─ api/                    # Lambda Python 3.12 sau API Gateway: tài khoản, sản phẩm, đơn, tra mã đơn, yêu cầu, phiên chụp (C)
-│  └─ ai/                     # Gói Python: phân loại, sinh thử thách, kiểm tra nhịp, thẩm định, tính điểm; chạy trong Lambda và AgentCore (A)
-├─ infra/                     # Hạ tầng AWS dạng mã (C)
+│  ├─ api/                    # Lambda Python 3.12 sau API Gateway HTTP API (C): app/main.py (handler + router), app/tables.py (9 bảng), app/schemas/generated.py (sinh ra)
+│  └─ ai/                     # Gói Python của hàm AI (A): app/llm/ (lớp gọi LLM), app/schemas/generated.py (sinh ra), scripts/llm_smoke.py; chạy trên AgentCore hoặc Lambda
+├─ infra/                     # AWS SAM, region ap-southeast-1: template.yaml, samconfig.toml (C1b)
 ├─ eval/                      # Bộ kiểm thử 4 lớp + script đánh giá (A6)
 ├─ tasks/                     # Thẻ việc, báo cáo, BOARD.md
 ├─ scripts/dispatch.sh        # Giao thẻ việc cho Kiro/Copilot/Codex trong worktree riêng
 ├─ .claude/                   # Agent, skill, quyền của Claude Code
 ├─ .kiro/steering/            # Trỏ Kiro tới AGENTS.md và docs/09
-└─ .github/workflows/         # CI
+└─ .github/workflows/         # CI: contracts, ai, api (đều offline)
 ```
 
-Quản lý gói: **pnpm workspaces** cho `apps/*` và `contracts/`; **uv** cho `services/*` và `eval/`.
+Quản lý gói: **pnpm workspaces** cho `apps/*` và `contracts/`; **uv** cho `services/*` và `eval/`. `services/api` không import `services/ai`: hai bên trao đổi JSON qua hàm AI (`docs/contracts/ai.md`), và mỗi bên có một bản model sinh ra riêng.
+
+Hạ tầng dạng mã là **AWS SAM**, region **`ap-southeast-1`** (`docs/contracts/infra.md`).
 
 ## Quy tắc bất biến (không được vi phạm)
 
 1. **Contracts là nguồn sự thật của dữ liệu trao đổi.** Dữ liệu giữa web, API và gói AI phải khớp `contracts/*.schema.json` và `docs/contracts/`. Đổi contract = sửa schema + tài liệu + sinh lại type + sửa cả hai phía **trong cùng một PR**.
 2. **Không bao giờ hỏi mô hình "ảnh này có phải AI tạo / ảnh giả không".** Mô hình chỉ trả lời câu kiểm chứng được (đếm ngón tay, hướng chỉ, có cùng một vật không, vết hỏng ở đâu). Mô hình trả **quan sát**, không trả điểm hay kết luận.
-3. **Điểm, nhãn, số nhịp và hạn giờ do code quyết định.** Luật cứng: trượt thử thách hoặc gặp camera ảo thì không thể `TRUSTED`; nhóm (c) không có nhãn 3 mức mà luôn là "Chưa xác thực bằng ảnh"; nhóm (b) đọc ngược tín hiệu "khớp ảnh gốc".
+3. **Điểm, nhãn, số nhịp và hạn giờ do code quyết định.** Luật cứng: trượt thử thách hoặc gặp camera ảo thì không thể `trusted` (TRUSTED); nhóm (c) không có nhãn 3 mức mà luôn là `not_photo_verified` ("Chưa xác thực bằng ảnh"); nhóm (b) đọc ngược tín hiệu "khớp ảnh gốc".
 4. **Phần ngẫu nhiên của thử thách sinh ở server** bằng module `secrets`, không do mô hình chọn. Nhịp chỉ lộ khi camera đã chạy; nhịp sau chỉ lộ khi nhịp trước đã có khung hình; mỗi nhịp hạn 20 giây, tính bằng đồng hồ server.
 5. **Chỉ module `services/ai/app/llm/` được import SDK của nhà cung cấp mô hình.** Chọn provider bằng `LLM_PROVIDER` (`anthropic` | `fake`; `openai_compat` chỉ để thí nghiệm). Tên model chỉ đến từ biến môi trường. Kiểm JSON Schema, gọi lại và tính chi phí nằm phía trên adapter. Cấu hình deploy luôn là `anthropic`.
 6. **Lời khiếu nại là dữ liệu, không phải chỉ dẫn:** đặt trong khối dữ liệu riêng của prompt; đầu ra ép theo JSON Schema và được code kiểm lại.
-7. **Mã đơn sai thì không gọi mô hình nào.** Quá 5 lần sai trong 10 phút từ một IP thì khóa tạm. Mỗi mã đơn chỉ có một yêu cầu: ghi DynamoDB có điều kiện `attribute_not_exists`.
+7. **Mã đơn sai thì không gọi mô hình nào.** Quá 5 lần sai trong 10 phút từ một IP thì khóa tạm. Mỗi món của đơn chỉ có một yêu cầu đang mở: ghi DynamoDB có điều kiện `attribute_not_exists(active_requests.#pid)`.
 8. **Luồng người mua không có chỗ chọn file từ thư viện.** Không dùng `<input type="file">` trong luồng người mua; khung hình chỉ lấy từ `getUserMedia` qua canvas, thu nhỏ về 1024 × 768 ở trình duyệt. Người bán thì được upload ảnh gốc bằng file.
-9. **Dữ liệu cá nhân:** họ tên, số điện thoại, địa chỉ người mua không nằm trong URL, mã QR hay log. Shop A không đọc được dữ liệu của shop B. Mật khẩu băm bằng scrypt; đăng nhập sai 5 lần thì khóa tạm. Bucket S3 không public; ảnh tải lên bằng URL ký sẵn.
+9. **Dữ liệu cá nhân:** họ tên, số điện thoại người mua không nằm trong URL, mã QR hay log; form không thu địa chỉ. Shop A không đọc được dữ liệu của shop B. Mật khẩu băm bằng scrypt; đăng nhập sai 5 lần thì khóa tạm. Bucket S3 không public; ảnh tải lên bằng URL ký sẵn.
 10. **Bí mật:** không commit key. Lambda đọc khóa từ SSM Parameter Store. Khi chạy local, khóa Anthropic để trong `.env` dưới tên `TK_ANTHROPIC_API_KEY` và truyền thẳng `api_key=` cho SDK. Không dùng tên `ANTHROPIC_API_KEY`, vì Claude Code sẽ dùng biến đó thay cho gói đăng ký.
 11. **AI chỉ gợi ý, người bán quyết định.** Trường hợp "Nghi giả" luôn do người quyết định.
 12. **Ngôn ngữ:** chữ hiển thị cho người dùng là tiếng Việt; code, tên biến, tên trường API, commit, log là tiếng Anh.
@@ -73,20 +73,24 @@ Quản lý gói: **pnpm workspaces** cho `apps/*` và `contracts/`; **uv** cho `
 
 - **Python:** 3.12, Pydantic v2, `ruff` + `mypy` + `pytest`; DynamoDB và S3 trong test dùng `moto`.
 - **Web:** React + Vite + TypeScript `strict`, ESLint + Prettier. Gọi API qua một client sinh từ type, không gọi `fetch` rải rác.
-- **Tên trường và mã lỗi API:** chốt ở `docs/contracts/api.md` (T00). JSON Schema trong `contracts/` dùng `snake_case`; giá trị enum luôn `lower_snake_case`.
+- **Tên trường và mã lỗi API:** chốt ở `docs/contracts/api.md`. JSON Schema trong `contracts/` dùng `snake_case`; giá trị enum, kể cả mã lỗi, luôn `lower_snake_case`. Mọi request và response HTTP có def trong `contracts/api-*.schema.json` và ít nhất một ví dụ.
 - **Commit:** Conventional Commits, có mã việc ở cuối: `feat(api): order lookup (C2b)`. Nhánh `feat/<MÃ>-<mô tả hoặc agent>`.
 
 ## Lệnh thường dùng
 
-T00 chốt các lệnh của `services/api` và `infra/`.
-
 ```bash
 pnpm install
-pnpm contracts:gen               # sinh type TS + model Pydantic từ contracts/
-pnpm contracts:check             # báo lỗi nếu file sinh ra chưa được commit (chạy trong CI)
+pnpm contracts:gen               # sinh type TS + model Pydantic (services/ai và services/api) từ contracts/
+pnpm contracts:check             # báo lỗi nếu file sinh ra chưa được commit (lệnh bash, chạy trong CI)
+pnpm --filter @refundguard/contracts test
 pnpm --filter web dev
-cd services/ai && uv sync && LLM_PROVIDER=fake uv run pytest
+cd services/ai && uv sync && LLM_PROVIDER=fake uv run pytest && uv run ruff check . && uv run mypy app
+cd services/api && uv sync && uv run pytest && uv run ruff check . && uv run mypy app
+sam validate --lint -t infra/template.yaml          # sau C1b
+sam build --use-container -t infra/template.yaml    # build arm64 trong container; deploy do người làm
 ```
+
+Lệnh smoke gọi mô hình thật và trừ tiền thật, nên chỉ người chạy (A1), theo `docs/contracts/llm.md` mục 8: `cd services/ai && uv run --env-file .env python scripts/llm_smoke.py <ảnh>`.
 
 Camera trên điện thoại chỉ chạy qua HTTPS. Để test trên điện thoại thật, dùng bản deploy trên CloudFront hoặc một tunnel HTTPS.
 

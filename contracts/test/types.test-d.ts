@@ -1,48 +1,72 @@
 import { expectTypeOf, test } from "vitest";
 import type {
+  AiRequest,
+  BeatAttemptOutcome,
+  BeatCheckOutcome,
+  BeatView,
+  BuyerOrderItem,
+  BuyerRequestCreate,
   CaptureMeta,
-  ChallengeStep,
-  FrameOutcome,
+  Order,
+  OrderCreateRequest,
+  OrderItem,
+  OrderLookupResult,
+  OrderRequestRef,
+  RequestDetail,
+  RequestLabel,
   Signal,
-  StepCheckOutcome,
   Verdict,
-  VerdictFrame,
+  VerdictLabel,
 } from "../generated/index.js";
 
-test("ChallengeStep accepts a code step and rejects unknown keys", () => {
-  const step = {
-    index: 0,
-    kind: "code_with_product",
-    instruction_vi: "Viết mã K7M4 lên một tờ giấy, đặt cạnh sản phẩm và chụp sao cho thấy rõ cả hai.",
-    params: { code: "K7M4" },
-    time_limit_s: 60,
-  } satisfies ChallengeStep;
-  expectTypeOf(step).toMatchTypeOf<ChallengeStep>();
+test("BeatView accepts a server beat and rejects unknown keys", () => {
+  const beat = {
+    index: 2,
+    attempt: 1,
+    max_attempts: 2,
+    template_id: "closeup_point",
+    instruction_vi: "Đưa máy lại gần, dùng ngón trỏ chỉ vào miệng bình từ phía trên.",
+    time_limit_s: 20,
+    issued_at: "2026-11-29T08:02:00.000Z",
+    deadline_at: "2026-11-29T08:02:20.000Z",
+    server_now: "2026-11-29T08:02:00.050Z",
+  } satisfies BeatView;
+  expectTypeOf(beat).toMatchTypeOf<BeatView>();
 
-  const withExtra: ChallengeStep = {
-    index: 0,
-    kind: "code_with_product",
-    instruction_vi: "x",
-    params: { code: "K7M4" },
-    time_limit_s: 60,
+  const withExtra: BeatView = {
+    ...beat,
     // @ts-expect-error unknown key
-    foo: 1,
+    params: { fingers: 3 },
   };
   void withExtra;
 });
 
-test("AI step outcome excludes late; frame outcome includes it", () => {
-  // @ts-expect-error the AI service never returns late
-  const o: StepCheckOutcome = "late";
-  const f: FrameOutcome = "late";
+test("the 20-second limit and the 2 tries are fixed by the contract", () => {
+  // @ts-expect-error time_limit_s is the literal 20
+  const limit: BeatView["time_limit_s"] = 30;
+  void limit;
+});
+
+test("group (c) label exists only at the request level", () => {
+  const inbox: RequestLabel = "not_photo_verified";
+  // @ts-expect-error a verdict (groups a and b) never carries the group (c) label
+  const verdict: VerdictLabel = "not_photo_verified";
+  void inbox;
+  void verdict;
+});
+
+test("AI beat outcome excludes late; the recorded attempt outcome includes it", () => {
+  // @ts-expect-error the AI package never returns late
+  const o: BeatCheckOutcome = "late";
+  const a: BeatAttemptOutcome = "late";
   void o;
-  void f;
+  void a;
 });
 
 test("CaptureMeta is snake_case only", () => {
   const meta: CaptureMeta = {
-    captured_at_client: "2026-11-29T08:00:41.512Z",
-    step_shown_at_client: "2026-11-29T08:00:00.230Z",
+    beat_shown_at_client: "2026-11-29T08:02:00.180Z",
+    frame_captured_at_client: ["2026-11-29T08:02:11.410Z", "2026-11-29T08:02:12.020Z", "2026-11-29T08:02:12.630Z"],
     camera_label: "",
     facing_mode: "environment",
     track_width: 1920,
@@ -50,13 +74,34 @@ test("CaptureMeta is snake_case only", () => {
     device_is_mobile: true,
     camera_restarted: false,
     user_agent: "ua",
-    // @ts-expect-error camelCase belongs to the BFF API, not the contract
+    // @ts-expect-error camelCase is not part of the contract
     hiddenCount: 0,
   };
   void meta;
 });
 
-test("array and nullable shapes", () => {
+test("array, nullable and union shapes", () => {
   expectTypeOf<Verdict["signals"]>().toEqualTypeOf<Signal[]>();
-  expectTypeOf<VerdictFrame["s3_key"]>().toEqualTypeOf<string | null>();
+  expectTypeOf<RequestDetail["verdict"]>().toEqualTypeOf<Verdict | null>();
+  expectTypeOf<RequestDetail["trust_score"]>().toEqualTypeOf<number | null>();
+  expectTypeOf<AiRequest["mode"]>().toEqualTypeOf<"classify" | "check_beat" | "assess">();
+});
+
+test("an order has 1-N items and the buyer names the item of each request", () => {
+  expectTypeOf<Order["items"]>().toEqualTypeOf<OrderItem[]>();
+  expectTypeOf<Order["active_requests"]>().toEqualTypeOf<OrderRequestRef[]>();
+  expectTypeOf<OrderRequestRef["product_id"]>().toEqualTypeOf<string>();
+  expectTypeOf<OrderCreateRequest["product_ids"]>().toEqualTypeOf<string[]>();
+  expectTypeOf<OrderLookupResult["items"]>().toEqualTypeOf<BuyerOrderItem[]>();
+  expectTypeOf<BuyerOrderItem["has_active_request"]>().toEqualTypeOf<boolean>();
+
+  // @ts-expect-error product_id is required: the buyer picks one item, also for group (c)
+  const body: BuyerRequestCreate = {
+    order_code: "DH-7K2Q9M",
+    buyer_name: "Trần Văn Minh",
+    buyer_phone: "0987654321",
+    complaint_text: "Bình giao tới bị mẻ ở miệng bình.",
+    consent: true,
+  };
+  void body;
 });

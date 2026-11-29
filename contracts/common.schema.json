@@ -2,202 +2,295 @@
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "$id": "common.schema.json",
   "title": "Common",
-  "description": "Shared enums and small types used by every RefundGuard contract. No root type.",
+  "description": "Shared enums and small types for every Thật Không? contract (docs/contracts/). No root type.",
   "$defs": {
     "schema_version": {
       "title": "SchemaVersion",
       "type": "string",
       "const": "1.0"
     },
-    "refund_reason": {
-      "title": "RefundReason",
+    "complaint_group": {
+      "title": "ComplaintGroup",
+      "description": "physical_damage = group (a), wrong_item = group (b), not_verifiable = group (c) in docs/plan.md 3.4.1.",
       "type": "string",
-      "enum": ["damaged", "wrong_item", "missing_parts", "not_as_described"]
+      "enum": ["physical_damage", "wrong_item", "not_verifiable"]
     },
-    "step_kind": {
-      "title": "StepKind",
+    "wrong_item_kind": {
+      "title": "WrongItemKind",
+      "type": "string",
+      "enum": ["model", "color", "size"]
+    },
+    "verdict_label": {
+      "title": "VerdictLabel",
+      "description": "Three-level verdict for groups (a) and (b). docs/plan.md writes them as TRUSTED, NEED_MORE_EVIDENCE, SUSPECTED_FAKE.",
+      "type": "string",
+      "enum": ["trusted", "need_more_evidence", "suspected_fake"]
+    },
+    "request_label": {
+      "title": "RequestLabel",
+      "description": "Label shown in the seller inbox. not_photo_verified is group (c) only and has no score.",
+      "type": "string",
+      "enum": ["trusted", "need_more_evidence", "suspected_fake", "not_photo_verified"]
+    },
+    "request_status": {
+      "title": "RequestStatus",
+      "type": "string",
+      "enum": ["capturing", "assessing", "ready", "needs_human", "capture_expired", "reopened"]
+    },
+    "suggested_action": {
+      "title": "SuggestedAction",
+      "type": "string",
+      "enum": ["refund", "request_more_evidence", "human_review"]
+    },
+    "seller_decision": {
+      "title": "SellerDecision",
+      "type": "string",
+      "enum": ["refund", "reject", "request_more_evidence"]
+    },
+    "signal_key": {
+      "title": "SignalKey",
       "type": "string",
       "enum": [
-        "code_with_product",
-        "fingers_with_product",
-        "fingers_at_defect",
-        "defect_closeup",
-        "side_view",
-        "label_closeup",
-        "box_contents",
-        "shipping_label"
+        "challenge_compliance",
+        "same_object",
+        "damage_consistency",
+        "reference_match",
+        "claim_match",
+        "capture_integrity"
       ]
     },
-    "step_status": {
-      "title": "StepStatus",
+    "signal_status": {
+      "title": "SignalStatus",
+      "type": "string",
+      "enum": ["pass", "fail", "unclear", "not_applicable"]
+    },
+    "hard_rule_code": {
+      "title": "HardRuleCode",
+      "type": "string",
+      "enum": ["challenge_failed", "virtual_camera", "screen_detected"]
+    },
+    "beat_index": {
+      "title": "BeatIndex",
+      "type": "integer",
+      "minimum": 1,
+      "maximum": 3
+    },
+    "beat_attempt_no": {
+      "title": "BeatAttemptNo",
+      "description": "1 = first try, 2 = the single retake.",
+      "type": "integer",
+      "minimum": 1,
+      "maximum": 2
+    },
+    "beat_status": {
+      "title": "BeatStatus",
       "type": "string",
       "enum": ["pending", "issued", "passed", "failed"]
     },
-    "frame_outcome": {
-      "title": "FrameOutcome",
+    "beat_check_outcome": {
+      "title": "BeatCheckOutcome",
+      "description": "Outcome the AI package returns. It never returns late.",
+      "type": "string",
+      "enum": ["pass", "fail", "unclear"]
+    },
+    "beat_attempt_outcome": {
+      "title": "BeatAttemptOutcome",
+      "description": "Outcome the API records. late is decided by the server clock, without calling a model.",
       "type": "string",
       "enum": ["pass", "fail", "unclear", "late"]
     },
-    "step_check_outcome": {
-      "title": "StepCheckOutcome",
-      "description": "Outcome the AI service may return; it never returns `late`.",
+    "hand_side": {
+      "title": "HandSide",
       "type": "string",
-      "enum": ["pass", "fail", "unclear"]
+      "enum": ["left", "right"]
+    },
+    "point_direction": {
+      "title": "PointDirection",
+      "type": "string",
+      "enum": ["top", "left", "right"]
+    },
+    "rotate_direction": {
+      "title": "RotateDirection",
+      "type": "string",
+      "enum": ["left", "right"]
+    },
+    "beat_params": {
+      "title": "BeatParams",
+      "description": "Random part of a beat, drawn on the server with the secrets module. Which keys appear depends on the template; code appears only when the order is high value.",
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "fingers": { "type": "integer", "minimum": 1, "maximum": 5 },
+        "hand_side": { "$ref": "#/$defs/hand_side" },
+        "point_from": { "$ref": "#/$defs/point_direction" },
+        "rotate": { "$ref": "#/$defs/rotate_direction" },
+        "code": { "type": "string", "pattern": "^[0-9]{3}$" }
+      }
+    },
+    "template_id": {
+      "title": "TemplateId",
+      "type": "string",
+      "pattern": "^[a-z][a-z0-9_]{2,39}$"
     },
     "image_quality": {
       "title": "ImageQuality",
       "type": "string",
       "enum": ["ok", "blurry", "dark", "too_far", "obstructed"]
     },
-    "product_side": {
-      "title": "ProductSide",
-      "type": "string",
-      "enum": ["front", "back", "left", "right", "top", "bottom"]
-    },
-    "visible_side": {
-      "title": "VisibleSide",
-      "type": "string",
-      "enum": ["front", "back", "left", "right", "top", "bottom", "unknown"]
-    },
-    "defect_type": {
-      "title": "DefectType",
-      "type": "string",
-      "enum": [
-        "crack_broken",
-        "scratch",
-        "stain",
-        "tear",
-        "deformed",
-        "wrong_color_size",
-        "missing_part",
-        "wrong_item",
-        "other",
-        "none"
-      ]
-    },
-    "signal_key": {
-      "title": "SignalKey",
-      "type": "string",
-      "enum": [
-        "step_compliance",
-        "object_consistency",
-        "reference_match",
-        "claim_consistency",
-        "image_reuse",
-        "capture_integrity"
-      ]
-    },
     "hint_code": {
       "title": "HintCode",
+      "description": "Why a beat attempt did not pass. Code maps each value to a fixed Vietnamese sentence (hint_vi).",
       "type": "string",
       "enum": [
+        "product_not_visible",
+        "whole_product_not_visible",
+        "hand_not_visible",
+        "finger_count_mismatch",
+        "wrong_hand_side",
+        "not_pointing",
+        "wrong_point_direction",
+        "damage_not_visible",
+        "view_not_changed",
+        "wrong_rotation",
+        "different_object",
+        "code_unreadable",
+        "code_mismatch",
+        "label_not_visible",
         "blurry",
         "dark",
         "too_far",
         "obstructed",
-        "product_not_visible",
-        "paper_not_visible",
-        "code_unreadable",
-        "code_mismatch",
-        "hand_not_visible",
-        "finger_count_mismatch",
-        "not_near_defect",
-        "defect_not_visible",
-        "wrong_side",
-        "label_not_visible",
-        "box_not_open",
         "screen_detected",
-        "service_busy"
+        "service_busy",
+        "late"
       ]
     },
-    "llm_purpose": {
-      "title": "LlmPurpose",
+    "image_slot": {
+      "title": "ImageSlot",
+      "description": "Name of an image the assessment model saw: the best frame of each beat, then the seller reference images.",
       "type": "string",
-      "enum": ["check_step", "verdict", "assistant"]
+      "enum": ["beat_1", "beat_2", "beat_3", "reference_1", "reference_2", "reference_3"]
+    },
+    "grid_cell": {
+      "title": "GridCell",
+      "description": "Cell of the 4x4 grid drawn over an image: column A-D from left to right, row 1-4 from top to bottom.",
+      "type": "string",
+      "pattern": "^[A-D][1-4]$"
+    },
+    "grid_ref": {
+      "title": "GridRef",
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["image", "cell"],
+      "properties": {
+        "image": { "$ref": "#/$defs/image_slot" },
+        "cell": { "$ref": "#/$defs/grid_cell" }
+      }
+    },
+    "s3_key": {
+      "title": "S3Key",
+      "type": "string",
+      "maxLength": 512,
+      "pattern": "^(references|frames|samples)/[A-Za-z0-9._/-]+$"
+    },
+    "shop_id": {
+      "title": "ShopId",
+      "description": "Public shop id used in the shop link /s/{shop_id}: 8 characters, no 0/1/i/l/o.",
+      "type": "string",
+      "pattern": "^[a-hjkmnp-z2-9]{8}$"
+    },
+    "ulid": {
+      "title": "Ulid",
+      "description": "ULID in Crockford base32; sorts by creation time.",
+      "type": "string",
+      "pattern": "^[0-9A-HJKMNP-TV-Z]{26}$"
+    },
+    "order_code": {
+      "title": "OrderCode",
+      "description": "Order code after normalization (trimmed, upper case). Unique within a shop.",
+      "type": "string",
+      "pattern": "^[A-Z0-9][A-Z0-9_-]{2,31}$"
+    },
+    "phone_vn": {
+      "title": "PhoneVn",
+      "description": "Vietnamese phone number normalized to 10 digits starting with 0. The web app strips spaces and turns +84 into 0.",
+      "type": "string",
+      "pattern": "^0[0-9]{9}$"
+    },
+    "vnd_amount": {
+      "title": "VndAmount",
+      "type": "integer",
+      "minimum": 0,
+      "maximum": 1000000000
+    },
+    "web_url": {
+      "title": "WebUrl",
+      "description": "Absolute http(s) URL, kept as an exact string so presigned URLs are never re-encoded.",
+      "type": "string",
+      "maxLength": 4096,
+      "pattern": "^https?://[^\\s]+$"
+    },
+    "llm_task": {
+      "title": "LlmTask",
+      "type": "string",
+      "enum": ["classify", "check_beat", "assess"]
+    },
+    "llm_tier": {
+      "title": "LlmTier",
+      "type": "string",
+      "enum": ["fast", "strong"]
     },
     "llm_provider": {
       "title": "LlmProvider",
       "type": "string",
-      "enum": ["openai", "anthropic"]
+      "enum": ["anthropic", "fake", "openai_compat"]
+    },
+    "ai_error_code": {
+      "title": "AiErrorCode",
+      "type": "string",
+      "enum": [
+        "bad_input",
+        "llm_bad_output",
+        "llm_timeout",
+        "llm_rate_limited",
+        "llm_unavailable",
+        "llm_refused",
+        "llm_bad_request",
+        "llm_config",
+        "internal_error"
+      ]
     },
     "llm_usage": {
       "title": "LlmUsage",
+      "description": "One model call attempt, failed ones included. cost_usd_micros is an integer in millionths of a USD.",
       "type": "object",
       "additionalProperties": false,
-      "required": ["purpose", "provider", "model", "input_tokens", "output_tokens", "latency_ms", "ok"],
+      "required": [
+        "task",
+        "tier",
+        "provider",
+        "model",
+        "attempt",
+        "input_tokens",
+        "output_tokens",
+        "latency_ms",
+        "cost_usd_micros",
+        "ok",
+        "error_code"
+      ],
       "properties": {
-        "purpose": { "$ref": "#/$defs/llm_purpose" },
+        "task": { "$ref": "#/$defs/llm_task" },
+        "tier": { "$ref": "#/$defs/llm_tier" },
         "provider": { "$ref": "#/$defs/llm_provider" },
-        "model": { "type": "string", "minLength": 1 },
+        "model": { "type": "string", "minLength": 1, "maxLength": 100 },
+        "attempt": { "type": "integer", "minimum": 1 },
         "input_tokens": { "type": "integer", "minimum": 0 },
         "output_tokens": { "type": "integer", "minimum": 0 },
         "latency_ms": { "type": "integer", "minimum": 0 },
+        "cost_usd_micros": { "type": "integer", "minimum": 0 },
         "ok": { "type": "boolean" },
-        "error_code": { "type": ["string", "null"] }
+        "error_code": { "anyOf": [{ "$ref": "#/$defs/ai_error_code" }, { "type": "null" }] }
       }
-    },
-    "product_ref": {
-      "title": "ProductRef",
-      "type": "object",
-      "additionalProperties": false,
-      "required": ["sku", "name"],
-      "properties": {
-        "sku": { "type": "string", "minLength": 1 },
-        "name": { "type": "string", "minLength": 1 }
-      }
-    },
-    "step_params": {
-      "title": "StepParams",
-      "description": "Per-kind parameters. Which key is required depends on `kind` (see step_kind_params_rule).",
-      "type": "object",
-      "additionalProperties": false,
-      "properties": {
-        "code": { "type": "string", "pattern": "^[ACDEFHJKMNPRTUVWXY34679]{4}$" },
-        "fingers": { "type": "integer", "minimum": 1, "maximum": 5 },
-        "side": { "$ref": "#/$defs/product_side" }
-      }
-    },
-    "step_kind_params_rule": {
-      "x-validation-only": true,
-      "description": "Links `kind` to the shape of `params`. Enforced by JSON Schema validators only; stripped before codegen.",
-      "type": "object",
-      "allOf": [
-        {
-          "if": { "type": "object", "required": ["kind"], "properties": { "kind": { "const": "code_with_product" } } },
-          "then": {
-            "type": "object",
-            "properties": { "params": { "type": "object", "required": ["code"], "maxProperties": 1 } }
-          }
-        },
-        {
-          "if": {
-            "type": "object",
-            "required": ["kind"],
-            "properties": { "kind": { "enum": ["fingers_with_product", "fingers_at_defect"] } }
-          },
-          "then": {
-            "type": "object",
-            "properties": { "params": { "type": "object", "required": ["fingers"], "maxProperties": 1 } }
-          }
-        },
-        {
-          "if": { "type": "object", "required": ["kind"], "properties": { "kind": { "const": "side_view" } } },
-          "then": {
-            "type": "object",
-            "properties": { "params": { "type": "object", "required": ["side"], "maxProperties": 1 } }
-          }
-        },
-        {
-          "if": {
-            "type": "object",
-            "required": ["kind"],
-            "properties": {
-              "kind": { "enum": ["defect_closeup", "label_closeup", "box_contents", "shipping_label"] }
-            }
-          },
-          "then": { "type": "object", "properties": { "params": { "type": "object", "maxProperties": 0 } } }
-        }
-      ]
     }
   }
 }

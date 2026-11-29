@@ -1,0 +1,104 @@
+"""Runtime settings, read from the environment (docs/contracts/infra.md section 3).
+
+Every variable has a default that is safe for a local run: a `tk-local-` table prefix (so a laptop can never
+reach the tables of a deployed stage), no origin secret (the X-Origin-Verify check is skipped) and the `fake`
+AI runtime. `get_settings()` reads the environment on every call; that is a handful of dictionary lookups.
+"""
+
+from __future__ import annotations
+
+import os
+from collections.abc import Mapping
+from dataclasses import dataclass, field
+from decimal import Decimal, InvalidOperation
+from typing import Literal, cast, get_args
+
+AiRuntime = Literal["agentcore", "lambda", "fake"]
+AI_RUNTIMES: tuple[str, ...] = get_args(AiRuntime)
+
+# The variables this service reads on top of the AWS ones (AWS_REGION, AWS_ENDPOINT_URL, credentials).
+# `.env.example` lists the same names; tests/test_config.py keeps the two in step.
+ENV_VARS: tuple[str, ...] = (
+    "STAGE",
+    "TABLE_PREFIX",
+    "MEDIA_BUCKET",
+    "PUBLIC_BASE_URL",
+    "SESSION_KEY_PARAM",
+    "ORIGIN_VERIFY_SECRET",
+    "AI_RUNTIME",
+    "AI_FUNCTION_NAME",
+    "AI_AGENT_RUNTIME_ARN",
+    "PIPELINE_FUNCTION_NAME",
+    "DAILY_COST_SOFT_USD",
+    "DAILY_COST_HARD_USD",
+    "APP_VERSION",
+)
+
+DEFAULT_TABLE_PREFIX = "tk-local-"
+DEFAULT_REGION = "ap-southeast-1"
+DEFAULT_APP_VERSION = "0.1.0"
+MAX_APP_VERSION_LENGTH = 40  # contracts/api-common.schema.json#/$defs/health
+
+
+class ConfigError(ValueError):
+    """The environment holds a value this service cannot use. The message names the variable, never its value."""
+
+
+@dataclass(frozen=True, slots=True)
+class Settings:
+    stage: str
+    table_prefix: str
+    media_bucket: str
+    public_base_url: str
+    session_key_param: str
+    origin_verify_secret: str = field(repr=False)  # a secret: keep it out of every repr and log line
+    ai_runtime: AiRuntime
+    ai_function_name: str
+    ai_agent_runtime_arn: str
+    pipeline_function_name: str
+    daily_cost_soft_usd: Decimal
+    daily_cost_hard_usd: Decimal
+    app_version: str
+    aws_region: str
+
+    @classmethod
+    def from_env(cls, env: Mapping[str, str]) -> Settings:
+        def text(name: str, default: str = "") -> str:
+            return env.get(name, "").strip() or default
+
+        stage = text("STAGE", "local")
+        ai_runtime = text("AI_RUNTIME", "fake").lower()
+        if ai_runtime not in AI_RUNTIMES:
+            raise ConfigError(f"AI_RUNTIME must be one of: {', '.join(AI_RUNTIMES)}")
+        return cls(
+            stage=stage,
+            table_prefix=text("TABLE_PREFIX", DEFAULT_TABLE_PREFIX),
+            media_bucket=text("MEDIA_BUCKET", "tk-local-media"),
+            public_base_url=text("PUBLIC_BASE_URL", "http://localhost:5173").rstrip("/"),
+            session_key_param=text("SESSION_KEY_PARAM", f"/thatkhong/{stage}/session-signing-key"),
+            origin_verify_secret=text("ORIGIN_VERIFY_SECRET"),
+            ai_runtime=cast(AiRuntime, ai_runtime),
+            ai_function_name=text("AI_FUNCTION_NAME"),
+            ai_agent_runtime_arn=text("AI_AGENT_RUNTIME_ARN"),
+            pipeline_function_name=text("PIPELINE_FUNCTION_NAME"),
+            daily_cost_soft_usd=_usd(env, "DAILY_COST_SOFT_USD", "0.9"),
+            daily_cost_hard_usd=_usd(env, "DAILY_COST_HARD_USD", "1.2"),
+            # The health contract caps the version at 40 characters; a longer label is cut, not an outage.
+            app_version=text("APP_VERSION", DEFAULT_APP_VERSION)[:MAX_APP_VERSION_LENGTH],
+            aws_region=text("AWS_REGION") or text("AWS_DEFAULT_REGION", DEFAULT_REGION),
+        )
+
+
+def _usd(env: Mapping[str, str], name: str, default: str) -> Decimal:
+    raw = env.get(name, "").strip() or default
+    try:
+        value = Decimal(raw)
+    except InvalidOperation:
+        raise ConfigError(f"{name} must be a non-negative decimal number") from None
+    if not value.is_finite() or value < 0:
+        raise ConfigError(f"{name} must be a non-negative decimal number")
+    return value
+
+
+def get_settings() -> Settings:
+    return Settings.from_env(os.environ)

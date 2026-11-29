@@ -1,9 +1,0 @@
-{
-  "index": 1,
-  "kind": "fingers_at_defect",
-  "instruction_vi": "Giơ 3 ngón tay ngay cạnh chỗ bị lỗi và chụp.",
-  "params": {
-    "fingers": 6
-  },
-  "time_limit_s": 20
-}

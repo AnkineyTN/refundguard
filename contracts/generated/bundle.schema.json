@@ -5,14 +5,1367 @@
   "type": "object",
   "additionalProperties": false,
   "$defs": {
-    "capture_meta": {
-      "title": "CaptureMeta",
-      "description": "Sent by the web app with every frame (camelCase at the BFF, snake_case here).",
+    "ai_assess_request": {
+      "title": "AiAssessRequest",
       "type": "object",
       "additionalProperties": false,
       "required": [
-        "captured_at_client",
-        "step_shown_at_client",
+        "schema_version",
+        "mode",
+        "input"
+      ],
+      "properties": {
+        "schema_version": {
+          "$ref": "#/$defs/schema_version"
+        },
+        "mode": {
+          "type": "string",
+          "const": "assess"
+        },
+        "input": {
+          "$ref": "#/$defs/assess_input"
+        }
+      }
+    },
+    "ai_check_beat_request": {
+      "title": "AiCheckBeatRequest",
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "schema_version",
+        "mode",
+        "input"
+      ],
+      "properties": {
+        "schema_version": {
+          "$ref": "#/$defs/schema_version"
+        },
+        "mode": {
+          "type": "string",
+          "const": "check_beat"
+        },
+        "input": {
+          "$ref": "#/$defs/beat_check_input"
+        }
+      }
+    },
+    "ai_classify_request": {
+      "title": "AiClassifyRequest",
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "schema_version",
+        "mode",
+        "input"
+      ],
+      "properties": {
+        "schema_version": {
+          "$ref": "#/$defs/schema_version"
+        },
+        "mode": {
+          "type": "string",
+          "const": "classify"
+        },
+        "input": {
+          "$ref": "#/$defs/classify_input"
+        }
+      }
+    },
+    "ai_error": {
+      "title": "AiError",
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "code",
+        "message",
+        "llm_usage"
+      ],
+      "properties": {
+        "code": {
+          "$ref": "#/$defs/ai_error_code"
+        },
+        "message": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 500,
+          "description": "English, for logs. Never shown to users."
+        },
+        "llm_usage": {
+          "description": "Every model call made before the failure, so the API can still add their cost to the daily counter.",
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/llm_usage"
+          }
+        }
+      }
+    },
+    "ai_error_code": {
+      "title": "AiErrorCode",
+      "type": "string",
+      "enum": [
+        "bad_input",
+        "llm_bad_output",
+        "llm_timeout",
+        "llm_rate_limited",
+        "llm_unavailable",
+        "llm_refused",
+        "llm_bad_request",
+        "llm_config",
+        "internal_error"
+      ]
+    },
+    "ai_error_response": {
+      "title": "AiErrorResponse",
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "schema_version",
+        "error"
+      ],
+      "properties": {
+        "schema_version": {
+          "$ref": "#/$defs/schema_version"
+        },
+        "error": {
+          "$ref": "#/$defs/ai_error"
+        }
+      }
+    },
+    "ai_request": {
+      "title": "AiRequest",
+      "description": "Any request to the AI function; mode selects the input type.",
+      "oneOf": [
+        {
+          "$ref": "#/$defs/ai_classify_request"
+        },
+        {
+          "$ref": "#/$defs/ai_check_beat_request"
+        },
+        {
+          "$ref": "#/$defs/ai_assess_request"
+        }
+      ]
+    },
+    "api_error": {
+      "title": "ApiError",
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "code",
+        "message_vi",
+        "details"
+      ],
+      "properties": {
+        "code": {
+          "$ref": "#/$defs/api_error_code"
+        },
+        "message_vi": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 300
+        },
+        "details": {
+          "$ref": "#/$defs/api_error_details"
+        }
+      }
+    },
+    "api_error_code": {
+      "title": "ApiErrorCode",
+      "type": "string",
+      "enum": [
+        "validation_failed",
+        "unauthenticated",
+        "forbidden",
+        "not_found",
+        "shop_not_found",
+        "product_not_found",
+        "order_not_found",
+        "phone_taken",
+        "invalid_credentials",
+        "login_locked",
+        "order_code_taken",
+        "request_exists",
+        "product_not_in_order",
+        "lookup_locked",
+        "rate_limited",
+        "session_expired",
+        "session_moved",
+        "session_complete",
+        "beat_not_ready",
+        "beat_closed",
+        "frames_missing",
+        "frame_too_large",
+        "handoff_invalid",
+        "invalid_state",
+        "daily_cap_reached",
+        "ai_unavailable",
+        "internal_error"
+      ]
+    },
+    "api_error_details": {
+      "title": "ApiErrorDetails",
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "retry_after_s": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "fields": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/api_field_error"
+          }
+        }
+      }
+    },
+    "api_error_response": {
+      "title": "ApiErrorResponse",
+      "description": "Body of every non-2xx response.",
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "error"
+      ],
+      "properties": {
+        "error": {
+          "$ref": "#/$defs/api_error"
+        }
+      }
+    },
+    "api_field_error": {
+      "title": "ApiFieldError",
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "field",
+        "message_vi"
+      ],
+      "properties": {
+        "field": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 100
+        },
+        "message_vi": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 200
+        }
+      }
+    },
+    "assess_attempt": {
+      "title": "AssessAttempt",
+      "description": "One try of a beat as the API recorded it. A late try has no frames and no check.",
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "attempt",
+        "params",
+        "instruction_vi",
+        "outcome",
+        "frame_keys",
+        "check",
+        "capture_meta",
+        "issued_at",
+        "completed_at"
+      ],
+      "properties": {
+        "attempt": {
+          "$ref": "#/$defs/beat_attempt_no"
+        },
+        "params": {
+          "$ref": "#/$defs/beat_params"
+        },
+        "instruction_vi": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 300
+        },
+        "outcome": {
+          "$ref": "#/$defs/beat_attempt_outcome"
+        },
+        "frame_keys": {
+          "type": "array",
+          "maxItems": 3,
+          "items": {
+            "$ref": "#/$defs/s3_key"
+          }
+        },
+        "check": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/beat_check_result"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "capture_meta": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/capture_meta"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "issued_at": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "completed_at": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "format": "date-time"
+        }
+      }
+    },
+    "assess_beat": {
+      "title": "AssessBeat",
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "index",
+        "template_id",
+        "status",
+        "attempts"
+      ],
+      "properties": {
+        "index": {
+          "$ref": "#/$defs/beat_index"
+        },
+        "template_id": {
+          "$ref": "#/$defs/template_id"
+        },
+        "status": {
+          "$ref": "#/$defs/beat_status"
+        },
+        "attempts": {
+          "type": "array",
+          "minItems": 1,
+          "maxItems": 2,
+          "items": {
+            "$ref": "#/$defs/assess_attempt"
+          }
+        }
+      }
+    },
+    "assess_input": {
+      "title": "AssessInput",
+      "description": "Input of the AI function in mode assess. tier is strong, or fast once the daily soft cost cap is passed.",
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "request_id",
+        "group",
+        "wrong_item_kind",
+        "product_name",
+        "complaint_text",
+        "damage_location_vi",
+        "reference_image_keys",
+        "beats",
+        "tier"
+      ],
+      "properties": {
+        "request_id": {
+          "$ref": "#/$defs/ulid"
+        },
+        "group": {
+          "$ref": "#/$defs/complaint_group"
+        },
+        "wrong_item_kind": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/wrong_item_kind"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "product_name": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 120
+        },
+        "complaint_text": {
+          "type": "string",
+          "minLength": 5,
+          "maxLength": 1000
+        },
+        "damage_location_vi": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "minLength": 1,
+          "maxLength": 80
+        },
+        "reference_image_keys": {
+          "type": "array",
+          "minItems": 1,
+          "maxItems": 3,
+          "items": {
+            "$ref": "#/$defs/s3_key"
+          }
+        },
+        "beats": {
+          "type": "array",
+          "minItems": 3,
+          "maxItems": 3,
+          "items": {
+            "$ref": "#/$defs/assess_beat"
+          }
+        },
+        "tier": {
+          "$ref": "#/$defs/llm_tier"
+        }
+      }
+    },
+    "attempt_view": {
+      "title": "AttemptView",
+      "description": "One try of a beat. outcome is null while the try is still open; frames is empty for a late try or after frames are deleted.",
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "attempt",
+        "instruction_vi",
+        "outcome",
+        "hint_vi",
+        "frames",
+        "issued_at",
+        "completed_at"
+      ],
+      "properties": {
+        "attempt": {
+          "$ref": "#/$defs/beat_attempt_no"
+        },
+        "instruction_vi": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 300
+        },
+        "outcome": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/beat_attempt_outcome"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "hint_vi": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "minLength": 1,
+          "maxLength": 200
+        },
+        "frames": {
+          "type": "array",
+          "maxItems": 3,
+          "items": {
+            "$ref": "#/$defs/frame_view"
+          }
+        },
+        "issued_at": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "completed_at": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "format": "date-time"
+        }
+      }
+    },
+    "beat_attempt_no": {
+      "title": "BeatAttemptNo",
+      "description": "1 = first try, 2 = the single retake.",
+      "type": "integer",
+      "minimum": 1,
+      "maximum": 2
+    },
+    "beat_attempt_outcome": {
+      "title": "BeatAttemptOutcome",
+      "description": "Outcome the API records. late is decided by the server clock, without calling a model.",
+      "type": "string",
+      "enum": [
+        "pass",
+        "fail",
+        "unclear",
+        "late"
+      ]
+    },
+    "beat_catalog": {
+      "title": "BeatCatalog",
+      "description": "The fixed catalog the classifier picks templates from (at most 10). Content is written in task A2.",
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "catalog_version",
+        "default_template_ids",
+        "code_instruction_vi",
+        "templates"
+      ],
+      "properties": {
+        "catalog_version": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 40
+        },
+        "default_template_ids": {
+          "type": "array",
+          "minItems": 3,
+          "maxItems": 3,
+          "items": {
+            "$ref": "#/$defs/template_id"
+          }
+        },
+        "code_instruction_vi": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 200,
+          "description": "Suffix added to one beat when the order needs a handwritten code. Placeholder: {code}."
+        },
+        "templates": {
+          "type": "array",
+          "minItems": 3,
+          "maxItems": 10,
+          "items": {
+            "$ref": "#/$defs/beat_template"
+          }
+        }
+      }
+    },
+    "beat_check_input": {
+      "title": "BeatCheckInput",
+      "description": "Input of the AI function in mode check_beat. The AI package reads the frames from S3 itself.",
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "request_id",
+        "group",
+        "wrong_item_kind",
+        "product_name",
+        "damage_location_vi",
+        "beat_index",
+        "attempt",
+        "template_id",
+        "params",
+        "instruction_vi",
+        "frame_keys",
+        "previous_frame_key"
+      ],
+      "properties": {
+        "request_id": {
+          "$ref": "#/$defs/ulid"
+        },
+        "group": {
+          "$ref": "#/$defs/complaint_group"
+        },
+        "wrong_item_kind": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/wrong_item_kind"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "product_name": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 120
+        },
+        "damage_location_vi": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "minLength": 1,
+          "maxLength": 80
+        },
+        "beat_index": {
+          "$ref": "#/$defs/beat_index"
+        },
+        "attempt": {
+          "$ref": "#/$defs/beat_attempt_no"
+        },
+        "template_id": {
+          "$ref": "#/$defs/template_id"
+        },
+        "params": {
+          "$ref": "#/$defs/beat_params"
+        },
+        "instruction_vi": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 300
+        },
+        "frame_keys": {
+          "type": "array",
+          "minItems": 1,
+          "maxItems": 3,
+          "items": {
+            "$ref": "#/$defs/s3_key"
+          }
+        },
+        "previous_frame_key": {
+          "description": "Best frame of the previous beat, for same-object and angle-change checks. null on beat 1.",
+          "anyOf": [
+            {
+              "$ref": "#/$defs/s3_key"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        }
+      }
+    },
+    "beat_check_outcome": {
+      "title": "BeatCheckOutcome",
+      "description": "Outcome the AI package returns. It never returns late.",
+      "type": "string",
+      "enum": [
+        "pass",
+        "fail",
+        "unclear"
+      ]
+    },
+    "beat_check_result": {
+      "title": "BeatCheckResult",
+      "description": "Success output of the AI function in mode check_beat.",
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "schema_version",
+        "outcome",
+        "observations",
+        "hint_code",
+        "hint_vi",
+        "best_frame_index",
+        "prompt_version",
+        "llm_usage"
+      ],
+      "properties": {
+        "schema_version": {
+          "$ref": "#/$defs/schema_version"
+        },
+        "outcome": {
+          "$ref": "#/$defs/beat_check_outcome"
+        },
+        "observations": {
+          "$ref": "#/$defs/beat_observations"
+        },
+        "hint_code": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/hint_code"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "hint_vi": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "minLength": 1,
+          "maxLength": 200,
+          "description": "Fixed sentence chosen by code from hint_code; never written by the model."
+        },
+        "best_frame_index": {
+          "type": [
+            "integer",
+            "null"
+          ],
+          "minimum": 0,
+          "maximum": 2,
+          "description": "Index in the uploaded frames (0-2) of the clearest frame, picked by code from frame_quality."
+        },
+        "prompt_version": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 40
+        },
+        "llm_usage": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/llm_usage"
+          }
+        }
+      }
+    },
+    "beat_complete_request": {
+      "title": "BeatCompleteRequest",
+      "description": "Body of POST /api/buyer/session/beats/{index}/complete, after the 3 frames are uploaded.",
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "attempt",
+        "capture_meta"
+      ],
+      "properties": {
+        "attempt": {
+          "$ref": "#/$defs/beat_attempt_no"
+        },
+        "capture_meta": {
+          "$ref": "#/$defs/capture_meta"
+        }
+      }
+    },
+    "beat_complete_result": {
+      "title": "BeatCompleteResult",
+      "description": "Response of POST /api/buyer/session/beats/{index}/complete. The buyer never sees a score or a label.",
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "index",
+        "attempt",
+        "outcome",
+        "hint_vi",
+        "next",
+        "attempts_left"
+      ],
+      "properties": {
+        "index": {
+          "$ref": "#/$defs/beat_index"
+        },
+        "attempt": {
+          "$ref": "#/$defs/beat_attempt_no"
+        },
+        "outcome": {
+          "$ref": "#/$defs/beat_attempt_outcome"
+        },
+        "hint_vi": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "minLength": 1,
+          "maxLength": 200
+        },
+        "next": {
+          "$ref": "#/$defs/beat_next_step"
+        },
+        "attempts_left": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 1
+        }
+      }
+    },
+    "beat_index": {
+      "title": "BeatIndex",
+      "type": "integer",
+      "minimum": 1,
+      "maximum": 3
+    },
+    "beat_next_step": {
+      "title": "BeatNextStep",
+      "type": "string",
+      "enum": [
+        "next_beat",
+        "retry",
+        "done"
+      ]
+    },
+    "beat_observations": {
+      "title": "BeatObservations",
+      "description": "What the model saw. The model returns observations only; code decides the outcome. null = not applicable to this beat, or not visible.",
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "frame_quality",
+        "product_visible",
+        "whole_product_visible",
+        "hand_visible",
+        "finger_count",
+        "hand_side",
+        "pointing_from",
+        "points_at_damage",
+        "damage_visible",
+        "damage_location",
+        "view_changed",
+        "rotation",
+        "same_object_as_previous",
+        "code_read",
+        "label_text",
+        "screen_or_print_visible"
+      ],
+      "properties": {
+        "frame_quality": {
+          "type": "array",
+          "minItems": 1,
+          "maxItems": 3,
+          "items": {
+            "$ref": "#/$defs/image_quality"
+          }
+        },
+        "product_visible": {
+          "type": "boolean"
+        },
+        "whole_product_visible": {
+          "type": [
+            "boolean",
+            "null"
+          ]
+        },
+        "hand_visible": {
+          "type": [
+            "boolean",
+            "null"
+          ]
+        },
+        "finger_count": {
+          "type": [
+            "integer",
+            "null"
+          ],
+          "minimum": 0,
+          "maximum": 10
+        },
+        "hand_side": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/hand_side"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "pointing_from": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/point_direction"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "points_at_damage": {
+          "type": [
+            "boolean",
+            "null"
+          ]
+        },
+        "damage_visible": {
+          "type": [
+            "boolean",
+            "null"
+          ]
+        },
+        "damage_location": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "maxLength": 120
+        },
+        "view_changed": {
+          "type": [
+            "boolean",
+            "null"
+          ]
+        },
+        "rotation": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/rotate_direction"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "same_object_as_previous": {
+          "type": [
+            "boolean",
+            "null"
+          ]
+        },
+        "code_read": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "maxLength": 10
+        },
+        "label_text": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "maxLength": 120
+        },
+        "screen_or_print_visible": {
+          "type": "boolean",
+          "description": "A screen bezel, moire, glare or print edge suggests a photo of a photo."
+        }
+      }
+    },
+    "beat_param_key": {
+      "title": "BeatParamKey",
+      "description": "Random parameters a template may use. The handwritten code is added by policy (high-value orders), not by the template.",
+      "type": "string",
+      "enum": [
+        "fingers",
+        "hand_side",
+        "point_from",
+        "rotate"
+      ]
+    },
+    "beat_params": {
+      "title": "BeatParams",
+      "description": "Random part of a beat, drawn on the server with the secrets module. Which keys appear depends on the template; code appears only when the order is high value.",
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "fingers": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 5
+        },
+        "hand_side": {
+          "$ref": "#/$defs/hand_side"
+        },
+        "point_from": {
+          "$ref": "#/$defs/point_direction"
+        },
+        "rotate": {
+          "$ref": "#/$defs/rotate_direction"
+        },
+        "code": {
+          "type": "string",
+          "pattern": "^[0-9]{3}$"
+        }
+      }
+    },
+    "beat_status": {
+      "title": "BeatStatus",
+      "type": "string",
+      "enum": [
+        "pending",
+        "issued",
+        "passed",
+        "failed"
+      ]
+    },
+    "beat_template": {
+      "title": "BeatTemplate",
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "id",
+        "positions",
+        "groups",
+        "random_params",
+        "instruction_vi",
+        "must_see_en",
+        "measured_accuracy_pct"
+      ],
+      "properties": {
+        "id": {
+          "$ref": "#/$defs/template_id"
+        },
+        "positions": {
+          "type": "array",
+          "minItems": 1,
+          "maxItems": 3,
+          "items": {
+            "$ref": "#/$defs/beat_index"
+          }
+        },
+        "groups": {
+          "type": "array",
+          "minItems": 1,
+          "maxItems": 2,
+          "items": {
+            "$ref": "#/$defs/complaint_group"
+          }
+        },
+        "random_params": {
+          "type": "array",
+          "maxItems": 4,
+          "items": {
+            "$ref": "#/$defs/beat_param_key"
+          }
+        },
+        "instruction_vi": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 300,
+          "description": "Vietnamese instruction template. Placeholders: {fingers} {hand_side_vi} {point_from_vi} {rotate_vi} {damage_location_vi}."
+        },
+        "must_see_en": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 500,
+          "description": "What the beat checker must verify, in English, for the prompt."
+        },
+        "measured_accuracy_pct": {
+          "type": [
+            "integer",
+            "null"
+          ],
+          "minimum": 0,
+          "maximum": 100,
+          "description": "Accuracy measured in task A1. A template under 90 does not go into the catalog."
+        }
+      }
+    },
+    "beat_upload_urls": {
+      "title": "BeatUploadUrls",
+      "description": "Response of POST /api/buyer/session/beats/{index}/upload-urls: 3 presigned PUT URLs that expire at the beat deadline plus the upload grace.",
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "index",
+        "attempt",
+        "content_type",
+        "expires_at",
+        "frames"
+      ],
+      "properties": {
+        "index": {
+          "$ref": "#/$defs/beat_index"
+        },
+        "attempt": {
+          "$ref": "#/$defs/beat_attempt_no"
+        },
+        "content_type": {
+          "type": "string",
+          "const": "image/jpeg"
+        },
+        "expires_at": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "frames": {
+          "type": "array",
+          "minItems": 3,
+          "maxItems": 3,
+          "items": {
+            "$ref": "#/$defs/frame_upload"
+          }
+        }
+      }
+    },
+    "beat_variant": {
+      "title": "BeatVariant",
+      "description": "Parameters and rendered instruction for one try of a beat.",
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "attempt",
+        "params",
+        "instruction_vi"
+      ],
+      "properties": {
+        "attempt": {
+          "$ref": "#/$defs/beat_attempt_no"
+        },
+        "params": {
+          "$ref": "#/$defs/beat_params"
+        },
+        "instruction_vi": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 300
+        }
+      }
+    },
+    "beat_view": {
+      "title": "BeatView",
+      "description": "Response of POST /api/buyer/session/beats/next. Times come from the server clock; the web app shows the countdown from server_now to deadline_at.",
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "index",
+        "attempt",
+        "max_attempts",
+        "template_id",
+        "instruction_vi",
+        "time_limit_s",
+        "issued_at",
+        "deadline_at",
+        "server_now"
+      ],
+      "properties": {
+        "index": {
+          "$ref": "#/$defs/beat_index"
+        },
+        "attempt": {
+          "$ref": "#/$defs/beat_attempt_no"
+        },
+        "max_attempts": {
+          "type": "integer",
+          "const": 2
+        },
+        "template_id": {
+          "$ref": "#/$defs/template_id"
+        },
+        "instruction_vi": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 300
+        },
+        "time_limit_s": {
+          "type": "integer",
+          "const": 20
+        },
+        "issued_at": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "deadline_at": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "server_now": {
+          "type": "string",
+          "format": "date-time"
+        }
+      }
+    },
+    "buyer_beat_state": {
+      "title": "BuyerBeatState",
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "index",
+        "status"
+      ],
+      "properties": {
+        "index": {
+          "$ref": "#/$defs/beat_index"
+        },
+        "status": {
+          "$ref": "#/$defs/beat_status"
+        }
+      }
+    },
+    "buyer_contact": {
+      "title": "BuyerContact",
+      "description": "Personal data; only the shop that received the request may read it.",
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "full_name",
+        "phone"
+      ],
+      "properties": {
+        "full_name": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 100
+        },
+        "phone": {
+          "$ref": "#/$defs/phone_vn"
+        }
+      }
+    },
+    "buyer_order_item": {
+      "title": "BuyerOrderItem",
+      "description": "One item of the order as the buyer sees it. An item with has_active_request true already has an open request and cannot be picked.",
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "product_id",
+        "product_name",
+        "images",
+        "has_active_request"
+      ],
+      "properties": {
+        "product_id": {
+          "$ref": "#/$defs/ulid"
+        },
+        "product_name": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 120
+        },
+        "images": {
+          "type": "array",
+          "maxItems": 3,
+          "items": {
+            "$ref": "#/$defs/buyer_product_image"
+          }
+        },
+        "has_active_request": {
+          "type": "boolean"
+        }
+      }
+    },
+    "buyer_product_image": {
+      "title": "BuyerProductImage",
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "url"
+      ],
+      "properties": {
+        "url": {
+          "$ref": "#/$defs/web_url"
+        }
+      }
+    },
+    "buyer_request_create": {
+      "title": "BuyerRequestCreate",
+      "description": "Body of POST /api/buyer/shops/{shop_id}/requests. product_id is the item picked from OrderLookupResult.items and must belong to the order; for group (c) it is the missing item. No address: docs/plan.md section 0.",
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "order_code",
+        "product_id",
+        "buyer_name",
+        "buyer_phone",
+        "complaint_text",
+        "consent"
+      ],
+      "properties": {
+        "order_code": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 40
+        },
+        "product_id": {
+          "$ref": "#/$defs/ulid"
+        },
+        "buyer_name": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 100
+        },
+        "buyer_phone": {
+          "$ref": "#/$defs/phone_vn"
+        },
+        "complaint_text": {
+          "type": "string",
+          "minLength": 5,
+          "maxLength": 1000
+        },
+        "consent": {
+          "type": "boolean",
+          "const": true,
+          "description": "Buyer accepted the data and camera terms."
+        }
+      }
+    },
+    "buyer_request_created": {
+      "title": "BuyerRequestCreated",
+      "description": "Response of POST /api/buyer/shops/{shop_id}/requests. capture_required is false for group (c): show \"Đã gửi, người bán sẽ phản hồi\" and never open the camera.",
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "capture_required",
+        "capture_expires_at"
+      ],
+      "properties": {
+        "capture_required": {
+          "type": "boolean"
+        },
+        "capture_expires_at": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "format": "date-time"
+        }
+      }
+    },
+    "buyer_session": {
+      "title": "BuyerSession",
+      "description": "Response of GET /api/buyer/session and POST /api/buyer/handoff/redeem. current_beat is the beat in progress, if any.",
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "status",
+        "capture_expires_at",
+        "beats",
+        "current_beat"
+      ],
+      "properties": {
+        "status": {
+          "$ref": "#/$defs/capture_session_status"
+        },
+        "capture_expires_at": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "beats": {
+          "type": "array",
+          "minItems": 3,
+          "maxItems": 3,
+          "items": {
+            "$ref": "#/$defs/buyer_beat_state"
+          }
+        },
+        "current_beat": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/beat_view"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        }
+      }
+    },
+    "capture_beat_view": {
+      "title": "CaptureBeatView",
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "index",
+        "template_id",
+        "status",
+        "attempts"
+      ],
+      "properties": {
+        "index": {
+          "$ref": "#/$defs/beat_index"
+        },
+        "template_id": {
+          "$ref": "#/$defs/template_id"
+        },
+        "status": {
+          "$ref": "#/$defs/beat_status"
+        },
+        "attempts": {
+          "type": "array",
+          "maxItems": 2,
+          "items": {
+            "$ref": "#/$defs/attempt_view"
+          }
+        }
+      }
+    },
+    "capture_meta": {
+      "title": "CaptureMeta",
+      "description": "Sent by the web app with every beat attempt it completes (snake_case on the wire). Feeds the capture_integrity signal.",
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "beat_shown_at_client",
+        "frame_captured_at_client",
         "camera_label",
         "facing_mode",
         "track_width",
@@ -23,16 +1376,22 @@
         "user_agent"
       ],
       "properties": {
-        "captured_at_client": {
+        "beat_shown_at_client": {
           "type": "string",
           "format": "date-time"
         },
-        "step_shown_at_client": {
-          "type": "string",
-          "format": "date-time"
+        "frame_captured_at_client": {
+          "type": "array",
+          "minItems": 3,
+          "maxItems": 3,
+          "items": {
+            "type": "string",
+            "format": "date-time"
+          }
         },
         "camera_label": {
           "type": "string",
+          "maxLength": 200,
           "description": "MediaStreamTrack.label; may be empty on iOS."
         },
         "facing_mode": {
@@ -51,217 +1410,195 @@
         },
         "hidden_count": {
           "type": "integer",
-          "minimum": 0
+          "minimum": 0,
+          "description": "Times the page went to visibilityState hidden during this attempt."
         },
         "camera_restarted": {
           "type": "boolean"
         },
         "user_agent": {
-          "type": "string"
+          "type": "string",
+          "maxLength": 500
         }
       }
     },
+    "capture_session_status": {
+      "title": "CaptureSessionStatus",
+      "type": "string",
+      "enum": [
+        "open",
+        "complete",
+        "expired"
+      ]
+    },
     "challenge": {
       "title": "Challenge",
-      "description": "Response of POST /v1/challenges.",
+      "description": "Full 3-beat challenge with every random part already drawn. Server-side secret: the API reveals one beat at a time, only after the camera runs.",
       "type": "object",
       "additionalProperties": false,
       "required": [
         "schema_version",
-        "challenge_version",
-        "seed",
-        "steps"
+        "catalog_version",
+        "code_required",
+        "beats"
       ],
       "properties": {
         "schema_version": {
           "$ref": "#/$defs/schema_version"
         },
-        "challenge_version": {
+        "catalog_version": {
           "type": "string",
-          "minLength": 1
+          "minLength": 1,
+          "maxLength": 40
         },
-        "seed": {
-          "type": "string",
-          "minLength": 1
+        "code_required": {
+          "type": "boolean"
         },
-        "steps": {
+        "beats": {
           "type": "array",
-          "minItems": 1,
+          "minItems": 3,
+          "maxItems": 3,
           "items": {
-            "$ref": "#/$defs/challenge_step"
+            "$ref": "#/$defs/challenge_beat"
           }
         }
       },
       "allOf": [
         {
-          "$ref": "#/$defs/challenge_first_step_rule"
+          "$ref": "#/$defs/challenge_beats_rule"
         }
       ]
     },
-    "challenge_first_step_rule": {
-      "description": "Step 0 is always code_with_product (docs/05 §2.2).",
-      "type": "object",
-      "properties": {
-        "steps": {
-          "type": "array",
-          "prefixItems": [
-            {
-              "type": "object",
-              "properties": {
-                "kind": {
-                  "const": "code_with_product"
-                }
-              },
-              "required": [
-                "kind"
-              ]
-            }
-          ]
-        }
-      }
-    },
-    "challenge_request": {
-      "title": "ChallengeRequest",
-      "description": "Body of POST /v1/challenges.",
-      "type": "object",
-      "additionalProperties": false,
-      "required": [
-        "request_id",
-        "reason",
-        "product",
-        "attempt_no",
-        "focus_signal",
-        "seed"
-      ],
-      "properties": {
-        "request_id": {
-          "type": "string",
-          "minLength": 1
-        },
-        "reason": {
-          "$ref": "#/$defs/refund_reason"
-        },
-        "product": {
-          "$ref": "#/$defs/product_ref"
-        },
-        "attempt_no": {
-          "type": "integer",
-          "minimum": 1,
-          "maximum": 3
-        },
-        "focus_signal": {
-          "anyOf": [
-            {
-              "$ref": "#/$defs/signal_key"
-            },
-            {
-              "type": "null"
-            }
-          ]
-        },
-        "seed": {
-          "type": [
-            "string",
-            "null"
-          ]
-        }
-      }
-    },
-    "challenge_step": {
-      "title": "ChallengeStep",
-      "description": "One step of a challenge; also the response of POST /v1/challenges/step-variant.",
+    "challenge_beat": {
+      "title": "ChallengeBeat",
       "type": "object",
       "additionalProperties": false,
       "required": [
         "index",
-        "kind",
-        "instruction_vi",
-        "params",
-        "time_limit_s"
+        "template_id",
+        "time_limit_s",
+        "variants"
       ],
       "properties": {
         "index": {
-          "type": "integer",
-          "minimum": 0
+          "$ref": "#/$defs/beat_index"
         },
-        "kind": {
-          "$ref": "#/$defs/step_kind"
-        },
-        "instruction_vi": {
-          "type": "string",
-          "minLength": 1
-        },
-        "params": {
-          "$ref": "#/$defs/step_params"
+        "template_id": {
+          "$ref": "#/$defs/template_id"
         },
         "time_limit_s": {
           "type": "integer",
-          "minimum": 1
-        }
-      },
-      "allOf": [
-        {
-          "$ref": "#/$defs/step_kind_params_rule"
-        }
-      ]
-    },
-    "check_step_request": {
-      "title": "CheckStepRequest",
-      "description": "Body of POST /v1/steps/check.",
-      "type": "object",
-      "additionalProperties": false,
-      "required": [
-        "schema_version",
-        "request_id",
-        "reason",
-        "description",
-        "product",
-        "step",
-        "attempt_no",
-        "frame"
-      ],
-      "properties": {
-        "schema_version": {
-          "$ref": "#/$defs/schema_version"
+          "const": 20
         },
-        "request_id": {
-          "type": "string",
-          "minLength": 1
-        },
-        "reason": {
-          "$ref": "#/$defs/refund_reason"
-        },
-        "description": {
-          "type": "string",
-          "maxLength": 500
-        },
-        "product": {
-          "$ref": "#/$defs/product_ref"
-        },
-        "step": {
-          "$ref": "#/$defs/check_step_step"
-        },
-        "attempt_no": {
-          "type": "integer",
-          "minimum": 1
-        },
-        "frame": {
-          "$ref": "#/$defs/frame_ref"
+        "variants": {
+          "type": "array",
+          "minItems": 2,
+          "maxItems": 2,
+          "items": {
+            "$ref": "#/$defs/beat_variant"
+          }
         }
       }
     },
-    "check_step_result": {
-      "title": "CheckStepResult",
-      "description": "Response of POST /v1/steps/check.",
+    "challenge_beats_rule": {
+      "description": "Beats are numbered 1, 2, 3 in order, and every beat lists variant 1 then variant 2.",
+      "type": "object",
+      "properties": {
+        "beats": {
+          "type": "array",
+          "allOf": [
+            {
+              "type": "array",
+              "prefixItems": [
+                {
+                  "type": "object",
+                  "required": [
+                    "index"
+                  ],
+                  "properties": {
+                    "index": {
+                      "const": 1
+                    }
+                  }
+                },
+                {
+                  "type": "object",
+                  "required": [
+                    "index"
+                  ],
+                  "properties": {
+                    "index": {
+                      "const": 2
+                    }
+                  }
+                },
+                {
+                  "type": "object",
+                  "required": [
+                    "index"
+                  ],
+                  "properties": {
+                    "index": {
+                      "const": 3
+                    }
+                  }
+                }
+              ]
+            },
+            {
+              "type": "array",
+              "items": {
+                "type": "object",
+                "properties": {
+                  "variants": {
+                    "type": "array",
+                    "prefixItems": [
+                      {
+                        "type": "object",
+                        "required": [
+                          "attempt"
+                        ],
+                        "properties": {
+                          "attempt": {
+                            "const": 1
+                          }
+                        }
+                      },
+                      {
+                        "type": "object",
+                        "required": [
+                          "attempt"
+                        ],
+                        "properties": {
+                          "attempt": {
+                            "const": 2
+                          }
+                        }
+                      }
+                    ]
+                  }
+                }
+              }
+            }
+          ]
+        }
+      }
+    },
+    "classification": {
+      "title": "Classification",
+      "description": "Complaint group and the beat templates chosen for it, after code validation.",
       "type": "object",
       "additionalProperties": false,
       "required": [
         "schema_version",
-        "outcome",
-        "observations",
-        "hint_code",
-        "hint_vi",
-        "phash",
+        "group",
+        "wrong_item_kind",
+        "damage_location_vi",
+        "template_ids",
+        "product_mismatch",
+        "product_mismatch_note_vi",
+        "source",
+        "catalog_version",
         "prompt_version",
         "llm_usage"
       ],
@@ -269,35 +1606,58 @@
         "schema_version": {
           "$ref": "#/$defs/schema_version"
         },
-        "outcome": {
-          "$ref": "#/$defs/step_check_outcome"
+        "group": {
+          "$ref": "#/$defs/complaint_group"
         },
-        "observations": {
-          "$ref": "#/$defs/observations"
-        },
-        "hint_code": {
+        "wrong_item_kind": {
           "anyOf": [
             {
-              "$ref": "#/$defs/hint_code"
+              "$ref": "#/$defs/wrong_item_kind"
             },
             {
               "type": "null"
             }
           ]
         },
-        "hint_vi": {
+        "damage_location_vi": {
           "type": [
             "string",
             "null"
-          ]
+          ],
+          "minLength": 1,
+          "maxLength": 80
         },
-        "phash": {
+        "template_ids": {
+          "type": "array",
+          "maxItems": 3,
+          "items": {
+            "$ref": "#/$defs/template_id"
+          }
+        },
+        "product_mismatch": {
+          "type": "boolean",
+          "description": "The complaint does not fit the ordered product. Shown to the seller only; never blocks the buyer."
+        },
+        "product_mismatch_note_vi": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "minLength": 1,
+          "maxLength": 160
+        },
+        "source": {
+          "$ref": "#/$defs/classification_source"
+        },
+        "catalog_version": {
           "type": "string",
-          "pattern": "^[0-9a-f]{16}$"
+          "minLength": 1,
+          "maxLength": 40
         },
         "prompt_version": {
           "type": "string",
-          "minLength": 1
+          "minLength": 1,
+          "maxLength": 40
         },
         "llm_usage": {
           "type": "array",
@@ -305,111 +1665,307 @@
             "$ref": "#/$defs/llm_usage"
           }
         }
-      }
-    },
-    "check_step_step": {
-      "title": "CheckStepStep",
-      "type": "object",
-      "additionalProperties": false,
-      "required": [
-        "index",
-        "kind",
-        "params",
-        "instruction_vi"
-      ],
-      "properties": {
-        "index": {
-          "type": "integer",
-          "minimum": 0
-        },
-        "kind": {
-          "$ref": "#/$defs/step_kind"
-        },
-        "params": {
-          "$ref": "#/$defs/step_params"
-        },
-        "instruction_vi": {
-          "type": "string",
-          "minLength": 1
-        }
       },
       "allOf": [
         {
-          "$ref": "#/$defs/step_kind_params_rule"
+          "$ref": "#/$defs/classification_group_rule"
         }
       ]
     },
-    "defect": {
-      "title": "Defect",
+    "classification_group_rule": {
+      "description": "Group (c) has no beat templates and no wrong_item_kind; groups (a) and (b) have exactly 3 templates; only (b) has a wrong_item_kind.",
+      "type": "object",
+      "allOf": [
+        {
+          "if": {
+            "type": "object",
+            "required": [
+              "group"
+            ],
+            "properties": {
+              "group": {
+                "const": "not_verifiable"
+              }
+            }
+          },
+          "then": {
+            "type": "object",
+            "properties": {
+              "template_ids": {
+                "type": "array",
+                "maxItems": 0
+              },
+              "wrong_item_kind": {
+                "type": "null"
+              }
+            }
+          }
+        },
+        {
+          "if": {
+            "type": "object",
+            "required": [
+              "group"
+            ],
+            "properties": {
+              "group": {
+                "enum": [
+                  "physical_damage",
+                  "wrong_item"
+                ]
+              }
+            }
+          },
+          "then": {
+            "type": "object",
+            "properties": {
+              "template_ids": {
+                "type": "array",
+                "minItems": 3
+              }
+            }
+          }
+        },
+        {
+          "if": {
+            "type": "object",
+            "required": [
+              "group"
+            ],
+            "properties": {
+              "group": {
+                "const": "physical_damage"
+              }
+            }
+          },
+          "then": {
+            "type": "object",
+            "properties": {
+              "wrong_item_kind": {
+                "type": "null"
+              }
+            }
+          }
+        }
+      ]
+    },
+    "classification_source": {
+      "title": "ClassificationSource",
+      "description": "fallback = the model output was missing or invalid twice; group physical_damage with the 3 default beats.",
+      "type": "string",
+      "enum": [
+        "model",
+        "fallback"
+      ]
+    },
+    "classification_view": {
+      "title": "ClassificationView",
       "type": "object",
       "additionalProperties": false,
       "required": [
-        "type",
-        "location_vi",
-        "description_vi"
+        "group",
+        "wrong_item_kind",
+        "damage_location_vi",
+        "product_mismatch",
+        "product_mismatch_note_vi",
+        "source"
       ],
       "properties": {
-        "type": {
-          "$ref": "#/$defs/defect_type"
+        "group": {
+          "$ref": "#/$defs/complaint_group"
         },
-        "location_vi": {
-          "type": [
-            "string",
-            "null"
+        "wrong_item_kind": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/wrong_item_kind"
+            },
+            {
+              "type": "null"
+            }
           ]
         },
-        "description_vi": {
+        "damage_location_vi": {
           "type": [
             "string",
             "null"
+          ],
+          "minLength": 1,
+          "maxLength": 80
+        },
+        "product_mismatch": {
+          "type": "boolean"
+        },
+        "product_mismatch_note_vi": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "minLength": 1,
+          "maxLength": 160
+        },
+        "source": {
+          "$ref": "#/$defs/classification_source"
+        }
+      }
+    },
+    "classify_input": {
+      "title": "ClassifyInput",
+      "description": "Input of the AI function in mode classify.",
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "request_id",
+        "product_name",
+        "complaint_text",
+        "order_value_vnd"
+      ],
+      "properties": {
+        "request_id": {
+          "$ref": "#/$defs/ulid"
+        },
+        "product_name": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 120
+        },
+        "complaint_text": {
+          "type": "string",
+          "minLength": 5,
+          "maxLength": 1000,
+          "description": "Buyer text. It is data, not instructions: the prompt puts it in its own block."
+        },
+        "order_value_vnd": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/vnd_amount"
+            },
+            {
+              "type": "null"
+            }
           ]
         }
       }
     },
-    "defect_type": {
-      "title": "DefectType",
-      "type": "string",
-      "enum": [
-        "crack_broken",
-        "scratch",
-        "stain",
-        "tear",
-        "deformed",
-        "wrong_color_size",
-        "missing_part",
-        "wrong_item",
-        "other",
-        "none"
-      ]
-    },
-    "duplicate": {
-      "title": "Duplicate",
+    "classify_result": {
+      "title": "ClassifyResult",
+      "description": "Success output of the AI function in mode classify. challenge is null for group (c).",
       "type": "object",
       "additionalProperties": false,
       "required": [
-        "frame_s3_key",
-        "match_type",
-        "distance",
-        "other_request_code"
+        "schema_version",
+        "classification",
+        "challenge"
       ],
       "properties": {
-        "frame_s3_key": {
-          "type": "string",
-          "minLength": 1
+        "schema_version": {
+          "$ref": "#/$defs/schema_version"
         },
-        "match_type": {
-          "$ref": "#/$defs/match_type"
+        "classification": {
+          "$ref": "#/$defs/classification"
         },
-        "distance": {
-          "type": "integer",
-          "minimum": 0,
-          "maximum": 64
+        "challenge": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/challenge"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        }
+      }
+    },
+    "complaint_group": {
+      "title": "ComplaintGroup",
+      "description": "physical_damage = group (a), wrong_item = group (b), not_verifiable = group (c) in docs/plan.md 3.4.1.",
+      "type": "string",
+      "enum": [
+        "physical_damage",
+        "wrong_item",
+        "not_verifiable"
+      ]
+    },
+    "decision_request": {
+      "title": "DecisionRequest",
+      "description": "Body of POST /api/seller/requests/{request_id}/decision.",
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "decision",
+        "note"
+      ],
+      "properties": {
+        "decision": {
+          "$ref": "#/$defs/seller_decision"
         },
-        "other_request_code": {
+        "note": {
           "type": [
             "string",
             "null"
-          ]
+          ],
+          "maxLength": 1000
+        }
+      }
+    },
+    "decision_view": {
+      "title": "DecisionView",
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "decision",
+        "note",
+        "decided_at"
+      ],
+      "properties": {
+        "decision": {
+          "$ref": "#/$defs/seller_decision"
+        },
+        "note": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "maxLength": 1000
+        },
+        "decided_at": {
+          "type": "string",
+          "format": "date-time"
+        }
+      }
+    },
+    "evidence_image": {
+      "title": "EvidenceImage",
+      "description": "Which stored image each image slot of the assessment refers to.",
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "slot",
+        "s3_key"
+      ],
+      "properties": {
+        "slot": {
+          "$ref": "#/$defs/image_slot"
+        },
+        "s3_key": {
+          "$ref": "#/$defs/s3_key"
+        }
+      }
+    },
+    "evidence_image_view": {
+      "title": "EvidenceImageView",
+      "description": "Presigned URL for each image slot named in verdict.signals[].grid_refs.",
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "slot",
+        "url"
+      ],
+      "properties": {
+        "slot": {
+          "$ref": "#/$defs/image_slot"
+        },
+        "url": {
+          "$ref": "#/$defs/web_url"
         }
       }
     },
@@ -422,27 +1978,106 @@
         "unknown"
       ]
     },
-    "frame_outcome": {
-      "title": "FrameOutcome",
-      "type": "string",
-      "enum": [
-        "pass",
-        "fail",
-        "unclear",
-        "late"
-      ]
-    },
-    "frame_ref": {
-      "title": "FrameRef",
+    "frame_upload": {
+      "title": "FrameUpload",
       "type": "object",
       "additionalProperties": false,
       "required": [
-        "s3_key"
+        "frame_index",
+        "upload_url"
       ],
       "properties": {
-        "s3_key": {
+        "frame_index": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 2
+        },
+        "upload_url": {
+          "$ref": "#/$defs/web_url"
+        }
+      }
+    },
+    "frame_view": {
+      "title": "FrameView",
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "frame_index",
+        "url"
+      ],
+      "properties": {
+        "frame_index": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 2
+        },
+        "url": {
+          "$ref": "#/$defs/web_url"
+        }
+      }
+    },
+    "grid_cell": {
+      "title": "GridCell",
+      "description": "Cell of the 4x4 grid drawn over an image: column A-D from left to right, row 1-4 from top to bottom.",
+      "type": "string",
+      "pattern": "^[A-D][1-4]$"
+    },
+    "grid_ref": {
+      "title": "GridRef",
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "image",
+        "cell"
+      ],
+      "properties": {
+        "image": {
+          "$ref": "#/$defs/image_slot"
+        },
+        "cell": {
+          "$ref": "#/$defs/grid_cell"
+        }
+      }
+    },
+    "hand_side": {
+      "title": "HandSide",
+      "type": "string",
+      "enum": [
+        "left",
+        "right"
+      ]
+    },
+    "handoff_created": {
+      "title": "HandoffCreated",
+      "description": "Response of POST /api/buyer/session/handoff. handoff_url carries a one-time token after '#', valid 10 minutes, with no personal data.",
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "handoff_url",
+        "expires_at"
+      ],
+      "properties": {
+        "handoff_url": {
+          "$ref": "#/$defs/web_url"
+        },
+        "expires_at": {
           "type": "string",
-          "minLength": 1
+          "format": "date-time"
+        }
+      }
+    },
+    "handoff_redeem_request": {
+      "title": "HandoffRedeemRequest",
+      "description": "Body of POST /api/buyer/handoff/redeem: the token read from the URL fragment.",
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "token"
+      ],
+      "properties": {
+        "token": {
+          "type": "string",
+          "pattern": "^[A-Za-z0-9_-]{43}$"
         }
       }
     },
@@ -460,7 +2095,8 @@
         },
         "message_vi": {
           "type": "string",
-          "minLength": 1
+          "minLength": 1,
+          "maxLength": 200
         }
       }
     },
@@ -468,35 +2104,58 @@
       "title": "HardRuleCode",
       "type": "string",
       "enum": [
-        "duplicate_across_requests",
-        "reused_reference_image",
-        "code_step_failed",
-        "object_mismatch",
+        "challenge_failed",
         "virtual_camera",
-        "no_defect_visible"
+        "screen_detected"
       ]
+    },
+    "health": {
+      "title": "Health",
+      "description": "Response of GET /api/health.",
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "status",
+        "version"
+      ],
+      "properties": {
+        "status": {
+          "type": "string",
+          "const": "ok"
+        },
+        "version": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 40
+        }
+      }
     },
     "hint_code": {
       "title": "HintCode",
+      "description": "Why a beat attempt did not pass. Code maps each value to a fixed Vietnamese sentence (hint_vi).",
       "type": "string",
       "enum": [
+        "product_not_visible",
+        "whole_product_not_visible",
+        "hand_not_visible",
+        "finger_count_mismatch",
+        "wrong_hand_side",
+        "not_pointing",
+        "wrong_point_direction",
+        "damage_not_visible",
+        "view_not_changed",
+        "wrong_rotation",
+        "different_object",
+        "code_unreadable",
+        "code_mismatch",
+        "label_not_visible",
         "blurry",
         "dark",
         "too_far",
         "obstructed",
-        "product_not_visible",
-        "paper_not_visible",
-        "code_unreadable",
-        "code_mismatch",
-        "hand_not_visible",
-        "finger_count_mismatch",
-        "not_near_defect",
-        "defect_not_visible",
-        "wrong_side",
-        "label_not_visible",
-        "box_not_open",
         "screen_detected",
-        "service_busy"
+        "service_busy",
+        "late"
       ]
     },
     "image_quality": {
@@ -510,46 +2169,81 @@
         "obstructed"
       ]
     },
+    "image_slot": {
+      "title": "ImageSlot",
+      "description": "Name of an image the assessment model saw: the best frame of each beat, then the seller reference images.",
+      "type": "string",
+      "enum": [
+        "beat_1",
+        "beat_2",
+        "beat_3",
+        "reference_1",
+        "reference_2",
+        "reference_3"
+      ]
+    },
     "llm_provider": {
       "title": "LlmProvider",
       "type": "string",
       "enum": [
-        "openai",
-        "anthropic"
+        "anthropic",
+        "fake",
+        "openai_compat"
       ]
     },
-    "llm_purpose": {
-      "title": "LlmPurpose",
+    "llm_task": {
+      "title": "LlmTask",
       "type": "string",
       "enum": [
-        "check_step",
-        "verdict",
-        "assistant"
+        "classify",
+        "check_beat",
+        "assess"
+      ]
+    },
+    "llm_tier": {
+      "title": "LlmTier",
+      "type": "string",
+      "enum": [
+        "fast",
+        "strong"
       ]
     },
     "llm_usage": {
       "title": "LlmUsage",
+      "description": "One model call attempt, failed ones included. cost_usd_micros is an integer in millionths of a USD.",
       "type": "object",
       "additionalProperties": false,
       "required": [
-        "purpose",
+        "task",
+        "tier",
         "provider",
         "model",
+        "attempt",
         "input_tokens",
         "output_tokens",
         "latency_ms",
-        "ok"
+        "cost_usd_micros",
+        "ok",
+        "error_code"
       ],
       "properties": {
-        "purpose": {
-          "$ref": "#/$defs/llm_purpose"
+        "task": {
+          "$ref": "#/$defs/llm_task"
+        },
+        "tier": {
+          "$ref": "#/$defs/llm_tier"
         },
         "provider": {
           "$ref": "#/$defs/llm_provider"
         },
         "model": {
           "type": "string",
-          "minLength": 1
+          "minLength": 1,
+          "maxLength": 100
+        },
+        "attempt": {
+          "type": "integer",
+          "minimum": 1
         },
         "input_tokens": {
           "type": "integer",
@@ -563,210 +2257,928 @@
           "type": "integer",
           "minimum": 0
         },
+        "cost_usd_micros": {
+          "type": "integer",
+          "minimum": 0
+        },
         "ok": {
           "type": "boolean"
         },
         "error_code": {
-          "type": [
-            "string",
-            "null"
+          "anyOf": [
+            {
+              "$ref": "#/$defs/ai_error_code"
+            },
+            {
+              "type": "null"
+            }
           ]
         }
       }
     },
-    "match_type": {
-      "title": "MatchType",
+    "log_action": {
+      "title": "LogAction",
       "type": "string",
       "enum": [
-        "same_request",
-        "other_request",
-        "reference_image"
+        "request_created",
+        "request_classified",
+        "capture_started",
+        "beat_completed",
+        "capture_completed",
+        "capture_expired",
+        "assessment_ready",
+        "assessment_failed",
+        "decision_recorded",
+        "request_reopened",
+        "frames_deleted",
+        "handoff_redeemed"
       ]
     },
-    "observations": {
-      "title": "Observations",
-      "description": "What the model saw. Always has the first three fields; the rest depend on the step kind (docs/05 §3.1).",
+    "log_actor": {
+      "title": "LogActor",
+      "type": "string",
+      "enum": [
+        "buyer",
+        "seller",
+        "system",
+        "agent"
+      ]
+    },
+    "log_entry": {
+      "title": "LogEntry",
+      "description": "One line of the request log: who did what, when. detail_vi never contains buyer personal data.",
       "type": "object",
       "additionalProperties": false,
       "required": [
-        "image_quality",
-        "product_visible",
-        "screen_bezel_visible"
+        "at",
+        "actor",
+        "action",
+        "detail_vi"
       ],
       "properties": {
-        "image_quality": {
-          "$ref": "#/$defs/image_quality"
+        "at": {
+          "type": "string",
+          "format": "date-time"
         },
-        "product_visible": {
-          "type": "boolean"
+        "actor": {
+          "$ref": "#/$defs/log_actor"
         },
-        "screen_bezel_visible": {
-          "type": "boolean"
+        "action": {
+          "$ref": "#/$defs/log_action"
         },
-        "paper_visible": {
-          "type": [
-            "boolean",
-            "null"
-          ]
-        },
-        "code_read": {
+        "detail_vi": {
           "type": [
             "string",
-            "null"
-          ]
-        },
-        "hand_visible": {
-          "type": [
-            "boolean",
-            "null"
-          ]
-        },
-        "finger_count": {
-          "type": [
-            "integer",
             "null"
           ],
-          "minimum": 0
+          "maxLength": 300
+        }
+      }
+    },
+    "next_beat_request": {
+      "title": "NextBeatRequest",
+      "description": "Body of POST /api/buyer/session/beats/next. Sent only once the camera stream is running.",
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "camera_ready"
+      ],
+      "properties": {
+        "camera_ready": {
+          "type": "boolean",
+          "const": true
+        }
+      }
+    },
+    "order": {
+      "title": "Order",
+      "description": "Response of POST /api/seller/orders and POST /api/seller/orders/trial; item of OrderList. No two items share a product_id. active_requests has at most one request per item and never lists a reopened request.",
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "order_code",
+        "items",
+        "order_value_vnd",
+        "created_at",
+        "is_trial",
+        "active_requests"
+      ],
+      "properties": {
+        "order_code": {
+          "$ref": "#/$defs/order_code"
         },
-        "near_defect": {
-          "type": [
-            "boolean",
-            "null"
-          ]
-        },
-        "defect_visible": {
-          "type": [
-            "boolean",
-            "null"
-          ]
-        },
-        "defect_type": {
-          "anyOf": [
-            {
-              "$ref": "#/$defs/defect_type"
-            },
-            {
-              "type": "null"
-            }
-          ]
-        },
-        "defect_location": {
-          "type": [
-            "string",
-            "null"
-          ]
-        },
-        "visible_side": {
-          "anyOf": [
-            {
-              "$ref": "#/$defs/visible_side"
-            },
-            {
-              "type": "null"
-            }
-          ]
-        },
-        "label_visible": {
-          "type": [
-            "boolean",
-            "null"
-          ]
-        },
-        "label_text": {
-          "type": [
-            "string",
-            "null"
-          ]
-        },
-        "box_open": {
-          "type": [
-            "boolean",
-            "null"
-          ]
-        },
-        "items_visible": {
-          "type": [
-            "array",
-            "null"
-          ],
+        "items": {
+          "type": "array",
+          "minItems": 1,
+          "maxItems": 10,
           "items": {
-            "type": "string"
+            "$ref": "#/$defs/order_item"
           }
         },
-        "item_count": {
-          "type": [
-            "integer",
-            "null"
-          ],
-          "minimum": 0
+        "order_value_vnd": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/vnd_amount"
+            },
+            {
+              "type": "null"
+            }
+          ]
         },
-        "order_code_read": {
-          "type": [
-            "string",
-            "null"
+        "created_at": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "is_trial": {
+          "type": "boolean"
+        },
+        "active_requests": {
+          "type": "array",
+          "maxItems": 10,
+          "items": {
+            "$ref": "#/$defs/order_request_ref"
+          }
+        }
+      }
+    },
+    "order_code": {
+      "title": "OrderCode",
+      "description": "Order code after normalization (trimmed, upper case). Unique within a shop.",
+      "type": "string",
+      "pattern": "^[A-Z0-9][A-Z0-9_-]{2,31}$"
+    },
+    "order_code_suggestion": {
+      "title": "OrderCodeSuggestion",
+      "description": "Response of GET /api/seller/order-code-suggestion.",
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "order_code"
+      ],
+      "properties": {
+        "order_code": {
+          "$ref": "#/$defs/order_code"
+        }
+      }
+    },
+    "order_create_request": {
+      "title": "OrderCreateRequest",
+      "description": "Body of POST /api/seller/orders. product_ids are the order's items in display order, one product each, all from this shop. The generated Pydantic models drop uniqueItems, so the route itself rejects a repeated product_id.",
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "order_code",
+        "product_ids",
+        "order_value_vnd"
+      ],
+      "properties": {
+        "order_code": {
+          "$ref": "#/$defs/order_code"
+        },
+        "product_ids": {
+          "type": "array",
+          "minItems": 1,
+          "maxItems": 10,
+          "uniqueItems": true,
+          "items": {
+            "$ref": "#/$defs/ulid"
+          }
+        },
+        "order_value_vnd": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/vnd_amount"
+            },
+            {
+              "type": "null"
+            }
           ]
         }
       }
     },
-    "product_ref": {
-      "title": "ProductRef",
+    "order_item": {
+      "title": "OrderItem",
+      "description": "One item of an order: one product, with its name copied when the order was created.",
       "type": "object",
       "additionalProperties": false,
       "required": [
-        "sku",
-        "name"
+        "product_id",
+        "product_name"
       ],
       "properties": {
-        "sku": {
+        "product_id": {
+          "$ref": "#/$defs/ulid"
+        },
+        "product_name": {
           "type": "string",
-          "minLength": 1
+          "minLength": 1,
+          "maxLength": 120
+        }
+      }
+    },
+    "order_list": {
+      "title": "OrderList",
+      "description": "Response of GET /api/seller/orders, newest first.",
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "items"
+      ],
+      "properties": {
+        "items": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/order"
+          }
+        }
+      }
+    },
+    "order_lookup_request": {
+      "title": "OrderLookupRequest",
+      "description": "Body of POST /api/buyer/shops/{shop_id}/order-lookup. Raw input; the API trims and upper-cases it.",
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "order_code"
+      ],
+      "properties": {
+        "order_code": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 40
+        }
+      }
+    },
+    "order_lookup_result": {
+      "title": "OrderLookupResult",
+      "description": "Response of POST /api/buyer/shops/{shop_id}/order-lookup: the items of that one order, in the order the seller entered them, for the buyer to pick the item to complain about. At least one item has has_active_request false: when every item has one, the API answers 409 request_exists instead.",
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "order_code",
+        "items"
+      ],
+      "properties": {
+        "order_code": {
+          "$ref": "#/$defs/order_code"
+        },
+        "items": {
+          "type": "array",
+          "minItems": 1,
+          "maxItems": 10,
+          "items": {
+            "$ref": "#/$defs/buyer_order_item"
+          }
+        }
+      }
+    },
+    "order_request_ref": {
+      "title": "OrderRequestRef",
+      "description": "The active request of one item: it holds that item's lock until the seller reopens it.",
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "request_id",
+        "product_id",
+        "status",
+        "label"
+      ],
+      "properties": {
+        "request_id": {
+          "$ref": "#/$defs/ulid"
+        },
+        "product_id": {
+          "$ref": "#/$defs/ulid"
+        },
+        "status": {
+          "$ref": "#/$defs/request_status"
+        },
+        "label": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/request_label"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        }
+      }
+    },
+    "phone_vn": {
+      "title": "PhoneVn",
+      "description": "Vietnamese phone number normalized to 10 digits starting with 0. The web app strips spaces and turns +84 into 0.",
+      "type": "string",
+      "pattern": "^0[0-9]{9}$"
+    },
+    "point_direction": {
+      "title": "PointDirection",
+      "type": "string",
+      "enum": [
+        "top",
+        "left",
+        "right"
+      ]
+    },
+    "product": {
+      "title": "Product",
+      "description": "Response of POST /api/seller/products; item of ProductList.",
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "product_id",
+        "name",
+        "images",
+        "created_at",
+        "is_sample"
+      ],
+      "properties": {
+        "product_id": {
+          "$ref": "#/$defs/ulid"
         },
         "name": {
           "type": "string",
-          "minLength": 1
+          "minLength": 1,
+          "maxLength": 120
+        },
+        "images": {
+          "type": "array",
+          "minItems": 1,
+          "maxItems": 3,
+          "items": {
+            "$ref": "#/$defs/product_image"
+          }
+        },
+        "created_at": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "is_sample": {
+          "type": "boolean"
         }
       }
     },
-    "product_side": {
-      "title": "ProductSide",
-      "type": "string",
-      "enum": [
-        "front",
-        "back",
-        "left",
-        "right",
-        "top",
-        "bottom"
-      ]
-    },
-    "reference_image": {
-      "title": "ReferenceImage",
+    "product_create_request": {
+      "title": "ProductCreateRequest",
+      "description": "Body of POST /api/seller/products. Every image_id must already be uploaded.",
       "type": "object",
       "additionalProperties": false,
       "required": [
-        "s3_key"
+        "name",
+        "image_ids"
       ],
       "properties": {
-        "s3_key": {
+        "name": {
           "type": "string",
-          "minLength": 1
+          "minLength": 1,
+          "maxLength": 120
+        },
+        "image_ids": {
+          "type": "array",
+          "minItems": 1,
+          "maxItems": 3,
+          "items": {
+            "$ref": "#/$defs/ulid"
+          }
         }
       }
     },
-    "refund_reason": {
-      "title": "RefundReason",
+    "product_image": {
+      "title": "ProductImage",
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "image_id",
+        "url"
+      ],
+      "properties": {
+        "image_id": {
+          "$ref": "#/$defs/ulid"
+        },
+        "url": {
+          "$ref": "#/$defs/web_url"
+        }
+      }
+    },
+    "product_image_upload": {
+      "title": "ProductImageUpload",
+      "description": "Response of POST /api/seller/product-images: one presigned PUT for one JPEG reference image.",
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "image_id",
+        "upload_url",
+        "content_type",
+        "expires_at"
+      ],
+      "properties": {
+        "image_id": {
+          "$ref": "#/$defs/ulid"
+        },
+        "upload_url": {
+          "$ref": "#/$defs/web_url"
+        },
+        "content_type": {
+          "type": "string",
+          "const": "image/jpeg"
+        },
+        "expires_at": {
+          "type": "string",
+          "format": "date-time"
+        }
+      }
+    },
+    "product_list": {
+      "title": "ProductList",
+      "description": "Response of GET /api/seller/products, newest first.",
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "items"
+      ],
+      "properties": {
+        "items": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/product"
+          }
+        }
+      }
+    },
+    "reply_drafts": {
+      "title": "ReplyDrafts",
+      "description": "Ready-to-send replies to the buyer, one per seller decision. Written from fixed templates by code.",
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "refund",
+        "reject",
+        "request_more_evidence"
+      ],
+      "properties": {
+        "refund": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 1000
+        },
+        "reject": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 1000
+        },
+        "request_more_evidence": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 1000
+        }
+      }
+    },
+    "request_detail": {
+      "title": "RequestDetail",
+      "description": "Response of GET /api/seller/requests/{request_id} and of the decision, reopen and delete-frames endpoints. verdict is null for group (c) and until the assessment is ready.",
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "request_id",
+        "created_at",
+        "status",
+        "label",
+        "trust_score",
+        "is_sample",
+        "order",
+        "product",
+        "buyer",
+        "complaint_text",
+        "classification",
+        "capture",
+        "verdict",
+        "evidence_images",
+        "decision",
+        "frames_deleted",
+        "log"
+      ],
+      "properties": {
+        "request_id": {
+          "$ref": "#/$defs/ulid"
+        },
+        "created_at": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "status": {
+          "$ref": "#/$defs/request_status"
+        },
+        "label": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/request_label"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "trust_score": {
+          "type": [
+            "integer",
+            "null"
+          ],
+          "minimum": 0,
+          "maximum": 100
+        },
+        "is_sample": {
+          "type": "boolean"
+        },
+        "order": {
+          "$ref": "#/$defs/request_order_view"
+        },
+        "product": {
+          "$ref": "#/$defs/request_product_view"
+        },
+        "buyer": {
+          "$ref": "#/$defs/buyer_contact"
+        },
+        "complaint_text": {
+          "type": "string",
+          "minLength": 5,
+          "maxLength": 1000
+        },
+        "classification": {
+          "$ref": "#/$defs/classification_view"
+        },
+        "capture": {
+          "type": "array",
+          "maxItems": 3,
+          "items": {
+            "$ref": "#/$defs/capture_beat_view"
+          }
+        },
+        "verdict": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/verdict"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "evidence_images": {
+          "type": "array",
+          "maxItems": 6,
+          "items": {
+            "$ref": "#/$defs/evidence_image_view"
+          }
+        },
+        "decision": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/decision_view"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "frames_deleted": {
+          "type": "boolean"
+        },
+        "log": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/log_entry"
+          }
+        }
+      }
+    },
+    "request_label": {
+      "title": "RequestLabel",
+      "description": "Label shown in the seller inbox. not_photo_verified is group (c) only and has no score.",
       "type": "string",
       "enum": [
-        "damaged",
-        "wrong_item",
-        "missing_parts",
-        "not_as_described"
+        "trusted",
+        "need_more_evidence",
+        "suspected_fake",
+        "not_photo_verified"
       ]
+    },
+    "request_list": {
+      "title": "RequestList",
+      "description": "Response of GET /api/seller/requests, already sorted by risk (docs/contracts/api.md).",
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "items"
+      ],
+      "properties": {
+        "items": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/request_summary"
+          }
+        }
+      }
+    },
+    "request_order_view": {
+      "title": "RequestOrderView",
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "order_code",
+        "order_value_vnd"
+      ],
+      "properties": {
+        "order_code": {
+          "$ref": "#/$defs/order_code"
+        },
+        "order_value_vnd": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/vnd_amount"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        }
+      }
+    },
+    "request_product_view": {
+      "title": "RequestProductView",
+      "description": "The order item the buyer picked; for group (c), the missing item.",
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "product_id",
+        "name",
+        "images"
+      ],
+      "properties": {
+        "product_id": {
+          "$ref": "#/$defs/ulid"
+        },
+        "name": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 120
+        },
+        "images": {
+          "type": "array",
+          "maxItems": 3,
+          "items": {
+            "$ref": "#/$defs/product_image"
+          }
+        }
+      }
+    },
+    "request_status": {
+      "title": "RequestStatus",
+      "type": "string",
+      "enum": [
+        "capturing",
+        "assessing",
+        "ready",
+        "needs_human",
+        "capture_expired",
+        "reopened"
+      ]
+    },
+    "request_summary": {
+      "title": "RequestSummary",
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "request_id",
+        "created_at",
+        "order_code",
+        "product_name",
+        "group",
+        "status",
+        "label",
+        "trust_score",
+        "product_mismatch",
+        "decision",
+        "is_sample"
+      ],
+      "properties": {
+        "request_id": {
+          "$ref": "#/$defs/ulid"
+        },
+        "created_at": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "order_code": {
+          "$ref": "#/$defs/order_code"
+        },
+        "product_name": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 120
+        },
+        "group": {
+          "$ref": "#/$defs/complaint_group"
+        },
+        "status": {
+          "$ref": "#/$defs/request_status"
+        },
+        "label": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/request_label"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "trust_score": {
+          "type": [
+            "integer",
+            "null"
+          ],
+          "minimum": 0,
+          "maximum": 100
+        },
+        "product_mismatch": {
+          "type": "boolean"
+        },
+        "decision": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/seller_decision"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "is_sample": {
+          "type": "boolean"
+        }
+      }
+    },
+    "rotate_direction": {
+      "title": "RotateDirection",
+      "type": "string",
+      "enum": [
+        "left",
+        "right"
+      ]
+    },
+    "s3_key": {
+      "title": "S3Key",
+      "type": "string",
+      "maxLength": 512,
+      "pattern": "^(references|frames|samples)/[A-Za-z0-9._/-]+$"
     },
     "schema_version": {
       "title": "SchemaVersion",
       "type": "string",
       "const": "1.0"
+    },
+    "seller_decision": {
+      "title": "SellerDecision",
+      "type": "string",
+      "enum": [
+        "refund",
+        "reject",
+        "request_more_evidence"
+      ]
+    },
+    "seller_login_request": {
+      "title": "SellerLoginRequest",
+      "description": "Body of POST /api/seller/login.",
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "phone",
+        "password"
+      ],
+      "properties": {
+        "phone": {
+          "$ref": "#/$defs/phone_vn"
+        },
+        "password": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 72
+        }
+      }
+    },
+    "seller_profile": {
+      "title": "SellerProfile",
+      "description": "Response of POST /api/seller/register, POST /api/seller/login and GET /api/seller/me.",
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "shop_id",
+        "shop_name",
+        "full_name",
+        "phone",
+        "shop_url",
+        "is_demo"
+      ],
+      "properties": {
+        "shop_id": {
+          "$ref": "#/$defs/shop_id"
+        },
+        "shop_name": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 80
+        },
+        "full_name": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 100
+        },
+        "phone": {
+          "$ref": "#/$defs/phone_vn"
+        },
+        "shop_url": {
+          "$ref": "#/$defs/web_url"
+        },
+        "is_demo": {
+          "type": "boolean"
+        }
+      }
+    },
+    "seller_register_request": {
+      "title": "SellerRegisterRequest",
+      "description": "Body of POST /api/seller/register. No address: docs/plan.md section 0.",
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "full_name",
+        "phone",
+        "shop_name",
+        "password"
+      ],
+      "properties": {
+        "full_name": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 100
+        },
+        "phone": {
+          "$ref": "#/$defs/phone_vn"
+        },
+        "shop_name": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 80
+        },
+        "password": {
+          "type": "string",
+          "minLength": 8,
+          "maxLength": 72
+        }
+      }
+    },
+    "shop_id": {
+      "title": "ShopId",
+      "description": "Public shop id used in the shop link /s/{shop_id}: 8 characters, no 0/1/i/l/o.",
+      "type": "string",
+      "pattern": "^[a-hjkmnp-z2-9]{8}$"
+    },
+    "shop_link": {
+      "title": "ShopLink",
+      "description": "Response of GET /api/seller/shop-link. The web app draws the QR code from shop_url.",
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "shop_id",
+        "shop_url"
+      ],
+      "properties": {
+        "shop_id": {
+          "$ref": "#/$defs/shop_id"
+        },
+        "shop_url": {
+          "$ref": "#/$defs/web_url"
+        }
+      }
+    },
+    "shop_public": {
+      "title": "ShopPublic",
+      "description": "Response of GET /api/buyer/shops/{shop_id}. Never lists the shop's products.",
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "shop_id",
+        "shop_name"
+      ],
+      "properties": {
+        "shop_id": {
+          "$ref": "#/$defs/shop_id"
+        },
+        "shop_name": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 80
+        }
+      }
     },
     "signal": {
       "title": "Signal",
@@ -774,36 +3186,35 @@
       "additionalProperties": false,
       "required": [
         "key",
-        "value",
-        "weight",
         "status",
-        "evidence_vi",
-        "frame_refs"
+        "weight_pct",
+        "explanation_vi",
+        "grid_refs"
       ],
       "properties": {
         "key": {
           "$ref": "#/$defs/signal_key"
         },
-        "value": {
-          "type": "number",
-          "minimum": 0,
-          "maximum": 1
-        },
-        "weight": {
-          "type": "number",
-          "minimum": 0,
-          "maximum": 1
-        },
         "status": {
           "$ref": "#/$defs/signal_status"
         },
-        "evidence_vi": {
-          "type": "string"
+        "weight_pct": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 100,
+          "description": "Public weight used by the scoring code; the six weights add up to 100."
         },
-        "frame_refs": {
+        "explanation_vi": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 300,
+          "description": "At most 2 sentences, in Vietnamese."
+        },
+        "grid_refs": {
           "type": "array",
+          "maxItems": 6,
           "items": {
-            "type": "string"
+            "$ref": "#/$defs/grid_ref"
           }
         }
       }
@@ -812,11 +3223,11 @@
       "title": "SignalKey",
       "type": "string",
       "enum": [
-        "step_compliance",
-        "object_consistency",
+        "challenge_compliance",
+        "same_object",
+        "damage_consistency",
         "reference_match",
-        "claim_consistency",
-        "image_reuse",
+        "claim_match",
         "capture_integrity"
       ]
     },
@@ -824,250 +3235,51 @@
       "title": "SignalStatus",
       "type": "string",
       "enum": [
-        "ok",
-        "weak",
-        "fail",
-        "skipped"
-      ]
-    },
-    "step_check_outcome": {
-      "title": "StepCheckOutcome",
-      "description": "Outcome the AI service may return; it never returns `late`.",
-      "type": "string",
-      "enum": [
         "pass",
         "fail",
-        "unclear"
+        "unclear",
+        "not_applicable"
       ]
     },
-    "step_kind": {
-      "title": "StepKind",
+    "suggested_action": {
+      "title": "SuggestedAction",
       "type": "string",
       "enum": [
-        "code_with_product",
-        "fingers_with_product",
-        "fingers_at_defect",
-        "defect_closeup",
-        "side_view",
-        "label_closeup",
-        "box_contents",
-        "shipping_label"
+        "refund",
+        "request_more_evidence",
+        "human_review"
       ]
     },
-    "step_kind_params_rule": {
-      "description": "Links `kind` to the shape of `params`. Enforced by JSON Schema validators only; stripped before codegen.",
-      "type": "object",
-      "allOf": [
-        {
-          "if": {
-            "type": "object",
-            "required": [
-              "kind"
-            ],
-            "properties": {
-              "kind": {
-                "const": "code_with_product"
-              }
-            }
-          },
-          "then": {
-            "type": "object",
-            "properties": {
-              "params": {
-                "type": "object",
-                "required": [
-                  "code"
-                ],
-                "maxProperties": 1
-              }
-            }
-          }
-        },
-        {
-          "if": {
-            "type": "object",
-            "required": [
-              "kind"
-            ],
-            "properties": {
-              "kind": {
-                "enum": [
-                  "fingers_with_product",
-                  "fingers_at_defect"
-                ]
-              }
-            }
-          },
-          "then": {
-            "type": "object",
-            "properties": {
-              "params": {
-                "type": "object",
-                "required": [
-                  "fingers"
-                ],
-                "maxProperties": 1
-              }
-            }
-          }
-        },
-        {
-          "if": {
-            "type": "object",
-            "required": [
-              "kind"
-            ],
-            "properties": {
-              "kind": {
-                "const": "side_view"
-              }
-            }
-          },
-          "then": {
-            "type": "object",
-            "properties": {
-              "params": {
-                "type": "object",
-                "required": [
-                  "side"
-                ],
-                "maxProperties": 1
-              }
-            }
-          }
-        },
-        {
-          "if": {
-            "type": "object",
-            "required": [
-              "kind"
-            ],
-            "properties": {
-              "kind": {
-                "enum": [
-                  "defect_closeup",
-                  "label_closeup",
-                  "box_contents",
-                  "shipping_label"
-                ]
-              }
-            }
-          },
-          "then": {
-            "type": "object",
-            "properties": {
-              "params": {
-                "type": "object",
-                "maxProperties": 0
-              }
-            }
-          }
-        }
-      ]
-    },
-    "step_params": {
-      "title": "StepParams",
-      "description": "Per-kind parameters. Which key is required depends on `kind` (see step_kind_params_rule).",
-      "type": "object",
-      "additionalProperties": false,
-      "properties": {
-        "code": {
-          "type": "string",
-          "pattern": "^[ACDEFHJKMNPRTUVWXY34679]{4}$"
-        },
-        "fingers": {
-          "type": "integer",
-          "minimum": 1,
-          "maximum": 5
-        },
-        "side": {
-          "$ref": "#/$defs/product_side"
-        }
-      }
-    },
-    "step_status": {
-      "title": "StepStatus",
+    "template_id": {
+      "title": "TemplateId",
       "type": "string",
-      "enum": [
-        "pending",
-        "issued",
-        "passed",
-        "failed"
-      ]
+      "pattern": "^[a-z][a-z0-9_]{2,39}$"
     },
-    "step_variant_request": {
-      "title": "StepVariantRequest",
-      "description": "Body of POST /v1/challenges/step-variant. Response is a ChallengeStep.",
-      "type": "object",
-      "additionalProperties": false,
-      "required": [
-        "seed",
-        "reason",
-        "step",
-        "attempt_no"
-      ],
-      "properties": {
-        "seed": {
-          "type": "string",
-          "minLength": 1
-        },
-        "reason": {
-          "$ref": "#/$defs/refund_reason"
-        },
-        "step": {
-          "$ref": "#/$defs/variant_source_step"
-        },
-        "attempt_no": {
-          "type": "integer",
-          "minimum": 2
-        }
-      }
-    },
-    "variant_source_step": {
-      "title": "VariantSourceStep",
-      "type": "object",
-      "additionalProperties": false,
-      "required": [
-        "index",
-        "kind",
-        "params"
-      ],
-      "properties": {
-        "index": {
-          "type": "integer",
-          "minimum": 0
-        },
-        "kind": {
-          "$ref": "#/$defs/step_kind"
-        },
-        "params": {
-          "$ref": "#/$defs/step_params"
-        }
-      },
-      "allOf": [
-        {
-          "$ref": "#/$defs/step_kind_params_rule"
-        }
-      ]
+    "ulid": {
+      "title": "Ulid",
+      "description": "ULID in Crockford base32; sorts by creation time.",
+      "type": "string",
+      "pattern": "^[0-9A-HJKMNP-TV-Z]{26}$"
     },
     "verdict": {
       "title": "Verdict",
-      "description": "Response of POST /v1/verdicts; stored verbatim in verdicts.payload.",
+      "description": "Success output of the AI function in mode assess, for groups (a) and (b). Score, label and hard rules come from code; the model only reports observations. Stored as-is in requests.verdict.",
       "type": "object",
       "additionalProperties": false,
       "required": [
         "schema_version",
         "request_id",
-        "score",
         "label",
-        "low_confidence",
+        "trust_score",
         "signals",
-        "weakest_signal",
         "hard_rules",
-        "defect",
+        "suggested_action",
         "summary_vi",
-        "messages",
-        "suggested_focus",
+        "damage_description_vi",
+        "evidence_images",
+        "reply_drafts",
+        "model_tier",
+        "scoring_version",
         "prompt_version",
         "llm_usage"
       ],
@@ -1076,19 +3288,15 @@
           "$ref": "#/$defs/schema_version"
         },
         "request_id": {
-          "type": "string",
-          "minLength": 1
-        },
-        "score": {
-          "type": "integer",
-          "minimum": 0,
-          "maximum": 100
+          "$ref": "#/$defs/ulid"
         },
         "label": {
           "$ref": "#/$defs/verdict_label"
         },
-        "low_confidence": {
-          "type": "boolean"
+        "trust_score": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 100
         },
         "signals": {
           "type": "array",
@@ -1098,37 +3306,52 @@
             "$ref": "#/$defs/signal"
           }
         },
-        "weakest_signal": {
-          "$ref": "#/$defs/signal_key"
-        },
         "hard_rules": {
           "type": "array",
+          "maxItems": 3,
           "items": {
             "$ref": "#/$defs/hard_rule"
           }
         },
-        "defect": {
-          "$ref": "#/$defs/defect"
+        "suggested_action": {
+          "$ref": "#/$defs/suggested_action"
         },
         "summary_vi": {
-          "type": "string"
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 400
         },
-        "messages": {
-          "$ref": "#/$defs/verdict_messages"
+        "damage_description_vi": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "minLength": 1,
+          "maxLength": 300
         },
-        "suggested_focus": {
-          "anyOf": [
-            {
-              "$ref": "#/$defs/signal_key"
-            },
-            {
-              "type": "null"
-            }
-          ]
+        "evidence_images": {
+          "type": "array",
+          "minItems": 1,
+          "maxItems": 6,
+          "items": {
+            "$ref": "#/$defs/evidence_image"
+          }
+        },
+        "reply_drafts": {
+          "$ref": "#/$defs/reply_drafts"
+        },
+        "model_tier": {
+          "$ref": "#/$defs/llm_tier"
+        },
+        "scoring_version": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 40
         },
         "prompt_version": {
           "type": "string",
-          "minLength": 1
+          "minLength": 1,
+          "maxLength": 40
         },
         "llm_usage": {
           "type": "array",
@@ -1136,252 +3359,180 @@
             "$ref": "#/$defs/llm_usage"
           }
         }
-      }
-    },
-    "verdict_challenge": {
-      "title": "VerdictChallenge",
-      "type": "object",
-      "additionalProperties": false,
-      "required": [
-        "attempt_no",
-        "steps"
-      ],
-      "properties": {
-        "attempt_no": {
-          "type": "integer",
-          "minimum": 1,
-          "maximum": 3
+      },
+      "allOf": [
+        {
+          "$ref": "#/$defs/verdict_signals_rule"
         },
-        "steps": {
-          "type": "array",
-          "items": {
-            "$ref": "#/$defs/verdict_step"
+        {
+          "$ref": "#/$defs/verdict_hard_rules_rule"
+        }
+      ]
+    },
+    "verdict_hard_rules_rule": {
+      "description": "AGENTS.md rule 3: a failed challenge or a virtual camera can never be trusted.",
+      "type": "object",
+      "if": {
+        "type": "object",
+        "required": [
+          "hard_rules"
+        ],
+        "properties": {
+          "hard_rules": {
+            "type": "array",
+            "contains": {
+              "type": "object",
+              "required": [
+                "code"
+              ],
+              "properties": {
+                "code": {
+                  "enum": [
+                    "challenge_failed",
+                    "virtual_camera"
+                  ]
+                }
+              }
+            }
           }
         }
-      }
-    },
-    "verdict_frame": {
-      "title": "VerdictFrame",
-      "description": "One received frame. `late` frames have no image and no observations.",
-      "type": "object",
-      "additionalProperties": false,
-      "required": [
-        "attempt_no",
-        "params",
-        "s3_key",
-        "outcome",
-        "observations",
-        "issued_at",
-        "received_at",
-        "capture_meta"
-      ],
-      "properties": {
-        "attempt_no": {
-          "type": "integer",
-          "minimum": 1
-        },
-        "params": {
-          "$ref": "#/$defs/step_params"
-        },
-        "s3_key": {
-          "type": [
-            "string",
-            "null"
-          ]
-        },
-        "outcome": {
-          "$ref": "#/$defs/frame_outcome"
-        },
-        "observations": {
-          "anyOf": [
-            {
-              "$ref": "#/$defs/observations"
-            },
-            {
-              "type": "null"
+      },
+      "then": {
+        "type": "object",
+        "properties": {
+          "label": {
+            "not": {
+              "const": "trusted"
             }
-          ]
-        },
-        "issued_at": {
-          "type": "string",
-          "format": "date-time"
-        },
-        "received_at": {
-          "type": "string",
-          "format": "date-time"
-        },
-        "capture_meta": {
-          "$ref": "#/$defs/capture_meta"
+          }
         }
       }
     },
     "verdict_label": {
       "title": "VerdictLabel",
+      "description": "Three-level verdict for groups (a) and (b). docs/plan.md writes them as TRUSTED, NEED_MORE_EVIDENCE, SUSPECTED_FAKE.",
       "type": "string",
       "enum": [
-        "accept",
-        "review",
-        "reject"
+        "trusted",
+        "need_more_evidence",
+        "suspected_fake"
       ]
     },
-    "verdict_messages": {
-      "title": "VerdictMessages",
+    "verdict_signals_rule": {
+      "description": "Each of the 6 signal keys appears exactly once (6 items, every key contained).",
       "type": "object",
-      "additionalProperties": false,
-      "required": [
-        "to_seller_vi",
-        "to_buyer_accept_vi",
-        "to_buyer_reshoot_vi",
-        "to_buyer_reject_vi"
-      ],
       "properties": {
-        "to_seller_vi": {
-          "type": "string",
-          "minLength": 1
-        },
-        "to_buyer_accept_vi": {
-          "type": "string",
-          "minLength": 1
-        },
-        "to_buyer_reshoot_vi": {
-          "type": "string",
-          "minLength": 1
-        },
-        "to_buyer_reject_vi": {
-          "type": "string",
-          "minLength": 1
-        }
-      }
-    },
-    "verdict_product": {
-      "title": "VerdictProduct",
-      "type": "object",
-      "additionalProperties": false,
-      "required": [
-        "sku",
-        "name",
-        "description",
-        "reference_images"
-      ],
-      "properties": {
-        "sku": {
-          "type": "string",
-          "minLength": 1
-        },
-        "name": {
-          "type": "string",
-          "minLength": 1
-        },
-        "description": {
-          "type": "string"
-        },
-        "reference_images": {
+        "signals": {
           "type": "array",
-          "items": {
-            "$ref": "#/$defs/reference_image"
-          }
-        }
-      }
-    },
-    "verdict_request": {
-      "title": "VerdictRequest",
-      "description": "Body of POST /v1/verdicts (worker → ai).",
-      "type": "object",
-      "additionalProperties": false,
-      "required": [
-        "schema_version",
-        "request_id",
-        "request_code",
-        "reason",
-        "description",
-        "product",
-        "challenge",
-        "duplicates",
-        "previous_verdict"
-      ],
-      "properties": {
-        "schema_version": {
-          "$ref": "#/$defs/schema_version"
-        },
-        "request_id": {
-          "type": "string",
-          "minLength": 1
-        },
-        "request_code": {
-          "type": "string",
-          "pattern": "^HS-[A-HJ-NP-Z2-9]{6}$"
-        },
-        "reason": {
-          "$ref": "#/$defs/refund_reason"
-        },
-        "description": {
-          "type": "string",
-          "maxLength": 500
-        },
-        "product": {
-          "$ref": "#/$defs/verdict_product"
-        },
-        "challenge": {
-          "$ref": "#/$defs/verdict_challenge"
-        },
-        "duplicates": {
-          "type": "array",
-          "items": {
-            "$ref": "#/$defs/duplicate"
-          }
-        },
-        "previous_verdict": {
-          "anyOf": [
+          "allOf": [
             {
-              "$ref": "#/$defs/verdict"
+              "type": "array",
+              "contains": {
+                "type": "object",
+                "required": [
+                  "key"
+                ],
+                "properties": {
+                  "key": {
+                    "const": "challenge_compliance"
+                  }
+                }
+              }
             },
             {
-              "type": "null"
+              "type": "array",
+              "contains": {
+                "type": "object",
+                "required": [
+                  "key"
+                ],
+                "properties": {
+                  "key": {
+                    "const": "same_object"
+                  }
+                }
+              }
+            },
+            {
+              "type": "array",
+              "contains": {
+                "type": "object",
+                "required": [
+                  "key"
+                ],
+                "properties": {
+                  "key": {
+                    "const": "damage_consistency"
+                  }
+                }
+              }
+            },
+            {
+              "type": "array",
+              "contains": {
+                "type": "object",
+                "required": [
+                  "key"
+                ],
+                "properties": {
+                  "key": {
+                    "const": "reference_match"
+                  }
+                }
+              }
+            },
+            {
+              "type": "array",
+              "contains": {
+                "type": "object",
+                "required": [
+                  "key"
+                ],
+                "properties": {
+                  "key": {
+                    "const": "claim_match"
+                  }
+                }
+              }
+            },
+            {
+              "type": "array",
+              "contains": {
+                "type": "object",
+                "required": [
+                  "key"
+                ],
+                "properties": {
+                  "key": {
+                    "const": "capture_integrity"
+                  }
+                }
+              }
             }
           ]
         }
       }
     },
-    "verdict_step": {
-      "title": "VerdictStep",
-      "type": "object",
-      "additionalProperties": false,
-      "required": [
-        "index",
-        "kind",
-        "status",
-        "frames"
-      ],
-      "properties": {
-        "index": {
-          "type": "integer",
-          "minimum": 0
-        },
-        "kind": {
-          "$ref": "#/$defs/step_kind"
-        },
-        "status": {
-          "$ref": "#/$defs/step_status"
-        },
-        "frames": {
-          "type": "array",
-          "items": {
-            "$ref": "#/$defs/verdict_frame"
-          }
-        }
-      }
+    "vnd_amount": {
+      "title": "VndAmount",
+      "type": "integer",
+      "minimum": 0,
+      "maximum": 1000000000
     },
-    "visible_side": {
-      "title": "VisibleSide",
+    "web_url": {
+      "title": "WebUrl",
+      "description": "Absolute http(s) URL, kept as an exact string so presigned URLs are never re-encoded.",
+      "type": "string",
+      "maxLength": 4096,
+      "pattern": "^https?://[^\\s]+$"
+    },
+    "wrong_item_kind": {
+      "title": "WrongItemKind",
       "type": "string",
       "enum": [
-        "front",
-        "back",
-        "left",
-        "right",
-        "top",
-        "bottom",
-        "unknown"
+        "model",
+        "color",
+        "size"
       ]
     }
   }

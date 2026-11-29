@@ -4,6 +4,7 @@ version = "0.1.0"
 description = "RefundGuard AI service"
 requires-python = ">=3.12,<3.13"
 dependencies = [
+    "anthropic>=1,<2",
     "pydantic>=2.9",
 ]
 
@@ -14,6 +15,7 @@ dev = [
     "mypy>=1.13",
     "datamodel-code-generator>=0.26",
     "jsonschema[format-nongpl]>=4.23",
+    "pillow>=10",
 ]
 
 [tool.uv]
@@ -26,3 +28,8 @@ extend-exclude = ["app/schemas/generated.py"]
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]
+
+[tool.mypy]
+python_version = "3.12"
+strict = true
+plugins = ["pydantic.mypy"]

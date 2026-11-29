@@ -1,0 +1,183 @@
+# Hợp đồng HTTP API
+
+Cập nhật: 29/11/2026 (T00). Nguồn: `docs/plan.md` mục 3, 4 và việc C2. Schema nằm ở `contracts/api-common.schema.json`, `contracts/api-seller.schema.json` và `contracts/api-buyer.schema.json`; ví dụ ở `contracts/examples/valid/`. Payload của hàm AI xem `ai.md`; bảng dữ liệu xem `data.md`.
+
+## 1. Quy ước
+
+- **Một tên miền:** web và API cùng chạy sau một tên miền CloudFront. Mọi endpoint có tiền tố `/api`. Web gọi đường dẫn tương đối (`fetch("/api/...")` qua client sinh từ type), nên không cần CORS và cookie là first-party.
+- **JSON:** body là JSON, tên trường `snake_case`, giá trị enum `lower_snake_case`. Mọi request có body phải gửi header `Content-Type: application/json`; thiếu hoặc sai header thì `400 validation_failed`. Kiểu được kiểm chặt: `"5"` không được nhận thay cho số 5, và khóa lạ bị từ chối. Thời gian theo ISO 8601 UTC có `Z`, ví dụ `2026-11-29T08:02:00.000Z`. Tiền là số nguyên VND.
+- **Kiểu dữ liệu:**
+  - Web: `import type { BeatView } from "@refundguard/contracts/types"`.
+  - `services/api`: `from app.schemas.generated import BeatView`.
+  - Kiểm lúc chạy: nạp `@refundguard/contracts/bundle.schema.json` vào Ajv2020 (`strictTuples: false`) cùng `ajv-formats`, rồi lấy validator `bundle.schema.json#/$defs/<tên>`.
+- **Mock:** mỗi request và response có ít nhất một ví dụ `contracts/examples/valid/<def>.<ca>.json`. B dựng mock từ các file này.
+- **Định danh:**
+
+  | Trường | Dạng | Ví dụ |
+  |---|---|---|
+  | `shop_id` | 8 ký tự `[a-hjkmnp-z2-9]`, nằm trong link shop | `k7m4q2xa` |
+  | `request_id`, `product_id`, `image_id` | ULID 26 ký tự | `01KB2Y3J6Q8W4N5T7V9XAC0DEF` |
+  | `order_code` | Viết hoa, 3–32 ký tự `[A-Z0-9_-]`. Mã gợi ý có dạng `DH-` + 6 ký tự ngẫu nhiên | `DH-7K2Q9M` |
+  | Số điện thoại | 10 chữ số, bắt đầu bằng `0`. Web bỏ khoảng trắng và đổi `+84` thành `0` trước khi gửi | `0912345678` |
+
+- **Dữ liệu cá nhân:** họ tên, số điện thoại của người mua và người bán không bao giờ nằm trong URL, query string, mã QR hay log. Form không có trường địa chỉ (`docs/plan.md` mục 0).
+- **Kiểm body:** body sai schema thì trả `400 validation_failed`, kèm `details.fields`.
+
+## 2. Xác thực và chống lạm dụng
+
+| Thành phần | Quy tắc |
+|---|---|
+| Cookie người bán | `tk_seller`. Giá trị là `base64url(payload).base64url(HMAC-SHA256)`, với payload `{"v":1,"typ":"seller","shop_id","exp"}`. Ký bằng khóa trong SSM `/thatkhong/{stage}/session-signing-key`. Hạn 7 ngày. Thuộc tính `HttpOnly; Secure; SameSite=Lax; Path=/api/seller`. Hết hạn hoặc sai chữ ký thì `401 unauthenticated` |
+| Đăng nhập sai | Mỗi số điện thoại sai 5 lần thì khóa 15 phút (`429 login_locked`, kèm `details.retry_after_s`). Sai số điện thoại hay sai mật khẩu đều trả cùng một lỗi `invalid_credentials` |
+| Mật khẩu | Băm bằng `hashlib.scrypt` (n=2^14, r=8, p=1, dklen=32), muối ngẫu nhiên 16 byte |
+| Cookie người mua | `tk_buyer`, cấp khi gửi yêu cầu xong. Payload `{"v":1,"typ":"buyer","shop_id","request_id","dev","exp"}`, trong đó `dev` là mã thiết bị ngẫu nhiên. Hạn 30 phút. `HttpOnly; Secure; SameSite=Lax; Path=/api/buyer` |
+| Chuyển thiết bị | `POST /api/buyer/session/handoff` tạo token 32 byte (base64url, 43 ký tự), hạn 10 phút, dùng một lần. URL có dạng `https://<tên miền>/h#<token>`: token nằm sau `#` nên không bao giờ tới server hay log. Đổi token thì `dev` trong phiên được thay mới; cookie cũ trên máy tính nhận `409 session_moved` |
+| Tra mã đơn sai | Mỗi IP được sai tối đa 5 lần trong 10 phút. Từ lần tra thứ 6 trở đi (đúng hay sai) trả `429 lookup_locked` cho tới hết cửa sổ 10 phút. Mã đơn sai không gọi mô hình nào |
+| IP người mua | Lấy từ header `CloudFront-Viewer-Address`. CloudFront luôn gắn cổng nguồn ở cuối, kể cả với IPv6 không có ngoặc vuông (`2001:db8::1:443`); API bỏ phần cổng trước khi dùng. Khi đếm lần tra sai và giới hạn tần suất (C2b, C4), IPv6 tính theo prefix /64, vì một máy dễ đổi địa chỉ trong cùng /64. Lưu dạng HMAC-SHA256 rút gọn, không lưu IP thô |
+| Chặn gọi thẳng API Gateway | CloudFront gắn header `X-Origin-Verify` với giá trị bí mật trong SSM `/thatkhong/{stage}/origin-verify-secret`. Lambda trả `403 forbidden` nếu header sai. Chỉ stage `local` (chạy local, test) được để biến `ORIGIN_VERIFY_SECRET` rỗng để bỏ qua kiểm tra. Stage đã deploy mà biến rỗng thì mọi request trả `500 internal_error` (fail closed), thay vì để API mở |
+| CSRF | Cookie `SameSite=Lax`, và API chỉ nhận body JSON |
+| Trần chi phí | Vượt trần cứng theo ngày thì không nhận yêu cầu mới: `503 daily_cap_reached` ở bước gửi yêu cầu (C4). Phiên đang chụp dở vẫn chụp tiếp được |
+
+## 3. Mã lỗi
+
+Mọi phản hồi không phải 2xx có body `ApiErrorResponse`: `{"error": {"code", "message_vi", "details"}}`. `message_vi` là câu hiển thị được cho người dùng.
+
+| HTTP | `code` | Khi nào |
+|---|---|---|
+| 400 | `validation_failed` | Body sai schema; `details.fields` liệt kê trường sai |
+| 401 | `unauthenticated` | Thiếu cookie, cookie sai hoặc hết hạn |
+| 401 | `invalid_credentials` | Sai số điện thoại hoặc mật khẩu |
+| 403 | `forbidden` | Sai `X-Origin-Verify`, hoặc tài nguyên thuộc shop khác |
+| 404 | `not_found`, `shop_not_found`, `product_not_found`, `order_not_found` | Không có tài nguyên |
+| 409 | `phone_taken` | Số điện thoại đã đăng ký |
+| 409 | `order_code_taken` | Mã đơn đã có trong shop |
+| 409 | `request_exists` | Món này đã có yêu cầu đang mở ("Món này đã gửi yêu cầu"). Ở bước tra mã đơn (19), chỉ trả khi mọi món của đơn đều đã có yêu cầu ("Đơn này đã gửi yêu cầu") |
+| 409 | `beat_not_ready` | Xin URL tải ảnh cho nhịp chưa được phát |
+| 409 | `session_complete` | Đã chụp xong 3 nhịp |
+| 409 | `session_moved` | Phiên đã chuyển sang thiết bị khác |
+| 409 | `invalid_state` | Sai trạng thái, ví dụ báo xong sai lần thử |
+| 410 | `session_expired` | Quá 30 phút kể từ lúc gửi yêu cầu |
+| 410 | `beat_closed` | Đã quá hạn nhịp cộng 5 giây |
+| 410 | `handoff_invalid` | Token chuyển thiết bị sai, đã dùng hoặc hết hạn |
+| 413 | `frame_too_large` | Khung hình lớn hơn 1,5 MB |
+| 422 | `product_not_in_order` | `product_id` khi gửi yêu cầu không phải một món của đơn |
+| 422 | `frames_missing` | Báo xong nhịp nhưng thiếu khung hình trên S3; không tính lần thử |
+| 429 | `login_locked`, `lookup_locked`, `rate_limited` | Bị khóa tạm hoặc giới hạn tần suất; có `details.retry_after_s` |
+| 502 | `ai_unavailable` | Không gọi được hàm AI khi tạo yêu cầu; người mua gửi lại được |
+| 503 | `daily_cap_reached` | Vượt trần chi phí theo ngày |
+| 500 | `internal_error` | Lỗi khác |
+
+## 4. Endpoint hệ thống
+
+| # | Method và path | Body | 2xx | Ghi chú |
+|---|---|---|---|---|
+| 0 | `GET /api/health` | — | 200 `Health` | Không cần cookie, không đọc DynamoDB. `version` lấy từ biến `APP_VERSION` (mặc định `0.1.0`, tối đa 40 ký tự) |
+
+## 5. Endpoint người bán
+
+Mọi endpoint trừ đăng ký và đăng nhập cần cookie `tk_seller`. Shop chỉ đọc và sửa được dữ liệu có `shop_id` của chính mình.
+
+| # | Method và path | Body | 2xx | Lỗi riêng |
+|---|---|---|---|---|
+| 1 | `POST /api/seller/register` | `SellerRegisterRequest` | 201 `SellerProfile`, đặt cookie | `phone_taken` |
+| 2 | `POST /api/seller/login` | `SellerLoginRequest` | 200 `SellerProfile`, đặt cookie | `invalid_credentials`, `login_locked` |
+| 3 | `POST /api/seller/logout` | — | 204, xóa cookie | — |
+| 4 | `GET /api/seller/me` | — | 200 `SellerProfile` | — |
+| 5 | `GET /api/seller/shop-link` | — | 200 `ShopLink` | — |
+| 6 | `POST /api/seller/product-images` | — | 201 `ProductImageUpload` | `rate_limited` |
+| 7 | `POST /api/seller/products` | `ProductCreateRequest` | 201 `Product` | `validation_failed` (ảnh chưa tải lên) |
+| 8 | `GET /api/seller/products` | — | 200 `ProductList` | — |
+| 9 | `GET /api/seller/order-code-suggestion` | — | 200 `OrderCodeSuggestion` | — |
+| 10 | `POST /api/seller/orders` | `OrderCreateRequest` | 201 `Order` | `order_code_taken`, `product_not_found` |
+| 11 | `POST /api/seller/orders/trial` | — | 201 `Order` (`is_trial: true`) | `product_not_found` (shop chưa có sản phẩm mẫu) |
+| 12 | `GET /api/seller/orders` | — | 200 `OrderList` | — |
+| 13 | `GET /api/seller/requests?label=&status=` | — | 200 `RequestList` | — |
+| 14 | `GET /api/seller/requests/{request_id}` | — | 200 `RequestDetail` | `not_found` |
+| 15 | `POST /api/seller/requests/{request_id}/decision` | `DecisionRequest` | 200 `RequestDetail` | `invalid_state` (chưa có kết luận hoặc chưa `needs_human`) |
+| 16 | `POST /api/seller/requests/{request_id}/reopen` | — | 200 `RequestDetail` | `invalid_state` (đã mở lại) |
+| 17 | `DELETE /api/seller/requests/{request_id}/frames` | — | 200 `RequestDetail` (`frames_deleted: true`) | — |
+
+Ghi chú:
+
+- **Đăng ký:** tạo shop với `shop_id` ngẫu nhiên và tài khoản theo số điện thoại; `shop_url` = `{PUBLIC_BASE_URL}/s/{shop_id}`. Trang người mua chỉ hiện `shop_name`, không hiện họ tên người bán.
+- **Ảnh gốc:** gọi (6) tối đa 3 lần, `PUT` từng file JPEG lên `upload_url` với header `Content-Type: image/jpeg`, rồi gọi (7) với các `image_id`. API kiểm từng ảnh có trên S3 và nằm dưới `references/{shop_id}/`.
+- **Tạo đơn (10):** một đơn có 1–10 món, mỗi món là một sản phẩm của shop. `product_ids` giữ thứ tự hiển thị và không được trùng nhau:
+  - `product_id` không có trong shop thì `404 product_not_found`.
+  - `product_id` lặp lại thì `400 validation_failed`. Model Pydantic sinh ra bỏ qua `uniqueItems`, nên route tự kiểm.
+  - API chép tên sản phẩm vào từng món (`items[].product_name`) và tạo sẵn `active_requests: {}` (`data.md`, bảng `orders`).
+- **Đơn dùng thử (C5):** tạo đơn có mã gợi ý ngẫu nhiên, gồm 1 hoặc 2 sản phẩm mẫu (`is_sample`) chọn ngẫu nhiên trong shop. Shop chỉ có 1 sản phẩm mẫu thì đơn có 1 món; chưa có sản phẩm mẫu nào thì `product_not_found`. Tài khoản dùng thử dùng nút này để mỗi giám khảo có một mã đơn riêng.
+- **Danh sách đơn (12):** `active_requests` của mỗi đơn là các yêu cầu đang giữ khóa, mỗi món tối đa 1, kèm trạng thái và nhãn. Yêu cầu đã mở lại không nằm trong đó.
+- **Hộp yêu cầu (13):**
+  - Không truyền `label` thì trả mọi yêu cầu trừ nhóm (c). `label=not_photo_verified` là tab "Chưa xác thực bằng ảnh". `status=` lọc thêm theo trạng thái.
+  - Thứ tự xếp theo rủi ro: `needs_human` → `suspected_fake` → `need_more_evidence` → `trusted` → `assessing` → `capturing` → `capture_expired` → `reopened`. Cùng hạng thì `trust_score` thấp đứng trước, rồi mới tới yêu cầu mới hơn.
+  - MVP không phân trang; trả tối đa 500 yêu cầu mới nhất.
+- **Trang kết luận (14):** URL ảnh là presigned GET hạn 15 phút, sinh lại mỗi lần gọi. Khi `status` là `assessing`, web gọi lại endpoint này mỗi 2 giây. `verdict` là null với nhóm (c), và cho tới khi thẩm định xong.
+- **Quyết định (15):** ghi đè quyết định trước nếu có; mỗi lần ghi thêm một dòng nhật ký `decision_recorded`. Nghi giả luôn do người quyết định; API không tự hoàn tiền.
+- **Mở lại (16):** yêu cầu chuyển `reopened`, và chỉ khóa của món đó được xóa (`active_requests.<product_id>` trong bảng `orders`). Các món khác của đơn giữ nguyên yêu cầu của chúng. Người mua gửi được yêu cầu mới cho món đó bằng cùng mã đơn. Dùng khi người lạ gửi hộ, hoặc khi cần người mua chụp lại.
+
+## 6. Endpoint người mua
+
+Người mua không có tài khoản. Bước (20) cấp cookie `tk_buyer`; các bước sau dùng cookie đó.
+
+| # | Method và path | Body | 2xx | Lỗi riêng |
+|---|---|---|---|---|
+| 18 | `GET /api/buyer/shops/{shop_id}` | — | 200 `ShopPublic` | `shop_not_found` |
+| 19 | `POST /api/buyer/shops/{shop_id}/order-lookup` | `OrderLookupRequest` | 200 `OrderLookupResult` | `order_not_found`, `request_exists` (mọi món đều đã có yêu cầu), `lookup_locked` |
+| 20 | `POST /api/buyer/shops/{shop_id}/requests` | `BuyerRequestCreate` | 201 `BuyerRequestCreated`, đặt cookie | `order_not_found`, `product_not_in_order`, `request_exists`, `lookup_locked`, `daily_cap_reached`, `ai_unavailable` |
+| 21 | `GET /api/buyer/session` | — | 200 `BuyerSession` | `unauthenticated`, `session_expired`, `session_moved` |
+| 22 | `POST /api/buyer/session/handoff` | — | 201 `HandoffCreated` | `session_complete`, `session_expired` |
+| 23 | `POST /api/buyer/handoff/redeem` | `HandoffRedeemRequest` | 200 `BuyerSession`, đặt cookie | `handoff_invalid` |
+| 24 | `POST /api/buyer/session/beats/next` | `NextBeatRequest` | 200 `BeatView` | `session_complete`, `session_expired`, `session_moved` |
+| 25 | `POST /api/buyer/session/beats/{index}/upload-urls` | — | 200 `BeatUploadUrls` | `beat_not_ready`, `beat_closed` |
+| 26 | `POST /api/buyer/session/beats/{index}/complete` | `BeatCompleteRequest` | 200 `BeatCompleteResult` | `invalid_state`, `frames_missing`, `frame_too_large` |
+| 27 | `DELETE /api/buyer/session/frames` | — | 204 | — |
+
+### Tra mã đơn (19)
+
+1. Chuẩn hóa mã đơn (bỏ khoảng trắng, viết hoa) rồi kiểm khóa IP. Không có đơn thì `order_not_found` và tính một lần tra sai.
+2. Trả mọi món của đơn theo thứ tự người bán nhập. Mỗi món gồm tên, ảnh gốc (URL GET ký sẵn, hạn 15 phút) và `has_active_request` (món đã có trong `active_requests` của đơn). Ảnh đọc từ bảng `products` bằng một `BatchGetItem`.
+3. Mọi món đều đã có yêu cầu thì trả `409 request_exists`, thay cho danh sách.
+4. Web hiện các món để người mua chọn món cần khiếu nại; thiếu hàng (nhóm c) thì chọn món bị thiếu. Món có `has_active_request: true` hiện mờ, kèm dòng "Món này đã gửi yêu cầu", và không chọn được.
+
+### Gửi yêu cầu (20)
+
+1. Chuẩn hóa mã đơn (bỏ khoảng trắng, viết hoa) rồi kiểm khóa IP. Không có đơn thì `order_not_found` và tính một lần tra sai.
+2. `product_id` không phải một món của đơn thì `422 product_not_in_order`; lỗi này không tính là lần tra sai. Món đó đã có trong `active_requests` thì `409 request_exists`.
+3. Gọi hàm AI ở chế độ `classify` với tên của món đó. Gói AI tự lùi về 3 nhịp mặc định khi mô hình lỗi. Chỉ khi không gọi được chính hàm AI thì trả `ai_unavailable`, và chưa khóa món.
+4. Ghi trong một `TransactWriteItems`:
+   - khóa món bằng `SET active_requests.#pid = :rid`, điều kiện `attribute_not_exists(active_requests.#pid)` (`#pid` là `product_id`);
+   - tạo yêu cầu;
+   - tạo phiên chụp nếu là nhóm (a) hoặc (b).
+
+   Hai người gửi cùng lúc cho cùng một món thì chỉ một người thành công; người kia nhận `request_exists`. Hai món khác nhau của cùng một đơn thì cả hai đều thành công.
+5. Nhóm (c): yêu cầu ở trạng thái `ready` với nhãn `not_photo_verified`; trả `capture_required: false`, web hiện "Đã gửi, người bán sẽ phản hồi" và không mở camera.
+
+### Luồng chụp 3 nhịp (21–26)
+
+1. Web mở camera và xin quyền. Chỉ khi luồng video đã chạy mới gọi (24) với `{"camera_ready": true}`. Server lộ nhịp kế tiếp, bắt đầu tính giờ và trả `BeatView`, ví dụ:
+
+   ```json
+   { "index": 2, "attempt": 1, "max_attempts": 2, "template_id": "closeup_point",
+     "instruction_vi": "Đưa máy lại gần, dùng ngón trỏ chỉ vào miệng bình từ phía trên.",
+     "time_limit_s": 20, "issued_at": "2026-11-29T08:02:00.000Z",
+     "deadline_at": "2026-11-29T08:02:20.000Z", "server_now": "2026-11-29T08:02:00.050Z" }
+   ```
+
+   Gọi lại khi nhịp đang chạy thì nhận đúng nhịp đó. Nhịp sau chỉ lộ khi nhịp trước đã xong (đạt, hoặc trượt sau 2 lần).
+2. Gọi (25) để lấy 3 URL `PUT`. Các URL hết hạn ở `deadline_at` + 5 giây.
+3. Web tự lấy 3 khung hình từ camera qua canvas. Khung hình thu nhỏ để cạnh dài ≤ 1024 px và cạnh ngắn ≤ 768 px, JPEG ≤ 1,5 MB. Mỗi khung `PUT` lên URL của nó với header `Content-Type: image/jpeg`. Luồng người mua không có `<input type="file">`.
+4. Gọi (26) với `attempt` và `capture_meta`. Server kiểm đủ 3 khung trên S3 và kiểm giờ:
+   - Quá `deadline_at` + 5 giây: `outcome: "late"`, tính một lần thử, không gọi mô hình.
+   - Đúng giờ: gọi hàm AI ở chế độ `check_beat` rồi trả `pass`, `fail` hoặc `unclear`, kèm `hint_vi` khi không đạt.
+   - Hàm AI lỗi hoặc quá thời gian: `outcome: "unclear"`, hint "Hệ thống đang bận", không tính lần thử; lần gọi (24) tiếp theo phát lại đúng lần thử đó với hạn giờ mới.
+5. `next` trong kết quả cho biết bước tiếp theo:
+   - `retry`: gọi lại (24) để nhận lần thử 2. Lần thử 2 có tham số ngẫu nhiên mới.
+   - `next_beat`: sang nhịp tiếp theo.
+   - `done`: đã xong 3 nhịp. Yêu cầu chuyển `assessing`, API giao việc thẩm định cho `PipelineFunction`, và web hiện "Đã gửi, người bán sẽ phản hồi".
+6. Nếu người mua bỏ dở nhịp đang chạy, lần gọi (24) tiếp theo ghi nhịp đó là `late` rồi xử lý như bước 5.
+7. Người mua không bao giờ thấy điểm, nhãn hay tín hiệu.
+
+## 7. Nội bộ
+
+- **Hàm AI:** API gọi qua `AI_RUNTIME` (`agentcore` | `lambda` | `fake`). Payload xem `ai.md`. Trong test của `services/api`, `AI_RUNTIME=fake` trả nội dung từ `contracts/examples/valid/`.
+- **`PipelineFunction`:** API gọi bất đồng bộ (`InvocationType=Event`) với `{"shop_id", "request_id"}`. Hàm này dựng `AssessInput` từ DynamoDB, gọi hàm AI ở chế độ `assess` (hạng `fast` khi đã vượt trần mềm), rồi ghi `verdict`, `label`, `trust_score`, `status: ready`. Lỗi hoặc quá thời gian thì ghi `status: needs_human`, và vẫn cộng chi phí từ `error.llm_usage`.

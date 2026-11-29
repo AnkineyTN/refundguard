@@ -1,0 +1,144 @@
+# Dữ liệu: DynamoDB và S3
+
+Cập nhật: 29/11/2026 (T00). Nguồn: `docs/plan.md` mục 3.8, 4 và việc C2, C4. Endpoint xem `api.md`; payload AI xem `ai.md`.
+
+## 1. Quy ước
+
+- **Tên bảng:** `{TABLE_PREFIX}{bảng}`, ví dụ `tk-prod-orders`. `TABLE_PREFIX` lấy từ biến môi trường (`tk-prod-`, `tk-dev-`, `tk-local-`).
+- **Cấu hình:** chế độ on-demand (`PAY_PER_REQUEST`), không có GSI. Hộp yêu cầu của một shop là một lần `Query` theo `shop_id`, rồi sắp xếp trong Lambda.
+- **Tên thuộc tính:** `snake_case`, giống contract. Item lưu lại JSON của contract (`classification`, `verdict`, `challenge`) dưới dạng map.
+- **Số:** chỉ dùng số nguyên. Tiền là VND, chi phí là micro-USD, điểm 0–100, trọng số là phần trăm. boto3 trả số dưới dạng `Decimal`, nên đổi về `int` trước khi dựng model. Không lưu số thực.
+- **Thời gian:** các thuộc tính `*_at` là chuỗi ISO 8601 UTC có `Z`. Thuộc tính `ttl` là epoch tính bằng giây. DynamoDB có thể để tới 48 giờ mới xóa item hết hạn, nên code luôn tự so `expires_at` với giờ hiện tại.
+- **Nguồn đặc tả trong code:** `services/api/app/tables.py`. Test dùng nó để tạo bảng `moto`; C1b đối chiếu template SAM với file này.
+
+## 2. Các bảng
+
+| Bảng | PK | SK | TTL |
+|---|---|---|---|
+| `shops` | `shop_id` | — | — |
+| `accounts` | `phone` | — | — |
+| `products` | `shop_id` | `product_id` | — |
+| `orders` | `shop_id` | `order_code` | — |
+| `requests` | `shop_id` | `request_id` | — |
+| `capture_sessions` | `request_id` | — | `ttl` |
+| `handoffs` | `token_hash` | — | `ttl` |
+| `audit_log` | `request_id` | `at_event` | — |
+| `counters` | `counter_key` | — | `ttl` |
+
+Mọi khóa đều kiểu chuỗi (`S`).
+
+### `shops`
+
+`shop_id`, `shop_name`, `owner_phone`, `is_demo`, `created_at`.
+
+- `shop_id` là 8 ký tự ngẫu nhiên từ `secrets`. Ghi bằng `attribute_not_exists(shop_id)`; nếu trùng thì sinh mã khác.
+
+### `accounts`
+
+`phone` (đã chuẩn hóa), `shop_id`, `full_name`, `password_hash`, `created_at`.
+
+- `password_hash` có dạng `scrypt$16384$8$1$<salt base64>$<hash base64>`.
+- Đăng ký là một `TransactWriteItems` gồm Put `accounts` với `attribute_not_exists(phone)` và Put `shops` với `attribute_not_exists(shop_id)`. Số điện thoại nhờ vậy là duy nhất.
+
+### `products`
+
+`shop_id`, `product_id`, `name`, `image_ids` (danh sách), `image_keys` (S3 key tương ứng), `created_at`, `is_sample`.
+
+### `orders`
+
+`shop_id`, `order_code` (viết hoa), `items`, `order_value_vnd` (không có thuộc tính này khi giá trị đơn để trống), `created_at`, `is_trial`, `active_requests`.
+
+- `items`: danh sách 1–10 map `{product_id, product_name}` theo thứ tự người bán nhập, không trùng `product_id`. Tên sản phẩm được chép lúc tạo đơn để hiện danh sách. Ảnh vẫn đọc từ `products`; MVP không có thao tác xóa sản phẩm, nên mọi món luôn trỏ tới một sản phẩm còn tồn tại.
+- `active_requests`: map `product_id → request_id` của các yêu cầu đang giữ khóa, mỗi món tối đa 1. Tạo sẵn `{}` lúc tạo đơn, vì DynamoDB chỉ cho `SET` một đường dẫn lồng khi map cha đã có.
+- Tạo đơn: Put với `attribute_not_exists(order_code)`. Mã đơn nhờ vậy là duy nhất trong shop; hai shop vẫn có thể dùng trùng mã.
+- **Mỗi món một yêu cầu:** `UPDATE SET active_requests.#pid = :rid`, điều kiện `attribute_exists(order_code) AND attribute_not_exists(active_requests.#pid)`, với `ExpressionAttributeNames` `{"#pid": <product_id>}`. Phải dùng tên thay thế vì ULID bắt đầu bằng chữ số, không viết thẳng vào biểu thức được. Món thuộc đơn hay không thì code kiểm trên `items` trước khi ghi; `items` không đổi sau khi tạo đơn.
+- Mở lại: `REMOVE active_requests.#pid`, điều kiện `active_requests.#pid = :rid`. Chỉ món đó được mở khóa; các món khác giữ nguyên.
+
+### `requests`
+
+| Thuộc tính | Nội dung |
+|---|---|
+| `shop_id`, `request_id` | Khóa; `request_id` là ULID nên tự xếp theo thời gian |
+| `order_code`, `product_id`, `product_name` | Đơn và món bị khiếu nại (nhóm c: món bị thiếu) |
+| `buyer_name`, `buyer_phone` | Dữ liệu cá nhân, chỉ shop này đọc |
+| `complaint_text` | Lời khiếu nại |
+| `client_ip_hash` | IP đã băm |
+| `group`, `classification` | Nhóm và JSON `Classification` |
+| `status`, `label`, `trust_score` | Trạng thái, nhãn hộp yêu cầu, điểm (không có với nhóm c) |
+| `capture` | Tóm tắt các nhịp theo dạng `CaptureBeatView`, nhưng lưu S3 key thay cho URL |
+| `verdict` | JSON `Verdict` nguyên vẹn (nhóm a, b) |
+| `decision` | `{decision, note, decided_at}` |
+| `frames_deleted`, `is_sample` | Cờ |
+| `created_at`, `updated_at`, `capture_expires_at`, `assessed_at` | Thời điểm |
+
+- Tạo yêu cầu: một `TransactWriteItems` gồm 3 thao tác:
+  1. Update `orders` để khóa món, như mô tả ở trên.
+  2. Put `requests` với `attribute_not_exists(request_id)`.
+  3. Put `capture_sessions`, chỉ với nhóm (a) và (b).
+
+### `capture_sessions`
+
+| Thuộc tính | Nội dung |
+|---|---|
+| `request_id`, `shop_id` | Khóa và shop |
+| `challenge` | JSON `Challenge` đủ 3 nhịp và 2 biến thể. **Bí mật**: chỉ API đọc |
+| `beats` | Trạng thái từng nhịp: `status`, `attempt`, `issued_at`, `deadline_at`, các lần thử đã xong |
+| `current_index` | Nhịp đang chụp |
+| `device_nonce` | Khớp với `dev` trong cookie `tk_buyer` |
+| `status` | `open` \| `complete` \| `expired` |
+| `rev` | Số phiên bản để khóa lạc quan |
+| `expires_at` | 30 phút sau khi gửi yêu cầu |
+| `ttl` | `expires_at` + 1 ngày |
+
+- Mọi cập nhật kèm điều kiện `rev = :rev` rồi tăng `rev`. Nhờ vậy hai lần báo xong cùng lúc chỉ có một lần được ghi.
+
+### `handoffs`
+
+`token_hash` (SHA-256 hex của token), `request_id`, `shop_id`, `expires_at` (10 phút), `used_at`, `ttl`.
+
+- Đổi token: `UPDATE SET used_at = :now`, điều kiện `attribute_exists(token_hash) AND attribute_not_exists(used_at) AND expires_at > :now`. Token nhờ vậy chỉ dùng được một lần.
+
+### `audit_log`
+
+`request_id`, `at_event` (`<at>#<ULID>`), `shop_id`, `at`, `actor` (`buyer` | `seller` | `system` | `agent`), `action` (enum `LogAction`), `detail_vi`.
+
+- `detail_vi` không chứa họ tên hay số điện thoại. Trang kết luận `Query` theo `request_id`, xếp tăng dần.
+
+### `counters`
+
+Một bảng cho mọi bộ đếm, cộng dồn bằng `ADD` nguyên tử.
+
+| `counter_key` | Thuộc tính | TTL |
+|---|---|---|
+| `cost#<YYYY-MM-DD>` (ngày UTC) | `cost_usd_micros`, `llm_calls` | 35 ngày |
+| `lookup_fail#<ip_hash>#<floor(epoch/600)>` | `count`: số lần tra mã sai trong cửa sổ 10 phút | 20 phút |
+| `login_fail#<phone_hash>` | `count`, `locked_until` | 15 phút kể từ lần sai cuối |
+| `sessions#<shop_id>#<YYYY-MM-DD>` | `count`: số phiên chụp của shop trong ngày (C4) | 2 ngày |
+| `requests#<ip_hash>#<YYYY-MM-DD>` | `count`: số yêu cầu của một IP trong ngày (C4) | 2 ngày |
+
+- `ip_hash` và `phone_hash` là HMAC-SHA256 rút gọn 32 ký tự hex, ký bằng khóa phiên.
+- Trần chi phí (C4) đọc `cost#<hôm nay>`:
+  - vượt `DAILY_COST_SOFT_USD` (mặc định 0,9): bước thẩm định chuyển sang hạng `fast`;
+  - vượt `DAILY_COST_HARD_USD` (mặc định 1,2): không nhận yêu cầu hoặc phiên mới.
+
+## 3. S3
+
+Bucket media riêng tư `tk-{stage}-media-{account_id}`: bật Block Public Access và mã hóa SSE-S3.
+
+| Tiền tố | Nội dung | Ai ghi | Hết hạn |
+|---|---|---|---|
+| `references/{shop_id}/{image_id}.jpg` | Ảnh gốc của sản phẩm | Người bán, qua URL PUT ký sẵn | Không |
+| `frames/{shop_id}/{request_id}/b{index}-a{attempt}-f{frame}.jpg` | Khung hình người mua | Web của người mua, qua URL PUT ký sẵn hết hạn ở hạn nhịp + 5 giây | Lifecycle xóa sau 7 ngày; nút "Xóa ngay" xóa sớm |
+| `samples/...` | Dữ liệu mẫu (C5) | Script nạp dữ liệu | Không |
+
+- **CORS:** chỉ cho `PUT` từ `PUBLIC_BASE_URL` (thêm `http://localhost:5173` ở stage dev), header `Content-Type`.
+- **Kiểm tra:** URL ký sẵn gắn `Content-Type: image/jpeg`. Khi báo xong nhịp, API gọi `HeadObject` từng khung: phải tồn tại, ≤ 1,5 MB, đúng `image/jpeg`.
+- Mô hình không bao giờ nhận URL S3. Gói AI đọc ảnh rồi gửi dạng base64.
+- Web app nằm ở một bucket riêng (`tk-{stage}-web-{account_id}`), chỉ CloudFront đọc được, qua OAC.
+
+## 4. Dữ liệu cá nhân
+
+- Dữ liệu cá nhân chỉ gồm họ tên và số điện thoại: của người mua (`requests`) và của người bán (`accounts`, `shops.owner_phone`). Không thu địa chỉ.
+- Log và nhật ký chỉ dùng `request_id` và `shop_id`. IP chỉ lưu dạng băm.
+- Shop A không đọc được dữ liệu shop B: endpoint người bán lấy `shop_id` từ cookie, không bao giờ từ body hay URL. Endpoint người mua dùng `shop_id` trong URL chỉ để tra đúng một mã đơn.
+- "Xóa ngay" xóa mọi object dưới `frames/{shop_id}/{request_id}/` và đặt `frames_deleted: true`.
