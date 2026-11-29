@@ -1,0 +1,571 @@
+AWSTemplateFormatVersion: "2010-09-09"
+Transform: AWS::Serverless-2016-10-31
+Description: >-
+  Thật Không? (refundguard). CloudFront, S3, HTTP API, 3 Lambda functions and 9 DynamoDB tables.
+  Spec: docs/contracts/infra.md. Stack name: thatkhong-{Stage}. Region: ap-southeast-1.
+
+Parameters:
+  Stage:
+    Type: String
+    Default: prod
+    AllowedValues: [prod, dev]
+    Description: Deployment stage. Resource names start with tk-{Stage}-.
+  PublicBaseUrl:
+    Type: String
+    Default: ""
+    AllowedPattern: ^$|^https://[^/\s]+$
+    ConstraintDescription: Empty, or an https:// URL without a trailing slash.
+    Description: >-
+      https://<id>.cloudfront.net of this stack, without a trailing slash. Leave empty on the first deploy,
+      then fill it in from the CloudFrontUrl output and deploy again (see infra/README.md).
+  AiRuntime:
+    Type: String
+    Default: lambda
+    AllowedValues: [lambda, agentcore]
+    Description: Where the AI function runs. lambda uses AiFunction; agentcore uses AiAgentRuntimeArn.
+  AiAgentRuntimeArn:
+    Type: String
+    Default: ""
+    AllowedPattern: ^$|^arn:aws:bedrock-agentcore:[a-z0-9-]+:[0-9]{12}:runtime/[A-Za-z0-9_-]+$
+    ConstraintDescription: Empty, or the ARN of an AgentCore Runtime.
+    Description: ARN of the AgentCore Runtime. Only used when AiRuntime is agentcore.
+  AppVersion:
+    Type: String
+    Default: 0.1.0
+    MaxLength: 40
+    Description: Version string returned by GET /api/health.
+
+Conditions:
+  HasPublicBaseUrl: !Not [!Equals [!Ref PublicBaseUrl, ""]]
+  IsDev: !Equals [!Ref Stage, dev]
+  HasCors: !Or [!Condition HasPublicBaseUrl, !Condition IsDev]
+  HasPublicBaseUrlAndIsDev: !And [!Condition HasPublicBaseUrl, !Condition IsDev]
+  HasAgentRuntime: !Not [!Equals [!Ref AiAgentRuntimeArn, ""]]
+
+Globals:
+  Function:
+    Runtime: python3.12
+    Architectures: [arm64]
+
+Resources:
+  # ---------------------------------------------------------------- DynamoDB (data.md section 2, tables.py)
+  ShopsTable:
+    Type: AWS::DynamoDB::Table
+    Properties:
+      TableName: !Sub tk-${Stage}-shops
+      BillingMode: PAY_PER_REQUEST
+      AttributeDefinitions:
+        - {AttributeName: shop_id, AttributeType: S}
+      KeySchema:
+        - {AttributeName: shop_id, KeyType: HASH}
+
+  AccountsTable:
+    Type: AWS::DynamoDB::Table
+    Properties:
+      TableName: !Sub tk-${Stage}-accounts
+      BillingMode: PAY_PER_REQUEST
+      AttributeDefinitions:
+        - {AttributeName: phone, AttributeType: S}
+      KeySchema:
+        - {AttributeName: phone, KeyType: HASH}
+
+  ProductsTable:
+    Type: AWS::DynamoDB::Table
+    Properties:
+      TableName: !Sub tk-${Stage}-products
+      BillingMode: PAY_PER_REQUEST
+      AttributeDefinitions:
+        - {AttributeName: shop_id, AttributeType: S}
+        - {AttributeName: product_id, AttributeType: S}
+      KeySchema:
+        - {AttributeName: shop_id, KeyType: HASH}
+        - {AttributeName: product_id, KeyType: RANGE}
+
+  OrdersTable:
+    Type: AWS::DynamoDB::Table
+    Properties:
+      TableName: !Sub tk-${Stage}-orders
+      BillingMode: PAY_PER_REQUEST
+      AttributeDefinitions:
+        - {AttributeName: shop_id, AttributeType: S}
+        - {AttributeName: order_code, AttributeType: S}
+      KeySchema:
+        - {AttributeName: shop_id, KeyType: HASH}
+        - {AttributeName: order_code, KeyType: RANGE}
+
+  RequestsTable:
+    Type: AWS::DynamoDB::Table
+    Properties:
+      TableName: !Sub tk-${Stage}-requests
+      BillingMode: PAY_PER_REQUEST
+      AttributeDefinitions:
+        - {AttributeName: shop_id, AttributeType: S}
+        - {AttributeName: request_id, AttributeType: S}
+      KeySchema:
+        - {AttributeName: shop_id, KeyType: HASH}
+        - {AttributeName: request_id, KeyType: RANGE}
+
+  CaptureSessionsTable:
+    Type: AWS::DynamoDB::Table
+    Properties:
+      TableName: !Sub tk-${Stage}-capture_sessions
+      BillingMode: PAY_PER_REQUEST
+      AttributeDefinitions:
+        - {AttributeName: request_id, AttributeType: S}
+      KeySchema:
+        - {AttributeName: request_id, KeyType: HASH}
+      TimeToLiveSpecification:
+        AttributeName: ttl
+        Enabled: true
+
+  HandoffsTable:
+    Type: AWS::DynamoDB::Table
+    Properties:
+      TableName: !Sub tk-${Stage}-handoffs
+      BillingMode: PAY_PER_REQUEST
+      AttributeDefinitions:
+        - {AttributeName: token_hash, AttributeType: S}
+      KeySchema:
+        - {AttributeName: token_hash, KeyType: HASH}
+      TimeToLiveSpecification:
+        AttributeName: ttl
+        Enabled: true
+
+  AuditLogTable:
+    Type: AWS::DynamoDB::Table
+    Properties:
+      TableName: !Sub tk-${Stage}-audit_log
+      BillingMode: PAY_PER_REQUEST
+      AttributeDefinitions:
+        - {AttributeName: request_id, AttributeType: S}
+        - {AttributeName: at_event, AttributeType: S}
+      KeySchema:
+        - {AttributeName: request_id, KeyType: HASH}
+        - {AttributeName: at_event, KeyType: RANGE}
+
+  CountersTable:
+    Type: AWS::DynamoDB::Table
+    Properties:
+      TableName: !Sub tk-${Stage}-counters
+      BillingMode: PAY_PER_REQUEST
+      AttributeDefinitions:
+        - {AttributeName: counter_key, AttributeType: S}
+      KeySchema:
+        - {AttributeName: counter_key, KeyType: HASH}
+      TimeToLiveSpecification:
+        AttributeName: ttl
+        Enabled: true
+
+  # ---------------------------------------------------------------- S3 (infra.md section 5, data.md section 3)
+  MediaBucket:
+    Type: AWS::S3::Bucket
+    Properties:
+      BucketName: !Sub tk-${Stage}-media-${AWS::AccountId}
+      PublicAccessBlockConfiguration:
+        BlockPublicAcls: true
+        BlockPublicPolicy: true
+        IgnorePublicAcls: true
+        RestrictPublicBuckets: true
+      BucketEncryption:
+        ServerSideEncryptionConfiguration:
+          - ServerSideEncryptionByDefault:
+              SSEAlgorithm: AES256
+      OwnershipControls:
+        Rules:
+          - ObjectOwnership: BucketOwnerEnforced
+      LifecycleConfiguration:
+        Rules:
+          - Id: delete-frames-after-7-days
+            Status: Enabled
+            Prefix: frames/
+            ExpirationInDays: 7
+          - Id: abort-incomplete-uploads
+            Status: Enabled
+            AbortIncompleteMultipartUpload:
+              DaysAfterInitiation: 1
+      # prod without PublicBaseUrl (first deploy): no CORS at all. localhost is allowed in dev only (data.md section 3).
+      CorsConfiguration: !If
+        - HasCors
+        - CorsRules:
+            - AllowedMethods: [PUT]
+              AllowedHeaders: [Content-Type]
+              MaxAge: 3000
+              AllowedOrigins: !If
+                - HasPublicBaseUrlAndIsDev
+                - [!Ref PublicBaseUrl, "http://localhost:5173"]
+                - !If
+                  - HasPublicBaseUrl
+                  - [!Ref PublicBaseUrl]
+                  - ["http://localhost:5173"]
+        - !Ref AWS::NoValue
+
+  MediaBucketPolicy:
+    Type: AWS::S3::BucketPolicy
+    Properties:
+      Bucket: !Ref MediaBucket
+      PolicyDocument:
+        Version: "2012-10-17"
+        Statement:
+          - Sid: DenyInsecureTransport
+            Effect: Deny
+            Principal: "*"
+            Action: "s3:*"
+            Resource:
+              - !GetAtt MediaBucket.Arn
+              - !Sub ${MediaBucket.Arn}/*
+            Condition:
+              Bool:
+                aws:SecureTransport: "false"
+
+  WebBucket:
+    Type: AWS::S3::Bucket
+    Properties:
+      BucketName: !Sub tk-${Stage}-web-${AWS::AccountId}
+      PublicAccessBlockConfiguration:
+        BlockPublicAcls: true
+        BlockPublicPolicy: true
+        IgnorePublicAcls: true
+        RestrictPublicBuckets: true
+      BucketEncryption:
+        ServerSideEncryptionConfiguration:
+          - ServerSideEncryptionByDefault:
+              SSEAlgorithm: AES256
+      OwnershipControls:
+        Rules:
+          - ObjectOwnership: BucketOwnerEnforced
+
+  WebBucketPolicy:
+    Type: AWS::S3::BucketPolicy
+    Properties:
+      Bucket: !Ref WebBucket
+      PolicyDocument:
+        Version: "2012-10-17"
+        Statement:
+          - Sid: DenyInsecureTransport
+            Effect: Deny
+            Principal: "*"
+            Action: "s3:*"
+            Resource:
+              - !GetAtt WebBucket.Arn
+              - !Sub ${WebBucket.Arn}/*
+            Condition:
+              Bool:
+                aws:SecureTransport: "false"
+          - Sid: AllowCloudFrontRead
+            Effect: Allow
+            Principal:
+              Service: cloudfront.amazonaws.com
+            Action: s3:GetObject
+            Resource: !Sub ${WebBucket.Arn}/*
+            Condition:
+              StringEquals:
+                AWS:SourceArn: !Sub arn:${AWS::Partition}:cloudfront::${AWS::AccountId}:distribution/${Distribution}
+
+  # ---------------------------------------------------------------- Lambda (infra.md section 3)
+  ApiFunction:
+    Type: AWS::Serverless::Function
+    Properties:
+      FunctionName: !Sub tk-${Stage}-api
+      CodeUri: ../services/api/
+      Handler: app.main.handler
+      Timeout: 29
+      MemorySize: 512
+      Environment:
+        Variables:
+          STAGE: !Ref Stage
+          TABLE_PREFIX: !Sub tk-${Stage}-
+          MEDIA_BUCKET: !Ref MediaBucket
+          PUBLIC_BASE_URL: !Ref PublicBaseUrl
+          SESSION_KEY_PARAM: !Sub /thatkhong/${Stage}/session-signing-key
+          ORIGIN_VERIFY_SECRET: !Sub "{{resolve:ssm:/thatkhong/${Stage}/origin-verify-secret}}"
+          AI_RUNTIME: !Ref AiRuntime
+          AI_FUNCTION_NAME: !Sub tk-${Stage}-ai
+          AI_AGENT_RUNTIME_ARN: !Ref AiAgentRuntimeArn
+          PIPELINE_FUNCTION_NAME: !Sub tk-${Stage}-pipeline
+          DAILY_COST_SOFT_USD: "0.9"
+          DAILY_COST_HARD_USD: "1.2"
+          APP_VERSION: !Ref AppVersion
+      Policies:
+        - Version: "2012-10-17"
+          Statement:
+            - Sid: DynamoDbTables
+              Effect: Allow
+              Action:
+                - dynamodb:GetItem
+                - dynamodb:PutItem
+                - dynamodb:UpdateItem
+                - dynamodb:DeleteItem
+                - dynamodb:Query
+                - dynamodb:BatchGetItem
+                - dynamodb:BatchWriteItem
+              Resource: !Sub arn:${AWS::Partition}:dynamodb:${AWS::Region}:${AWS::AccountId}:table/tk-${Stage}-*
+            - Sid: MediaObjects
+              Effect: Allow
+              Action:
+                - s3:GetObject
+                - s3:PutObject
+                - s3:DeleteObject
+              Resource: !Sub ${MediaBucket.Arn}/*
+            - Sid: MediaList
+              Effect: Allow
+              Action: s3:ListBucket
+              Resource: !GetAtt MediaBucket.Arn
+            - Sid: InvokeAiAndPipeline
+              Effect: Allow
+              Action: lambda:InvokeFunction
+              Resource:
+                - !Sub arn:${AWS::Partition}:lambda:${AWS::Region}:${AWS::AccountId}:function:tk-${Stage}-ai
+                - !Sub arn:${AWS::Partition}:lambda:${AWS::Region}:${AWS::AccountId}:function:tk-${Stage}-pipeline
+            - Sid: ReadSessionKey
+              Effect: Allow
+              Action: ssm:GetParameter
+              Resource: !Sub arn:${AWS::Partition}:ssm:${AWS::Region}:${AWS::AccountId}:parameter/thatkhong/${Stage}/session-signing-key
+        - !If
+          - HasAgentRuntime
+          - Version: "2012-10-17"
+            Statement:
+              - Sid: InvokeAgentRuntime
+                Effect: Allow
+                Action: bedrock-agentcore:InvokeAgentRuntime
+                Resource:
+                  - !Ref AiAgentRuntimeArn
+                  - !Sub ${AiAgentRuntimeArn}/runtime-endpoint/*
+          - !Ref AWS::NoValue
+      Events:
+        Api:
+          Type: HttpApi
+          Properties:
+            ApiId: !Ref HttpApi
+            Path: /api/{proxy+}
+            Method: ANY
+            PayloadFormatVersion: "2.0"
+
+  PipelineFunction:
+    Type: AWS::Serverless::Function
+    Properties:
+      FunctionName: !Sub tk-${Stage}-pipeline
+      CodeUri: ../services/api/
+      Handler: app.pipeline.handler # C3 adds this module; the name is fixed by infra.md
+      Timeout: 120
+      MemorySize: 512
+      EventInvokeConfig:
+        MaximumRetryAttempts: 0
+      Environment:
+        Variables:
+          STAGE: !Ref Stage
+          TABLE_PREFIX: !Sub tk-${Stage}-
+          MEDIA_BUCKET: !Ref MediaBucket
+          PUBLIC_BASE_URL: !Ref PublicBaseUrl
+          SESSION_KEY_PARAM: !Sub /thatkhong/${Stage}/session-signing-key
+          ORIGIN_VERIFY_SECRET: !Sub "{{resolve:ssm:/thatkhong/${Stage}/origin-verify-secret}}"
+          AI_RUNTIME: !Ref AiRuntime
+          AI_FUNCTION_NAME: !Sub tk-${Stage}-ai
+          AI_AGENT_RUNTIME_ARN: !Ref AiAgentRuntimeArn
+          PIPELINE_FUNCTION_NAME: !Sub tk-${Stage}-pipeline
+          DAILY_COST_SOFT_USD: "0.9"
+          DAILY_COST_HARD_USD: "1.2"
+      Policies:
+        - Version: "2012-10-17"
+          Statement:
+            - Sid: DynamoDbTables
+              Effect: Allow
+              Action:
+                - dynamodb:GetItem
+                - dynamodb:PutItem
+                - dynamodb:UpdateItem
+                - dynamodb:DeleteItem
+                - dynamodb:Query
+                - dynamodb:BatchGetItem
+                - dynamodb:BatchWriteItem
+              Resource: !Sub arn:${AWS::Partition}:dynamodb:${AWS::Region}:${AWS::AccountId}:table/tk-${Stage}-*
+            - Sid: MediaObjects
+              Effect: Allow
+              Action:
+                - s3:GetObject
+                - s3:PutObject
+                - s3:DeleteObject
+              Resource: !Sub ${MediaBucket.Arn}/*
+            - Sid: MediaList
+              Effect: Allow
+              Action: s3:ListBucket
+              Resource: !GetAtt MediaBucket.Arn
+            - Sid: InvokeAi
+              Effect: Allow
+              Action: lambda:InvokeFunction
+              Resource: !Sub arn:${AWS::Partition}:lambda:${AWS::Region}:${AWS::AccountId}:function:tk-${Stage}-ai
+            - Sid: ReadSessionKey
+              Effect: Allow
+              Action: ssm:GetParameter
+              Resource: !Sub arn:${AWS::Partition}:ssm:${AWS::Region}:${AWS::AccountId}:parameter/thatkhong/${Stage}/session-signing-key
+        - !If
+          - HasAgentRuntime
+          - Version: "2012-10-17"
+            Statement:
+              - Sid: InvokeAgentRuntime
+                Effect: Allow
+                Action: bedrock-agentcore:InvokeAgentRuntime
+                Resource:
+                  - !Ref AiAgentRuntimeArn
+                  - !Sub ${AiAgentRuntimeArn}/runtime-endpoint/*
+          - !Ref AWS::NoValue
+
+  AiFunction:
+    Type: AWS::Serverless::Function
+    Properties:
+      FunctionName: !Sub tk-${Stage}-ai
+      CodeUri: ../services/ai/
+      Handler: app.entrypoint.handler # A5 adds this module; the name is fixed by infra.md
+      Timeout: 90
+      MemorySize: 1024
+      Environment:
+        Variables:
+          LLM_PROVIDER: anthropic
+          LLM_FAST_MODEL: claude-haiku-5-5
+          LLM_STRONG_MODEL: claude-sonnet-5-5
+          LLM_FAST_EFFORT: low
+          LLM_STRONG_EFFORT: low
+          LLM_STRONG_FALLBACKS: "off"
+          LLM_TIMEOUT_FAST_S: "10"
+          LLM_TIMEOUT_STRONG_S: "45"
+          LLM_MAX_RETRIES: "2"
+          LLM_MAX_TOKENS_CLASSIFY: "512"
+          LLM_MAX_TOKENS_CHECK_BEAT: "1024"
+          LLM_MAX_TOKENS_ASSESS: "4096"
+          ANTHROPIC_KEY_PARAM: !Sub /thatkhong/${Stage}/anthropic-api-key
+          MEDIA_BUCKET: !Ref MediaBucket
+          HIGH_VALUE_ORDER_VND: "1000000"
+      Policies:
+        - Version: "2012-10-17"
+          Statement:
+            - Sid: ReadFramesAndReferences
+              Effect: Allow
+              Action: s3:GetObject
+              Resource:
+                - !Sub ${MediaBucket.Arn}/frames/*
+                - !Sub ${MediaBucket.Arn}/references/*
+            - Sid: ReadAnthropicKey
+              Effect: Allow
+              Action: ssm:GetParameter
+              Resource: !Sub arn:${AWS::Partition}:ssm:${AWS::Region}:${AWS::AccountId}:parameter/thatkhong/${Stage}/anthropic-api-key
+
+  # ---------------------------------------------------------------- API Gateway (infra.md section 3)
+  # No StageName: SAM creates the `$default` stage, so rawPath keeps the /api prefix.
+  # No throttling: a stage-wide limit lets one client block everyone and answers 429 outside ApiErrorResponse.
+  HttpApi:
+    Type: AWS::Serverless::HttpApi
+
+  # ---------------------------------------------------------------- CloudFront (infra.md section 4)
+  WebOriginAccessControl:
+    Type: AWS::CloudFront::OriginAccessControl
+    Properties:
+      OriginAccessControlConfig:
+        Name: !Sub tk-${Stage}-web-oac
+        OriginAccessControlOriginType: s3
+        SigningBehavior: always
+        SigningProtocol: sigv4
+
+  SpaRewriteFunction:
+    Type: AWS::CloudFront::Function
+    Properties:
+      Name: !Sub tk-${Stage}-spa-rewrite
+      AutoPublish: true
+      FunctionConfig:
+        Comment: Serve /index.html for paths without a file extension (React router).
+        Runtime: cloudfront-js-2.0
+      FunctionCode: |
+        function handler(event) {
+          var request = event.request;
+          var uri = request.uri;
+          var last = uri.substring(uri.lastIndexOf('/') + 1);
+          if (last.indexOf('.') === -1) {
+            request.uri = '/index.html';
+          }
+          return request;
+        }
+
+  SecurityHeadersPolicy:
+    Type: AWS::CloudFront::ResponseHeadersPolicy
+    Properties:
+      ResponseHeadersPolicyConfig:
+        Name: !Sub tk-${Stage}-security-headers
+        SecurityHeadersConfig:
+          StrictTransportSecurity:
+            AccessControlMaxAgeSec: 31536000
+            IncludeSubdomains: true
+            Override: true
+          ContentTypeOptions:
+            Override: true
+          ReferrerPolicy:
+            ReferrerPolicy: strict-origin-when-cross-origin
+            Override: true
+        CustomHeadersConfig:
+          Items:
+            - Header: Permissions-Policy
+              Value: camera=(self)
+              Override: true
+
+  Distribution:
+    Type: AWS::CloudFront::Distribution
+    Properties:
+      DistributionConfig:
+        Enabled: true
+        Comment: !Sub Thật Không? ${Stage}
+        HttpVersion: http2and3
+        PriceClass: PriceClass_200
+        DefaultRootObject: index.html
+        Origins:
+          - Id: web
+            DomainName: !GetAtt WebBucket.RegionalDomainName
+            OriginAccessControlId: !GetAtt WebOriginAccessControl.Id
+            S3OriginConfig:
+              OriginAccessIdentity: ""
+          - Id: api
+            DomainName: !Sub ${HttpApi}.execute-api.${AWS::Region}.amazonaws.com
+            CustomOriginConfig:
+              OriginProtocolPolicy: https-only
+              OriginSSLProtocols: [TLSv1.2]
+            OriginCustomHeaders:
+              - HeaderName: X-Origin-Verify
+                HeaderValue: !Sub "{{resolve:ssm:/thatkhong/${Stage}/origin-verify-secret}}"
+        DefaultCacheBehavior:
+          TargetOriginId: web
+          ViewerProtocolPolicy: redirect-to-https
+          AllowedMethods: [GET, HEAD]
+          Compress: true
+          CachePolicyId: 658327ea-f89d-4fab-a63d-7e88639e58f6 # Managed-CachingOptimized
+          ResponseHeadersPolicyId: !Ref SecurityHeadersPolicy
+          FunctionAssociations:
+            - EventType: viewer-request
+              FunctionARN: !GetAtt SpaRewriteFunction.FunctionMetadata.FunctionARN
+        CacheBehaviors:
+          - PathPattern: /api/*
+            TargetOriginId: api
+            ViewerProtocolPolicy: redirect-to-https
+            AllowedMethods: [GET, HEAD, OPTIONS, PUT, POST, PATCH, DELETE]
+            CachePolicyId: 4135ea2d-6df8-44a3-9df3-4b5a84be39ad # Managed-CachingDisabled
+            OriginRequestPolicyId: b689b0a8-53d0-40ab-baf2-68738e2966ac # Managed-AllViewerExceptHostHeader
+            ResponseHeadersPolicyId: !Ref SecurityHeadersPolicy
+
+Outputs:
+  CloudFrontDomain:
+    Description: CloudFront domain name.
+    Value: !GetAtt Distribution.DomainName
+  CloudFrontUrl:
+    Description: Value for the PublicBaseUrl parameter.
+    Value: !Sub https://${Distribution.DomainName}
+  DistributionId:
+    Description: CloudFront distribution id (for cache invalidation after a web upload).
+    Value: !Ref Distribution
+  HttpApiUrl:
+    Description: HTTP API endpoint. Reached through CloudFront only (X-Origin-Verify).
+    Value: !Sub https://${HttpApi}.execute-api.${AWS::Region}.amazonaws.com
+  MediaBucketName:
+    Value: !Ref MediaBucket
+  WebBucketName:
+    Value: !Ref WebBucket
+  ApiFunctionName:
+    Value: !Ref ApiFunction
+  PipelineFunctionName:
+    Value: !Ref PipelineFunction
+  AiFunctionName:
+    Value: !Ref AiFunction

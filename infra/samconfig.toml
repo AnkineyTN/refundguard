@@ -1,0 +1,47 @@
+version = 0.1
+
+# Used as: sam deploy --config-file infra/samconfig.toml [--config-env dev]
+# The person who deploys runs it; agents do not (docs/09-agent-workflow.md).
+
+[default.global.parameters]
+region = "ap-southeast-1"
+
+[default.build.parameters]
+use_container = true
+
+[default.deploy.parameters]
+stack_name = "thatkhong-prod"
+capabilities = "CAPABILITY_IAM"
+resolve_s3 = true
+confirm_changeset = true
+fail_on_empty_changeset = false
+parameter_overrides = "Stage=prod"
+
+[dev.global.parameters]
+region = "ap-southeast-1"
+
+[dev.build.parameters]
+use_container = true
+
+[dev.deploy.parameters]
+stack_name = "thatkhong-dev"
+capabilities = "CAPABILITY_IAM"
+resolve_s3 = true
+confirm_changeset = true
+fail_on_empty_changeset = false
+parameter_overrides = "Stage=dev"
+
+# Same as default; lets the deploy workflow pass --config-env prod.
+[prod.global.parameters]
+region = "ap-southeast-1"
+
+[prod.build.parameters]
+use_container = true
+
+[prod.deploy.parameters]
+stack_name = "thatkhong-prod"
+capabilities = "CAPABILITY_IAM"
+resolve_s3 = true
+confirm_changeset = true
+fail_on_empty_changeset = false
+parameter_overrides = "Stage=prod"

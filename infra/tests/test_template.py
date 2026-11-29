@@ -1,0 +1,336 @@
+"""Offline checks of infra/template.yaml against the code and docs/contracts/infra.md. Nothing touches AWS.
+
+Run from the repo root:  uvx --with pyyaml --with pytest pytest infra/tests
+"""
+
+from __future__ import annotations
+
+import importlib.util
+import re
+import sys
+from pathlib import Path
+from types import ModuleType
+from typing import Any
+
+import pytest
+import yaml
+
+ROOT = Path(__file__).resolve().parents[2]
+TEMPLATE = ROOT / "infra" / "template.yaml"
+DEPLOY = ROOT / ".github" / "workflows" / "deploy.yml"
+
+
+def _loader() -> type[yaml.SafeLoader]:
+    class Loader(yaml.SafeLoader):
+        pass
+
+    def tag(loader: yaml.SafeLoader, suffix: str, node: yaml.Node) -> Any:
+        if isinstance(node, yaml.ScalarNode):
+            value: Any = loader.construct_scalar(node)
+        elif isinstance(node, yaml.SequenceNode):
+            value = loader.construct_sequence(node, deep=True)
+        else:
+            assert isinstance(node, yaml.MappingNode)
+            value = loader.construct_mapping(node, deep=True)
+        name = "Ref" if suffix == "Ref" else "Condition" if suffix == "Condition" else f"Fn::{suffix}"
+        return {name: value}
+
+    Loader.add_multi_constructor("!", tag)
+    return Loader
+
+
+def _load_module(name: str, relative: str) -> ModuleType:
+    spec = importlib.util.spec_from_file_location(name, ROOT / relative)
+    assert spec is not None and spec.loader is not None
+    module = importlib.util.module_from_spec(spec)
+    sys.modules[name] = module  # dataclasses looks the module up by name
+    spec.loader.exec_module(module)
+    return module
+
+
+@pytest.fixture(scope="module")
+def template() -> dict[str, Any]:
+    return yaml.load(TEMPLATE.read_text(encoding="utf-8"), Loader=_loader())
+
+
+@pytest.fixture(scope="module")
+def resources(template: dict[str, Any]) -> dict[str, dict[str, Any]]:
+    return template["Resources"]
+
+
+def _of_type(resources: dict[str, dict[str, Any]], resource_type: str) -> dict[str, dict[str, Any]]:
+    return {k: v for k, v in resources.items() if v["Type"] == resource_type}
+
+
+def _sub_text(value: Any) -> str:
+    return value["Fn::Sub"] if isinstance(value, dict) else str(value)
+
+
+def test_tables_match_tables_py(resources: dict[str, dict[str, Any]]) -> None:
+    tables = _load_module("tk_tables", "services/api/app/tables.py")
+    found = {
+        _sub_text(r["Properties"]["TableName"]): r["Properties"]
+        for r in _of_type(resources, "AWS::DynamoDB::Table").values()
+    }
+    assert len(found) == len(tables.TABLES) == 9
+    for spec in tables.TABLES:
+        props = found.pop(f"tk-${{Stage}}-{spec.name}")
+        assert props["BillingMode"] == "PAY_PER_REQUEST"
+        keys = [(k["AttributeName"], k["KeyType"]) for k in props["KeySchema"]]
+        expected = [(spec.partition_key, "HASH")] + ([(spec.sort_key, "RANGE")] if spec.sort_key else [])
+        assert keys == expected, spec.name
+        assert {a["AttributeName"]: a["AttributeType"] for a in props["AttributeDefinitions"]} == {
+            name: "S" for name, _ in expected
+        }
+        ttl = props.get("TimeToLiveSpecification")
+        if spec.ttl_attribute is None:
+            assert ttl is None, spec.name
+        else:
+            assert ttl == {"AttributeName": spec.ttl_attribute, "Enabled": True}, spec.name
+        assert "GlobalSecondaryIndexes" not in props and "LocalSecondaryIndexes" not in props
+    assert not found
+
+
+def test_buckets_are_private_and_encrypted(resources: dict[str, dict[str, Any]]) -> None:
+    buckets = _of_type(resources, "AWS::S3::Bucket")
+    assert set(buckets) == {"MediaBucket", "WebBucket"}
+    for name, bucket in buckets.items():
+        props = bucket["Properties"]
+        assert props["PublicAccessBlockConfiguration"] == {
+            "BlockPublicAcls": True,
+            "BlockPublicPolicy": True,
+            "IgnorePublicAcls": True,
+            "RestrictPublicBuckets": True,
+        }, name
+        sse = props["BucketEncryption"]["ServerSideEncryptionConfiguration"][0]
+        assert sse["ServerSideEncryptionByDefault"]["SSEAlgorithm"] == "AES256"
+    media = buckets["MediaBucket"]["Properties"]
+    rule = next(r for r in media["LifecycleConfiguration"]["Rules"] if r.get("Prefix") == "frames/")
+    assert rule["ExpirationInDays"] == 7 and rule["Status"] == "Enabled"
+    cors_if = media["CorsConfiguration"]["Fn::If"]
+    assert cors_if[0] == "HasCors" and cors_if[2] == {"Ref": "AWS::NoValue"}  # prod without a URL: no CORS
+    (cors,) = cors_if[1]["CorsRules"]
+    assert cors["AllowedMethods"] == ["PUT"] and cors["AllowedHeaders"] == ["Content-Type"]
+
+
+def test_web_bucket_readable_only_by_cloudfront(resources: dict[str, dict[str, Any]]) -> None:
+    statements = resources["WebBucketPolicy"]["Properties"]["PolicyDocument"]["Statement"]
+    allows = [s for s in statements if s["Effect"] == "Allow"]
+    assert len(allows) == 1
+    assert allows[0]["Principal"] == {"Service": "cloudfront.amazonaws.com"}
+    assert allows[0]["Action"] == "s3:GetObject"
+    assert "AWS:SourceArn" in allows[0]["Condition"]["StringEquals"]
+    origins = resources["Distribution"]["Properties"]["DistributionConfig"]["Origins"]
+    web_origin = next(o for o in origins if o["Id"] == "web")
+    assert "OriginAccessControlId" in web_origin
+
+
+def _function(resources: dict[str, dict[str, Any]], name: str) -> dict[str, Any]:
+    return resources[name]["Properties"]
+
+
+@pytest.mark.parametrize(
+    ("name", "code_uri", "handler", "timeout", "memory"),
+    [
+        ("ApiFunction", "../services/api/", "app.main.handler", 29, 512),
+        ("PipelineFunction", "../services/api/", "app.pipeline.handler", 120, 512),
+        ("AiFunction", "../services/ai/", "app.entrypoint.handler", 90, 1024),
+    ],
+)
+def test_function_shape(
+    resources: dict[str, dict[str, Any]],
+    template: dict[str, Any],
+    name: str,
+    code_uri: str,
+    handler: str,
+    timeout: int,
+    memory: int,
+) -> None:
+    props = _function(resources, name)
+    assert template["Globals"]["Function"] == {"Runtime": "python3.12", "Architectures": ["arm64"]}
+    assert props["CodeUri"] == code_uri
+    assert props["Handler"] == handler
+    assert props["Timeout"] == timeout
+    assert props["MemorySize"] == memory
+    assert "Runtime" not in props and "Architectures" not in props  # inherited from Globals
+
+
+def test_pipeline_does_not_retry(resources: dict[str, dict[str, Any]]) -> None:
+    assert _function(resources, "PipelineFunction")["EventInvokeConfig"]["MaximumRetryAttempts"] == 0
+
+
+def test_api_route_and_default_stage(resources: dict[str, dict[str, Any]]) -> None:
+    event = _function(resources, "ApiFunction")["Events"]["Api"]
+    assert event["Type"] == "HttpApi"
+    assert event["Properties"]["Path"] == "/api/{proxy+}"
+    assert event["Properties"]["Method"] == "ANY"
+    assert event["Properties"]["PayloadFormatVersion"] == "2.0"
+    http_api = resources["HttpApi"].get("Properties", {})
+    assert "StageName" not in http_api  # SAM then creates `$default`
+    assert "DefaultRouteSettings" not in http_api  # a stage-wide limit would block everyone
+
+
+def test_environment_variables(resources: dict[str, dict[str, Any]]) -> None:
+    config = _load_module("tk_config", "services/api/app/config.py")
+    shared = set(config.ENV_VARS) - {"APP_VERSION"}
+    api_env = set(_function(resources, "ApiFunction")["Environment"]["Variables"])
+    pipeline_env = set(_function(resources, "PipelineFunction")["Environment"]["Variables"])
+    assert api_env == set(config.ENV_VARS)
+    assert pipeline_env == shared
+    ai_env = _function(resources, "AiFunction")["Environment"]["Variables"]
+    assert ai_env["LLM_PROVIDER"] == "anthropic"
+    assert ai_env["LLM_FAST_MODEL"] == "claude-haiku-5-5"
+    assert ai_env["LLM_STRONG_MODEL"] == "claude-sonnet-5-5"
+    assert {"ANTHROPIC_KEY_PARAM", "MEDIA_BUCKET", "HIGH_VALUE_ORDER_VND"} <= set(ai_env)
+    api_vars = _function(resources, "ApiFunction")["Environment"]["Variables"]
+    assert api_vars["DAILY_COST_SOFT_USD"] == "0.9" and api_vars["DAILY_COST_HARD_USD"] == "1.2"
+    assert "origin-verify-secret" in _sub_text(api_vars["ORIGIN_VERIFY_SECRET"])
+    assert "{{resolve:ssm:" in _sub_text(api_vars["ORIGIN_VERIFY_SECRET"])
+
+
+def _statements(resources: dict[str, dict[str, Any]], name: str) -> list[dict[str, Any]]:
+    out: list[dict[str, Any]] = []
+    for policy in _function(resources, name)["Policies"]:
+        if "Fn::If" in policy:
+            policy = policy["Fn::If"][1]
+        if "Statement" in policy:
+            out.extend(policy["Statement"])
+    return out
+
+
+def _actions(statements: list[dict[str, Any]]) -> set[str]:
+    actions: set[str] = set()
+    for s in statements:
+        raw = s["Action"]
+        actions.update([raw] if isinstance(raw, str) else raw)
+    return actions
+
+
+def _resource_strings(statement: dict[str, Any]) -> list[str]:
+    raw = statement["Resource"]
+    items = [raw] if not isinstance(raw, list) else raw
+    out: list[str] = []
+    for item in items:
+        out.append(_sub_text(item) if isinstance(item, dict) and "Fn::Sub" in item else repr(item))
+    return out
+
+
+@pytest.mark.parametrize("name", ["ApiFunction", "PipelineFunction", "AiFunction"])
+def test_iam_has_no_wildcards(resources: dict[str, dict[str, Any]], name: str) -> None:
+    statements = _statements(resources, name)
+    assert statements
+    for s in statements:
+        assert s["Effect"] == "Allow"
+        raw = s["Action"]
+        for action in [raw] if isinstance(raw, str) else raw:
+            assert "*" not in action, (name, action)
+        for resource in _resource_strings(s):
+            assert resource != "*", (name, s)
+            assert not resource.endswith(":*"), (name, resource)
+
+
+def test_iam_matches_infra_md(resources: dict[str, dict[str, Any]]) -> None:
+    api = _statements(resources, "ApiFunction")
+    pipeline = _statements(resources, "PipelineFunction")
+    ai = _statements(resources, "AiFunction")
+
+    api_actions = _actions(api)
+    dynamodb = {"dynamodb:GetItem", "dynamodb:PutItem", "dynamodb:UpdateItem", "dynamodb:DeleteItem", "dynamodb:Query"}
+    assert dynamodb <= api_actions
+    assert {"s3:GetObject", "s3:PutObject", "s3:DeleteObject", "s3:ListBucket"} <= api_actions
+    assert {"lambda:InvokeFunction", "ssm:GetParameter", "bedrock-agentcore:InvokeAgentRuntime"} <= api_actions
+    invoke = next(s for s in api if s["Action"] == "lambda:InvokeFunction")
+    assert [r.rsplit(":", 1)[1] for r in _resource_strings(invoke)] == ["tk-${Stage}-ai", "tk-${Stage}-pipeline"]
+    for s in api + pipeline:
+        if s["Action"] == "dynamodb:GetItem" or "dynamodb:GetItem" in s["Action"]:
+            assert _resource_strings(s)[0].endswith(":table/tk-${Stage}-*")
+
+    # Pipeline: same as the API function, without the right to call itself.
+    invoke_p = next(s for s in pipeline if s["Action"] == "lambda:InvokeFunction")
+    assert [r.rsplit(":", 1)[1] for r in _resource_strings(invoke_p)] == ["tk-${Stage}-ai"]
+    assert _actions(pipeline) == api_actions
+
+    # AI: read frames/ and references/ and one SSM parameter, nothing else.
+    assert _actions(ai) == {"s3:GetObject", "ssm:GetParameter"}
+    get_object = next(s for s in ai if s["Action"] == "s3:GetObject")
+    assert [r.split("}", 1)[1] for r in _resource_strings(get_object)] == ["/frames/*", "/references/*"]
+    ssm = next(s for s in ai if s["Action"] == "ssm:GetParameter")
+    assert _resource_strings(ssm)[0].endswith("parameter/thatkhong/${Stage}/anthropic-api-key")
+
+
+def test_cloudfront(resources: dict[str, dict[str, Any]]) -> None:
+    config = resources["Distribution"]["Properties"]["DistributionConfig"]
+    default = config["DefaultCacheBehavior"]
+    assert default["ViewerProtocolPolicy"] == "redirect-to-https"
+    assert default["CachePolicyId"].startswith("658327ea")  # CachingOptimized
+    assert default["FunctionAssociations"][0]["EventType"] == "viewer-request"
+    (api,) = config["CacheBehaviors"]
+    assert api["PathPattern"] == "/api/*"
+    assert api["CachePolicyId"].startswith("4135ea2d")  # CachingDisabled
+    assert set(api["AllowedMethods"]) == {"GET", "HEAD", "OPTIONS", "PUT", "POST", "PATCH", "DELETE"}
+    api_origin = next(o for o in config["Origins"] if o["Id"] == "api")
+    assert api_origin["CustomOriginConfig"]["OriginProtocolPolicy"] == "https-only"
+    header = api_origin["OriginCustomHeaders"][0]
+    assert header["HeaderName"] == "X-Origin-Verify"
+    assert "{{resolve:ssm:/thatkhong/${Stage}/origin-verify-secret}}" in _sub_text(header["HeaderValue"])
+
+    # Managed-AllViewerExceptHostHeader: all headers but Host, all cookies, all query strings, viewer headers.
+    assert api["OriginRequestPolicyId"] == "b689b0a8-53d0-40ab-baf2-68738e2966ac"
+    assert "ApiOriginRequestPolicy" not in resources
+
+    security = resources["SecurityHeadersPolicy"]["Properties"]["ResponseHeadersPolicyConfig"]
+    assert "StrictTransportSecurity" in security["SecurityHeadersConfig"]
+    assert security["SecurityHeadersConfig"]["ContentTypeOptions"]["Override"] is True
+    assert security["SecurityHeadersConfig"]["ReferrerPolicy"]["ReferrerPolicy"] == "strict-origin-when-cross-origin"
+    assert security["CustomHeadersConfig"]["Items"][0]["Value"] == "camera=(self)"
+
+
+def test_outputs(template: dict[str, Any]) -> None:
+    assert {
+        "CloudFrontDomain",
+        "HttpApiUrl",
+        "MediaBucketName",
+        "WebBucketName",
+        "ApiFunctionName",
+        "PipelineFunctionName",
+        "AiFunctionName",
+    } <= set(template["Outputs"])
+
+
+def test_no_circular_public_url(resources: dict[str, dict[str, Any]]) -> None:
+    """The functions and the media bucket take PublicBaseUrl as a parameter, never the Distribution."""
+    for name in ("ApiFunction", "PipelineFunction", "MediaBucket"):
+        assert "Distribution" not in repr(resources[name])
+
+
+SECRET_PATTERNS = [
+    re.compile(r"AKIA[0-9A-Z]{16}"),
+    re.compile(r"sk-ant-[A-Za-z0-9_-]{10,}"),
+    re.compile(r"arn:aws:[a-z0-9-]+:[a-z0-9-]*:\d{12}:"),
+    re.compile(r"(?<![\w$])\d{12}(?!\w)"),
+]
+
+
+@pytest.mark.parametrize("path", [TEMPLATE, ROOT / "infra" / "samconfig.toml", ROOT / "infra" / "README.md", DEPLOY])
+def test_no_secrets_or_account_ids(path: Path) -> None:
+    text = path.read_text(encoding="utf-8")
+    for pattern in SECRET_PATTERNS:
+        assert not pattern.search(text), (path.name, pattern.pattern)
+
+
+def test_deploy_workflow_is_manual_and_uses_oidc() -> None:
+    workflow = yaml.safe_load(DEPLOY.read_text(encoding="utf-8"))
+    triggers = workflow.get(True, workflow.get("on"))  # PyYAML reads the key `on` as True
+    assert set(triggers) == {"workflow_dispatch"}
+    assert workflow["permissions"]["id-token"] == "write"
+    text = DEPLOY.read_text(encoding="utf-8")
+    assert "aws-actions/configure-aws-credentials" in text
+    assert "vars.AWS_DEPLOY_ROLE_ARN" in text
+    assert "secrets." not in text
+    assert "sam build --use-container" in text
+    assert "sam deploy" in text and "--config-file infra/samconfig.toml" in text
+    # SAM CLI rejects empty values: optional parameters are passed only when the input is filled in.
+    for key in ("PublicBaseUrl", "AiAgentRuntimeArn"):
+        lines = [line.strip() for line in text.splitlines() if f"{key}=" in line]
+        assert lines, key
+        assert all(line.startswith("if [ -n ") for line in lines), (key, lines)
