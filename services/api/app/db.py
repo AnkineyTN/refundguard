@@ -16,6 +16,7 @@ from functools import cache
 from typing import TYPE_CHECKING, Any
 
 import boto3
+from boto3.dynamodb.conditions import Key
 from botocore.config import Config
 
 from app.config import get_settings
@@ -101,3 +102,70 @@ def get_item(
         params["ExpressionAttributeNames"] = placeholders
     item = table(name).get_item(**params).get("Item")
     return None if item is None else decimals_to_int(dict(item))
+
+
+_BATCH_GET_LIMIT = 100  # keys per BatchGetItem call
+_BATCH_GET_ROUNDS = 5  # a few rounds for keys DynamoDB hands back as unprocessed, then give up
+
+
+class BatchGetError(RuntimeError):
+    """DynamoDB kept leaving some keys unprocessed. The message holds no key."""
+
+
+def query_by_shop(
+    name: TableName,
+    shop_id: str,
+    *,
+    attributes: Sequence[str] | None = None,
+    only: Any = None,
+    newest_first: bool = False,
+    limit: int | None = None,
+) -> list[dict[str, Any]]:
+    """Every item of a table whose partition key is `shop_id`, with numbers as `int`.
+
+    `only` is a boto3 condition (for example `Attr("is_sample").eq(True)`) applied by DynamoDB after the read.
+    `newest_first` reads the sort key from high to low (a ULID sort key is then newest first). `limit` stops
+    after that many items. Pages are followed to the end; strongly consistent.
+    """
+    params: dict[str, Any] = {
+        "KeyConditionExpression": Key("shop_id").eq(shop_id),
+        "ScanIndexForward": not newest_first,
+        "ConsistentRead": True,
+    }
+    if only is not None:
+        params["FilterExpression"] = only
+    if attributes:
+        placeholders = {f"#a{index}": attribute for index, attribute in enumerate(attributes)}
+        params["ProjectionExpression"] = ", ".join(placeholders)
+        params["ExpressionAttributeNames"] = placeholders
+    found: list[dict[str, Any]] = []
+    while True:
+        page = table(name).query(**params)
+        found.extend(decimals_to_int(dict(item)) for item in page.get("Items", []))
+        if limit is not None and len(found) >= limit:
+            return found[:limit]
+        last = page.get("LastEvaluatedKey")
+        if not last:
+            return found
+        params["ExclusiveStartKey"] = last
+
+
+def batch_get(name: TableName, keys: Sequence[Mapping[str, str]]) -> list[dict[str, Any]]:
+    """The items stored under `keys` (those that exist, in no particular order), as one `BatchGetItem` for up to
+    100 keys. Keys DynamoDB leaves unprocessed are asked for again a few times; if some are still left,
+    `BatchGetError`. Duplicate keys are asked for once."""
+    unique = list({tuple(sorted(key.items())): dict(key) for key in keys}.values())
+    found: list[dict[str, Any]] = []
+    physical = table_name(name)
+    client: Any = dynamodb_client()
+    for start in range(0, len(unique), _BATCH_GET_LIMIT):
+        pending: list[dict[str, str]] = unique[start : start + _BATCH_GET_LIMIT]
+        for _ in range(_BATCH_GET_ROUNDS):
+            response = client.batch_get_item(RequestItems={physical: {"Keys": pending, "ConsistentRead": True}})
+            found.extend(decimals_to_int(dict(item)) for item in response.get("Responses", {}).get(physical, []))
+            pending = response.get("UnprocessedKeys", {}).get(physical, {}).get("Keys", [])
+            if not pending:
+                break
+        else:
+            raise BatchGetError("BatchGetItem left keys unprocessed")
+    return found
