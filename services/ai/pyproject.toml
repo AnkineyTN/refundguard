@@ -6,6 +6,7 @@ requires-python = ">=3.12,<3.13"
 dependencies = [
     "anthropic>=1,<2",
     "pydantic>=2.9",
+    "pillow>=10.1",
 ]
 
 [dependency-groups]
@@ -15,7 +16,6 @@ dev = [
     "mypy>=1.13",
     "datamodel-code-generator>=0.26",
     "jsonschema[format-nongpl]>=4.23",
-    "pillow>=10",
 ]
 
 [tool.uv]
