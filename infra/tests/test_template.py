@@ -133,7 +133,7 @@ def _function(resources: dict[str, dict[str, Any]], name: str) -> dict[str, Any]
     ("name", "code_uri", "handler", "timeout", "memory"),
     [
         ("ApiFunction", "../services/api/", "app.main.handler", 29, 512),
-        ("PipelineFunction", "../services/api/", "app.pipeline.handler", 120, 512),
+        ("PipelineFunction", "../services/api/", "app.pipeline.handler", 900, 512),
         ("AiFunction", "../services/ai/", "app.entrypoint.handler", 90, 1024),
     ],
 )
