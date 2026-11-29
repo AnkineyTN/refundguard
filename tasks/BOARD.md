@@ -14,8 +14,8 @@ Trạng thái: `todo`, `doing`, `review`, `changes`, `merged`, `cut`.
 | A2 | Phân loại mọi món một lần + bộ dựng thử thách 3–15 nhịp | AI | kiro | merged | gộp vào `feat/T00-multi-item-requests` (`3ce588c`, chờ PR #4) | hợp đồng nhiều món | Kiro: A2 + A4 dùng chung 71,30 credit (kể cả vòng sửa 1). Review vòng 2: APPROVE |
 | A3 | Kiểm tra từng nhịp (mã + prompt; đo 60 khung do người) | AI | kiro | merged | gộp vào `feat/T02-integration` (`969c14d`) | hợp đồng nhiều món, A2 | Review vòng 2: APPROVE (1025 test sau khi gộp). Khi gộp, điều phối thêm test khung vuông/16:9, test escape, tăng `catalog_version`. Cần người đo: ≥90% trên 60 khung, trung vị < 3 giây. Việc nhỏ còn lại: thêm `types-jsonschema` cho `mypy tests` |
 | A4 | Thẩm định từng món + công thức điểm | AI | kiro | merged | gộp vào `feat/T02-integration` (`ab0b10d`; sửa khung dọc `9a81462`) | hợp đồng nhiều món | Review vòng 2: APPROVE (913 test). Kiro: chờ số credit sau A3 và cập nhật A4 |
-| A5 | Entrypoint AgentCore, chạy được trong Lambda (deploy do người) | Hạ tầng | kiro | todo | — | A3, A4, C1b |  |
-| A6 | Script đánh giá 4 lớp (chụp bộ kiểm thử: cả nhóm) | AI | kiro (script) | todo | — | A4 |  |
+| A5 | Entrypoint AgentCore, chạy được trong Lambda (deploy do người) | Hạ tầng | kiro | doing | `feat/A5-kiro`, từ `feat/T02-integration` | A3, A4, C1b | Thẻ `tasks/A5.md`: entrypoint `app.entrypoint.handler`, đọc S3 và SSM thật, `agentcore_app.py`. Deploy và đo do người |
+| A6 | Script đánh giá 4 lớp (chụp bộ kiểm thử: cả nhóm) | AI | kiro (script) | doing | `feat/A6-kiro`, từ `feat/T02-integration` | A4 | Thẻ `tasks/A6.md`: `scripts/eval_cases.py` theo 4 lớp. Còn mở: cách xuất `AssessInput` từ bản deploy (chốt sau C3) |
 | A7 | Nhịp bổ sung (P1), trợ lý hỏi đáp (P2) | AI | — | todo | — | P0 xong |  |
 | A8 | Số liệu và 3 slide kỹ thuật | — | Thái | todo | — | A6 |  |
 | B1 | Thử camera trên máy thật | Web | thành viên B | todo | — | — |  |
@@ -26,7 +26,7 @@ Trạng thái: `todo`, `doing`, `review`, `changes`, `merged`, `cut`.
 | B6 | Khung chat trợ lý (P1), WebMCP (P2) | Web | — | todo | — | P0 xong |  |
 | B7 | Video 3 phút | — | thành viên B | todo | — | P0 xong |  |
 | C1a | Tài khoản AWS, Budgets, IAM user, Anthropic Console, khóa trong SSM | Hạ tầng | Thái | todo | — | — |  |
-| C1b | Hạ tầng dạng mã: S3 + CloudFront, API Gateway + Lambda, DynamoDB | Hạ tầng | kiro | review | APPROVE vòng 2; gộp vào `feat/T00-multi-item-requests` (chờ PR merge) | T00 (C1a chỉ cần trước khi deploy) | Kiro: 9,14 credit (2 vòng review) |
+| C1b | Hạ tầng dạng mã: S3 + CloudFront, API Gateway + Lambda, DynamoDB | Hạ tầng | kiro | merged | vào `main` qua PR #4 | T00 (C1a chỉ cần trước khi deploy) | Kiro: 9,14 credit (2 vòng review) |
 | C2a | Bảng DynamoDB, đăng ký và đăng nhập, cookie phiên | API | sonnet-dev | merged | gộp vào `feat/T02-integration` (`3b5f9a6`) | T00 | Review vòng 2: APPROVE (767 test). Khi gộp, điều phối bỏ việc API cắt khoảng trắng ở email (schema là cổng kiểm duy nhất). C5 phải ghi `email` vào `accounts` (dùng `accounts.create_seller`) |
 | C2b | Sản phẩm, đơn, link shop, tra mã đơn + khóa tạm theo IP | API | kiro | doing | `feat/C2b-kiro`, từ `feat/T02-integration` (`3b5f9a6`, đã có C2a) | C2a | Review vòng 1: REQUEST_CHANGES (khóa tra mã kiểm rồi mới đếm nên tra song song vượt 5 lần sai; `mypy app tests`); đã giao lại Kiro (`.agent-logs/C2b.feedback.md`), vòng cuối của Kiro. Khi gộp: ghi giới hạn 500 đơn của (12) vào `api.md` |
 | C2c | Gửi yêu cầu nhiều món (khóa từng món, ước tính chi phí), phiên chụp 3–15 nhịp, URL ký sẵn, chuyển thiết bị; nhận 2 ý nghiệm thu của A2 | API | sonnet-dev (Kiro nếu Sonnet hết hạn mức lúc 18:20) | todo | thẻ `tasks/C2c.md` (đã thêm phần T02) | C2a, C2b |  |
