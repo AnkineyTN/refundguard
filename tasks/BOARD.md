@@ -10,9 +10,9 @@ Trạng thái: `todo`, `doing`, `review`, `changes`, `merged`, `cut`.
 | T00-ai | `services/ai/app/llm`: runner, `FakeLLMClient`, adapter Anthropic, smoke cho A1 | AI | sonnet-dev | merged | gộp vào `feat/T00-plan-architecture` | phần hợp đồng của T00 |  |
 | T00-api | Khung `services/api`: router, lỗi, cấu hình, 9 bảng, handler mẫu + test `moto` | API | sonnet-dev | merged | gộp vào `feat/T00-plan-architecture` | phần hợp đồng của T00 |  |
 | A1 | Chọn mô hình bằng số đo | AI | Thái | todo | — | — |  |
-| A2 | Phân loại mọi món một lần + bộ dựng thử thách 3–15 nhịp | AI | kiro | review | `feat/A2-kiro` (`202d9dd`), từ `feat/T00-multi-item-requests` | hợp đồng nhiều món | Kiro: chờ số credit (chạy song song với A4) |
+| A2 | Phân loại mọi món một lần + bộ dựng thử thách 3–15 nhịp | AI | kiro | changes | `feat/A2-kiro` (`202d9dd`), từ `feat/T00-multi-item-requests` | hợp đồng nhiều món | Kiro: chờ số credit (chạy song song với A4). Review vòng 1: REQUEST_CHANGES |
 | A3 | Kiểm tra từng nhịp (mã + prompt; đo 60 khung do người) | AI | sonnet-dev | todo | — | T00 |  |
-| A4 | Thẩm định từng món + công thức điểm | AI | kiro | review | `feat/A4-kiro` (`37d8f33`), từ `feat/T00-multi-item-requests` | hợp đồng nhiều món | Kiro: chờ số credit (chạy song song với A2) |
+| A4 | Thẩm định từng món + công thức điểm | AI | kiro | changes | `feat/A4-kiro` (`37d8f33`), từ `feat/T00-multi-item-requests` | hợp đồng nhiều món | Kiro: chờ số credit (chạy song song với A2). Review vòng 1: REQUEST_CHANGES |
 | A5 | Entrypoint AgentCore, chạy được trong Lambda (deploy do người) | Hạ tầng | kiro | todo | — | A3, A4, C1b |  |
 | A6 | Script đánh giá 4 lớp (chụp bộ kiểm thử: cả nhóm) | AI | kiro (script) | todo | — | A4 |  |
 | A7 | Nhịp bổ sung (P1), trợ lý hỏi đáp (P2) | AI | — | todo | — | P0 xong |  |
