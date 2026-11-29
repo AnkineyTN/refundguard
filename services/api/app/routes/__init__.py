@@ -3,11 +3,11 @@
 from __future__ import annotations
 
 from app.router import Router
-from app.routes import buyer, health
+from app.routes import buyer, health, seller
 
 
 def build_router() -> Router:
     router = Router()
-    for module in (health, buyer):
+    for module in (health, buyer, seller):
         router.include(module.router)
     return router
