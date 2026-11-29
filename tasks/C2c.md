@@ -75,3 +75,15 @@ cd services/api && uv sync && uv run pytest -q && uv run ruff check . && uv run 
 - Gọi AWS hay Anthropic thật; chạy `aws` hay `sam`.
 - Viết các endpoint người bán 13–17, `PipelineFunction` hay bản `lambda`/`agentcore` của `AiClient` (C3); endpoint 27 và giới hạn tần suất (C4).
 - Sửa `contracts/`, `docs/`, `services/ai/`, `services/api/app/schemas/generated.py`.
+
+## Hợp đồng T02 (CR-1 tới CR-8, `docs/10-web-guide.md` mục 2)
+
+Thẻ này viết trước T02. Khi chữ trong thẻ và hợp đồng lệch nhau, theo hợp đồng. Những chỗ đổi liên quan tới thẻ:
+
+- `BuyerRequestCreate`: `buyer_email` thay cho `buyer_phone`; `items[]` là `{item_id, complaint_text}`, không trùng `item_id`; lỗi `422 item_not_in_order` thay cho `product_not_in_order`. Bảng `requests` lưu `buyer_email`.
+- Khóa theo `item_id`: `active_requests.#i0`, ... (`data.md`, bảng `orders`). Hai dòng cùng sản phẩm khóa riêng.
+- `ClassifyInput.items[]` gửi `item_id`, `product_name`, `item_label` và lời khiếu nại. `item_label` là tên sản phẩm, cộng " (món k/m)" khi đơn có m dòng cùng sản phẩm (`api.md`, bước gửi yêu cầu).
+- `Challenge` và `BeatCheckInput` theo `item_ids`/`item_id`; `BeatCheckInput.items[]` có `item_label`.
+- `BeatView` thêm `item_labels` (cùng cách đặt tên), cạnh `product_names`.
+- P1: `beat_role: extra`, `capture_session_status` `assessing`/`extra_pending` và `request_status: awaiting_extra` đã có trong hợp đồng, nhưng server **không bao giờ trả** các giá trị này trong thẻ này. Phiên đi thẳng từ `open` sang `complete`.
+- Thêm tiêu chí: đơn có 2 dòng cùng sản phẩm gửi được 2 yêu cầu riêng (mỗi lần một dòng), hoặc một yêu cầu gồm cả hai dòng; `BeatView.item_labels` của 2 dòng đó khác nhau.
