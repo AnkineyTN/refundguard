@@ -9,3 +9,9 @@ dist/
 .mypy_cache/
 .superpowers/
 .DS_Store
+
+# Điều phối coding agent (docs/09)
+.claude/worktrees/
+.claude/settings.local.json
+.agent-logs/
+.agent-prompt.md
