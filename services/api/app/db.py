@@ -10,6 +10,7 @@
 
 from __future__ import annotations
 
+import time
 from collections.abc import Mapping, Sequence
 from decimal import Decimal
 from functools import cache
@@ -105,7 +106,8 @@ def get_item(
 
 
 _BATCH_GET_LIMIT = 100  # keys per BatchGetItem call
-_BATCH_GET_ROUNDS = 5  # a few rounds for keys DynamoDB hands back as unprocessed, then give up
+_BATCH_GET_BACKOFF_S = 0.05  # 50 ms, doubled before each further round
+_BATCH_GET_ROUNDS = 4  # a few rounds for keys DynamoDB hands back as unprocessed, then give up
 
 
 class BatchGetError(RuntimeError):
@@ -160,7 +162,9 @@ def batch_get(name: TableName, keys: Sequence[Mapping[str, str]]) -> list[dict[s
     client: Any = dynamodb_client()
     for start in range(0, len(unique), _BATCH_GET_LIMIT):
         pending: list[dict[str, str]] = unique[start : start + _BATCH_GET_LIMIT]
-        for _ in range(_BATCH_GET_ROUNDS):
+        for attempt in range(_BATCH_GET_ROUNDS):
+            if attempt:
+                time.sleep(_BATCH_GET_BACKOFF_S * 2 ** (attempt - 1))  # unprocessed keys: wait, then ask again
             response = client.batch_get_item(RequestItems={physical: {"Keys": pending, "ConsistentRead": True}})
             found.extend(decimals_to_int(dict(item)) for item in response.get("Responses", {}).get(physical, []))
             pending = response.get("UnprocessedKeys", {}).get(physical, {}).get("Keys", [])

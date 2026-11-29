@@ -7,17 +7,18 @@ machine that changes address inside one /64 keeps one counter).
 
 - The window is the fixed 10 minutes `floor(epoch / 600)` names. A new window is a new item, so the lock ends by itself
   when the window does, and an old item that DynamoDB has not yet deleted is never read.
-- A wrong code adds 1 (`record_failure`, one atomic `ADD`). From the 6th lookup on, right or wrong, the answer is
-  `429 lookup_locked` until the window ends (`ensure_open`). The caller checks the lock BEFORE it looks the code up,
-  so a locked IP learns nothing about which codes exist.
-- Requests that overlap can each pass `ensure_open` before the first failure is written, so a burst may see a few
-  more than 5 wrong codes. A lookup that fails costs a DynamoDB read and no model call, and the next lookup after the
-  burst is locked, so this is accepted.
-"""
+- A lookup takes a place BEFORE the code is looked up (`reserve`: one atomic conditional `ADD`, refused once the
+  window holds 5). A wrong code keeps its place, so it counts as a failure; a right code gives it back (`release`).
+  Reserving first is what makes the limit hold when lookups overlap (every Lambda invocation is a request of its own):
+  checking the count and adding to it in two steps would let a burst all pass the check before any was counted.
+  From the 6th place on, right or wrong, the answer is `429 lookup_locked` until the window ends, and a locked IP
+  learns nothing about which codes exist."""
 
 from __future__ import annotations
 
 import ipaddress
+
+from botocore.exceptions import ClientError
 
 from app import db
 from app.errors import lookup_locked
@@ -55,20 +56,41 @@ def _key(ip_hash: str, now_s: int) -> dict[str, str]:
     return {"counter_key": f"lookup_fail#{ip_hash}#{_window(now_s)}"}
 
 
-def ensure_open(ip_hash: str, now_s: int) -> None:
-    """Raise `429 lookup_locked` when this IP has already had `MAX_FAILURES` wrong codes in the current window."""
-    item = db.get_item("counters", _key(ip_hash, now_s))
-    if item is not None and item.get("count", 0) >= MAX_FAILURES:
+def _condition_failed(error: ClientError) -> bool:
+    return error.response.get("Error", {}).get("Code") == "ConditionalCheckFailedException"
+
+
+def reserve(ip_hash: str, now_s: int) -> None:
+    """Take one of this IP's `MAX_FAILURES` places in the current window, BEFORE the order code is looked up.
+
+    One atomic conditional `ADD`: when the window already holds `MAX_FAILURES` places, raises `429 lookup_locked`.
+    A wrong code keeps its place (it is a failure); a right one gives it back with `release`.
+    """
+    try:
+        db.dynamodb_client().update_item(
+            TableName=db.table_name("counters"),
+            Key=_key(ip_hash, now_s),
+            UpdateExpression="ADD #c :one SET #ttl = :ttl",
+            ConditionExpression="attribute_not_exists(#c) OR #c < :max",
+            ExpressionAttributeNames={"#c": "count", "#ttl": "ttl"},
+            ExpressionAttributeValues={":one": 1, ":ttl": now_s + COUNTER_TTL_S, ":max": MAX_FAILURES},
+        )
+    except ClientError as error:
+        if not _condition_failed(error):
+            raise
         window_end = (_window(now_s) + 1) * WINDOW_S
-        raise lookup_locked(max(1, window_end - now_s))
+        raise lookup_locked(max(1, window_end - now_s)) from None
 
 
-def record_failure(ip_hash: str, now_s: int) -> None:
-    """Count one wrong order code for this IP in the current window."""
+def release(ip_hash: str, now_s: int) -> None:
+    """Give back the place `reserve` took: the order code was right, so it is not a failure.
+
+    `now_s` must be the time given to `reserve`, so that the same window is addressed.
+    """
     db.dynamodb_client().update_item(
         TableName=db.table_name("counters"),
         Key=_key(ip_hash, now_s),
-        UpdateExpression="ADD #c :one SET #ttl = :ttl",
-        ExpressionAttributeNames={"#c": "count", "#ttl": "ttl"},
-        ExpressionAttributeValues={":one": 1, ":ttl": now_s + COUNTER_TTL_S},
+        UpdateExpression="ADD #c :minus",
+        ExpressionAttributeNames={"#c": "count"},
+        ExpressionAttributeValues={":minus": -1},
     )

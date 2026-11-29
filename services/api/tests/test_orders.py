@@ -126,6 +126,44 @@ def test_two_lines_may_hold_the_same_product(seller: Seller) -> None:
     assert body["order_value_vnd"] == 120_000 * 2 + 80_000
 
 
+def test_item_ids_follow_the_order_of_the_lines_not_of_the_products(seller: Seller) -> None:
+    plate = add_product(seller, "Plate", 80_000)  # created first, so its id sorts first
+    cup = add_product(seller, "Cup", 120_000)
+    items = [
+        {"product_id": plate["product_id"]},
+        {"product_id": cup["product_id"]},
+        {"product_id": plate["product_id"]},
+    ]
+    body = json_body(post_order(seller, {"order_code": "DH-SEQ003", "items": items}))
+    assert [(i["item_id"], i["product_id"]) for i in body["items"]] == [
+        ("i1", plate["product_id"]),
+        ("i2", cup["product_id"]),
+        ("i3", plate["product_id"]),
+    ]
+    assert [i["product_name"] for i in body["items"]] == ["Plate", "Cup", "Plate"]
+    reversed_items = [items[1], items[0], items[2]]  # [cup, plate, plate]
+    again = json_body(post_order(seller, {"order_code": "DH-SEQ004", "items": reversed_items}))
+    assert [(i["item_id"], i["product_name"]) for i in again["items"]] == [
+        ("i1", "Cup"),
+        ("i2", "Plate"),
+        ("i3", "Plate"),
+    ]
+
+
+def test_a_null_price_is_400_and_a_missing_one_is_the_current_price(seller: Seller) -> None:
+    cup = add_product(seller, "Cup", 120_000)
+    items = [{"product_id": cup["product_id"]}, {"product_id": cup["product_id"], "price_vnd": None}]
+    response = post_order(seller, {"order_code": "DH-NULL01", "items": items})
+    assert response["statusCode"] == 400
+    assert error_code(response) == "validation_failed"
+    assert [f["field"] for f in json_body(response)["error"]["details"]["fields"]] == ["items.1.price_vnd"]
+    assert_matches_schema("api_error_response", json_body(response))
+    assert db.table("orders").scan()["Items"] == []
+    ok = post_order(seller, {"order_code": "DH-NULL02", "items": [{"product_id": cup["product_id"]}]})
+    assert ok["statusCode"] == 201
+    assert json_body(ok)["items"][0]["price_vnd"] == 120_000
+
+
 def test_a_line_may_be_sold_at_another_price(seller: Seller) -> None:
     cup = add_product(seller, "Cốc", 120_000)
     items = [{"product_id": cup["product_id"], "price_vnd": 99_000}, {"product_id": cup["product_id"]}]

@@ -40,3 +40,15 @@ Nhánh: `feat/C2b-kiro`.
 4. **Khóa tra mã khi nhiều request chạy song song.** Bộ đếm chỉ cộng khi mã sai, và khóa được kiểm trước khi tra, nên một loạt request đồng thời có thể vượt 5 lần sai một chút trước khi bị khóa. Không có lời gọi mô hình nào ở đây, nên tôi chấp nhận; lần tra sau đó bị khóa.
 5. **Shop không tồn tại ở endpoint 19.** Id đúng định dạng nhưng không có shop trả `404 order_not_found` (tính một lần sai), còn id sai định dạng trả `404 shop_not_found` không chạm DynamoDB. Làm vậy để không thêm một lần đọc `shops` và không cho dò shop bằng endpoint này.
 6. **Danh sách đơn và yêu cầu chưa có.** Bảng `requests` do C2c ghi. Khi một dòng bị khóa mà không có hàng `requests` tương ứng (hoặc yêu cầu đã `reopened`), dòng đó không xuất hiện trong `active_requests` của đơn (schema đòi `status`). Test dùng hàng `requests` tối thiểu `{request_id, status, items[].item_id/label}`; C2c cần ghi đúng các thuộc tính này như `data.md`.
+
+
+## Vòng 2
+
+1. **Khóa tra mã giữ chỗ trước khi tra.** `lookup_guard.reserve(ip_hash, now_s)` là một `update_item` nguyên tử `ADD #c :one SET #ttl` với điều kiện `attribute_not_exists(#c) OR #c < :max` (5); lỗi điều kiện thì `429 lookup_locked` kèm `retry_after_s` tới hết cửa sổ. `release(ip_hash, now_s)` trả chỗ (`ADD -1`). Endpoint 19 gọi `reserve`, rồi mới đọc `orders`; mã sai giữ chỗ (tính một lần sai), mã đúng (kể cả `409 request_exists`) gọi `release`. `ensure_open` và `record_failure` bỏ. Test mới: 10 lần tra chồng nhau từ một IP cho đúng 5 `404` và 5 `429`, bộ đếm bằng 5, mã đúng nằm trong loạt bị `429` và không lộ; mã đúng trả chỗ lại; lần tra bị khóa không đọc bảng nào. Test `asked == ["counters"]` đổi thành "không đọc bảng `orders`".
+2. **mypy sạch.** `tests/conftest.py` dùng `cast("BucketLocationConstraintType", settings.aws_region)`, import dưới `TYPE_CHECKING`. `mypy app tests` sạch.
+3. **`price_vnd: null` là `400 validation_failed`** cho trường `items.<n>.price_vnd` (kiểm bằng `model_fields_set` trong `orders.create_from_request`). Thiếu trường vẫn lấy giá hiện tại. Có test cho cả hai.
+4. **Test thứ tự `item_id`:** đơn [đĩa, cốc, đĩa] và [cốc, đĩa, đĩa], kiểm `i1`…`i3` theo thứ tự dòng gửi lên và tên món tương ứng.
+5. **Endpoint 19 chỉ trả mã lỗi của `api.md`.** `shop_id` sai định dạng: giữ chỗ, không đọc bảng nào, `404 order_not_found`, tính một lần sai. Test cũ (`shop_not_found`) đổi theo.
+6. **Không chặn, đã làm:** `db.batch_get` chờ 50 ms × 2^n (tối đa 3 lần gọi lại) trước khi hỏi lại các khóa chưa xử lý.
+
+Kiểm thử: `uv run pytest -q` 913 passed; `ruff check`, `ruff format --check`, `mypy app tests` sạch.

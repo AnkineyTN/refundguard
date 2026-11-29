@@ -9,7 +9,7 @@ from urllib.parse import parse_qs, urlparse
 import boto3
 import pytest
 
-from app import db, lookup_guard
+from app import db, lookup_guard, orders
 from app.main import handler
 from tests.catalog_helpers import add_order, add_product, lock_line, lookup, new_request_id
 from tests.contract_schema import assert_matches_schema
@@ -198,14 +198,25 @@ def test_a_code_that_cannot_exist_does_not_read_the_orders_table(
 
     monkeypatch.setattr(db, "get_item", spy)
     assert lookup(seller.shop_id, "ab", viewer_address=VIEWER)["statusCode"] == 404
-    assert asked == ["counters"]  # the lock is read; the order is not
+    assert "orders" not in asked  # the order is not read
 
 
-def test_a_malformed_shop_id_is_shop_not_found_and_touches_nothing(monkeypatch: pytest.MonkeyPatch) -> None:
-    monkeypatch.setattr(db, "get_item", lambda *a, **k: pytest.fail("DynamoDB must not be read"))
+def test_a_locked_lookup_does_not_read_the_orders_table(
+    seller: Seller, order: dict[str, Any], monkeypatch: pytest.MonkeyPatch
+) -> None:
+    wrong(seller.shop_id, 5)
+    monkeypatch.setattr(db, "get_item", lambda *a, **k: pytest.fail("no table may be read once locked"))
+    monkeypatch.setattr(db, "batch_get", lambda *a, **k: pytest.fail("no table may be read once locked"))
+    assert lookup(seller.shop_id, "DH-7K2Q9M", viewer_address=VIEWER)["statusCode"] == 429
+
+
+def test_a_malformed_shop_id_is_order_not_found_and_counts_one_failure(monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setattr(db, "get_item", lambda *a, **k: pytest.fail("no table may be read for an id that cannot exist"))
     response = lookup("K7M4Q2X0", "DH-7K2Q9M", viewer_address=VIEWER)
     assert response["statusCode"] == 404
-    assert error_code(response) == "shop_not_found"
+    assert error_code(response) == "order_not_found"  # `shop_not_found` belongs to endpoint 18
+    assert_matches_schema("api_error_response", json_body(response))
+    assert [item["count"] for item in db.table("counters").scan()["Items"]] == [1]
 
 
 @pytest.mark.parametrize("body", [{}, {"order_code": ""}, {"order_code": "x" * 41}, {"order_code": 5}, {"code": "A"}])
@@ -330,6 +341,41 @@ def test_without_the_viewer_header_the_source_ip_is_used(seller: Seller, order: 
 )
 def test_ip_bucket(ip: str | None, bucket: str) -> None:
     assert lookup_guard.ip_bucket(ip) == bucket
+
+
+# ------------------------------------------------------------- lookups that overlap cannot get past the limit
+
+
+def test_ten_lookups_at_once_get_five_404_and_five_429(
+    seller: Seller, order: dict[str, Any], monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """The place is taken BEFORE the order is looked up, so ten lookups that all arrive while the first is still
+    being answered cannot all get an answer: only five are, and the right code among the rest is not found out."""
+    real = orders.find_order
+    answers: list[dict[str, Any]] = []
+    started = False
+
+    def find(shop_id: str, code: str) -> Any:
+        nonlocal started
+        if not started:  # while lookup 1 is being answered, nine more arrive
+            started = True
+            for n in range(9):
+                guess = "DH-7K2Q9M" if n == 7 else f"DH-GUESS{n}"
+                answers.append(lookup(seller.shop_id, guess, viewer_address=VIEWER))
+        return real(shop_id, code)
+
+    monkeypatch.setattr(orders, "find_order", find)
+    outer = lookup(seller.shop_id, "DH-GUESS9", viewer_address=VIEWER)
+    codes = [outer["statusCode"], *(answer["statusCode"] for answer in answers)]
+    assert sorted(codes) == [404] * 5 + [429] * 5
+    assert answers[7]["statusCode"] == 429  # the right code sat in the burst, and was not found
+    assert "DH-7K2Q9M" not in answers[7]["body"]
+    assert [item["count"] for item in db.table("counters").scan()["Items"]] == [5]
+
+
+def test_a_right_code_gives_its_place_back(seller: Seller, order: dict[str, Any]) -> None:
+    assert lookup(seller.shop_id, "DH-7K2Q9M", viewer_address=VIEWER)["statusCode"] == 200
+    assert [item["count"] for item in db.table("counters").scan()["Items"]] == [0]
 
 
 # -------------------------------------------------------------------------------------- privacy in logs

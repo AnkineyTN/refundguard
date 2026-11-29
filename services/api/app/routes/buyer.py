@@ -37,20 +37,19 @@ def get_shop(request: Request) -> Response:
 def order_lookup(request: Request) -> Response:
     """Endpoint 19: the lines of one order, for the buyer to pick the ones to complain about.
 
-    No model is called here, right or wrong code. A client IP that has had 5 wrong codes in the last 10 minutes is
-    locked out (`429 lookup_locked`) before the code is even looked up; a wrong code counts one against its IP.
+    No model is called here, right or wrong code. The IP first takes one of its 5 places in the 10-minute window
+    (`429 lookup_locked` when none is left), before any table of orders is read. A wrong code, or a shop id that
+    cannot exist, keeps the place (`404 order_not_found`); a right code gives it back.
     """
     shop_id = request.path_params["shop_id"]
-    if not is_shop_id(shop_id):
-        raise _shop_not_found()  # the id cannot exist, so DynamoDB is not asked
     body = request.parse_body(OrderLookupRequest)
     now_s = clock.epoch_s()
     ip_hash = crypto.keyed_hash(get_signing_key(), lookup_guard.ip_bucket(request.client_ip))
-    lookup_guard.ensure_open(ip_hash, now_s)
-    row = orders.find_order(shop_id, orders.normalize_code(body.order_code))
+    lookup_guard.reserve(ip_hash, now_s)
+    row = orders.find_order(shop_id, orders.normalize_code(body.order_code)) if is_shop_id(shop_id) else None
     if row is None:
-        lookup_guard.record_failure(ip_hash, now_s)
         raise order_not_found()
+    lookup_guard.release(ip_hash, now_s)
     result = orders.lookup_view(shop_id, row)
     if all(item.has_active_request for item in result.items):
         raise order_fully_requested()

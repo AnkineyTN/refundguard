@@ -19,9 +19,10 @@ from typing import Any
 from botocore.exceptions import ClientError
 
 from app import clock, db, ids, media, products
-from app.errors import HttpError, order_code_taken, product_not_found
+from app.errors import HttpError, order_code_taken, product_not_found, validation_failed
 from app.schemas.generated import (
     ApiErrorCode,
+    ApiFieldError,
     BuyerOrderItem,
     BuyerProductImage,
     Order,
@@ -36,6 +37,7 @@ from app.schemas.generated import (
 MAX_LISTED_ORDERS = 500  # the order list is not paged (like the inbox of api.md section 5); newest 500
 _SUGGESTION_TRIES = 5
 _ITEM_NUMBER = re.compile(r"i(\d+)")
+_NULL_PRICE_VI = "Gi\u00e1 kh\u00f4ng \u0111\u01b0\u1ee3c \u0111\u1ec3 tr\u1ed1ng. B\u1ecf tr\u01b0\u1eddng n\u00e0y \u0111\u1ec3 d\u00f9ng gi\u00e1 hi\u1ec7n t\u1ea1i c\u1ee7a s\u1ea3n ph\u1ea9m."
 _NO_SAMPLE_VI = "Shop chưa có sản phẩm mẫu để tạo đơn dùng thử."
 
 
@@ -117,6 +119,13 @@ def create_order(shop_id: str, order_code: str, lines: Sequence[Line], *, is_tri
 
 def create_from_request(shop_id: str, body: OrderCreateRequest) -> Order:
     """Endpoint 10."""
+    problems = [
+        ApiFieldError(field=f"items.{number}.price_vnd", message_vi=_NULL_PRICE_VI)
+        for number, item in enumerate(body.items)
+        if "price_vnd" in item.model_fields_set and item.price_vnd is None
+    ]
+    if problems:
+        raise validation_failed(problems)
     lines = [Line(item.product_id, item.price_vnd) for item in body.items]
     return create_order(shop_id, body.order_code, lines)
 
