@@ -23,7 +23,7 @@ from app.schemas.generated import (
     ComplaintGroup,
     LlmProvider,
 )
-from tests.challenge.helpers import model_errors, ulid
+from tests.challenge.helpers import model_errors
 
 CATALOG: BeatCatalog = load_catalog()
 REQUEST_ID = "01KB2Y3J6Q8W4N5T7V9XAC0DEF"
@@ -38,8 +38,9 @@ def make_input(count: int = 1, **overrides: Any) -> ClassifyInput:
         "order_value_vnd": 350_000,
         "items": [
             {
-                "product_id": ulid(index),
+                "item_id": f"i{index + 1}",
                 "product_name": NAMES[index % len(NAMES)],
+                "item_label": NAMES[index % len(NAMES)],
                 "complaint_text": f"Hàng giao tới bị hỏng ở miệng, món số {index}.",
             }
             for index in range(count)
@@ -51,7 +52,7 @@ def make_input(count: int = 1, **overrides: Any) -> ClassifyInput:
 def item_answer(index: int, **overrides: Any) -> dict[str, Any]:
     """A valid model answer for item ``index``: group (a), damage at "miệng"."""
     answer: dict[str, Any] = {
-        "product_id": ulid(index),
+        "item_id": f"i{index + 1}",
         "group": "physical_damage",
         "wrong_item_kind": None,
         "damage_location_vi": "miệng bình",
@@ -106,7 +107,7 @@ def assert_valid(result: ClassifyResult, input: ClassifyInput) -> None:
 def assert_fallback(result: ClassifyResult, input: ClassifyInput) -> None:
     classification = result.classification
     assert classification.source is ClassificationSource.fallback
-    assert [item.product_id for item in classification.items] == [item.product_id for item in input.items]
+    assert [item.item_id for item in classification.items] == [item.item_id for item in input.items]
     for item in classification.items:
         assert item.group is ComplaintGroup.physical_damage
         assert item.wrong_item_kind is None

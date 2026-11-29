@@ -71,8 +71,8 @@ _DOMAINS: Mapping[BeatParamKey, tuple[Any, ...]] = {
 class ChallengeItem:
     """One item to photograph: an item of group (a) or (b), as classified."""
 
-    product_id: str
-    product_name: str
+    item_id: str
+    item_label: str
     group: ComplaintGroup
     wrong_item_kind: WrongItemKind | None
     damage_location_vi: str | None
@@ -125,7 +125,7 @@ def build_challenge(
 ) -> Challenge:
     """The challenge for ``items`` (groups (a) and (b), in request order). ``rng`` defaults to ``default_rng()``.
 
-    Raises ``ChallengeError`` for no item, more than 10, a group (c) item, a repeated ``product_id``, an
+    Raises ``ChallengeError`` for no item, more than 10, a group (c) item, a repeated ``item_id``, an
     over-long damage location or a bad ``HIGH_VALUE_ORDER_VND``.
     """
     _check_items(items)
@@ -153,7 +153,7 @@ def build_challenge(
                 index=index,
                 role=template.role,
                 template_id=template.id,
-                product_ids=[item.product_id for item in shown],
+                item_ids=[item.item_id for item in shown],
                 time_limit_s=TIME_LIMIT_S,
                 variants=variants,
             )
@@ -169,13 +169,13 @@ def build_challenge(
 def _check_items(items: Sequence[ChallengeItem]) -> None:
     if not 1 <= len(items) <= MAX_ITEMS:
         raise ChallengeError(f"a challenge needs 1 to {MAX_ITEMS} items, got {len(items)}")
-    if len({item.product_id for item in items}) != len(items):
-        raise ChallengeError("a product_id appears twice in the items of a challenge")
+    if len({item.item_id for item in items}) != len(items):
+        raise ChallengeError("an item_id appears twice in the items of a challenge")
     for item in items:
         if item.group is ComplaintGroup.not_verifiable:
-            raise ChallengeError(f"item {item.product_id} is group not_verifiable, which has no beats")
+            raise ChallengeError(f"item {item.item_id} is group not_verifiable, which has no beats")
         if item.damage_location_vi is not None and len(item.damage_location_vi.strip()) > MAX_LOCATION_CHARS:
-            raise ChallengeError(f"damage_location_vi of {item.product_id} is over {MAX_LOCATION_CHARS} characters")
+            raise ChallengeError(f"damage_location_vi of {item.item_id} is over {MAX_LOCATION_CHARS} characters")
 
 
 def _draw_pair(template: BeatTemplate, rng: random.Random) -> tuple[dict[str, Any], dict[str, Any]]:
@@ -213,7 +213,7 @@ def _variant(
     instruction = render_instruction(
         template,
         params,
-        product_names=[item.product_name for item in shown],
+        product_names=[item.item_label for item in shown],
         damage_location_vi=shown[0].damage_location_vi if template.role is not BeatRole.overview else None,
         code_instruction_vi=catalog.code_instruction_vi,
     )

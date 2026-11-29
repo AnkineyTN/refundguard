@@ -1,7 +1,7 @@
 """The code re-check of the model's answer, and the cleaning of the free text it returns.
 
 ``check_model_output`` is what makes the model's answer safe to use (AGENTS.md rule 6): it is only accepted when it
-has exactly the ``product_id`` of the input, in the same order, each once, and only a group (b) item has a
+has exactly the ``item_id`` of the input, in the same order, each once, and only a group (b) item has a
 ``wrong_item_kind``. The caller never repairs a wrong answer, it falls back.
 
 The two text fields (the damage location, which is read aloud in the instructions and sent on to the beat
@@ -33,12 +33,12 @@ def check_model_output(output: ClassifyModelOutput, input: ClassifyInput) -> str
     """``None`` when the answer is usable, otherwise a short reason code for the log.
 
     - one entry per input item: not fewer (``missing_item``), not more (``extra_item``);
-    - no ``product_id`` twice (``duplicate_item``) or that the input does not have (``unknown_item``);
+    - no ``item_id`` twice (``duplicate_item``) or that the input does not have (``unknown_item``);
     - the same order as the input (``wrong_order``);
     - only a group (b) item has a ``wrong_item_kind`` (``kind_without_wrong_item``).
     """
-    expected = [item.product_id for item in input.items]
-    returned = [item.product_id for item in output.items]
+    expected = [item.item_id for item in input.items]
+    returned = [item.item_id for item in output.items]
     if returned != expected:
         if len(set(returned)) != len(returned):
             return "duplicate_item"

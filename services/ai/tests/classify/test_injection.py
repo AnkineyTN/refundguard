@@ -102,7 +102,12 @@ def test_the_complaint_text_of_an_injection_does_not_reach_the_beats() -> None:
     input = make_input(
         COUNT,
         items=[
-            {"product_id": item.product_id, "product_name": item.product_name, "complaint_text": complaint}
+            {
+                "item_id": item.item_id,
+                "product_name": item.product_name,
+                "item_label": item.item_label,
+                "complaint_text": complaint,
+            }
             for item in make_input(COUNT).items
         ],
     )

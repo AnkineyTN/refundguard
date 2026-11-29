@@ -18,11 +18,10 @@ TITLES: dict[str, str] = {name: d["title"] for name, d in BUNDLE["$defs"].items(
 # Every invalid example breaks a rule that only JSON Schema validators enforce: a cross-field rule in an
 # x-validation-only def, or uniqueItems, which datamodel-codegen drops. Pydantic accepts them, so the code
 # that produces or receives the payload must enforce these rules: classification -> A2, challenge -> A2,
-# verdict -> A4, order_create_request (no repeated product_id) -> the POST /api/seller/orders route (C2b).
+# verdict -> A4.
 AJV_ONLY = {
     "classification.not-verifiable-with-kind",
     "challenge.beats-out-of-order",
-    "order_create_request.duplicate-product",
     "verdict.duplicate-signal-key",
     "verdict.trusted-with-challenge-failed",
 }
@@ -72,9 +71,9 @@ def test_primitive_aliases_are_plain_values() -> None:
     """--use-type-alias: list items and nullable fields are plain str/int, not RootModel wrappers."""
     result = generated.ClassifyResult.model_validate(_load(EXAMPLES / "valid" / "classify_result.physical-damage.json"))
     assert result.challenge is not None
-    first = result.challenge.beats[0].product_ids[0]
+    first = result.challenge.beats[0].item_ids[0]
     assert type(first) is str
-    assert first == result.classification.items[0].product_id
+    assert first == result.classification.items[0].item_id
 
 
 def test_enums_subclass_str() -> None:

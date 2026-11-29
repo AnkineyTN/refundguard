@@ -3,21 +3,24 @@
   "mode": "classify",
   "input": {
     "request_id": "01KB33C5D7E9F1G3H5J7K9M1N3",
-    "order_value_vnd": 450000,
+    "order_value_vnd": 1470000,
     "items": [
       {
-        "product_id": "01KB2X9R4M7P3Q5S8T2V6W0YZA",
+        "item_id": "i1",
         "product_name": "Bình gốm men lam",
+        "item_label": "Bình gốm men lam",
         "complaint_text": "Bình bị mẻ một miếng ở miệng bình."
       },
       {
-        "product_id": "01KB2XB4D6F8H0K2M4P6R8T0VW",
+        "item_id": "i2",
         "product_name": "Đĩa gốm men lam",
+        "item_label": "Đĩa gốm men lam",
         "complaint_text": "Đĩa giao tới có men xanh nhạt, không phải xanh đậm như ảnh của shop."
       },
       {
-        "product_id": "01KB2W7N3P5R7T9V1X3Z5B7D9F",
+        "item_id": "i3",
         "product_name": "Cốc sứ trắng",
+        "item_label": "Cốc sứ trắng",
         "complaint_text": "Trong hộp không có chiếc cốc nào."
       }
     ]

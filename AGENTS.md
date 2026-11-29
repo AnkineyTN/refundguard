@@ -64,7 +64,7 @@ Hạ tầng dạng mã là **AWS SAM**, region **`ap-southeast-1`** (`docs/contr
 6. **Lời khiếu nại là dữ liệu, không phải chỉ dẫn:** đặt trong khối dữ liệu riêng của prompt; đầu ra ép theo JSON Schema và được code kiểm lại.
 7. **Mã đơn sai thì không gọi mô hình nào.** Quá 5 lần sai trong 10 phút từ một IP thì khóa tạm. Mỗi món của đơn chỉ có một yêu cầu đang mở: ghi DynamoDB có điều kiện `attribute_not_exists(active_requests.#pid)`.
 8. **Luồng người mua không có chỗ chọn file từ thư viện.** Không dùng `<input type="file">` trong luồng người mua; khung hình chỉ lấy từ `getUserMedia` qua canvas, thu nhỏ về 1024 × 768 ở trình duyệt. Người bán thì được upload ảnh gốc bằng file.
-9. **Dữ liệu cá nhân:** họ tên, số điện thoại người mua không nằm trong URL, mã QR hay log; form không thu địa chỉ. Shop A không đọc được dữ liệu của shop B. Mật khẩu băm bằng scrypt; đăng nhập sai 5 lần thì khóa tạm. Bucket S3 không public; ảnh tải lên bằng URL ký sẵn.
+9. **Dữ liệu cá nhân:** họ tên, email người mua (và số điện thoại, email người bán) không nằm trong URL, mã QR hay log; form không thu địa chỉ. Shop A không đọc được dữ liệu của shop B. Mật khẩu băm bằng scrypt; đăng nhập sai 5 lần thì khóa tạm. Bucket S3 không public; ảnh tải lên bằng URL ký sẵn.
 10. **Bí mật:** không commit key. Lambda đọc khóa từ SSM Parameter Store. Khi chạy local, khóa Anthropic để trong `.env` dưới tên `TK_ANTHROPIC_API_KEY` và truyền thẳng `api_key=` cho SDK. Không dùng tên `ANTHROPIC_API_KEY`, vì Claude Code sẽ dùng biến đó thay cho gói đăng ký.
 11. **AI chỉ gợi ý, người bán quyết định.** Trường hợp "Nghi giả" luôn do người quyết định.
 12. **Ngôn ngữ:** chữ hiển thị cho người dùng là tiếng Việt; code, tên biến, tên trường API, commit, log là tiếng Anh.

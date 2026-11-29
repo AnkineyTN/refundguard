@@ -1,6 +1,6 @@
 """The one JSON object the classifier may answer with (docs/contracts/ai.md section 3).
 
-For every item of the request the model returns the ``product_id`` it read, the group, the kind of wrong item,
+For every item of the request the model returns the ``item_id`` it read, the group, the kind of wrong item,
 where the damage is, and the product-mismatch flag with its note. There is deliberately no field for a beat
 template, the number of beats, a time limit or a parameter: the server decides those (AGENTS.md rules 2 to 4), so
 there is nothing here for an injected instruction to set. ``extra="forbid"`` also turns any field the model
@@ -17,7 +17,9 @@ from app.schemas.generated import ComplaintGroup, WrongItemKind
 class ClassifyItemOutput(BaseModel):
     model_config = ConfigDict(extra="forbid")
 
-    product_id: str = Field(max_length=26, description="The product_id of the item, copied exactly from its block.")
+    item_id: str = Field(
+        max_length=3, description="The item_id of the item (i1 to i10), copied exactly from its block."
+    )
     group: ComplaintGroup = Field(
         description="physical_damage, wrong_item or not_verifiable, as defined in the instructions."
     )

@@ -4,7 +4,7 @@
 ``challenge_beats_rule``. Both are ``x-validation-only``: only a JSON Schema validator enforces them, so the code
 that builds a result has to guarantee them (docs/contracts/ai.md section 8). Two more rules are beyond even the
 schema: the rotate beat is last with each overview directly before the closeups of its group, and
-``classification.items`` has the ``product_id`` of the input in the same order. On top of those, the result must agree
+``classification.items`` has the ``item_id`` of the input in the same order. On top of those, the result must agree
 with itself: no challenge when every item is group (c), a full one otherwise, with a beat count of
 ceil(n/4) + n + 1, and a handwritten code exactly where ``code_required`` says.
 
@@ -26,13 +26,13 @@ def result_violations(result: ClassifyResult, input: ClassifyInput) -> list[str]
     """The rules ``result`` breaks for ``input``; an empty list means it is a valid result."""
     items = result.classification.items
     problems: list[str] = []
-    if [item.product_id for item in items] != [item.product_id for item in input.items]:
-        problems.append("classification.items do not match the product_id of the input, in order")
+    if [item.item_id for item in items] != [item.item_id for item in input.items]:
+        problems.append("classification.items do not match the item_id of the input, in order")
     for item in items:
         if item.wrong_item_kind is not None and item.group is not ComplaintGroup.wrong_item:
-            problems.append(f"item {item.product_id} has a wrong_item_kind but is not group wrong_item")
+            problems.append(f"item {item.item_id} has a wrong_item_kind but is not group wrong_item")
 
-    playable = [item.product_id for item in items if item.group is not ComplaintGroup.not_verifiable]
+    playable = [item.item_id for item in items if item.group is not ComplaintGroup.not_verifiable]
     challenge = result.challenge
     if not playable:
         if challenge is not None:
@@ -59,7 +59,7 @@ def challenge_violations(challenge: Challenge, playable: list[str]) -> list[str]
             problems.append(f"the variants of beat {beat.index} are not attempt 1 then attempt 2")
         if beat.time_limit_s != TIME_LIMIT_S:
             problems.append(f"beat {beat.index} has time_limit_s {beat.time_limit_s}, not {TIME_LIMIT_S}")
-        if beat.role is not BeatRole.overview and len(beat.product_ids) != 1:
+        if beat.role is not BeatRole.overview and len(beat.item_ids) != 1:
             problems.append(f"beat {beat.index} ({beat.role.value}) must show exactly one item")
 
     roles = [beat.role for beat in beats]
@@ -72,20 +72,20 @@ def challenge_violations(challenge: Challenge, playable: list[str]) -> list[str]
     covered: list[str] = []
     position = 0
     while position < len(beats) - 1 and beats[position].role is BeatRole.overview:
-        group_ids = list(beats[position].product_ids)
+        group_ids = list(beats[position].item_ids)
         following = beats[position + 1 : position + 1 + len(group_ids)]
         if [b.role for b in following] != [BeatRole.closeup] * len(group_ids) or [
-            b.product_ids[0] for b in following
+            b.item_ids[0] for b in following
         ] != group_ids:
             problems.append(f"the overview at beat {beats[position].index} is not followed by one closeup per item")
         covered.extend(group_ids)
         position += 1 + len(group_ids)
     if covered != playable:
         problems.append("the groups of the overview beats do not cover the items to photograph, in order")
-    sizes = [len(beat.product_ids) for beat in beats if beat.role is BeatRole.overview]
+    sizes = [len(beat.item_ids) for beat in beats if beat.role is BeatRole.overview]
     if sizes and (max(sizes) > MAX_GROUP_SIZE or max(sizes) - min(sizes) > 1):
         problems.append(f"overview groups {sizes} are not at most 4 items and within 1 of each other")
-    rotated = [beat.product_ids for beat in beats if beat.role is BeatRole.rotate]
+    rotated = [beat.item_ids for beat in beats if beat.role is BeatRole.rotate]
     if rotated and (len(rotated[0]) != 1 or rotated[0][0] not in playable):
         problems.append("the rotate beat does not show one of the items to photograph")
 

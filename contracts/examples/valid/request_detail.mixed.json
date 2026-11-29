@@ -7,17 +7,19 @@
   "is_sample": false,
   "order": {
     "order_code": "DH-8N4P6Q",
-    "order_value_vnd": 450000
+    "order_value_vnd": 1470000
   },
   "buyer": {
     "full_name": "Phạm Thị Lan",
-    "phone": "0934567890"
+    "email": "lan.pham@example.com"
   },
   "classification_source": "model",
   "items": [
     {
+      "item_id": "i1",
       "product_id": "01KB2X9R4M7P3Q5S8T2V6W0YZA",
       "product_name": "Bình gốm men lam",
+      "price_vnd": 950000,
       "reference_images": [
         {
           "image_id": "01KB2X8M1C3D5F7H9J2K4M6N8P",
@@ -30,7 +32,7 @@
       ],
       "complaint_text": "Bình bị mẻ một miếng ở miệng bình.",
       "classification": {
-        "product_id": "01KB2X9R4M7P3Q5S8T2V6W0YZA",
+        "item_id": "i1",
         "group": "physical_damage",
         "wrong_item_kind": null,
         "damage_location_vi": "miệng bình",
@@ -40,7 +42,7 @@
       "verdict": {
         "schema_version": "1.0",
         "request_id": "01KB33C5D7E9F1G3H5J7K9M1N3",
-        "product_id": "01KB2X9R4M7P3Q5S8T2V6W0YZA",
+        "item_id": "i1",
         "label": "trusted",
         "trust_score": 100,
         "signals": [
@@ -184,8 +186,10 @@
       "decision": null
     },
     {
+      "item_id": "i2",
       "product_id": "01KB2XB4D6F8H0K2M4P6R8T0VW",
       "product_name": "Đĩa gốm men lam",
+      "price_vnd": 400000,
       "reference_images": [
         {
           "image_id": "01KB2XB2A4C6E8G0J2M4N6Q8S0",
@@ -194,7 +198,7 @@
       ],
       "complaint_text": "Đĩa giao tới có men xanh nhạt, không phải xanh đậm như ảnh của shop.",
       "classification": {
-        "product_id": "01KB2XB4D6F8H0K2M4P6R8T0VW",
+        "item_id": "i2",
         "group": "wrong_item",
         "wrong_item_kind": "color",
         "damage_location_vi": "màu men của đĩa",
@@ -204,7 +208,7 @@
       "verdict": {
         "schema_version": "1.0",
         "request_id": "01KB33C5D7E9F1G3H5J7K9M1N3",
-        "product_id": "01KB2XB4D6F8H0K2M4P6R8T0VW",
+        "item_id": "i2",
         "label": "need_more_evidence",
         "trust_score": 91,
         "signals": [
@@ -347,12 +351,14 @@
       "decision": null
     },
     {
+      "item_id": "i3",
       "product_id": "01KB2W7N3P5R7T9V1X3Z5B7D9F",
       "product_name": "Cốc sứ trắng",
+      "price_vnd": 120000,
       "reference_images": [],
       "complaint_text": "Trong hộp không có chiếc cốc nào.",
       "classification": {
-        "product_id": "01KB2W7N3P5R7T9V1X3Z5B7D9F",
+        "item_id": "i3",
         "group": "not_verifiable",
         "wrong_item_kind": null,
         "damage_location_vi": null,
@@ -375,15 +381,15 @@
       "index": 1,
       "role": "overview",
       "template_id": "overview_fingers",
-      "product_ids": [
-        "01KB2X9R4M7P3Q5S8T2V6W0YZA",
-        "01KB2XB4D6F8H0K2M4P6R8T0VW"
+      "item_ids": [
+        "i1",
+        "i2"
       ],
       "status": "passed",
       "attempts": [
         {
           "attempt": 1,
-          "instruction_vi": "Đặt Bình gốm men lam và Đĩa gốm men lam cạnh nhau trong khung, giơ 2 ngón tay bên phải các món.",
+          "instruction_vi": "Đặt Bình gốm men lam và Đĩa gốm men lam trong khung, giơ 2 ngón tay ở bên phải. Viết số 529 lên một tờ giấy và đặt tờ giấy trong khung.",
           "outcome": "pass",
           "hint_vi": null,
           "frames": [
@@ -409,8 +415,8 @@
       "index": 2,
       "role": "closeup",
       "template_id": "closeup_point",
-      "product_ids": [
-        "01KB2X9R4M7P3Q5S8T2V6W0YZA"
+      "item_ids": [
+        "i1"
       ],
       "status": "passed",
       "attempts": [
@@ -442,8 +448,8 @@
       "index": 3,
       "role": "closeup",
       "template_id": "closeup_point",
-      "product_ids": [
-        "01KB2XB4D6F8H0K2M4P6R8T0VW"
+      "item_ids": [
+        "i2"
       ],
       "status": "passed",
       "attempts": [
@@ -475,8 +481,8 @@
       "index": 4,
       "role": "rotate",
       "template_id": "rotate_view",
-      "product_ids": [
-        "01KB2XB4D6F8H0K2M4P6R8T0VW"
+      "item_ids": [
+        "i2"
       ],
       "status": "passed",
       "attempts": [

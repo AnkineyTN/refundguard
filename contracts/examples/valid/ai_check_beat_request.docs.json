@@ -13,8 +13,9 @@
     "instruction_vi": "Đưa máy lại gần, dùng ngón trỏ chỉ vào miệng bình từ phía trên.",
     "items": [
       {
-        "product_id": "01KB2X9R4M7P3Q5S8T2V6W0YZA",
+        "item_id": "i1",
         "product_name": "Bình gốm men lam",
+        "item_label": "Bình gốm men lam",
         "group": "physical_damage",
         "wrong_item_kind": null,
         "damage_location_vi": "miệng bình"

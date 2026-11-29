@@ -191,7 +191,9 @@ def _role_problems(catalog: BeatCatalog) -> list[str]:
     problems: list[str] = []
     for role in BeatRole:
         defaults = [t.id for t in catalog.templates if t.role is role and t.wrong_item_kind is None]
-        if len(defaults) != 1:
+        # The extra beat is P1 (docs/contracts/ai.md section 4): the catalog may have no template for it yet.
+        allowed = (0, 1) if role is BeatRole.extra else (1,)
+        if len(defaults) not in allowed:
             problems.append(
                 f"role {role.value} needs exactly one default template (wrong_item_kind null), has {len(defaults)}"
             )

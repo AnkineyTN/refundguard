@@ -13,7 +13,7 @@ from app.classify import PROMPT_VERSION, ClassifyModelOutput, classify
 from app.llm.errors import LLMBadRequestError, LLMConfigError, LLMError
 from app.llm.fake import FakeBadJSON, FakeJSON, FakeRateLimited, FakeRefused, FakeTimeout, FakeUnavailable
 from app.schemas.generated import AiErrorCode, BeatRole, ClassificationSource, ComplaintGroup, WrongItemKind
-from tests.challenge.helpers import model_errors, ulid
+from tests.challenge.helpers import model_errors
 from tests.classify.helpers import (
     answer,
     assert_fallback,
@@ -58,8 +58,8 @@ def test_one_call_classifies_every_item_and_builds_the_challenge() -> None:
     # 4 items to photograph (the (c) item has no beat): 1 + 4 + 1 beats; the size item uses the label template.
     assert result.challenge.beats[0].role is BeatRole.overview
     assert len(result.challenge.beats) == 6
-    shown = [pid for b in result.challenge.beats for pid in b.product_ids]
-    assert ulid(2) not in shown
+    shown = [pid for b in result.challenge.beats for pid in b.item_ids]
+    assert "i3" not in shown
     assert "size_label" in [b.template_id for b in result.challenge.beats]
     assert_valid(result, input)
 
@@ -84,7 +84,7 @@ def test_when_every_item_is_group_c_there_is_no_challenge() -> None:
 def test_the_model_cannot_set_template_beats_or_time() -> None:
     schema = json.dumps(ClassifyModelOutput.model_json_schema())
     for word in ("template", "beat", "time_limit", "attempt", "param", "code"):
-        assert word not in schema.replace("product_id", "")
+        assert word not in schema.replace("item_id", "")
 
 
 def test_free_text_of_the_model_is_cleaned() -> None:
@@ -151,7 +151,7 @@ def wrong_answers() -> dict[str, dict[str, Any]]:
         "swapped": {"items": [ok[1], ok[0], ok[2]]},
         "reversed": {"items": ok[::-1]},
         "repeated_id": {"items": [ok[0], ok[0], ok[2]]},
-        "unknown_id": {"items": [ok[0], item_answer(1, product_id=ulid(77)), ok[2]]},
+        "unknown_id": {"items": [ok[0], item_answer(1, item_id="i9"), ok[2]]},
         "empty": {"items": []},
         "kind_on_group_a": {"items": [item_answer(0, wrong_item_kind="size"), ok[1], ok[2]]},
         "kind_on_group_c": {"items": [ok[0], item_answer(1, group="not_verifiable", wrong_item_kind="color"), ok[2]]},
@@ -263,7 +263,7 @@ def test_the_fallback_is_valid_for_the_contract_for_one_to_ten_items(count: int,
 
 def test_a_repeated_product_id_is_refused_before_the_model_is_called() -> None:
     input = make_input(3)
-    input.items[2].product_id = input.items[0].product_id
+    input.items[2].item_id = input.items[0].item_id
     runner, client = runner_for(answer(3))
     with pytest.raises(ChallengeError, match="twice"):
         classify(input, runner)

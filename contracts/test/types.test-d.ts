@@ -14,6 +14,7 @@ import type {
   DecisionItem,
   DecisionRequest,
   Order,
+  OrderCreateItem,
   OrderCreateRequest,
   OrderItem,
   OrderLookupResult,
@@ -35,6 +36,7 @@ test("BeatView accepts a server beat and rejects unknown keys", () => {
     max_attempts: 2,
     template_id: "closeup_point",
     product_names: ["Bình gốm men lam"],
+    item_labels: ["Bình gốm men lam"],
     instruction_vi: "Đưa máy lại gần, dùng ngón trỏ chỉ vào miệng bình từ phía trên.",
     time_limit_s: 20,
     issued_at: "2026-11-29T08:02:00.000Z",
@@ -97,33 +99,45 @@ test("array, nullable and union shapes", () => {
   expectTypeOf<AiRequest["mode"]>().toEqualTypeOf<"classify" | "check_beat" | "assess">();
 });
 
-test("an order has 1-N items, each with its own request lock", () => {
+test("an order has 1-10 lines, each a unit with its own item_id, price and request lock", () => {
   expectTypeOf<Order["items"]>().toEqualTypeOf<OrderItem[]>();
+  expectTypeOf<OrderItem["item_id"]>().toEqualTypeOf<string>();
+  expectTypeOf<OrderItem["price_vnd"]>().toEqualTypeOf<number>();
+  expectTypeOf<Order["order_value_vnd"]>().toEqualTypeOf<number>();
   expectTypeOf<Order["active_requests"]>().toEqualTypeOf<OrderRequestRef[]>();
-  expectTypeOf<OrderRequestRef["product_id"]>().toEqualTypeOf<string>();
-  expectTypeOf<OrderCreateRequest["product_ids"]>().toEqualTypeOf<string[]>();
+  expectTypeOf<OrderRequestRef["item_id"]>().toEqualTypeOf<string>();
+  expectTypeOf<OrderCreateRequest["items"]>().toEqualTypeOf<OrderCreateItem[]>();
+  expectTypeOf<OrderCreateItem["price_vnd"]>().toEqualTypeOf<number | undefined>();
   expectTypeOf<OrderLookupResult["items"]>().toEqualTypeOf<BuyerOrderItem[]>();
   expectTypeOf<BuyerOrderItem["has_active_request"]>().toEqualTypeOf<boolean>();
 
+  const twoCups: OrderCreateRequest = {
+    order_code: "DH-3C6V8B",
+    items: [{ product_id: "01KB2W7N3P5R7T9V1X3Z5B7D9F" }, { product_id: "01KB2W7N3P5R7T9V1X3Z5B7D9F", price_vnd: 100000 }],
+    // @ts-expect-error the server computes the order total from the lines
+    order_value_vnd: 220000,
+  };
+  void twoCups;
 });
 
 test("one request covers several items, each with its own result and decision", () => {
   expectTypeOf<BuyerRequestCreate["items"]>().toEqualTypeOf<BuyerRequestItem[]>();
-  expectTypeOf<BuyerRequestItem["product_id"]>().toEqualTypeOf<string>();
+  expectTypeOf<BuyerRequestItem["item_id"]>().toEqualTypeOf<string>();
+  expectTypeOf<BeatView["item_labels"]>().toEqualTypeOf<string[]>();
   expectTypeOf<RequestDetail["items"]>().toEqualTypeOf<RequestItemView[]>();
   expectTypeOf<RequestItemView["classification"]>().toEqualTypeOf<ClassificationItem>();
   expectTypeOf<RequestItemView["verdict"]>().toEqualTypeOf<Verdict | null>();
   expectTypeOf<RequestSummary["label"]>().toEqualTypeOf<RequestLabel | null>();
   expectTypeOf<DecisionRequest["items"]>().toEqualTypeOf<DecisionItem[]>();
   expectTypeOf<Challenge["beats"]>().toEqualTypeOf<ChallengeBeat[]>();
-  expectTypeOf<ChallengeBeat["role"]>().toEqualTypeOf<"overview" | "closeup" | "rotate">();
+  expectTypeOf<ChallengeBeat["role"]>().toEqualTypeOf<"overview" | "closeup" | "rotate" | "extra">();
 
   const body: BuyerRequestCreate = {
     order_code: "DH-7K2Q9M",
     buyer_name: "Trần Văn Minh",
-    buyer_phone: "0987654321",
+    buyer_email: "minh.tran@example.com",
     consent: true,
-    items: [{ product_id: "01KB2X9R4M7P3Q5S8T2V6W0YZA", complaint_text: "Bình giao tới bị mẻ ở miệng bình." }],
+    items: [{ item_id: "i1", complaint_text: "Bình giao tới bị mẻ ở miệng bình." }],
     // @ts-expect-error the complaint belongs to each item, not to the request
     complaint_text: "Bình giao tới bị mẻ ở miệng bình.",
   };

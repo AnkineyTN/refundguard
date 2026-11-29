@@ -5,13 +5,14 @@
   "$defs": {
     "classify_item_input": {
       "title": "ClassifyItemInput",
-      "description": "One item of the request: the product the buyer picked and the complaint about it.",
+      "description": "One unit of the request: an order line the buyer picked and the complaint about it. item_label is product_name, plus \" (món k/m)\" when the order has m lines of that product.",
       "type": "object",
       "additionalProperties": false,
-      "required": ["product_id", "product_name", "complaint_text"],
+      "required": ["item_id", "product_name", "item_label", "complaint_text"],
       "properties": {
-        "product_id": { "$ref": "common.schema.json#/$defs/ulid" },
+        "item_id": { "$ref": "common.schema.json#/$defs/item_id" },
         "product_name": { "type": "string", "minLength": 1, "maxLength": 120 },
+        "item_label": { "type": "string", "minLength": 1, "maxLength": 140 },
         "complaint_text": {
           "type": "string",
           "minLength": 5,
@@ -49,7 +50,7 @@
       "type": "object",
       "additionalProperties": false,
       "required": [
-        "product_id",
+        "item_id",
         "group",
         "wrong_item_kind",
         "damage_location_vi",
@@ -57,7 +58,7 @@
         "product_mismatch_note_vi"
       ],
       "properties": {
-        "product_id": { "$ref": "common.schema.json#/$defs/ulid" },
+        "item_id": { "$ref": "common.schema.json#/$defs/item_id" },
         "group": { "$ref": "common.schema.json#/$defs/complaint_group" },
         "wrong_item_kind": { "anyOf": [{ "$ref": "common.schema.json#/$defs/wrong_item_kind" }, { "type": "null" }] },
         "damage_location_vi": { "type": ["string", "null"], "minLength": 1, "maxLength": 80 },

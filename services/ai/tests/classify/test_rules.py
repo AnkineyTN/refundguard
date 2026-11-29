@@ -103,7 +103,7 @@ def test_contract_examples_pass_the_same_checks() -> None:
                 "request_id": "01KB2Y3J6Q8W4N5T7V9XAC0DEF",
                 "order_value_vnd": None,
                 "items": [
-                    {"product_id": item.product_id, "product_name": "x", "complaint_text": "hỏng rồi nhé"}
+                    {"item_id": item.item_id, "product_name": "x", "item_label": "x", "complaint_text": "hỏng rồi nhé"}
                     for item in result.classification.items
                 ],
             }

@@ -53,11 +53,11 @@ class EchoClient:
     def complete_json(self, call: LLMCall) -> RawLLMResponse:
         self.calls.append(call)
         blocks = re.findall(
-            r'<item product_id="([^"]+)">.*?<complaint[^>]*>\n(.*?)\n</complaint>', call.user_text, re.DOTALL
+            r'<item item_id="([^"]+)">.*?<complaint[^>]*>\n(.*?)\n</complaint>', call.user_text, re.DOTALL
         )
         items = [
             {
-                "product_id": product_id,
+                "item_id": product_id,
                 "group": self._choose(text),
                 "wrong_item_kind": None,
                 "damage_location_vi": None,

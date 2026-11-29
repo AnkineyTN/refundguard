@@ -3,6 +3,7 @@
     {
       "product_id": "01KB2XB4D6F8H0K2M4P6R8T0VW",
       "name": "Đĩa gốm men lam",
+      "price_vnd": 400000,
       "images": [
         {
           "image_id": "01KB2XB2A4C6E8G0J2M4N6Q8S0",
@@ -15,6 +16,7 @@
     {
       "product_id": "01KB2X9R4M7P3Q5S8T2V6W0YZA",
       "name": "Bình gốm men lam",
+      "price_vnd": 950000,
       "images": [
         {
           "image_id": "01KB2X8M1C3D5F7H9J2K4M6N8P",

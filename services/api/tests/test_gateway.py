@@ -346,7 +346,7 @@ def test_parse_body_rejects_unknown_fields() -> None:
 
 
 def test_parse_body_reports_nested_paths() -> None:
-    body = '{"name": "Bình", "image_ids": ["not-a-ulid"]}'
+    body = '{"name": "Bình", "price_vnd": 950000, "image_ids": ["not-a-ulid"]}'
     error = _parse_error(_request(body), ProductCreateRequest)
     assert list(_fields(error)) == ["image_ids.0"]
 
@@ -356,16 +356,16 @@ def test_parse_body_never_echoes_what_the_buyer_typed() -> None:
         {
             "order_code": "DH-7K2Q9M",
             "buyer_name": "Trần Văn Minh",
-            "buyer_phone": "0987-654-321-private",
+            "buyer_email": "minh.tran@private-example",
             "consent": True,
-            "items": [{"product_id": "01KB2X9R4M7P3Q5S8T2V6W0YZA", "complaint_text": "ok"}],
+            "items": [{"item_id": "i1", "complaint_text": "ok"}],
         },
         ensure_ascii=False,
     )
     error = _parse_error(_request(body), BuyerRequestCreate)
-    assert set(_fields(error)) == {"buyer_phone", "items.0.complaint_text"}
+    assert set(_fields(error)) == {"buyer_email", "items.0.complaint_text"}
     wire = Response.from_error(error).body
-    for secret in ("0987-654-321-private", "Trần Văn Minh", "DH-7K2Q9M"):
+    for secret in ("minh.tran@private-example", "Trần Văn Minh", "DH-7K2Q9M"):
         assert secret not in wire
 
 

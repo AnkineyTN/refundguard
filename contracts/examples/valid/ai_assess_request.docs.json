@@ -4,16 +4,18 @@
   "input": {
     "request_id": "01KB2Y3J6Q8W4N5T7V9XAC0DEF",
     "order_code": "DH-7K2Q9M",
-    "product_id": "01KB2X9R4M7P3Q5S8T2V6W0YZA",
+    "item_id": "i1",
     "group": "physical_damage",
     "wrong_item_kind": null,
     "product_name": "Bình gốm men lam",
+    "item_label": "Bình gốm men lam",
     "complaint_text": "Bình giao tới bị mẻ một miếng ở miệng bình, mép rất sắc.",
     "damage_location_vi": "miệng bình",
     "reference_image_keys": [
       "references/k7m4q2xa/01KB2X8M1C3D5F7H9J2K4M6N8P.jpg",
       "references/k7m4q2xa/01KB2X8M1C3D5F7H9J2K4M6N8Q.jpg"
     ],
+    "sibling_closeup_keys": [],
     "beats": [
       {
         "index": 1,
