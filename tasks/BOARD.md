@@ -11,7 +11,7 @@ Trạng thái: `todo`, `doing`, `review`, `changes`, `merged`, `cut`.
 | T00-api | Khung `services/api`: router, lỗi, cấu hình, 9 bảng, handler mẫu + test `moto` | API | sonnet-dev | merged | gộp vào `feat/T00-plan-architecture` | phần hợp đồng của T00 |  |
 | A1 | Chọn mô hình bằng số đo | AI | Thái | todo | — | — |  |
 | A2 | Phân loại mọi món một lần + bộ dựng thử thách 3–15 nhịp | AI | kiro | merged | gộp vào `feat/T00-multi-item-requests` (`3ce588c`, chờ PR #4) | hợp đồng nhiều món | Kiro: A2 + A4 dùng chung 71,30 credit (kể cả vòng sửa 1). Review vòng 2: APPROVE |
-| A3 | Kiểm tra từng nhịp (mã + prompt; đo 60 khung do người) | AI | sonnet-dev | todo | — | T00 |  |
+| A3 | Kiểm tra từng nhịp (mã + prompt; đo 60 khung do người) | AI | kiro (chờ người dùng xác nhận) | todo | thẻ `tasks/A3.md` | hợp đồng nhiều món, A2 |  |
 | A4 | Thẩm định từng món + công thức điểm | AI | kiro | changes | `feat/A4-kiro` (`37d8f33`), từ `feat/T00-multi-item-requests` | hợp đồng nhiều món | Kiro: A2 + A4 dùng chung 71,30 credit (kể cả vòng sửa 1). Review vòng 1: REQUEST_CHANGES; vòng 2 đang kiểm |
 | A5 | Entrypoint AgentCore, chạy được trong Lambda (deploy do người) | Hạ tầng | kiro | todo | — | A3, A4, C1b |  |
 | A6 | Script đánh giá 4 lớp (chụp bộ kiểm thử: cả nhóm) | AI | kiro (script) | todo | — | A4 |  |
