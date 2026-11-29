@@ -22,6 +22,7 @@
 | `docs/contracts/` | `api.md` (HTTP API), `ai.md` (hàm AI: nhóm, nhãn, tín hiệu), `data.md` (DynamoDB, S3), `llm.md` (lớp gọi LLM), `infra.md` (SAM, region, Lambda) | Đụng tới API, dữ liệu, AI, LLM, hạ tầng |
 | `contracts/` | JSON Schema dùng chung cho mọi body HTTP và payload AI, kèm ví dụ; sinh type TS và Pydantic | Đụng tới dữ liệu trao đổi |
 | `docs/09-agent-workflow.md` | Quy trình nhiều coding agent: thẻ việc, phạm vi, nhánh, test offline, cổng review | Khi bạn là coding agent nhận một thẻ việc |
+| `docs/10-web-guide.md` | Luồng người bán và người mua đã chốt ngày 29/11, các thay đổi hợp đồng CR-1 tới CR-8, hướng dẫn xây web app | Làm `apps/web/`, hoặc làm thẻ hợp đồng CR |
 | `tasks/BOARD.md` | Trạng thái các việc | Chọn việc tiếp theo |
 
 ## Cấu trúc repo
