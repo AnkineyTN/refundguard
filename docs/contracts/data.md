@@ -112,7 +112,7 @@ Một bảng cho mọi bộ đếm, cộng dồn bằng `ADD` nguyên tử.
 |---|---|---|
 | `cost#<YYYY-MM-DD>` (ngày UTC) | `cost_usd_micros`, `llm_calls` | 35 ngày |
 | `lookup_fail#<ip_hash>#<floor(epoch/600)>` | `count`: số lần tra mã sai trong cửa sổ 10 phút | 20 phút |
-| `login_fail#<phone_hash>` | `count`, `locked_until` | 15 phút kể từ lần sai cuối |
+| `login_fail#<phone_hash>` | `count`, `locked_until` (epoch giây, số nguyên: lúc hết cửa sổ 15 phút; chỉ là khóa khi `count` đã tới 5) | 15 phút kể từ lần sai cuối |
 | `sessions#<shop_id>#<YYYY-MM-DD>` | `count`: số phiên chụp của shop trong ngày (C4) | 2 ngày |
 | `requests#<ip_hash>#<YYYY-MM-DD>` | `count`: số yêu cầu của một IP trong ngày (C4) | 2 ngày |
 

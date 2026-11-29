@@ -80,7 +80,7 @@ C1a tạo bằng tay; các tham số này không nằm trong template.
 | Tên | Kiểu | Dùng cho |
 |---|---|---|
 | `/thatkhong/{stage}/anthropic-api-key` | SecureString | Khóa Anthropic dành riêng cho sản phẩm, đọc bởi `AiFunction` hoặc AgentCore |
-| `/thatkhong/{stage}/session-signing-key` | SecureString | Ký cookie, băm IP và số điện thoại (32 byte ngẫu nhiên, base64) |
+| `/thatkhong/{stage}/session-signing-key` | SecureString | Ký cookie, băm IP và số điện thoại. Giá trị là 32 byte ngẫu nhiên dạng base64, ví dụ tạo bằng `openssl rand -base64 32`; API giải mã và đòi đúng 32 byte, sai thì từ chối mọi request |
 | `/thatkhong/{stage}/origin-verify-secret` | String | CloudFront gắn header, `ApiFunction` so khớp |
 
 ## 7. Build và deploy

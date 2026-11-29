@@ -26,7 +26,7 @@ Trạng thái: `todo`, `doing`, `review`, `changes`, `merged`, `cut`.
 | B7 | Video 3 phút | — | thành viên B | todo | — | P0 xong |  |
 | C1a | Tài khoản AWS, Budgets, IAM user, Anthropic Console, khóa trong SSM | Hạ tầng | Thái | todo | — | — |  |
 | C1b | Hạ tầng dạng mã: S3 + CloudFront, API Gateway + Lambda, DynamoDB | Hạ tầng | kiro | review | APPROVE vòng 2; gộp vào `feat/T00-multi-item-requests` (chờ PR merge) | T00 (C1a chỉ cần trước khi deploy) | Kiro: 9,14 credit (2 vòng review) |
-| C2a | Bảng DynamoDB, đăng ký và đăng nhập, cookie phiên | API | sonnet-dev | doing | worktree `agent-a2fc8b902814db500`, chạy tiếp từ 18:22 khi hạn mức Sonnet mở lại | T00 |  |
+| C2a | Bảng DynamoDB, đăng ký và đăng nhập, cookie phiên | API | sonnet-dev | changes | worktree `agent-a2fc8b902814db500`, chạy tiếp từ 18:22 khi hạn mức Sonnet mở lại | T00 | Review vòng 1: REQUEST_CHANGES (logout không phiên phải 401; khóa ký giải mã base64, đúng 32 byte) |
 | C2b | Sản phẩm, đơn, link shop, tra mã đơn + khóa tạm theo IP | API | kiro | todo | thẻ `tasks/C2b.md`; giao Kiro khi C2a qua review | C2a |  |
 | C2c | Gửi yêu cầu nhiều món (khóa từng món, ước tính chi phí), phiên chụp 3–15 nhịp, URL ký sẵn, chuyển thiết bị; nhận 2 ý nghiệm thu của A2 | API | sonnet-dev (Kiro nếu Sonnet hết hạn mức lúc 18:20) | todo | thẻ `tasks/C2c.md` | C2a, C2b |  |
 | C3 | Pipeline thẩm định từng món, `AiClient` thật, hộp yêu cầu và trang kết luận, quyết định từng món, mở lại | API | sonnet-dev (Kiro nếu Sonnet hết hạn mức lúc 18:20) | todo | thẻ `tasks/C3.md` | C2c (A4, A5 khi chạy thật) |  |

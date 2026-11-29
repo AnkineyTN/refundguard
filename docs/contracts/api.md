@@ -27,9 +27,9 @@ Cập nhật: 29/11/2026 (T00). Nguồn: `docs/plan.md` mục 3, 4 và việc C2
 
 | Thành phần | Quy tắc |
 |---|---|
-| Cookie người bán | `tk_seller`. Giá trị là `base64url(payload).base64url(HMAC-SHA256)`, với payload `{"v":1,"typ":"seller","shop_id","exp"}`. Ký bằng khóa trong SSM `/thatkhong/{stage}/session-signing-key`. Hạn 7 ngày. Thuộc tính `HttpOnly; Secure; SameSite=Lax; Path=/api/seller`. Hết hạn hoặc sai chữ ký thì `401 unauthenticated` |
-| Đăng nhập sai | Mỗi số điện thoại sai 5 lần thì khóa 15 phút (`429 login_locked`, kèm `details.retry_after_s`). Sai số điện thoại hay sai mật khẩu đều trả cùng một lỗi `invalid_credentials` |
-| Mật khẩu | Băm bằng `hashlib.scrypt` (n=2^14, r=8, p=1, dklen=32), muối ngẫu nhiên 16 byte |
+| Cookie người bán | `tk_seller`. Giá trị là `base64url(payload).base64url(HMAC-SHA256)` (base64url không đệm `=`), với payload `{"v":1,"typ":"seller","shop_id","exp"}`; `exp` là epoch tính bằng giây, số nguyên. Ký bằng khóa trong SSM `/thatkhong/{stage}/session-signing-key`: API giải mã base64 và đòi đúng 32 byte, sai thì fail closed. Hạn 7 ngày. Thuộc tính `HttpOnly; Secure; SameSite=Lax; Path=/api/seller`. Hết hạn hoặc sai chữ ký thì `401 unauthenticated` |
+| Đăng nhập sai | Mỗi số điện thoại sai 5 lần thì khóa 15 phút (`429 login_locked`, kèm `details.retry_after_s`); chính lần sai thứ 5 đã nhận `429`. Sai số điện thoại hay sai mật khẩu đều trả cùng một lỗi `invalid_credentials` |
+| Mật khẩu | Chuẩn hóa NFKC, rồi băm bằng `hashlib.scrypt` (n=2^14, r=8, p=1, dklen=32), muối ngẫu nhiên 16 byte. Tài khoản dùng thử (C5) cũng tạo qua đúng hàm băm này |
 | Cookie người mua | `tk_buyer`, cấp khi gửi yêu cầu xong. Payload `{"v":1,"typ":"buyer","shop_id","request_id","dev","exp"}`, trong đó `dev` là mã thiết bị ngẫu nhiên. Hạn 30 phút. `HttpOnly; Secure; SameSite=Lax; Path=/api/buyer` |
 | Chuyển thiết bị | `POST /api/buyer/session/handoff` tạo token 32 byte (base64url, 43 ký tự), hạn 10 phút, dùng một lần. URL có dạng `https://<tên miền>/h#<token>`: token nằm sau `#` nên không bao giờ tới server hay log. Đổi token thì `dev` trong phiên được thay mới; cookie cũ trên máy tính nhận `409 session_moved` |
 | Tra mã đơn sai | Mỗi IP được sai tối đa 5 lần trong 10 phút. Từ lần tra thứ 6 trở đi (đúng hay sai) trả `429 lookup_locked` cho tới hết cửa sổ 10 phút. Mã đơn sai không gọi mô hình nào |
@@ -99,7 +99,8 @@ Mọi endpoint trừ đăng ký và đăng nhập cần cookie `tk_seller`. Shop
 
 Ghi chú:
 
-- **Đăng ký:** tạo shop với `shop_id` ngẫu nhiên và tài khoản theo số điện thoại; `shop_url` = `{PUBLIC_BASE_URL}/s/{shop_id}`. Trang người mua chỉ hiện `shop_name`, không hiện họ tên người bán.
+- **Đăng ký:** tạo shop với `shop_id` ngẫu nhiên và tài khoản theo số điện thoại; `shop_url` = `{PUBLIC_BASE_URL}/s/{shop_id}`. Họ tên và tên shop được cắt khoảng trắng hai đầu; chỉ có khoảng trắng thì `400 validation_failed`, nên form web cũng cắt như vậy. Trang người mua chỉ hiện `shop_name`, không hiện họ tên người bán.
+- **Đăng xuất (3):** cần cookie hợp lệ như mọi endpoint người bán khác; không có phiên thì `401`, và không xóa gì. Nhờ vậy một trang lạ không ép người bán đăng xuất được.
 - **Ảnh gốc:** gọi (6) tối đa 3 lần, `PUT` từng file JPEG lên `upload_url` với header `Content-Type: image/jpeg`, rồi gọi (7) với các `image_id`. API kiểm từng ảnh có trên S3 và nằm dưới `references/{shop_id}/`.
 - **Tạo đơn (10):** một đơn có 1–10 món, mỗi món là một sản phẩm của shop. `product_ids` giữ thứ tự hiển thị và không được trùng nhau:
   - `product_id` không có trong shop thì `404 product_not_found`.
