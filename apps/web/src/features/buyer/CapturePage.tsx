@@ -1,0 +1,266 @@
+import { useCallback, useEffect, useReducer, useRef, useState } from "react";
+import { Link, Navigate, useNavigate } from "react-router";
+import { errorMessageVi, isApiError } from "@/api/errors";
+import { api } from "@/api/http";
+import { putFrame, UploadError } from "@/api/upload";
+import { captureBurst } from "@/camera/burst";
+import { captureReducer, initialCapture, type EndReason } from "@/camera/captureMachine";
+import { routeForError } from "@/camera/errorRoute";
+import { captureJpeg } from "@/camera/encode";
+import { createMetaCollector, type MetaCollector } from "@/camera/metaCollector";
+import { attachStream, openRearCamera, stopStream } from "@/camera/stream";
+import { classifyCameraError } from "@/camera/support";
+import { Countdown } from "@/components/Countdown";
+import { Alert } from "@/components/ui/alert";
+import { Button } from "@/components/ui/button";
+import { createServerClock, type Clock } from "@/lib/time";
+import { cn } from "@/lib/utils";
+import { useBuyerSession } from "@/queries/buyer";
+import { CameraGate } from "./CameraGate";
+import { CaptureIntro } from "./CaptureIntro";
+import { HandoffQr } from "./HandoffQr";
+import { ResultPanel } from "./ResultPanel";
+
+const BEAT_COUNT = 3;
+const FRAMES_PER_BEAT = 3;
+const FRAME_GAP_MS = 400;
+
+const END_VI: Record<EndReason, string> = {
+  moved: "Phiên chụp đã chuyển sang điện thoại khác.",
+  expired: "Phiên chụp đã hết hạn (30 phút). Liên hệ shop để được mở lại yêu cầu.",
+  complete: "Bạn đã chụp xong.",
+  other: "Không tiếp tục được phiên chụp.",
+};
+
+function endReasonOf(e: unknown): EndReason | null {
+  const r = routeForError(e);
+  return r === "done" ? "complete" : r;
+}
+
+/** W-13 → W-14: 3 beats, 3 frames each, straight from the live camera (no file input: AGENTS rule). */
+function CaptureScreen() {
+  const navigate = useNavigate();
+  const session = useBuyerSession();
+  const [state, dispatch] = useReducer(captureReducer, initialCapture);
+  const [clock, setClock] = useState<Clock | null>(null);
+  const [loadingBeat, setLoadingBeat] = useState(false);
+  const videoRef = useRef<HTMLVideoElement>(null);
+  const streamRef = useRef<MediaStream | null>(null);
+  const collectorRef = useRef<MetaCollector | null>(null);
+  const activeRef = useRef(false);
+  const lostRef = useRef(false);
+  const [restartTick, setRestartTick] = useState(0);
+
+  useEffect(() => {
+    const c = createMetaCollector();
+    collectorRef.current = c;
+    return () => {
+      c.dispose();
+      stopStream(streamRef.current);
+      streamRef.current = null;
+    };
+  }, []);
+
+  const openCamera = useCallback(async (restart: boolean) => {
+    try {
+      stopStream(streamRef.current);
+      const stream = await openRearCamera();
+      streamRef.current = stream;
+      const track = stream.getVideoTracks()[0] ?? null;
+      collectorRef.current?.setTrack(track);
+      track?.addEventListener("ended", () => {
+        if (streamRef.current !== stream) return;
+        lostRef.current = true; // iOS ends the track in the background; reopened once visible
+        dispatch({ type: "STREAM_ENDED" });
+        setRestartTick((n) => n + 1);
+      });
+      if (restart) collectorRef.current?.onRestart();
+      await attachStream(videoRef.current!, stream);
+      dispatch({ type: "STREAM_READY" });
+    } catch (e) {
+      dispatch({
+        type: "STREAM_FAILED",
+        reason: classifyCameraError(e),
+        message: "Camera đang bận hoặc chưa sẵn sàng. Đóng ứng dụng khác đang dùng camera rồi thử lại.",
+      });
+    }
+  }, []);
+
+  useEffect(() => {
+    const onVis = () => {
+      if (document.visibilityState !== "visible" || !activeRef.current) return;
+      const track = streamRef.current?.getVideoTracks()[0];
+      if (!track || track.readyState === "ended") {
+        lostRef.current = true;
+        dispatch({ type: "STREAM_ENDED" });
+      }
+      setRestartTick((n) => n + 1);
+    };
+    document.addEventListener("visibilitychange", onVis);
+    return () => document.removeEventListener("visibilitychange", onVis);
+  }, []);
+
+  useEffect(() => {
+    if (lostRef.current && activeRef.current && document.visibilityState === "visible") {
+      lostRef.current = false;
+      void openCamera(true);
+    }
+  }, [restartTick, openCamera]);
+
+  const end = useCallback((reason: EndReason, message?: string) => {
+    activeRef.current = false;
+    stopStream(streamRef.current);
+    streamRef.current = null;
+    dispatch({ type: "ENDED", reason, message });
+  }, []);
+
+  /** Server releases a beat only once the camera runs (camera_ready: true). */
+  const loadBeat = useCallback(async () => {
+    setLoadingBeat(true);
+    try {
+      const beat = await api("buyer.nextBeat", { body: { camera_ready: true } });
+      setClock(createServerClock(beat.server_now));
+      collectorRef.current?.markBeatShown();
+      dispatch({ type: "BEAT_LOADED", beat });
+    } catch (e) {
+      const reason = endReasonOf(e);
+      if (reason === "complete") navigate("/done", { replace: true });
+      else if (reason) end(reason, errorMessageVi(e));
+      else dispatch({ type: "FAILED", message: errorMessageVi(e) });
+    } finally {
+      setLoadingBeat(false);
+    }
+  }, [end, navigate]);
+
+  useEffect(() => {
+    if (state.phase === "starting" && state.streamReady && !state.beat && !loadingBeat) void loadBeat();
+  }, [state.phase, state.streamReady, state.beat, loadingBeat, loadBeat]);
+
+  const onStart = () => {
+    if (state.phase !== "idle") return;
+    activeRef.current = true;
+    dispatch({ type: "START" });
+    void openCamera(false); // inside the user gesture (iOS)
+  };
+
+  const onCapture = async () => {
+    const video = videoRef.current;
+    const beat = state.beat;
+    if (state.phase !== "live" || !video || !beat) return;
+    dispatch({ type: "CAPTURE" });
+    let burst: { frames: Blob[]; times: string[] };
+    try {
+      burst = await captureBurst({ count: FRAMES_PER_BEAT, gapMs: FRAME_GAP_MS, grab: () => captureJpeg(video) });
+    } catch {
+      dispatch({ type: "FAILED", message: "Chưa chụp được ảnh. Giữ máy yên rồi thử lại." });
+      return;
+    }
+    dispatch({ type: "FRAMES_READY" });
+    try {
+      const urls = await api("buyer.uploadUrls", { params: { index: beat.index } });
+      await Promise.all(urls.frames.map((f) => putFrame(f.upload_url, burst.frames[f.frame_index]!)));
+      dispatch({ type: "UPLOADED" });
+      const result = await api("buyer.completeBeat", {
+        params: { index: beat.index },
+        body: { attempt: urls.attempt, capture_meta: collectorRef.current!.snapshot(burst.times) },
+      });
+      dispatch({ type: "CHECKED", result });
+    } catch (e) {
+      const route = routeForError(e);
+      if (route === "done") {
+        activeRef.current = false;
+        stopStream(streamRef.current);
+        return navigate("/done", { replace: true });
+      }
+      if (route) return end(route, errorMessageVi(e));
+      if (isApiError(e, "beat_closed") || (e instanceof UploadError && e.kind === "expired")) {
+        // Past deadline + 5 s: the next beats/next records the attempt as late and moves on.
+        dispatch({ type: "BEAT_EXPIRED", message: "Đã quá thời gian cho nhịp này." });
+        return void loadBeat();
+      }
+      const offline = e instanceof UploadError && e.kind === "network";
+      dispatch({ type: "FAILED", message: offline ? "Mất kết nối. Kiểm tra mạng rồi chụp lại nhịp này." : `${errorMessageVi(e)} Hãy chụp lại.` });
+    }
+  };
+
+  const onNext = () => {
+    if (!state.result) return;
+    if (state.result.next === "done") {
+      activeRef.current = false;
+      stopStream(streamRef.current);
+      dispatch({ type: "COMPLETED" });
+      navigate("/done", { replace: true });
+      return;
+    }
+    dispatch({ type: "REQUEST_BEAT" });
+    void loadBeat();
+  };
+
+  if (session.isPending) return <p className="p-6 text-center text-sm text-slate-500">Đang tải…</p>;
+  if (session.isError) {
+    const reason = endReasonOf(session.error);
+    return (
+      <div className="mx-auto flex max-w-md flex-col gap-3">
+        <Alert tone="error">{reason ? END_VI[reason] : errorMessageVi(session.error)}</Alert>
+        <Link to="/" className="text-center text-sm underline">
+          Về trang chủ
+        </Link>
+      </div>
+    );
+  }
+  if (session.data.status === "complete") return <Navigate to="/done" replace />;
+  if (state.phase === "unavailable" && state.unavailable) return <HandoffQr reason={state.unavailable} />;
+  if (state.phase === "ended" && state.ended) return <Alert tone="error">{END_VI[state.ended]}</Alert>;
+
+  const beat = state.beat;
+  const active = state.phase !== "idle";
+  const resuming = session.data.beats.some((b) => b.status !== "pending");
+  return (
+    <>
+      {!active && <CaptureIntro onStart={onStart} pending={false} error={state.error} resuming={resuming} />}
+      <section className={cn("mx-auto flex max-w-lg flex-col gap-3", !active && "hidden")} aria-label="Màn hình chụp">
+        {beat && (
+          <div className="flex flex-col gap-1">
+            <div className="flex items-center justify-between text-sm text-slate-600">
+              <span>
+                Nhịp {beat.index}/{BEAT_COUNT} · Lần {beat.attempt}/{beat.max_attempts}
+              </span>
+              {clock && state.phase === "live" && <Countdown deadlineAt={beat.deadline_at} clock={clock} />}
+            </div>
+            <p className="text-lg font-semibold leading-snug" data-testid="beat-instruction">
+              {beat.instruction_vi}
+            </p>
+          </div>
+        )}
+        <div className="relative overflow-hidden rounded-lg bg-black">
+          <video ref={videoRef} playsInline muted autoPlay className="aspect-[3/4] w-full object-cover" />
+          {(state.phase === "starting" || state.phase === "issuing" || loadingBeat) && (
+            <div className="absolute inset-0 flex items-center justify-center text-sm text-white">Đang chuẩn bị nhịp…</div>
+          )}
+          {state.phase === "capturing" && (
+            <div className="absolute inset-0 flex items-center justify-center bg-black/30 text-sm text-white">Đang chụp 3 khung hình…</div>
+          )}
+          {(state.phase === "uploading" || state.phase === "checking") && (
+            <div className="absolute inset-0 flex items-center justify-center bg-black/50 text-sm text-white">Đang kiểm tra…</div>
+          )}
+        </div>
+        {state.error && <Alert tone="error">{state.error}</Alert>}
+        {state.phase === "result" && state.result ? (
+          <ResultPanel result={state.result} onNext={onNext} pending={loadingBeat} />
+        ) : (
+          <Button size="lg" className="h-14 text-lg" onClick={onCapture} disabled={state.phase !== "live" || loadingBeat}>
+            {state.phase === "capturing" || state.phase === "uploading" || state.phase === "checking" ? "Đang gửi…" : "Chụp"}
+          </Button>
+        )}
+      </section>
+    </>
+  );
+}
+
+export default function CapturePage() {
+  return (
+    <CameraGate>
+      <CaptureScreen />
+    </CameraGate>
+  );
+}
