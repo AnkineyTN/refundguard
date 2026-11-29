@@ -3,6 +3,8 @@
   "mode": "assess",
   "input": {
     "request_id": "01KB2Y3J6Q8W4N5T7V9XAC0DEF",
+    "order_code": "DH-7K2Q9M",
+    "product_id": "01KB2X9R4M7P3Q5S8T2V6W0YZA",
     "group": "physical_damage",
     "wrong_item_kind": null,
     "product_name": "Bình gốm men lam",
@@ -15,6 +17,7 @@
     "beats": [
       {
         "index": 1,
+        "role": "overview",
         "template_id": "overview_fingers",
         "status": "passed",
         "attempts": [
@@ -51,7 +54,7 @@
                 "damage_location": null,
                 "view_changed": null,
                 "rotation": null,
-                "same_object_as_previous": null,
+                "same_object_as_compare": null,
                 "code_read": "472",
                 "label_text": null,
                 "screen_or_print_visible": false
@@ -128,7 +131,7 @@
                 "damage_location": null,
                 "view_changed": null,
                 "rotation": null,
-                "same_object_as_previous": null,
+                "same_object_as_compare": null,
                 "code_read": "819",
                 "label_text": null,
                 "screen_or_print_visible": false
@@ -176,6 +179,7 @@
       },
       {
         "index": 2,
+        "role": "closeup",
         "template_id": "closeup_point",
         "status": "passed",
         "attempts": [
@@ -210,7 +214,7 @@
                 "damage_location": "miệng bình, phía trước",
                 "view_changed": null,
                 "rotation": null,
-                "same_object_as_previous": true,
+                "same_object_as_compare": true,
                 "code_read": null,
                 "label_text": null,
                 "screen_or_print_visible": false
@@ -258,6 +262,7 @@
       },
       {
         "index": 3,
+        "role": "rotate",
         "template_id": "rotate_view",
         "status": "passed",
         "attempts": [
@@ -305,7 +310,7 @@
                 "damage_location": "miệng bình, nhìn từ mặt bên",
                 "view_changed": true,
                 "rotation": "left",
-                "same_object_as_previous": true,
+                "same_object_as_compare": true,
                 "code_read": null,
                 "label_text": null,
                 "screen_or_print_visible": false

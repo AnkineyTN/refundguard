@@ -71,9 +71,16 @@
     },
     "beat_index": {
       "title": "BeatIndex",
+      "description": "Position of a beat in the session. Each group of at most 4 items to photograph has one overview beat followed by one closeup per item; the last beat changes the angle. Beats = ceil(n/4) + n + 1 for n items: 1 item = 3 beats, 10 items = 14 beats.",
       "type": "integer",
       "minimum": 1,
-      "maximum": 3
+      "maximum": 15
+    },
+    "beat_role": {
+      "title": "BeatRole",
+      "description": "overview = up to 4 items in one frame, with the finger gesture; closeup = one item, pointing at the damage or showing its size label; rotate = one item picked at random by the server, seen from another angle.",
+      "type": "string",
+      "enum": ["overview", "closeup", "rotate"]
     },
     "beat_attempt_no": {
       "title": "BeatAttemptNo",
@@ -167,9 +174,9 @@
     },
     "image_slot": {
       "title": "ImageSlot",
-      "description": "Name of an image the assessment model saw: the best frame of each beat, then the seller reference images.",
+      "description": "Image the assessment model saw for one item: the best frame of the item's overview beat, of its closeup beat and, when the server picked this item, of the rotate beat; then the item's reference images.",
       "type": "string",
-      "enum": ["beat_1", "beat_2", "beat_3", "reference_1", "reference_2", "reference_3"]
+      "enum": ["overview", "closeup", "rotate", "reference_1", "reference_2", "reference_3"]
     },
     "grid_cell": {
       "title": "GridCell",

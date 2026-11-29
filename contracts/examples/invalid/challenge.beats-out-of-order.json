@@ -5,7 +5,11 @@
   "beats": [
     {
       "index": 1,
+      "role": "overview",
       "template_id": "overview_fingers",
+      "product_ids": [
+        "01KB2X9R4M7P3Q5S8T2V6W0YZA"
+      ],
       "time_limit_s": 20,
       "variants": [
         {
@@ -30,28 +34,11 @@
     },
     {
       "index": 3,
-      "template_id": "rotate_view",
-      "time_limit_s": 20,
-      "variants": [
-        {
-          "attempt": 1,
-          "params": {
-            "rotate": "right"
-          },
-          "instruction_vi": "Xoay sản phẩm sang phải để thấy mặt bên, vẫn giữ miệng bình trong khung."
-        },
-        {
-          "attempt": 2,
-          "params": {
-            "rotate": "left"
-          },
-          "instruction_vi": "Xoay sản phẩm sang trái để thấy mặt bên, vẫn giữ miệng bình trong khung."
-        }
-      ]
-    },
-    {
-      "index": 2,
+      "role": "closeup",
       "template_id": "closeup_point",
+      "product_ids": [
+        "01KB2X9R4M7P3Q5S8T2V6W0YZA"
+      ],
       "time_limit_s": 20,
       "variants": [
         {
@@ -67,6 +54,31 @@
             "point_from": "left"
           },
           "instruction_vi": "Đưa máy lại gần, dùng ngón trỏ chỉ vào miệng bình từ bên trái."
+        }
+      ]
+    },
+    {
+      "index": 2,
+      "role": "rotate",
+      "template_id": "rotate_view",
+      "product_ids": [
+        "01KB2X9R4M7P3Q5S8T2V6W0YZA"
+      ],
+      "time_limit_s": 20,
+      "variants": [
+        {
+          "attempt": 1,
+          "params": {
+            "rotate": "right"
+          },
+          "instruction_vi": "Xoay sản phẩm sang phải để thấy mặt bên, vẫn giữ miệng bình trong khung."
+        },
+        {
+          "attempt": 2,
+          "params": {
+            "rotate": "left"
+          },
+          "instruction_vi": "Xoay sản phẩm sang trái để thấy mặt bên, vẫn giữ miệng bình trong khung."
         }
       ]
     }

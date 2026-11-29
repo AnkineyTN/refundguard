@@ -15,7 +15,7 @@ Cập nhật: 29/11/2026 (T00). Nguồn: `docs/plan.md` mục 3.4, 3.4.1, 3.6 v�
 |---|---|---|---|
 | `classify` | `AiClassifyRequest` (`input`: `ClassifyInput`) | `ClassifyResult` | `fast` |
 | `check_beat` | `AiCheckBeatRequest` (`input`: `BeatCheckInput`) | `BeatCheckResult` | `fast` |
-| `assess` | `AiAssessRequest` (`input`: `AssessInput`) | `Verdict` | `input.tier`: `strong`, hoặc `fast` sau trần mềm |
+| `assess` | `AiAssessRequest` (`input`: `AssessInput` của một món) | `Verdict` của món đó | `input.tier`: `assess_tier` của yêu cầu (`strong`, hoặc `fast` khi ngân sách không đủ) |
 
 - Mọi request có `schema_version: "1.0"`. `AiRequest` là hợp của 3 loại request.
 - Thất bại trả `AiErrorResponse`: `{"schema_version", "error": {"code", "message", "llm_usage"}}`. `message` bằng tiếng Anh, chỉ để ghi log. `llm_usage` liệt kê mọi lần gọi mô hình trước khi lỗi, để API vẫn cộng chi phí vào bộ đếm ngày.
@@ -23,62 +23,76 @@ Cập nhật: 29/11/2026 (T00). Nguồn: `docs/plan.md` mục 3.4, 3.4.1, 3.6 v�
 
   | `error.code` | `classify` | `check_beat` | `assess` |
   |---|---|---|---|
-  | Lỗi mô hình: `llm_timeout`, `llm_rate_limited`, `llm_unavailable`, `llm_bad_output` (sai JSON hoặc schema 2 lần), `llm_refused`, `llm_bad_request`, `llm_config` | Không trả lỗi: gói AI tự lùi về 3 nhịp mặc định (`source: "fallback"`) | `unclear` + hint `service_busy`, không tính lần thử | `needs_human` |
+  | Lỗi mô hình: `llm_timeout`, `llm_rate_limited`, `llm_unavailable`, `llm_bad_output` (sai JSON hoặc schema 2 lần), `llm_refused`, `llm_bad_request`, `llm_config` | Không trả lỗi: gói AI tự lùi, mọi món thành `physical_damage` (`source: "fallback"`) | `unclear` + hint `service_busy`, không tính lần thử | Món đó không có kết luận; yêu cầu `needs_human` |
   | `bad_input`, `internal_error` | API trả `502 ai_unavailable` | Như trên | `needs_human` |
   | Không gọi được chính hàm AI (lỗi Lambda, quá thời gian) | API trả `502 ai_unavailable` | Như trên | `needs_human` |
 
 ## 3. Phân loại khiếu nại (`classify`)
 
-- **Đầu vào:** tên món người mua chọn (một đơn có 1–10 món; nhóm c là món bị thiếu), lời khiếu nại và giá trị đơn. Lời khiếu nại là dữ liệu, không phải chỉ dẫn: prompt đặt nó trong khối riêng và dặn mô hình không làm theo chỉ dẫn bên trong.
-- **Một lần gọi Haiku**, đầu ra ép theo JSON Schema: nhóm, loại sai mẫu, vị trí hỏng, 3 mã mẫu nhịp, cờ không khớp sản phẩm. Code kiểm lại: mã mẫu phải có trong kho và áp dụng cho nhóm đó, tham số phải nằm trong tập cho phép.
-- **Lùi:** đầu ra sai sau 1 lần gọi lại, hoặc mô hình lỗi, thì `source: "fallback"`, `group: "physical_damage"`, kèm 3 nhịp mặc định.
+- **Đầu vào:** mọi món của yêu cầu (1–10), mỗi món có `product_id`, tên và lời khiếu nại của món đó; cộng giá trị đơn. Lời khiếu nại là dữ liệu, không phải chỉ dẫn: prompt đặt từng lời trong khối riêng và dặn mô hình không làm theo chỉ dẫn bên trong.
+- **Một lần gọi Haiku cho mọi món.** Đầu ra ép theo JSON Schema; với từng món gồm nhóm, loại sai mẫu, vị trí hỏng (hoặc điểm khác ảnh gốc), cờ và ghi chú không khớp sản phẩm. Mô hình không chọn mẫu nhịp, số nhịp, hạn giờ hay tham số. Code kiểm lại: đủ đúng các `product_id` của đầu vào, đúng thứ tự, mỗi món một lần.
+- **Lùi:** đầu ra sai sau 1 lần gọi lại, hoặc mô hình lỗi, thì `source: "fallback"`; mọi món thành `group: "physical_damage"`, `damage_location_vi: null`, `product_mismatch: false`.
+- Với 10 món, đầu ra khoảng 1.000 token; `LLM_MAX_TOKENS_CLASSIFY` mặc định 2048 (`llm.md` mục 3).
 
-| `group` | Nhóm trong plan | `template_ids` | `wrong_item_kind` | `challenge` | Người bán thấy |
-|---|---|---|---|---|---|
-| `physical_damage` | (a) Hỏng vật lý | 3 mã | `null` | Có | Nhãn 3 mức, điểm |
-| `wrong_item` | (b) Sai mẫu, màu, cỡ | 3 mã; sai cỡ thì có nhịp chụp nhãn cỡ | `model` \| `color` \| `size` \| `null` | Có | Nhãn 3 mức, điểm |
-| `not_verifiable` | (c) Thiếu hàng, giao chậm, lý do khác | `[]` | `null` | `null` | `not_photo_verified`, không điểm |
+| `group` | Nhóm trong plan | `wrong_item_kind` | Vào thử thách | Người bán thấy |
+|---|---|---|---|---|
+| `physical_damage` | (a) Hỏng vật lý | `null` | Có: nhịp cận cảnh chỉ vào chỗ hỏng | Nhãn 3 mức, điểm |
+| `wrong_item` | (b) Sai mẫu, màu, cỡ | `model` \| `color` \| `size` \| `null` | Có; sai cỡ thì nhịp cận cảnh chụp nhãn cỡ | Nhãn 3 mức, điểm |
+| `not_verifiable` | (c) Thiếu hàng, giao chậm, lý do khác | `null` | Không | `not_photo_verified`, không điểm |
 
-- `product_mismatch: true` (ví dụ than "màn hình nứt" cho đơn là áo) kèm `product_mismatch_note_vi`. Cờ này chỉ hiện cho người bán, không chặn người mua.
-- Nhóm (c) là đường né camera, nên không bao giờ có nhãn 3 mức.
+- `product_mismatch: true` (ví dụ than "màn hình nứt" cho món là áo) kèm `product_mismatch_note_vi`. Cờ này chỉ hiện cho người bán, không chặn người mua.
+- Mọi món đều nhóm (c) thì `challenge: null` và không mở camera. Nhóm (c) là đường né camera, nên không bao giờ có nhãn 3 mức.
 
 ## 4. Thử thách (`Challenge`) và kho mẫu nhịp (`BeatCatalog`)
 
-- `ClassifyResult.challenge` chứa đủ 3 nhịp, mỗi nhịp `time_limit_s: 20` và đúng 2 biến thể: lần đầu và lần chụp lại.
+- **Cấu trúc.** Gói AI dựng thử thách từ n món nhóm (a) và (b):
+  1. Chia các món thành ⌈n/4⌉ nhóm theo thứ tự trong yêu cầu, mỗi nhóm tối đa 4 món, số món giữa các nhóm chênh nhau tối đa 1 (ví dụ 5 món thành 3 + 2).
+  2. Mỗi nhóm có 1 nhịp toàn cảnh (`role: overview`: mọi món của nhóm trong một khung, cộng cử chỉ ngón tay), rồi 1 nhịp cận cảnh (`closeup`) cho từng món của nhóm.
+  3. Nhịp cuối là nhịp đổi góc (`rotate`) cho một món do gói AI chọn ngẫu nhiên bằng `secrets` trong n món. API chỉ lộ món này khi tới nhịp đó.
+
+  Số nhịp = ⌈n/4⌉ + n + 1: 1 món là 3 nhịp, 4 món là 6, 5 món là 8, 10 món là 14. Schema cho phép 3–15 nhịp.
+- Mỗi nhịp có `time_limit_s: 20` và đúng 2 biến thể: lần đầu và lần chụp lại. Mỗi biến thể rút tham số riêng; `product_ids` của nhịp là các món nó chụp.
 - Phần ngẫu nhiên do gói AI rút bằng `secrets`, không phụ thuộc lời khiếu nại. API giữ kín cả thử thách và chỉ lộ từng biến thể khi tới lượt.
 - Tham số (`BeatParams`):
 
   | Khóa | Giá trị | Dùng cho |
   |---|---|---|
-  | `fingers` | 1–5 | Giơ ngón tay |
-  | `hand_side` | `left` \| `right` | Tay ở bên nào sản phẩm |
-  | `point_from` | `top` \| `left` \| `right` | Hướng chỉ vào chỗ hỏng |
-  | `rotate` | `left` \| `right` | Hướng xoay sản phẩm |
-  | `code` | 3 chữ số | Mã viết tay, chỉ khi `order_value_vnd` ≥ `HIGH_VALUE_ORDER_VND` (mặc định 1.000.000đ); khi đó `code_required: true` |
+  | `fingers` | 1–5 | Giơ ngón tay ở nhịp toàn cảnh |
+  | `hand_side` | `left` \| `right` | Tay ở bên nào các món |
+  | `point_from` | `top` \| `left` \| `right` | Hướng chỉ vào chỗ hỏng hoặc nhãn cỡ |
+  | `rotate` | `left` \| `right` | Hướng xoay món ở nhịp đổi góc |
+  | `code` | 3 chữ số | Mã viết tay, chỉ ở nhịp toàn cảnh đầu tiên, khi `order_value_vnd` ≥ `HIGH_VALUE_ORDER_VND` (mặc định 1.000.000đ); khi đó `code_required: true` |
 
-- 3 nhịp mặc định (cũng là đường lùi): `overview_fingers` (toàn cảnh: số ngón và bên) → `closeup_point` (cận cảnh: hướng chỉ) → `rotate_view` (đổi góc: hướng xoay). Tổng cộng 5 × 2 × 3 × 2 = 60 tổ hợp.
-- Kho mẫu (`catalog.schema.json`) có tối đa 10 mẫu. Mỗi mẫu gồm `id`, `positions` (nhịp nào dùng được), `groups`, `random_params`, `instruction_vi`, `must_see_en`, `measured_accuracy_pct`. Mẫu nào A1 đo dưới 90% thì không vào kho.
-- `instruction_vi` dùng các chỗ trống `{fingers}`, `{hand_side_vi}`, `{point_from_vi}`, `{rotate_vi}`, `{damage_location_vi}`. `code_instruction_vi` là phần nối thêm, có chỗ trống `{code}`.
+- **Chọn mẫu nhịp do code làm, không phải mô hình.** Mỗi nhịp lấy mẫu có đúng `role`. Nhịp cận cảnh của món có `wrong_item_kind` thì lấy mẫu khớp loại đó nếu kho có (ví dụ `size_label` cho `size`); còn lại lấy mẫu mặc định của `role` (`wrong_item_kind: null`): `overview_fingers` (số ngón và bên), `closeup_point` (hướng chỉ), `rotate_view` (hướng xoay).
+- Với 1 món, phần ngẫu nhiên cho 5 × 2 × 3 × 2 = 60 tổ hợp. Mỗi món thêm nhân 3 (hướng chỉ), mỗi nhóm toàn cảnh thêm nhân 10, và việc chọn món đổi góc nhân thêm n.
+- Kho mẫu (`catalog.schema.json`) có tối đa 10 mẫu. Mỗi mẫu gồm `id`, `role`, `wrong_item_kind`, `random_params`, `instruction_vi`, `must_see_en`, `measured_accuracy_pct`. Mẫu nào A1 đo dưới 90% thì không vào kho.
+- `instruction_vi` dùng các chỗ trống `{fingers}`, `{hand_side_vi}`, `{point_from_vi}`, `{rotate_vi}`, `{damage_location_vi}`, `{product_name}` (cận cảnh, đổi góc) và `{product_names}` (toàn cảnh). `code_instruction_vi` là phần nối thêm, có chỗ trống `{code}`.
+- Bộ sinh (A2) bảo đảm thứ tự: nhịp toàn cảnh của một nhóm đứng ngay trước các nhịp cận cảnh của nhóm đó, và nhịp đổi góc đứng cuối. Luật ajv ở mục 8 chỉ kiểm được một phần.
 - Nội dung kho do A2 viết, ở `services/ai/app/challenge/catalog.json`.
 
 ## 5. Kiểm tra nhịp (`check_beat`)
 
-- **Đầu vào:** 3 S3 key của lần thử, chỉ dẫn và tham số của lần thử đó, nhóm, vị trí hỏng. Ngoài ra có `previous_frame_key`: khung tốt nhất của nhịp trước, dùng để kiểm cùng vật và kiểm đổi góc.
-- **Gọi Haiku** với tối đa 2 khung của lần thử (cộng khung của nhịp trước khi cần). Mô hình trả `BeatObservations`: chất lượng từng khung, có thấy sản phẩm hay tay, số ngón, bên, hướng chỉ, chỗ hỏng, góc đã đổi chưa, mã đọc được, nhãn cỡ, dấu hiệu chụp lại màn hình. Trường nào không áp dụng thì là `null`.
+- **Đầu vào:**
+  - `role`, 3 S3 key của lần thử, chỉ dẫn và tham số của lần thử đó;
+  - `items`: mọi món của nhóm với nhịp toàn cảnh (tối đa 4), hoặc đúng một món với nhịp cận cảnh và đổi góc; mỗi món kèm nhóm, loại sai mẫu, vị trí hỏng;
+  - `compare_frame_key`: với nhịp cận cảnh là khung tốt nhất của nhịp toàn cảnh cùng nhóm; với nhịp đổi góc là khung tốt nhất của nhịp cận cảnh của món đó; với nhịp toàn cảnh là `null`.
+- **Gọi Haiku** với tối đa 2 khung của lần thử, cộng khung để so khi có. Mô hình trả `BeatObservations`: chất lượng từng khung, có thấy mọi món không, có thấy tay, số ngón, bên, hướng chỉ, chỗ hỏng, góc đã đổi chưa, có cùng vật với khung để so không (`same_object_as_compare`), mã đọc được, nhãn cỡ, dấu hiệu chụp lại màn hình. Trường nào không áp dụng thì là `null`.
 - **Code quyết định** `outcome` (`pass` | `fail` | `unclear`), `hint_code` và `hint_vi` (câu cố định theo `hint_code`, không do mô hình viết), và `best_frame_index` (chỉ số 0–2 của khung rõ nhất).
 - `late` không bao giờ đến từ gói AI: API tự ghi khi quá giờ.
 
 ## 6. Thẩm định (`assess`) và kết luận (`Verdict`)
 
-- **Đầu vào:**
-  - Từng nhịp với mọi lần thử: tham số, kết quả, S3 key, kết quả kiểm tra nhịp, `capture_meta`, giờ phát và giờ xong theo server.
-  - 1–3 ảnh gốc, lời khiếu nại, nhóm.
-- Gói AI chọn khung tốt nhất của mỗi nhịp, phủ lưới 4×4, rồi gọi Sonnet với các ảnh có tên `beat_1`–`beat_3` và `reference_1`–`reference_3`. `evidence_images` ghi tên ảnh nào ứng với S3 key nào.
+- **Mỗi món nhóm (a) hoặc (b) có một lần gọi `assess` riêng**, với `AssessInput` của món đó:
+  - món: `product_id`, tên, nhóm, loại sai mẫu, vị trí hỏng, lời khiếu nại; cộng mã đơn, để soạn tin nhắn;
+  - 2–3 nhịp của món: nhịp toàn cảnh của nhóm chứa món, nhịp cận cảnh của món, và nhịp đổi góc nếu server chọn món đó. Mỗi nhịp có mọi lần thử: tham số, kết quả, S3 key, kết quả kiểm tra nhịp, `capture_meta`, giờ phát và giờ xong theo server;
+  - 1–3 ảnh gốc của món.
+- Gói AI chọn khung tốt nhất của mỗi nhịp, phủ lưới 4×4, rồi gọi Sonnet với các ảnh có tên `overview`, `closeup`, `rotate` (khi có) và `reference_1`–`reference_3`. `evidence_images` ghi tên ảnh nào ứng với S3 key nào.
+- Kết quả là một `Verdict` cho món đó (có `product_id`); mọi món dùng cùng schema. Món nhóm (c) không có `Verdict`: API ghi thẳng nhãn `not_photo_verified` cho món.
 - **6 tín hiệu.** Mỗi tín hiệu có `status`, `weight_pct` (6 trọng số cộng lại bằng 100), `explanation_vi` tối đa 2 câu, và `grid_refs` (ảnh + ô `A1`–`D4`; cột A–D từ trái sang, hàng 1–4 từ trên xuống):
 
   | `key` | Tín hiệu | Nguồn |
   |---|---|---|
-  | `challenge_compliance` | Đáp ứng thử thách | Code, từ kết quả các nhịp |
+  | `challenge_compliance` | Đáp ứng thử thách | Code, từ kết quả các nhịp của món |
   | `same_object` | Cùng một vật giữa các nhịp | Mô hình quan sát |
   | `damage_consistency` | Vết hỏng nhất quán và hợp lý | Mô hình quan sát |
   | `reference_match` | Khớp ảnh gốc | Mô hình quan sát. Nhóm (b) đọc ngược: khác ảnh gốc ở đúng điểm người mua nêu thì ủng hộ khiếu nại |
@@ -91,14 +105,14 @@ Cập nhật: 29/11/2026 (T00). Nguồn: `docs/plan.md` mục 3.4, 3.4.1, 3.6 v�
 
   | `code` | Điều kiện | Tác động |
   |---|---|---|
-  | `challenge_failed` | Có nhịp `failed` (trượt cả 2 lần, kể cả quá giờ) | Không thể `trusted` |
+  | `challenge_failed` | Có nhịp của món `failed` (trượt cả 2 lần, kể cả quá giờ) | Không thể `trusted` |
   | `virtual_camera` | Nhãn camera khớp danh sách camera ảo (OBS, ManyCam, ...) | Không thể `trusted` |
   | `screen_detected` | Có dấu hiệu chụp lại màn hình hoặc ảnh in | A4 quyết định mức chặn |
 
   Schema có luật chỉ ajv kiểm: `hard_rules` chứa `challenge_failed` hoặc `virtual_camera` thì `label` không thể là `trusted`.
 - **Hành động đề xuất:** `trusted` → `refund`; `need_more_evidence` → `request_more_evidence`; `suspected_fake` → `human_review`.
-- **Tin nhắn trả lời:** `reply_drafts` có sẵn 3 câu theo 3 quyết định (`refund`, `reject`, `request_more_evidence`). Code soạn từ mẫu cố định, điền mã đơn và tên sản phẩm.
-- Nhóm (c) không có `Verdict`: API ghi thẳng nhãn `not_photo_verified` vào yêu cầu.
+- **Tin nhắn trả lời:** `reply_drafts` của từng món có sẵn 3 câu theo 3 quyết định (`refund`, `reject`, `request_more_evidence`). Code soạn từ mẫu cố định, điền mã đơn và tên món.
+- Nhãn của cả yêu cầu là nhãn tệ nhất trong các món, do API tính (`api.md` mục 5).
 
 ## 7. Bảng đối chiếu nhãn
 
@@ -114,11 +128,18 @@ Cập nhật: 29/11/2026 (T00). Nguồn: `docs/plan.md` mục 3.4, 3.4.1, 3.6 v�
 
 ## 8. Luật chỉ ajv kiểm
 
-TS và Pydantic không biểu diễn được 4 luật dưới đây, nên code sinh dữ liệu phải tự bảo đảm. Mỗi luật có một ví dụ không hợp lệ trong `contracts/examples/invalid/`.
+TS và Pydantic không biểu diễn được các luật dưới đây, nên code sinh hoặc nhận dữ liệu phải tự bảo đảm. Mỗi luật có một ví dụ không hợp lệ trong `contracts/examples/invalid/`.
 
-| Luật (`$defs`) | Nội dung | Ai bảo đảm |
+| Luật | Nội dung | Ai bảo đảm |
 |---|---|---|
-| `classification_group_rule` | (c) không có mẫu nhịp và không có `wrong_item_kind`; (a) và (b) có đúng 3 mẫu; chỉ (b) có `wrong_item_kind` | A2 |
-| `challenge_beats_rule` | Nhịp đánh số 1, 2, 3 theo thứ tự; biến thể 1 rồi biến thể 2 | A2 |
+| `classification_item_rule` | Chỉ món nhóm (b) có `wrong_item_kind` | A2 |
+| `challenge_beats_rule` | Nhịp đánh số 1..n theo thứ tự; nhịp 1 là toàn cảnh; đúng một nhịp đổi góc; nhịp cận cảnh và đổi góc chỉ có một món; biến thể 1 rồi biến thể 2 | A2 |
 | `verdict_signals_rule` | Đủ 6 tín hiệu, mỗi key đúng một lần | A4 |
 | `verdict_hard_rules_rule` | Có `challenge_failed` hoặc `virtual_camera` thì không `trusted` | A4 |
+| `uniqueItems` của `OrderCreateRequest.product_ids` | Không lặp `product_id`; datamodel-codegen bỏ `uniqueItems` | C2b |
+
+Có các luật mà cả schema cũng không diễn tả được, nên chỉ code bảo đảm:
+
+- Nhịp đổi góc là nhịp cuối; các nhịp cận cảnh của một nhóm đứng ngay sau nhịp toàn cảnh của nhóm đó (A2).
+- `classification.items` khớp `product_id` và thứ tự của đầu vào (A2).
+- `items` của `BuyerRequestCreate` và của `DecisionRequest` không lặp `product_id` (C2c, C3).

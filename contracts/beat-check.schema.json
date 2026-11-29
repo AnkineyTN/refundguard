@@ -3,6 +3,20 @@
   "$id": "beat-check.schema.json",
   "$ref": "#/$defs/beat_check_result",
   "$defs": {
+    "beat_check_item": {
+      "title": "BeatCheckItem",
+      "description": "An item the beat shows, with its classification.",
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["product_id", "product_name", "group", "wrong_item_kind", "damage_location_vi"],
+      "properties": {
+        "product_id": { "$ref": "common.schema.json#/$defs/ulid" },
+        "product_name": { "type": "string", "minLength": 1, "maxLength": 120 },
+        "group": { "$ref": "common.schema.json#/$defs/complaint_group" },
+        "wrong_item_kind": { "anyOf": [{ "$ref": "common.schema.json#/$defs/wrong_item_kind" }, { "type": "null" }] },
+        "damage_location_vi": { "type": ["string", "null"], "minLength": 1, "maxLength": 80 }
+      }
+    },
     "beat_check_input": {
       "title": "BeatCheckInput",
       "description": "Input of the AI function in mode check_beat. The AI package reads the frames from S3 itself.",
@@ -10,37 +24,39 @@
       "additionalProperties": false,
       "required": [
         "request_id",
-        "group",
-        "wrong_item_kind",
-        "product_name",
-        "damage_location_vi",
         "beat_index",
+        "role",
         "attempt",
         "template_id",
         "params",
         "instruction_vi",
+        "items",
         "frame_keys",
-        "previous_frame_key"
+        "compare_frame_key"
       ],
       "properties": {
         "request_id": { "$ref": "common.schema.json#/$defs/ulid" },
-        "group": { "$ref": "common.schema.json#/$defs/complaint_group" },
-        "wrong_item_kind": { "anyOf": [{ "$ref": "common.schema.json#/$defs/wrong_item_kind" }, { "type": "null" }] },
-        "product_name": { "type": "string", "minLength": 1, "maxLength": 120 },
-        "damage_location_vi": { "type": ["string", "null"], "minLength": 1, "maxLength": 80 },
         "beat_index": { "$ref": "common.schema.json#/$defs/beat_index" },
+        "role": { "$ref": "common.schema.json#/$defs/beat_role" },
         "attempt": { "$ref": "common.schema.json#/$defs/beat_attempt_no" },
         "template_id": { "$ref": "common.schema.json#/$defs/template_id" },
         "params": { "$ref": "common.schema.json#/$defs/beat_params" },
         "instruction_vi": { "type": "string", "minLength": 1, "maxLength": 300 },
+        "items": {
+          "description": "overview: every item of its group (at most 4); closeup and rotate: the one item of the beat.",
+          "type": "array",
+          "minItems": 1,
+          "maxItems": 4,
+          "items": { "$ref": "#/$defs/beat_check_item" }
+        },
         "frame_keys": {
           "type": "array",
           "minItems": 1,
           "maxItems": 3,
           "items": { "$ref": "common.schema.json#/$defs/s3_key" }
         },
-        "previous_frame_key": {
-          "description": "Best frame of the previous beat, for same-object and angle-change checks. null on beat 1.",
+        "compare_frame_key": {
+          "description": "Frame to compare with for the same-object and angle checks: for a closeup, the best frame of the overview beat of its group; for the rotate beat, the best frame of that item's closeup beat; null for the overview.",
           "anyOf": [{ "$ref": "common.schema.json#/$defs/s3_key" }, { "type": "null" }]
         }
       }
@@ -63,7 +79,7 @@
         "damage_location",
         "view_changed",
         "rotation",
-        "same_object_as_previous",
+        "same_object_as_compare",
         "code_read",
         "label_text",
         "screen_or_print_visible"
@@ -75,8 +91,14 @@
           "maxItems": 3,
           "items": { "$ref": "common.schema.json#/$defs/image_quality" }
         },
-        "product_visible": { "type": "boolean" },
-        "whole_product_visible": { "type": ["boolean", "null"] },
+        "product_visible": {
+          "type": "boolean",
+          "description": "Every item of the input is visible (for a closeup or the rotate beat: the one item)."
+        },
+        "whole_product_visible": {
+          "type": ["boolean", "null"],
+          "description": "Overview: every item is fully inside the frame. null for other beats."
+        },
         "hand_visible": { "type": ["boolean", "null"] },
         "finger_count": { "type": ["integer", "null"], "minimum": 0, "maximum": 10 },
         "hand_side": { "anyOf": [{ "$ref": "common.schema.json#/$defs/hand_side" }, { "type": "null" }] },
@@ -86,7 +108,10 @@
         "damage_location": { "type": ["string", "null"], "maxLength": 120 },
         "view_changed": { "type": ["boolean", "null"] },
         "rotation": { "anyOf": [{ "$ref": "common.schema.json#/$defs/rotate_direction" }, { "type": "null" }] },
-        "same_object_as_previous": { "type": ["boolean", "null"] },
+        "same_object_as_compare": {
+          "type": ["boolean", "null"],
+          "description": "The item looks like the same physical object as in compare_frame_key. null for the overview."
+        },
         "code_read": { "type": ["string", "null"], "maxLength": 10 },
         "label_text": { "type": ["string", "null"], "maxLength": 120 },
         "screen_or_print_visible": {

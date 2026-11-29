@@ -30,7 +30,7 @@ Mọi hàm chạy Python 3.12 trên arm64.
 | Hàm | Mã | Handler | Gọi bởi | Timeout | Bộ nhớ |
 |---|---|---|---|---|---|
 | `ApiFunction` | `services/api` | `app.main.handler` | HTTP API | 29 giây | 512 MB |
-| `PipelineFunction` | `services/api` | `app.pipeline.handler` (C3) | `ApiFunction`, bất đồng bộ, `MaximumRetryAttempts: 0` | 120 giây | 512 MB |
+| `PipelineFunction` | `services/api` | `app.pipeline.handler` (C3) | `ApiFunction`, bất đồng bộ, `MaximumRetryAttempts: 0` | 900 giây (một yêu cầu 10 món gọi `assess` 10 lần) | 512 MB |
 | `AiFunction` | `services/ai` | `app.entrypoint.handler` (A5) | `ApiFunction`, `PipelineFunction`, đồng bộ | 90 giây | 1024 MB |
 
 **API Gateway:**
@@ -42,6 +42,7 @@ Mọi hàm chạy Python 3.12 trên arm64.
 
 - `ApiFunction`, `PipelineFunction`: `STAGE`, `TABLE_PREFIX`, `MEDIA_BUCKET`, `PUBLIC_BASE_URL`, `SESSION_KEY_PARAM`, `ORIGIN_VERIFY_SECRET`, `AI_RUNTIME`, `AI_FUNCTION_NAME`, `AI_AGENT_RUNTIME_ARN`, `PIPELINE_FUNCTION_NAME`, `DAILY_COST_SOFT_USD` (0,9), `DAILY_COST_HARD_USD` (1,2).
 - `ApiFunction` đọc thêm `APP_VERSION`: phiên bản trả trong `GET /api/health`, mặc định `0.1.0`, tối đa 40 ký tự.
+- Biến tùy chọn, có giá trị mặc định trong code nên template không cần đặt: `ASSESS_CONCURRENCY` (3: số lời gọi `assess` chạy cùng lúc trong `PipelineFunction`); `COST_EST_CHECK_BEAT_MICROS` (500), `COST_EST_ASSESS_STRONG_MICROS` (25000), `COST_EST_ASSESS_FAST_MICROS` (1500): ước tính chi phí ở bước gửi yêu cầu (`api.md`). A1 chỉnh các con số này theo số đo thật.
 - `AiFunction`: `LLM_PROVIDER=anthropic`, `LLM_FAST_MODEL=claude-haiku-5-5`, `LLM_STRONG_MODEL=claude-sonnet-5-5`, các biến `LLM_*` khác theo `llm.md`, `ANTHROPIC_KEY_PARAM`, `MEDIA_BUCKET`, `HIGH_VALUE_ORDER_VND` (1.000.000).
 
 **IAM, quyền vừa đủ:**
@@ -79,7 +80,7 @@ C1a tạo bằng tay; các tham số này không nằm trong template.
 | Tên | Kiểu | Dùng cho |
 |---|---|---|
 | `/thatkhong/{stage}/anthropic-api-key` | SecureString | Khóa Anthropic dành riêng cho sản phẩm, đọc bởi `AiFunction` hoặc AgentCore |
-| `/thatkhong/{stage}/session-signing-key` | SecureString | Ký cookie, băm IP và số điện thoại (32 byte ngẫu nhiên, base64) |
+| `/thatkhong/{stage}/session-signing-key` | SecureString | Ký cookie, băm IP và số điện thoại. Giá trị là 32 byte ngẫu nhiên dạng base64, ví dụ tạo bằng `openssl rand -base64 32`; API giải mã và đòi đúng 32 byte, sai thì từ chối mọi request |
 | `/thatkhong/{stage}/origin-verify-secret` | String | CloudFront gắn header, `ApiFunction` so khớp |
 
 ## 7. Build và deploy

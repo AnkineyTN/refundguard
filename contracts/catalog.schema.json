@@ -15,8 +15,8 @@
       "additionalProperties": false,
       "required": [
         "id",
-        "positions",
-        "groups",
+        "role",
+        "wrong_item_kind",
         "random_params",
         "instruction_vi",
         "must_see_en",
@@ -24,17 +24,10 @@
       ],
       "properties": {
         "id": { "$ref": "common.schema.json#/$defs/template_id" },
-        "positions": {
-          "type": "array",
-          "minItems": 1,
-          "maxItems": 3,
-          "items": { "$ref": "common.schema.json#/$defs/beat_index" }
-        },
-        "groups": {
-          "type": "array",
-          "minItems": 1,
-          "maxItems": 2,
-          "items": { "$ref": "common.schema.json#/$defs/complaint_group" }
+        "role": { "$ref": "common.schema.json#/$defs/beat_role" },
+        "wrong_item_kind": {
+          "description": "Closeup only: this template replaces the default closeup for items of this wrong_item_kind, for example a size label. null = the default template of its role.",
+          "anyOf": [{ "$ref": "common.schema.json#/$defs/wrong_item_kind" }, { "type": "null" }]
         },
         "random_params": {
           "type": "array",
@@ -45,7 +38,7 @@
           "type": "string",
           "minLength": 1,
           "maxLength": 300,
-          "description": "Vietnamese instruction template. Placeholders: {fingers} {hand_side_vi} {point_from_vi} {rotate_vi} {damage_location_vi}."
+          "description": "Vietnamese instruction template. Placeholders: {fingers} {hand_side_vi} {point_from_vi} {rotate_vi} {damage_location_vi}, {product_name} (closeup, rotate) and {product_names} (overview)."
         },
         "must_see_en": {
           "type": "string",
@@ -63,23 +56,17 @@
     },
     "beat_catalog": {
       "title": "BeatCatalog",
-      "description": "The fixed catalog the classifier picks templates from (at most 10). Content is written in task A2.",
+      "description": "The fixed beat templates (at most 10). For each beat, code takes the template of its role whose wrong_item_kind matches the item, else the default of that role (wrong_item_kind null). The model never picks a template. Content is written in task A2.",
       "type": "object",
       "additionalProperties": false,
-      "required": ["catalog_version", "default_template_ids", "code_instruction_vi", "templates"],
+      "required": ["catalog_version", "code_instruction_vi", "templates"],
       "properties": {
         "catalog_version": { "type": "string", "minLength": 1, "maxLength": 40 },
-        "default_template_ids": {
-          "type": "array",
-          "minItems": 3,
-          "maxItems": 3,
-          "items": { "$ref": "common.schema.json#/$defs/template_id" }
-        },
         "code_instruction_vi": {
           "type": "string",
           "minLength": 1,
           "maxLength": 200,
-          "description": "Suffix added to one beat when the order needs a handwritten code. Placeholder: {code}."
+          "description": "Suffix added to the overview beat when the order needs a handwritten code. Placeholder: {code}."
         },
         "templates": {
           "type": "array",

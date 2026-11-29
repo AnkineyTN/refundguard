@@ -40,7 +40,7 @@ class LLMSettings:
     timeout_fast_s: float = 10.0
     timeout_strong_s: float = 45.0
     max_retries: int = 2
-    max_tokens_classify: int = 512
+    max_tokens_classify: int = 2048
     max_tokens_check_beat: int = 1024
     max_tokens_assess: int = 4096
 
@@ -85,7 +85,7 @@ def load_settings(env: Mapping[str, str], *, default_models: tuple[str, str] | N
         timeout_fast_s=_seconds(env, "LLM_TIMEOUT_FAST_S", 10.0),
         timeout_strong_s=_seconds(env, "LLM_TIMEOUT_STRONG_S", 45.0),
         max_retries=_integer(env, "LLM_MAX_RETRIES", 2, minimum=0),
-        max_tokens_classify=_integer(env, "LLM_MAX_TOKENS_CLASSIFY", 512, minimum=1),
+        max_tokens_classify=_integer(env, "LLM_MAX_TOKENS_CLASSIFY", 2048, minimum=1),
         max_tokens_check_beat=_integer(env, "LLM_MAX_TOKENS_CHECK_BEAT", 1024, minimum=1),
         max_tokens_assess=_integer(env, "LLM_MAX_TOKENS_ASSESS", 4096, minimum=1),
     )

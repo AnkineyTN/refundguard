@@ -15,3 +15,8 @@ dist/
 .claude/settings.local.json
 .agent-logs/
 .agent-prompt.md
+
+# Build (infra/)
+.aws-sam/
+services/api/requirements.txt
+services/ai/requirements.txt

@@ -1,0 +1,85 @@
+name: deploy
+
+# Manual only: a person presses "Run workflow". Nothing here runs on push or pull request.
+on:
+  workflow_dispatch:
+    inputs:
+      stage:
+        description: Stage to deploy
+        type: choice
+        options: [prod, dev]
+        default: prod
+      public_base_url:
+        description: "https://<id>.cloudfront.net of the stack (empty on the first deploy)"
+        type: string
+        default: ""
+      ai_runtime:
+        description: Where the AI function runs
+        type: choice
+        options: [lambda, agentcore]
+        default: lambda
+      ai_agent_runtime_arn:
+        description: AgentCore Runtime ARN (only with ai_runtime=agentcore)
+        type: string
+        default: ""
+
+permissions:
+  id-token: write # OIDC token for aws-actions/configure-aws-credentials
+  contents: read
+
+concurrency:
+  group: deploy-${{ inputs.stage }}
+  cancel-in-progress: false
+
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - uses: astral-sh/setup-uv@v5
+
+      - uses: aws-actions/setup-sam@v2
+        with:
+          use-installer: true
+
+      # arm64 functions are built in the SAM arm64 build image; the runner is x86.
+      - uses: docker/setup-qemu-action@v3
+        with:
+          platforms: arm64
+
+      # Repository variable (Settings > Secrets and variables > Actions > Variables), not a secret.
+      - uses: aws-actions/configure-aws-credentials@v4
+        with:
+          role-to-assume: ${{ vars.AWS_DEPLOY_ROLE_ARN }}
+          aws-region: ap-southeast-1
+
+      - name: Export requirements from uv.lock
+        run: bash infra/scripts/export-requirements.sh
+
+      - name: Build
+        run: sam build --use-container -t infra/template.yaml
+
+      - name: Deploy
+        env:
+          STAGE: ${{ inputs.stage }}
+          PUBLIC_BASE_URL: ${{ inputs.public_base_url }}
+          AI_RUNTIME: ${{ inputs.ai_runtime }}
+          AI_AGENT_RUNTIME_ARN: ${{ inputs.ai_agent_runtime_arn }}
+        run: |
+          # SAM CLI rejects empty values, so only pass the optional parameters that were filled in.
+          # A parameter that is not passed keeps its default (first deploy) or its previous value (update).
+          overrides=("Stage=$STAGE" "AiRuntime=$AI_RUNTIME")
+          if [ -n "$PUBLIC_BASE_URL" ]; then overrides+=("PublicBaseUrl=$PUBLIC_BASE_URL"); fi
+          if [ -n "$AI_AGENT_RUNTIME_ARN" ]; then overrides+=("AiAgentRuntimeArn=$AI_AGENT_RUNTIME_ARN"); fi
+          sam deploy \
+            --config-file infra/samconfig.toml \
+            --config-env "$STAGE" \
+            --no-confirm-changeset \
+            --no-fail-on-empty-changeset \
+            --parameter-overrides "${overrides[@]}"

@@ -355,16 +355,15 @@ def test_parse_body_never_echoes_what_the_buyer_typed() -> None:
     body = json.dumps(
         {
             "order_code": "DH-7K2Q9M",
-            "product_id": "01KB2X9R4M7P3Q5S8T2V6W0YZA",
             "buyer_name": "Trần Văn Minh",
             "buyer_phone": "0987-654-321-private",
-            "complaint_text": "ok",
             "consent": True,
+            "items": [{"product_id": "01KB2X9R4M7P3Q5S8T2V6W0YZA", "complaint_text": "ok"}],
         },
         ensure_ascii=False,
     )
     error = _parse_error(_request(body), BuyerRequestCreate)
-    assert set(_fields(error)) == {"buyer_phone", "complaint_text"}
+    assert set(_fields(error)) == {"buyer_phone", "items.0.complaint_text"}
     wire = Response.from_error(error).body
     for secret in ("0987-654-321-private", "Trần Văn Minh", "DH-7K2Q9M"):
         assert secret not in wire

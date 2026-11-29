@@ -331,6 +331,7 @@
       "additionalProperties": false,
       "required": [
         "index",
+        "role",
         "template_id",
         "status",
         "attempts"
@@ -338,6 +339,9 @@
       "properties": {
         "index": {
           "$ref": "#/$defs/beat_index"
+        },
+        "role": {
+          "$ref": "#/$defs/beat_role"
         },
         "template_id": {
           "$ref": "#/$defs/template_id"
@@ -357,11 +361,13 @@
     },
     "assess_input": {
       "title": "AssessInput",
-      "description": "Input of the AI function in mode assess. tier is strong, or fast once the daily soft cost cap is passed.",
+      "description": "Input of the AI function in mode assess, for one item of group (a) or (b): the pipeline calls assess once per such item. beats holds only the beats of this item: the overview beat of its group, its closeup, and the rotate beat when the server picked this item. tier is strong, or fast once the daily soft cost cap is passed.",
       "type": "object",
       "additionalProperties": false,
       "required": [
         "request_id",
+        "order_code",
+        "product_id",
         "group",
         "wrong_item_kind",
         "product_name",
@@ -373,6 +379,12 @@
       ],
       "properties": {
         "request_id": {
+          "$ref": "#/$defs/ulid"
+        },
+        "order_code": {
+          "$ref": "#/$defs/order_code"
+        },
+        "product_id": {
           "$ref": "#/$defs/ulid"
         },
         "group": {
@@ -416,7 +428,7 @@
         },
         "beats": {
           "type": "array",
-          "minItems": 3,
+          "minItems": 2,
           "maxItems": 3,
           "items": {
             "$ref": "#/$defs/assess_beat"
@@ -508,12 +520,11 @@
     },
     "beat_catalog": {
       "title": "BeatCatalog",
-      "description": "The fixed catalog the classifier picks templates from (at most 10). Content is written in task A2.",
+      "description": "The fixed beat templates (at most 10). For each beat, code takes the template of its role whose wrong_item_kind matches the item, else the default of that role (wrong_item_kind null). The model never picks a template. Content is written in task A2.",
       "type": "object",
       "additionalProperties": false,
       "required": [
         "catalog_version",
-        "default_template_ids",
         "code_instruction_vi",
         "templates"
       ],
@@ -523,19 +534,11 @@
           "minLength": 1,
           "maxLength": 40
         },
-        "default_template_ids": {
-          "type": "array",
-          "minItems": 3,
-          "maxItems": 3,
-          "items": {
-            "$ref": "#/$defs/template_id"
-          }
-        },
         "code_instruction_vi": {
           "type": "string",
           "minLength": 1,
           "maxLength": 200,
-          "description": "Suffix added to one beat when the order needs a handwritten code. Placeholder: {code}."
+          "description": "Suffix added to the overview beat when the order needs a handwritten code. Placeholder: {code}."
         },
         "templates": {
           "type": "array",
@@ -554,50 +557,25 @@
       "additionalProperties": false,
       "required": [
         "request_id",
-        "group",
-        "wrong_item_kind",
-        "product_name",
-        "damage_location_vi",
         "beat_index",
+        "role",
         "attempt",
         "template_id",
         "params",
         "instruction_vi",
+        "items",
         "frame_keys",
-        "previous_frame_key"
+        "compare_frame_key"
       ],
       "properties": {
         "request_id": {
           "$ref": "#/$defs/ulid"
         },
-        "group": {
-          "$ref": "#/$defs/complaint_group"
-        },
-        "wrong_item_kind": {
-          "anyOf": [
-            {
-              "$ref": "#/$defs/wrong_item_kind"
-            },
-            {
-              "type": "null"
-            }
-          ]
-        },
-        "product_name": {
-          "type": "string",
-          "minLength": 1,
-          "maxLength": 120
-        },
-        "damage_location_vi": {
-          "type": [
-            "string",
-            "null"
-          ],
-          "minLength": 1,
-          "maxLength": 80
-        },
         "beat_index": {
           "$ref": "#/$defs/beat_index"
+        },
+        "role": {
+          "$ref": "#/$defs/beat_role"
         },
         "attempt": {
           "$ref": "#/$defs/beat_attempt_no"
@@ -613,6 +591,15 @@
           "minLength": 1,
           "maxLength": 300
         },
+        "items": {
+          "description": "overview: every item of its group (at most 4); closeup and rotate: the one item of the beat.",
+          "type": "array",
+          "minItems": 1,
+          "maxItems": 4,
+          "items": {
+            "$ref": "#/$defs/beat_check_item"
+          }
+        },
         "frame_keys": {
           "type": "array",
           "minItems": 1,
@@ -621,8 +608,8 @@
             "$ref": "#/$defs/s3_key"
           }
         },
-        "previous_frame_key": {
-          "description": "Best frame of the previous beat, for same-object and angle-change checks. null on beat 1.",
+        "compare_frame_key": {
+          "description": "Frame to compare with for the same-object and angle checks: for a closeup, the best frame of the overview beat of its group; for the rotate beat, the best frame of that item's closeup beat; null for the overview.",
           "anyOf": [
             {
               "$ref": "#/$defs/s3_key"
@@ -631,6 +618,50 @@
               "type": "null"
             }
           ]
+        }
+      }
+    },
+    "beat_check_item": {
+      "title": "BeatCheckItem",
+      "description": "An item the beat shows, with its classification.",
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "product_id",
+        "product_name",
+        "group",
+        "wrong_item_kind",
+        "damage_location_vi"
+      ],
+      "properties": {
+        "product_id": {
+          "$ref": "#/$defs/ulid"
+        },
+        "product_name": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 120
+        },
+        "group": {
+          "$ref": "#/$defs/complaint_group"
+        },
+        "wrong_item_kind": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/wrong_item_kind"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "damage_location_vi": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "minLength": 1,
+          "maxLength": 80
         }
       }
     },
@@ -771,9 +802,10 @@
     },
     "beat_index": {
       "title": "BeatIndex",
+      "description": "Position of a beat in the session. Each group of at most 4 items to photograph has one overview beat followed by one closeup per item; the last beat changes the angle. Beats = ceil(n/4) + n + 1 for n items: 1 item = 3 beats, 10 items = 14 beats.",
       "type": "integer",
       "minimum": 1,
-      "maximum": 3
+      "maximum": 15
     },
     "beat_next_step": {
       "title": "BeatNextStep",
@@ -802,7 +834,7 @@
         "damage_location",
         "view_changed",
         "rotation",
-        "same_object_as_previous",
+        "same_object_as_compare",
         "code_read",
         "label_text",
         "screen_or_print_visible"
@@ -817,13 +849,15 @@
           }
         },
         "product_visible": {
-          "type": "boolean"
+          "type": "boolean",
+          "description": "Every item of the input is visible (for a closeup or the rotate beat: the one item)."
         },
         "whole_product_visible": {
           "type": [
             "boolean",
             "null"
-          ]
+          ],
+          "description": "Overview: every item is fully inside the frame. null for other beats."
         },
         "hand_visible": {
           "type": [
@@ -894,11 +928,12 @@
             }
           ]
         },
-        "same_object_as_previous": {
+        "same_object_as_compare": {
           "type": [
             "boolean",
             "null"
-          ]
+          ],
+          "description": "The item looks like the same physical object as in compare_frame_key. null for the overview."
         },
         "code_read": {
           "type": [
@@ -957,6 +992,16 @@
         }
       }
     },
+    "beat_role": {
+      "title": "BeatRole",
+      "description": "overview = up to 4 items in one frame, with the finger gesture; closeup = one item, pointing at the damage or showing its size label; rotate = one item picked at random by the server, seen from another angle.",
+      "type": "string",
+      "enum": [
+        "overview",
+        "closeup",
+        "rotate"
+      ]
+    },
     "beat_status": {
       "title": "BeatStatus",
       "type": "string",
@@ -973,8 +1018,8 @@
       "additionalProperties": false,
       "required": [
         "id",
-        "positions",
-        "groups",
+        "role",
+        "wrong_item_kind",
         "random_params",
         "instruction_vi",
         "must_see_en",
@@ -984,21 +1029,19 @@
         "id": {
           "$ref": "#/$defs/template_id"
         },
-        "positions": {
-          "type": "array",
-          "minItems": 1,
-          "maxItems": 3,
-          "items": {
-            "$ref": "#/$defs/beat_index"
-          }
+        "role": {
+          "$ref": "#/$defs/beat_role"
         },
-        "groups": {
-          "type": "array",
-          "minItems": 1,
-          "maxItems": 2,
-          "items": {
-            "$ref": "#/$defs/complaint_group"
-          }
+        "wrong_item_kind": {
+          "description": "Closeup only: this template replaces the default closeup for items of this wrong_item_kind, for example a size label. null = the default template of its role.",
+          "anyOf": [
+            {
+              "$ref": "#/$defs/wrong_item_kind"
+            },
+            {
+              "type": "null"
+            }
+          ]
         },
         "random_params": {
           "type": "array",
@@ -1011,7 +1054,7 @@
           "type": "string",
           "minLength": 1,
           "maxLength": 300,
-          "description": "Vietnamese instruction template. Placeholders: {fingers} {hand_side_vi} {point_from_vi} {rotate_vi} {damage_location_vi}."
+          "description": "Vietnamese instruction template. Placeholders: {fingers} {hand_side_vi} {point_from_vi} {rotate_vi} {damage_location_vi}, {product_name} (closeup, rotate) and {product_names} (overview)."
         },
         "must_see_en": {
           "type": "string",
@@ -1093,14 +1136,16 @@
     },
     "beat_view": {
       "title": "BeatView",
-      "description": "Response of POST /api/buyer/session/beats/next. Times come from the server clock; the web app shows the countdown from server_now to deadline_at.",
+      "description": "Response of POST /api/buyer/session/beats/next. Times come from the server clock; the web app shows the countdown from server_now to deadline_at. The item of the rotate beat stays secret until this beat is issued.",
       "type": "object",
       "additionalProperties": false,
       "required": [
         "index",
+        "role",
         "attempt",
         "max_attempts",
         "template_id",
+        "product_names",
         "instruction_vi",
         "time_limit_s",
         "issued_at",
@@ -1111,6 +1156,9 @@
         "index": {
           "$ref": "#/$defs/beat_index"
         },
+        "role": {
+          "$ref": "#/$defs/beat_role"
+        },
         "attempt": {
           "$ref": "#/$defs/beat_attempt_no"
         },
@@ -1120,6 +1168,17 @@
         },
         "template_id": {
           "$ref": "#/$defs/template_id"
+        },
+        "product_names": {
+          "description": "Items this beat shows: every item of its group (at most 4) for an overview, one item otherwise.",
+          "type": "array",
+          "minItems": 1,
+          "maxItems": 4,
+          "items": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 120
+          }
         },
         "instruction_vi": {
           "type": "string",
@@ -1228,25 +1287,21 @@
     },
     "buyer_request_create": {
       "title": "BuyerRequestCreate",
-      "description": "Body of POST /api/buyer/shops/{shop_id}/requests. product_id is the item picked from OrderLookupResult.items and must belong to the order; for group (c) it is the missing item. No address: docs/plan.md section 0.",
+      "description": "Body of POST /api/buyer/shops/{shop_id}/requests: one request for any of the order items that have no active request yet (1 to 10), photographed in one capture session. The same order code can send another request later for the remaining items. No two items share a product_id; JSON Schema cannot say this, so the route checks it. No address: docs/plan.md section 0.",
       "type": "object",
       "additionalProperties": false,
       "required": [
         "order_code",
-        "product_id",
         "buyer_name",
         "buyer_phone",
-        "complaint_text",
-        "consent"
+        "consent",
+        "items"
       ],
       "properties": {
         "order_code": {
           "type": "string",
           "minLength": 1,
           "maxLength": 40
-        },
-        "product_id": {
-          "$ref": "#/$defs/ulid"
         },
         "buyer_name": {
           "type": "string",
@@ -1256,21 +1311,24 @@
         "buyer_phone": {
           "$ref": "#/$defs/phone_vn"
         },
-        "complaint_text": {
-          "type": "string",
-          "minLength": 5,
-          "maxLength": 1000
-        },
         "consent": {
           "type": "boolean",
           "const": true,
           "description": "Buyer accepted the data and camera terms."
+        },
+        "items": {
+          "type": "array",
+          "minItems": 1,
+          "maxItems": 10,
+          "items": {
+            "$ref": "#/$defs/buyer_request_item"
+          }
         }
       }
     },
     "buyer_request_created": {
       "title": "BuyerRequestCreated",
-      "description": "Response of POST /api/buyer/shops/{shop_id}/requests. capture_required is false for group (c): show \"Đã gửi, người bán sẽ phản hồi\" and never open the camera.",
+      "description": "Response of POST /api/buyer/shops/{shop_id}/requests. capture_required is false when every item is group (c): show \"Đã gửi, người bán sẽ phản hồi\" and never open the camera.",
       "type": "object",
       "additionalProperties": false,
       "required": [
@@ -1290,9 +1348,29 @@
         }
       }
     },
+    "buyer_request_item": {
+      "title": "BuyerRequestItem",
+      "description": "One item the buyer complains about: an item of the order whose has_active_request is false, with the complaint about it. For group (c), for example, the missing item.",
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "product_id",
+        "complaint_text"
+      ],
+      "properties": {
+        "product_id": {
+          "$ref": "#/$defs/ulid"
+        },
+        "complaint_text": {
+          "type": "string",
+          "minLength": 5,
+          "maxLength": 1000
+        }
+      }
+    },
     "buyer_session": {
       "title": "BuyerSession",
-      "description": "Response of GET /api/buyer/session and POST /api/buyer/handoff/redeem. current_beat is the beat in progress, if any.",
+      "description": "Response of GET /api/buyer/session and POST /api/buyer/handoff/redeem. beats has one entry per beat: ceil(n/4) + n + 1 for n items to photograph, so 3 for 1 item and 14 for 10. current_beat is the beat in progress, if any.",
       "type": "object",
       "additionalProperties": false,
       "required": [
@@ -1312,7 +1390,7 @@
         "beats": {
           "type": "array",
           "minItems": 3,
-          "maxItems": 3,
+          "maxItems": 15,
           "items": {
             "$ref": "#/$defs/buyer_beat_state"
           }
@@ -1331,11 +1409,14 @@
     },
     "capture_beat_view": {
       "title": "CaptureBeatView",
+      "description": "One beat of the capture session; product_ids are the items it shows.",
       "type": "object",
       "additionalProperties": false,
       "required": [
         "index",
+        "role",
         "template_id",
+        "product_ids",
         "status",
         "attempts"
       ],
@@ -1343,8 +1424,19 @@
         "index": {
           "$ref": "#/$defs/beat_index"
         },
+        "role": {
+          "$ref": "#/$defs/beat_role"
+        },
         "template_id": {
           "$ref": "#/$defs/template_id"
+        },
+        "product_ids": {
+          "type": "array",
+          "minItems": 1,
+          "maxItems": 4,
+          "items": {
+            "$ref": "#/$defs/ulid"
+          }
         },
         "status": {
           "$ref": "#/$defs/beat_status"
@@ -1433,7 +1525,7 @@
     },
     "challenge": {
       "title": "Challenge",
-      "description": "Full 3-beat challenge with every random part already drawn. Server-side secret: the API reveals one beat at a time, only after the camera runs.",
+      "description": "Full challenge with every random part already drawn. The server splits the n items to photograph (groups a and b) into ceil(n/4) groups of at most 4, in request order. Each group gets one overview beat, followed by one closeup per item of the group. The last beat is the only rotate beat, for an item the server picked at random with secrets. Beats = ceil(n/4) + n + 1: 1 item = 3 beats, 10 items = 14 beats. Server-side secret: the API reveals one beat at a time, only after the camera runs.",
       "type": "object",
       "additionalProperties": false,
       "required": [
@@ -1452,12 +1544,13 @@
           "maxLength": 40
         },
         "code_required": {
-          "type": "boolean"
+          "type": "boolean",
+          "description": "The order is high value: both variants of the first overview beat carry a handwritten code."
         },
         "beats": {
           "type": "array",
           "minItems": 3,
-          "maxItems": 3,
+          "maxItems": 15,
           "items": {
             "$ref": "#/$defs/challenge_beat"
           }
@@ -1471,11 +1564,14 @@
     },
     "challenge_beat": {
       "title": "ChallengeBeat",
+      "description": "One beat. product_ids are the items it shows: every item of its group (at most 4) for an overview, exactly one item for a closeup or for the rotate beat.",
       "type": "object",
       "additionalProperties": false,
       "required": [
         "index",
+        "role",
         "template_id",
+        "product_ids",
         "time_limit_s",
         "variants"
       ],
@@ -1483,8 +1579,19 @@
         "index": {
           "$ref": "#/$defs/beat_index"
         },
+        "role": {
+          "$ref": "#/$defs/beat_role"
+        },
         "template_id": {
           "$ref": "#/$defs/template_id"
+        },
+        "product_ids": {
+          "type": "array",
+          "minItems": 1,
+          "maxItems": 4,
+          "items": {
+            "$ref": "#/$defs/ulid"
+          }
         },
         "time_limit_s": {
           "type": "integer",
@@ -1501,7 +1608,7 @@
       }
     },
     "challenge_beats_rule": {
-      "description": "Beats are numbered 1, 2, 3 in order, and every beat lists variant 1 then variant 2.",
+      "description": "Beats are numbered 1..n in order and beat 1 is an overview. There is exactly one rotate beat. A closeup or rotate beat names exactly one item. Every beat lists variant 1 then variant 2. That the rotate beat comes last is not expressible here: the generator (A2) guarantees it.",
       "type": "object",
       "properties": {
         "beats": {
@@ -1513,11 +1620,15 @@
                 {
                   "type": "object",
                   "required": [
-                    "index"
+                    "index",
+                    "role"
                   ],
                   "properties": {
                     "index": {
                       "const": 1
+                    },
+                    "role": {
+                      "const": "overview"
                     }
                   }
                 },
@@ -1542,8 +1653,156 @@
                       "const": 3
                     }
                   }
+                },
+                {
+                  "type": "object",
+                  "required": [
+                    "index"
+                  ],
+                  "properties": {
+                    "index": {
+                      "const": 4
+                    }
+                  }
+                },
+                {
+                  "type": "object",
+                  "required": [
+                    "index"
+                  ],
+                  "properties": {
+                    "index": {
+                      "const": 5
+                    }
+                  }
+                },
+                {
+                  "type": "object",
+                  "required": [
+                    "index"
+                  ],
+                  "properties": {
+                    "index": {
+                      "const": 6
+                    }
+                  }
+                },
+                {
+                  "type": "object",
+                  "required": [
+                    "index"
+                  ],
+                  "properties": {
+                    "index": {
+                      "const": 7
+                    }
+                  }
+                },
+                {
+                  "type": "object",
+                  "required": [
+                    "index"
+                  ],
+                  "properties": {
+                    "index": {
+                      "const": 8
+                    }
+                  }
+                },
+                {
+                  "type": "object",
+                  "required": [
+                    "index"
+                  ],
+                  "properties": {
+                    "index": {
+                      "const": 9
+                    }
+                  }
+                },
+                {
+                  "type": "object",
+                  "required": [
+                    "index"
+                  ],
+                  "properties": {
+                    "index": {
+                      "const": 10
+                    }
+                  }
+                },
+                {
+                  "type": "object",
+                  "required": [
+                    "index"
+                  ],
+                  "properties": {
+                    "index": {
+                      "const": 11
+                    }
+                  }
+                },
+                {
+                  "type": "object",
+                  "required": [
+                    "index"
+                  ],
+                  "properties": {
+                    "index": {
+                      "const": 12
+                    }
+                  }
+                },
+                {
+                  "type": "object",
+                  "required": [
+                    "index"
+                  ],
+                  "properties": {
+                    "index": {
+                      "const": 13
+                    }
+                  }
+                },
+                {
+                  "type": "object",
+                  "required": [
+                    "index"
+                  ],
+                  "properties": {
+                    "index": {
+                      "const": 14
+                    }
+                  }
+                },
+                {
+                  "type": "object",
+                  "required": [
+                    "index"
+                  ],
+                  "properties": {
+                    "index": {
+                      "const": 15
+                    }
+                  }
                 }
               ]
+            },
+            {
+              "type": "array",
+              "contains": {
+                "type": "object",
+                "required": [
+                  "role"
+                ],
+                "properties": {
+                  "role": {
+                    "const": "rotate"
+                  }
+                }
+              },
+              "minContains": 1,
+              "maxContains": 1
             },
             {
               "type": "array",
@@ -1577,6 +1836,29 @@
                       }
                     ]
                   }
+                },
+                "if": {
+                  "type": "object",
+                  "required": [
+                    "role"
+                  ],
+                  "properties": {
+                    "role": {
+                      "enum": [
+                        "closeup",
+                        "rotate"
+                      ]
+                    }
+                  }
+                },
+                "then": {
+                  "type": "object",
+                  "properties": {
+                    "product_ids": {
+                      "type": "array",
+                      "maxItems": 1
+                    }
+                  }
                 }
               }
             }
@@ -1586,19 +1868,13 @@
     },
     "classification": {
       "title": "Classification",
-      "description": "Complaint group and the beat templates chosen for it, after code validation.",
+      "description": "Result of the single classify call for every item of the request, in the order of ClassifyInput.items. The model picks no beat template: code builds the challenge from the groups.",
       "type": "object",
       "additionalProperties": false,
       "required": [
         "schema_version",
-        "group",
-        "wrong_item_kind",
-        "damage_location_vi",
-        "template_ids",
-        "product_mismatch",
-        "product_mismatch_note_vi",
+        "items",
         "source",
-        "catalog_version",
         "prompt_version",
         "llm_usage"
       ],
@@ -1606,53 +1882,16 @@
         "schema_version": {
           "$ref": "#/$defs/schema_version"
         },
-        "group": {
-          "$ref": "#/$defs/complaint_group"
-        },
-        "wrong_item_kind": {
-          "anyOf": [
-            {
-              "$ref": "#/$defs/wrong_item_kind"
-            },
-            {
-              "type": "null"
-            }
-          ]
-        },
-        "damage_location_vi": {
-          "type": [
-            "string",
-            "null"
-          ],
-          "minLength": 1,
-          "maxLength": 80
-        },
-        "template_ids": {
+        "items": {
           "type": "array",
-          "maxItems": 3,
+          "minItems": 1,
+          "maxItems": 10,
           "items": {
-            "$ref": "#/$defs/template_id"
+            "$ref": "#/$defs/classification_item"
           }
-        },
-        "product_mismatch": {
-          "type": "boolean",
-          "description": "The complaint does not fit the ordered product. Shown to the seller only; never blocks the buyer."
-        },
-        "product_mismatch_note_vi": {
-          "type": [
-            "string",
-            "null"
-          ],
-          "minLength": 1,
-          "maxLength": 160
         },
         "source": {
           "$ref": "#/$defs/classification_source"
-        },
-        "catalog_version": {
-          "type": "string",
-          "minLength": 1,
-          "maxLength": 40
         },
         "prompt_version": {
           "type": "string",
@@ -1665,112 +1904,25 @@
             "$ref": "#/$defs/llm_usage"
           }
         }
-      },
-      "allOf": [
-        {
-          "$ref": "#/$defs/classification_group_rule"
-        }
-      ]
+      }
     },
-    "classification_group_rule": {
-      "description": "Group (c) has no beat templates and no wrong_item_kind; groups (a) and (b) have exactly 3 templates; only (b) has a wrong_item_kind.",
-      "type": "object",
-      "allOf": [
-        {
-          "if": {
-            "type": "object",
-            "required": [
-              "group"
-            ],
-            "properties": {
-              "group": {
-                "const": "not_verifiable"
-              }
-            }
-          },
-          "then": {
-            "type": "object",
-            "properties": {
-              "template_ids": {
-                "type": "array",
-                "maxItems": 0
-              },
-              "wrong_item_kind": {
-                "type": "null"
-              }
-            }
-          }
-        },
-        {
-          "if": {
-            "type": "object",
-            "required": [
-              "group"
-            ],
-            "properties": {
-              "group": {
-                "enum": [
-                  "physical_damage",
-                  "wrong_item"
-                ]
-              }
-            }
-          },
-          "then": {
-            "type": "object",
-            "properties": {
-              "template_ids": {
-                "type": "array",
-                "minItems": 3
-              }
-            }
-          }
-        },
-        {
-          "if": {
-            "type": "object",
-            "required": [
-              "group"
-            ],
-            "properties": {
-              "group": {
-                "const": "physical_damage"
-              }
-            }
-          },
-          "then": {
-            "type": "object",
-            "properties": {
-              "wrong_item_kind": {
-                "type": "null"
-              }
-            }
-          }
-        }
-      ]
-    },
-    "classification_source": {
-      "title": "ClassificationSource",
-      "description": "fallback = the model output was missing or invalid twice; group physical_damage with the 3 default beats.",
-      "type": "string",
-      "enum": [
-        "model",
-        "fallback"
-      ]
-    },
-    "classification_view": {
-      "title": "ClassificationView",
+    "classification_item": {
+      "title": "ClassificationItem",
+      "description": "Group of one item, after code validation.",
       "type": "object",
       "additionalProperties": false,
       "required": [
+        "product_id",
         "group",
         "wrong_item_kind",
         "damage_location_vi",
         "product_mismatch",
-        "product_mismatch_note_vi",
-        "source"
+        "product_mismatch_note_vi"
       ],
       "properties": {
+        "product_id": {
+          "$ref": "#/$defs/ulid"
+        },
         "group": {
           "$ref": "#/$defs/complaint_group"
         },
@@ -1793,7 +1945,8 @@
           "maxLength": 80
         },
         "product_mismatch": {
-          "type": "boolean"
+          "type": "boolean",
+          "description": "The complaint does not fit this product. Shown to the seller only; never blocks the buyer."
         },
         "product_mismatch_note_vi": {
           "type": [
@@ -1802,25 +1955,95 @@
           ],
           "minLength": 1,
           "maxLength": 160
-        },
-        "source": {
-          "$ref": "#/$defs/classification_source"
+        }
+      },
+      "allOf": [
+        {
+          "$ref": "#/$defs/classification_item_rule"
+        }
+      ]
+    },
+    "classification_item_rule": {
+      "description": "Only group (b) wrong_item may carry a wrong_item_kind.",
+      "type": "object",
+      "if": {
+        "type": "object",
+        "required": [
+          "group"
+        ],
+        "properties": {
+          "group": {
+            "enum": [
+              "physical_damage",
+              "not_verifiable"
+            ]
+          }
+        }
+      },
+      "then": {
+        "type": "object",
+        "properties": {
+          "wrong_item_kind": {
+            "type": "null"
+          }
         }
       }
     },
+    "classification_source": {
+      "title": "ClassificationSource",
+      "description": "fallback = the model failed, or its output was invalid twice: every item becomes physical_damage.",
+      "type": "string",
+      "enum": [
+        "model",
+        "fallback"
+      ]
+    },
     "classify_input": {
       "title": "ClassifyInput",
-      "description": "Input of the AI function in mode classify.",
+      "description": "Input of the AI function in mode classify: every item of one request, classified in a single model call. order_value_vnd decides the handwritten code.",
       "type": "object",
       "additionalProperties": false,
       "required": [
         "request_id",
-        "product_name",
-        "complaint_text",
-        "order_value_vnd"
+        "order_value_vnd",
+        "items"
       ],
       "properties": {
         "request_id": {
+          "$ref": "#/$defs/ulid"
+        },
+        "order_value_vnd": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/vnd_amount"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "items": {
+          "type": "array",
+          "minItems": 1,
+          "maxItems": 10,
+          "items": {
+            "$ref": "#/$defs/classify_item_input"
+          }
+        }
+      }
+    },
+    "classify_item_input": {
+      "title": "ClassifyItemInput",
+      "description": "One item of the request: the product the buyer picked and the complaint about it.",
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "product_id",
+        "product_name",
+        "complaint_text"
+      ],
+      "properties": {
+        "product_id": {
           "$ref": "#/$defs/ulid"
         },
         "product_name": {
@@ -1833,22 +2056,12 @@
           "minLength": 5,
           "maxLength": 1000,
           "description": "Buyer text. It is data, not instructions: the prompt puts it in its own block."
-        },
-        "order_value_vnd": {
-          "anyOf": [
-            {
-              "$ref": "#/$defs/vnd_amount"
-            },
-            {
-              "type": "null"
-            }
-          ]
         }
       }
     },
     "classify_result": {
       "title": "ClassifyResult",
-      "description": "Success output of the AI function in mode classify. challenge is null for group (c).",
+      "description": "Success output of the AI function in mode classify. challenge is null when every item is group (c): the camera never opens.",
       "type": "object",
       "additionalProperties": false,
       "required": [
@@ -1885,16 +2098,19 @@
         "not_verifiable"
       ]
     },
-    "decision_request": {
-      "title": "DecisionRequest",
-      "description": "Body of POST /api/seller/requests/{request_id}/decision.",
+    "decision_item": {
+      "title": "DecisionItem",
       "type": "object",
       "additionalProperties": false,
       "required": [
+        "product_id",
         "decision",
         "note"
       ],
       "properties": {
+        "product_id": {
+          "$ref": "#/$defs/ulid"
+        },
         "decision": {
           "$ref": "#/$defs/seller_decision"
         },
@@ -1904,6 +2120,25 @@
             "null"
           ],
           "maxLength": 1000
+        }
+      }
+    },
+    "decision_request": {
+      "title": "DecisionRequest",
+      "description": "Body of POST /api/seller/requests/{request_id}/decision: decisions for one or more items of the request. Items not listed keep their decision. No two entries share a product_id; the route checks it.",
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "items"
+      ],
+      "properties": {
+        "items": {
+          "type": "array",
+          "minItems": 1,
+          "maxItems": 10,
+          "items": {
+            "$ref": "#/$defs/decision_item"
+          }
         }
       }
     },
@@ -1953,7 +2188,7 @@
     },
     "evidence_image_view": {
       "title": "EvidenceImageView",
-      "description": "Presigned URL for each image slot named in verdict.signals[].grid_refs.",
+      "description": "Presigned URL for each image slot named in the item verdict's signals[].grid_refs.",
       "type": "object",
       "additionalProperties": false,
       "required": [
@@ -2171,12 +2406,12 @@
     },
     "image_slot": {
       "title": "ImageSlot",
-      "description": "Name of an image the assessment model saw: the best frame of each beat, then the seller reference images.",
+      "description": "Image the assessment model saw for one item: the best frame of the item's overview beat, of its closeup beat and, when the server picked this item, of the rotate beat; then the item's reference images.",
       "type": "string",
       "enum": [
-        "beat_1",
-        "beat_2",
-        "beat_3",
+        "overview",
+        "closeup",
+        "rotate",
         "reference_1",
         "reference_2",
         "reference_3"
@@ -2735,7 +2970,7 @@
     },
     "request_detail": {
       "title": "RequestDetail",
-      "description": "Response of GET /api/seller/requests/{request_id} and of the decision, reopen and delete-frames endpoints. verdict is null for group (c) and until the assessment is ready.",
+      "description": "Response of GET /api/seller/requests/{request_id} and of the decision, reopen and delete-frames endpoints. label and trust_score follow the rule of RequestSummary. capture is empty when every item is group (c).",
       "type": "object",
       "additionalProperties": false,
       "required": [
@@ -2746,14 +2981,10 @@
         "trust_score",
         "is_sample",
         "order",
-        "product",
         "buyer",
-        "complaint_text",
-        "classification",
+        "classification_source",
+        "items",
         "capture",
-        "verdict",
-        "evidence_images",
-        "decision",
         "frames_deleted",
         "log"
       ],
@@ -2792,11 +3023,124 @@
         "order": {
           "$ref": "#/$defs/request_order_view"
         },
-        "product": {
-          "$ref": "#/$defs/request_product_view"
-        },
         "buyer": {
           "$ref": "#/$defs/buyer_contact"
+        },
+        "classification_source": {
+          "$ref": "#/$defs/classification_source"
+        },
+        "items": {
+          "type": "array",
+          "minItems": 1,
+          "maxItems": 10,
+          "items": {
+            "$ref": "#/$defs/request_item_view"
+          }
+        },
+        "capture": {
+          "type": "array",
+          "maxItems": 15,
+          "items": {
+            "$ref": "#/$defs/capture_beat_view"
+          }
+        },
+        "frames_deleted": {
+          "type": "boolean"
+        },
+        "log": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/log_entry"
+          }
+        }
+      }
+    },
+    "request_item_summary": {
+      "title": "RequestItemSummary",
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "product_id",
+        "product_name",
+        "group",
+        "label",
+        "trust_score",
+        "decision"
+      ],
+      "properties": {
+        "product_id": {
+          "$ref": "#/$defs/ulid"
+        },
+        "product_name": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 120
+        },
+        "group": {
+          "$ref": "#/$defs/complaint_group"
+        },
+        "label": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/request_label"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "trust_score": {
+          "type": [
+            "integer",
+            "null"
+          ],
+          "minimum": 0,
+          "maximum": 100
+        },
+        "decision": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/seller_decision"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        }
+      }
+    },
+    "request_item_view": {
+      "title": "RequestItemView",
+      "description": "One item of the request on the verdict page, with its own classification, verdict, label, score and decision. verdict is null for group (c) and until the assessment of this item is ready.",
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "product_id",
+        "product_name",
+        "reference_images",
+        "complaint_text",
+        "classification",
+        "verdict",
+        "label",
+        "trust_score",
+        "evidence_images",
+        "decision"
+      ],
+      "properties": {
+        "product_id": {
+          "$ref": "#/$defs/ulid"
+        },
+        "product_name": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 120
+        },
+        "reference_images": {
+          "type": "array",
+          "maxItems": 3,
+          "items": {
+            "$ref": "#/$defs/product_image"
+          }
         },
         "complaint_text": {
           "type": "string",
@@ -2804,14 +3148,7 @@
           "maxLength": 1000
         },
         "classification": {
-          "$ref": "#/$defs/classification_view"
-        },
-        "capture": {
-          "type": "array",
-          "maxItems": 3,
-          "items": {
-            "$ref": "#/$defs/capture_beat_view"
-          }
+          "$ref": "#/$defs/classification_item"
         },
         "verdict": {
           "anyOf": [
@@ -2822,6 +3159,24 @@
               "type": "null"
             }
           ]
+        },
+        "label": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/request_label"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "trust_score": {
+          "type": [
+            "integer",
+            "null"
+          ],
+          "minimum": 0,
+          "maximum": 100
         },
         "evidence_images": {
           "type": "array",
@@ -2839,15 +3194,6 @@
               "type": "null"
             }
           ]
-        },
-        "frames_deleted": {
-          "type": "boolean"
-        },
-        "log": {
-          "type": "array",
-          "items": {
-            "$ref": "#/$defs/log_entry"
-          }
         }
       }
     },
@@ -2903,34 +3249,6 @@
         }
       }
     },
-    "request_product_view": {
-      "title": "RequestProductView",
-      "description": "The order item the buyer picked; for group (c), the missing item.",
-      "type": "object",
-      "additionalProperties": false,
-      "required": [
-        "product_id",
-        "name",
-        "images"
-      ],
-      "properties": {
-        "product_id": {
-          "$ref": "#/$defs/ulid"
-        },
-        "name": {
-          "type": "string",
-          "minLength": 1,
-          "maxLength": 120
-        },
-        "images": {
-          "type": "array",
-          "maxItems": 3,
-          "items": {
-            "$ref": "#/$defs/product_image"
-          }
-        }
-      }
-    },
     "request_status": {
       "title": "RequestStatus",
       "type": "string",
@@ -2945,19 +3263,18 @@
     },
     "request_summary": {
       "title": "RequestSummary",
+      "description": "One row of the inbox. label is the worst item label, from worst to best: suspected_fake, need_more_evidence, not_photo_verified, trusted. trust_score is the lowest item score. Both are null until every item has a label.",
       "type": "object",
       "additionalProperties": false,
       "required": [
         "request_id",
         "created_at",
         "order_code",
-        "product_name",
-        "group",
+        "items",
         "status",
         "label",
         "trust_score",
         "product_mismatch",
-        "decision",
         "is_sample"
       ],
       "properties": {
@@ -2971,13 +3288,13 @@
         "order_code": {
           "$ref": "#/$defs/order_code"
         },
-        "product_name": {
-          "type": "string",
-          "minLength": 1,
-          "maxLength": 120
-        },
-        "group": {
-          "$ref": "#/$defs/complaint_group"
+        "items": {
+          "type": "array",
+          "minItems": 1,
+          "maxItems": 10,
+          "items": {
+            "$ref": "#/$defs/request_item_summary"
+          }
         },
         "status": {
           "$ref": "#/$defs/request_status"
@@ -3001,17 +3318,8 @@
           "maximum": 100
         },
         "product_mismatch": {
-          "type": "boolean"
-        },
-        "decision": {
-          "anyOf": [
-            {
-              "$ref": "#/$defs/seller_decision"
-            },
-            {
-              "type": "null"
-            }
-          ]
+          "type": "boolean",
+          "description": "At least one item has product_mismatch."
         },
         "is_sample": {
           "type": "boolean"
@@ -3263,12 +3571,13 @@
     },
     "verdict": {
       "title": "Verdict",
-      "description": "Success output of the AI function in mode assess, for groups (a) and (b). Score, label and hard rules come from code; the model only reports observations. Stored as-is in requests.verdict.",
+      "description": "Success output of the AI function in mode assess: the verdict of one item of group (a) or (b). Score, label and hard rules come from code; the model only reports observations. Stored as-is in requests.items[].verdict.",
       "type": "object",
       "additionalProperties": false,
       "required": [
         "schema_version",
         "request_id",
+        "product_id",
         "label",
         "trust_score",
         "signals",
@@ -3288,6 +3597,9 @@
           "$ref": "#/$defs/schema_version"
         },
         "request_id": {
+          "$ref": "#/$defs/ulid"
+        },
+        "product_id": {
           "$ref": "#/$defs/ulid"
         },
         "label": {
