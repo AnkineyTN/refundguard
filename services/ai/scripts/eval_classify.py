@@ -115,7 +115,7 @@ def _input(serial: int, order_value_vnd: int | None, items: Sequence[tuple[str, 
             "request_id": ulid_for(serial, 0),
             "order_value_vnd": order_value_vnd,
             "items": [
-                {"product_id": ulid_for(serial, position + 1), "product_name": name, "complaint_text": text}
+                {"item_id": f"i{position + 1}", "product_name": name, "item_label": name, "complaint_text": text}
                 for position, (name, text) in enumerate(items)
             ],
         }

@@ -11,13 +11,15 @@
   },
   "buyer": {
     "full_name": "Trần Văn Minh",
-    "phone": "0987654321"
+    "email": "minh.tran@example.com"
   },
   "classification_source": "model",
   "items": [
     {
+      "item_id": "i1",
       "product_id": "01KB2X9R4M7P3Q5S8T2V6W0YZA",
       "product_name": "Bình gốm men lam",
+      "price_vnd": 950000,
       "reference_images": [
         {
           "image_id": "01KB2X8M1C3D5F7H9J2K4M6N8P",
@@ -30,7 +32,7 @@
       ],
       "complaint_text": "Bình giao tới bị mẻ một miếng ở miệng bình, mép rất sắc.",
       "classification": {
-        "product_id": "01KB2X9R4M7P3Q5S8T2V6W0YZA",
+        "item_id": "i1",
         "group": "physical_damage",
         "wrong_item_kind": null,
         "damage_location_vi": "miệng bình",
@@ -40,7 +42,7 @@
       "verdict": {
         "schema_version": "1.0",
         "request_id": "01KB2Y3J6Q8W4N5T7V9XAC0DEF",
-        "product_id": "01KB2X9R4M7P3Q5S8T2V6W0YZA",
+        "item_id": "i1",
         "label": "trusted",
         "trust_score": 93,
         "signals": [
@@ -197,8 +199,8 @@
       "index": 1,
       "role": "overview",
       "template_id": "overview_fingers",
-      "product_ids": [
-        "01KB2X9R4M7P3Q5S8T2V6W0YZA"
+      "item_ids": [
+        "i1"
       ],
       "status": "passed",
       "attempts": [
@@ -252,8 +254,8 @@
       "index": 2,
       "role": "closeup",
       "template_id": "closeup_point",
-      "product_ids": [
-        "01KB2X9R4M7P3Q5S8T2V6W0YZA"
+      "item_ids": [
+        "i1"
       ],
       "status": "passed",
       "attempts": [
@@ -285,8 +287,8 @@
       "index": 3,
       "role": "rotate",
       "template_id": "rotate_view",
-      "product_ids": [
-        "01KB2X9R4M7P3Q5S8T2V6W0YZA"
+      "item_ids": [
+        "i1"
       ],
       "status": "passed",
       "attempts": [

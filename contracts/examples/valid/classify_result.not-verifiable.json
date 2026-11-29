@@ -4,7 +4,7 @@
     "schema_version": "1.0",
     "items": [
       {
-        "product_id": "01KB2XB4D6F8H0K2M4P6R8T0VW",
+        "item_id": "i2",
         "group": "not_verifiable",
         "wrong_item_kind": null,
         "damage_location_vi": null,

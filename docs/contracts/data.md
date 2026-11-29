@@ -35,24 +35,24 @@ Mọi khóa đều kiểu chuỗi (`S`).
 
 ### `accounts`
 
-`phone` (đã chuẩn hóa), `shop_id`, `full_name`, `password_hash`, `created_at`.
+`phone` (đã chuẩn hóa), `shop_id`, `full_name`, `email` (chữ thường), `password_hash`, `created_at`.
 
 - `password_hash` có dạng `scrypt$16384$8$1$<salt base64>$<hash base64>`.
 - Đăng ký là một `TransactWriteItems` gồm Put `accounts` với `attribute_not_exists(phone)` và Put `shops` với `attribute_not_exists(shop_id)`. Số điện thoại nhờ vậy là duy nhất.
 
 ### `products`
 
-`shop_id`, `product_id`, `name`, `image_ids` (danh sách), `image_keys` (S3 key tương ứng), `created_at`, `is_sample`.
+`shop_id`, `product_id`, `name`, `price_vnd`, `image_ids` (danh sách), `image_keys` (S3 key tương ứng), `created_at`, `is_sample`.
 
 ### `orders`
 
-`shop_id`, `order_code` (viết hoa), `items`, `order_value_vnd` (không có thuộc tính này khi giá trị đơn để trống), `created_at`, `is_trial`, `active_requests`.
+`shop_id`, `order_code` (viết hoa), `items`, `order_value_vnd` (tổng `price_vnd` của các dòng), `created_at`, `is_trial`, `active_requests`.
 
-- `items`: danh sách 1–10 map `{product_id, product_name}` theo thứ tự người bán nhập, không trùng `product_id`. Tên sản phẩm được chép lúc tạo đơn để hiện danh sách. Ảnh vẫn đọc từ `products`; MVP không có thao tác xóa sản phẩm, nên mọi món luôn trỏ tới một sản phẩm còn tồn tại.
-- `active_requests`: map `product_id → request_id` của các yêu cầu đang giữ khóa, mỗi món tối đa 1. Tạo sẵn `{}` lúc tạo đơn, vì DynamoDB chỉ cho `SET` một đường dẫn lồng khi map cha đã có.
+- `items`: danh sách 1–10 map `{item_id, product_id, product_name, price_vnd}` theo thứ tự người bán nhập. `item_id` là `i1`–`i10` theo thứ tự dòng. Hai dòng có thể cùng một sản phẩm; mỗi dòng là một đơn vị có khóa riêng. Tên và giá được chép lúc tạo đơn. Ảnh vẫn đọc từ `products`; MVP không có thao tác xóa sản phẩm, nên mọi dòng luôn trỏ tới một sản phẩm còn tồn tại.
+- `active_requests`: map `item_id → request_id` của các yêu cầu đang giữ khóa, mỗi dòng tối đa 1. Tạo sẵn `{}` lúc tạo đơn, vì DynamoDB chỉ cho `SET` một đường dẫn lồng khi map cha đã có.
 - Tạo đơn: Put với `attribute_not_exists(order_code)`. Mã đơn nhờ vậy là duy nhất trong shop; hai shop vẫn có thể dùng trùng mã.
-- **Mỗi món một yêu cầu đang mở:** khi gửi yêu cầu, khóa mọi món của yêu cầu bằng **một** `UPDATE SET active_requests.#p0 = :rid, active_requests.#p1 = :rid, ...`, điều kiện `attribute_exists(order_code) AND attribute_not_exists(active_requests.#p0) AND attribute_not_exists(active_requests.#p1) ...`, với `ExpressionAttributeNames` `{"#p0": <product_id>, ...}`. Phải là một thao tác, vì `TransactWriteItems` không cho hai thao tác trên cùng một item. Phải dùng tên thay thế vì ULID bắt đầu bằng chữ số, không viết thẳng vào biểu thức được. Món thuộc đơn hay không thì code kiểm trên `items` trước khi ghi; `items` không đổi sau khi tạo đơn.
-- Mở lại: một `REMOVE active_requests.#p0, active_requests.#p1, ...` cho mọi món của yêu cầu, điều kiện `active_requests.#p0 = :rid AND ...`. Món của các yêu cầu khác giữ nguyên.
+- **Mỗi dòng một yêu cầu đang mở:** khi gửi yêu cầu, khóa mọi dòng của yêu cầu bằng **một** `UPDATE SET active_requests.#i0 = :rid, active_requests.#i1 = :rid, ...`, điều kiện `attribute_exists(order_code) AND attribute_not_exists(active_requests.#i0) AND attribute_not_exists(active_requests.#i1) ...`, với `ExpressionAttributeNames` `{"#i0": <item_id>, ...}`. Phải là một thao tác, vì `TransactWriteItems` không cho hai thao tác trên cùng một item. Dòng thuộc đơn hay không thì code kiểm trên `items` trước khi ghi; `items` không đổi sau khi tạo đơn.
+- Mở lại: một `REMOVE active_requests.#i0, active_requests.#i1, ...` cho mọi dòng của yêu cầu, điều kiện `active_requests.#i0 = :rid AND ...`. Dòng của các yêu cầu khác giữ nguyên.
 
 ### `requests`
 
@@ -60,9 +60,9 @@ Mọi khóa đều kiểu chuỗi (`S`).
 |---|---|
 | `shop_id`, `request_id` | Khóa; `request_id` là ULID nên tự xếp theo thời gian |
 | `order_code` | Mã đơn |
-| `buyer_name`, `buyer_phone` | Dữ liệu cá nhân, chỉ shop này đọc |
+| `buyer_name`, `buyer_email` | Dữ liệu cá nhân, chỉ shop này đọc |
 | `client_ip_hash` | IP đã băm |
-| `items` | Danh sách 1–10 map, mỗi món: `product_id`, `product_name` (chép lúc gửi), `complaint_text`, `classification` (JSON `ClassificationItem`), `verdict` (JSON `Verdict`, chỉ món nhóm a, b sau khi thẩm định), `label`, `trust_score`, `decision` (`{decision, note, decided_at}`) |
+| `items` | Danh sách 1–10 map, mỗi đơn vị: `item_id`, `product_id`, `product_name`, `price_vnd` (chép lúc gửi), `complaint_text`, `classification` (JSON `ClassificationItem`), `verdict` (JSON `Verdict`, chỉ đơn vị nhóm a, b sau khi thẩm định), `label`, `trust_score`, `decision` (`{decision, note, decided_at}`) |
 | `classification_source`, `prompt_version` | Nguồn (`model` \| `fallback`) và phiên bản prompt của lần phân loại |
 | `status`, `label`, `trust_score` | Trạng thái; nhãn tệ nhất và điểm thấp nhất trong các món, dùng để xếp hộp yêu cầu |
 | `assess_tier`, `cost_estimate_micros` | Hạng thẩm định và ước tính chi phí, chốt lúc gửi yêu cầu (`api.md`, bước gửi yêu cầu) |
@@ -139,7 +139,7 @@ Bucket media riêng tư `tk-{stage}-media-{account_id}`: bật Block Public Acce
 
 ## 4. Dữ liệu cá nhân
 
-- Dữ liệu cá nhân chỉ gồm họ tên và số điện thoại: của người mua (`requests`) và của người bán (`accounts`, `shops.owner_phone`). Không thu địa chỉ.
+- Dữ liệu cá nhân chỉ gồm họ tên, số điện thoại và email: của người mua là họ tên và email (`requests`), của người bán là họ tên, số điện thoại và email (`accounts`, `shops.owner_phone`). Không thu địa chỉ, không thu số điện thoại người mua.
 - Log và nhật ký chỉ dùng `request_id` và `shop_id`. IP chỉ lưu dạng băm.
 - Shop A không đọc được dữ liệu shop B: endpoint người bán lấy `shop_id` từ cookie, không bao giờ từ body hay URL. Endpoint người mua dùng `shop_id` trong URL chỉ để tra đúng một mã đơn.
 - "Xóa ngay" xóa mọi object dưới `frames/{shop_id}/{request_id}/` và đặt `frames_deleted: true`.

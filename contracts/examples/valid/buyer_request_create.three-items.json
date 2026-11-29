@@ -1,19 +1,19 @@
 {
   "order_code": "dh-8n4p6q",
   "buyer_name": "Phạm Thị Lan",
-  "buyer_phone": "0934567890",
+  "buyer_email": "lan.pham@example.com",
   "consent": true,
   "items": [
     {
-      "product_id": "01KB2X9R4M7P3Q5S8T2V6W0YZA",
+      "item_id": "i1",
       "complaint_text": "Bình bị mẻ một miếng ở miệng bình."
     },
     {
-      "product_id": "01KB2XB4D6F8H0K2M4P6R8T0VW",
+      "item_id": "i2",
       "complaint_text": "Đĩa giao tới có men xanh nhạt, không phải xanh đậm như ảnh của shop."
     },
     {
-      "product_id": "01KB2W7N3P5R7T9V1X3Z5B7D9F",
+      "item_id": "i3",
       "complaint_text": "Trong hộp không có chiếc cốc nào."
     }
   ]

@@ -1,11 +1,11 @@
 {
   "order_code": "DH-7K2Q9M",
   "buyer_name": "Trần Văn Minh",
-  "buyer_phone": "0987654321",
+  "buyer_email": "minh.tran@example.com",
   "consent": true,
   "items": [
     {
-      "product_id": "01KB2X9R4M7P3Q5S8T2V6W0YZA",
+      "item_id": "i1",
       "complaint_text": "Bình giao tới bị mẻ một miếng ở miệng bình, mép rất sắc."
     }
   ]

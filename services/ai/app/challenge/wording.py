@@ -8,7 +8,7 @@
 Substitution is a single pass over the template: a value that happens to look like a placeholder (a product
 name or the damage location comes from other people's words) is data and is never expanded.
 
-Product names are up to 120 characters and an overview names up to 4 of them, so ``render_instruction`` shortens
+Item labels are up to 140 characters and an overview names up to 4 of them, so ``render_instruction`` shortens
 the names, longest first, until the sentence fits the 300 characters of ``BeatVariant.instruction_vi``.
 """
 
@@ -26,6 +26,7 @@ PLACEHOLDERS_BY_ROLE: Mapping[BeatRole, frozenset[str]] = {
     BeatRole.overview: PARAM_PLACEHOLDERS | {"product_names"},
     BeatRole.closeup: PARAM_PLACEHOLDERS | {"product_name", "damage_location_vi"},
     BeatRole.rotate: PARAM_PLACEHOLDERS | {"product_name", "damage_location_vi"},
+    BeatRole.extra: PARAM_PLACEHOLDERS | {"product_name", "damage_location_vi"},
 }
 """The placeholders each role may use. An overview shows several items, so it has no single damage location."""
 ALL_PLACEHOLDERS = frozenset().union(*PLACEHOLDERS_BY_ROLE.values())
@@ -35,8 +36,8 @@ MAX_LOCATION_CHARS = 80
 """``ClassificationItem.damage_location_vi`` allows at most this many characters."""
 MAX_INSTRUCTION_CHARS = 300
 """``BeatVariant.instruction_vi`` allows at most this many characters."""
-MAX_NAME_CHARS = 120
-"""``ClassifyItemInput.product_name`` allows at most this many characters."""
+MAX_NAME_CHARS = 140
+"""``ClassifyItemInput.item_label`` allows at most this many characters."""
 MIN_NAME_CHARS = 8
 """The shortest a product name is cut to when a sentence is too long."""
 MAX_OVERVIEW_ITEMS = 4

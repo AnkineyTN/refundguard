@@ -21,7 +21,7 @@ from app.challenge.catalog import load_catalog
 from app.challenge.errors import ChallengeError
 from app.classify.rules import challenge_violations
 from app.schemas.generated import BeatRole, Challenge, ComplaintGroup, WrongItemKind
-from tests.challenge.helpers import make_items, model_errors, ulid
+from tests.challenge.helpers import make_items, model_errors
 
 CATALOG = load_catalog()
 
@@ -55,13 +55,13 @@ def test_number_of_beats_is_ceil_n_over_4_plus_n_plus_1(count: int) -> None:
 def test_challenge_is_valid_for_the_contract_and_the_structure_rules(count: int) -> None:
     challenge = build(count)
     assert model_errors("challenge", challenge) == []
-    assert challenge_violations(challenge, [item.product_id for item in make_items(count)]) == []
+    assert challenge_violations(challenge, [item.item_id for item in make_items(count)]) == []
 
 
 @pytest.mark.parametrize("seed", range(20))
 def test_overview_comes_before_its_closeups_and_rotate_is_last(seed: int) -> None:
     challenge = build(10, seed)
-    ids = [item.product_id for item in make_items(10)]
+    ids = [item.item_id for item in make_items(10)]
     roles = [beat.role for beat in challenge.beats]
     assert roles == [
         BeatRole.overview, *[BeatRole.closeup] * 4,
@@ -69,16 +69,16 @@ def test_overview_comes_before_its_closeups_and_rotate_is_last(seed: int) -> Non
         BeatRole.overview, *[BeatRole.closeup] * 3,
         BeatRole.rotate,
     ]  # fmt: skip
-    overview_ids = [beat.product_ids for beat in challenge.beats if beat.role is BeatRole.overview]
+    overview_ids = [beat.item_ids for beat in challenge.beats if beat.role is BeatRole.overview]
     assert overview_ids == [ids[0:4], ids[4:7], ids[7:10]]
-    closeup_ids = [beat.product_ids for beat in challenge.beats if beat.role is BeatRole.closeup]
+    closeup_ids = [beat.item_ids for beat in challenge.beats if beat.role is BeatRole.closeup]
     assert closeup_ids == [[i] for i in ids]
-    assert challenge.beats[-1].product_ids[0] in ids
+    assert challenge.beats[-1].item_ids[0] in ids
 
 
 def test_five_items_are_three_plus_two() -> None:
     challenge = build(5)
-    overviews = [len(beat.product_ids) for beat in challenge.beats if beat.role is BeatRole.overview]
+    overviews = [len(beat.item_ids) for beat in challenge.beats if beat.role is BeatRole.overview]
     assert overviews == [3, 2]
     assert [beat.role.value for beat in challenge.beats] == [
         "overview", "closeup", "closeup", "closeup", "overview", "closeup", "closeup", "rotate",
@@ -141,8 +141,8 @@ def test_one_item_has_all_sixty_random_combinations() -> None:
 
 def test_the_rotate_item_is_uniform_over_the_items() -> None:
     draws = 5000
-    counts = Counter(build(5, seed).beats[-1].product_ids[0] for seed in range(draws))
-    assert set(counts) == {item.product_id for item in make_items(5)}
+    counts = Counter(build(5, seed).beats[-1].item_ids[0] for seed in range(draws))
+    assert set(counts) == {item.item_id for item in make_items(5)}
     for number in counts.values():
         assert 0.85 * draws / 5 < number < 1.15 * draws / 5
 
@@ -238,8 +238,8 @@ def test_instructions_name_the_items_and_the_spot() -> None:
         for variant in beat.variants:
             assert f"Sản phẩm {number}" in variant.instruction_vi
             assert f"chỗ hỏng {number}" in variant.instruction_vi
-    rotated = rotate.product_ids[0]
-    number = [item.product_id for item in make_items(3)].index(rotated)
+    rotated = rotate.item_ids[0]
+    number = [item.item_id for item in make_items(3)].index(rotated)
     assert all(f"chỗ hỏng {number}" in v.instruction_vi for v in rotate.variants)
     for beat in challenge.beats:
         for variant in beat.variants:
@@ -247,14 +247,14 @@ def test_instructions_name_the_items_and_the_spot() -> None:
 
 
 def test_a_missing_location_is_said_in_plain_words() -> None:
-    item = ChallengeItem(ulid(1), "Áo thun", ComplaintGroup.physical_damage, None, None)
+    item = ChallengeItem("i1", "Áo thun", ComplaintGroup.physical_damage, None, None)
     challenge = build_challenge([item], order_value_vnd=None, catalog=CATALOG, rng=random.Random(3))
     assert all("chỗ bạn khiếu nại" in v.instruction_vi for v in challenge.beats[1].variants)
 
 
 def test_long_product_names_are_shortened_to_fit_300_characters() -> None:
     items = [
-        ChallengeItem(ulid(n), f"{n}" + "Tên rất dài " * 10, ComplaintGroup.physical_damage, None, "x" * 80)
+        ChallengeItem(f"i{n + 1}", f"{n}" + "Tên rất dài " * 10, ComplaintGroup.physical_damage, None, "x" * 80)
         for n in range(4)
     ]
     for value in (None, 2_000_000):
@@ -265,7 +265,7 @@ def test_long_product_names_are_shortened_to_fit_300_characters() -> None:
 
 
 def test_a_product_name_that_looks_like_a_placeholder_is_not_expanded() -> None:
-    item = ChallengeItem(ulid(1), "Áo {fingers} {code}", ComplaintGroup.physical_damage, None, "cổ {rotate_vi}")
+    item = ChallengeItem("i1", "Áo {fingers} {code}", ComplaintGroup.physical_damage, None, "cổ {rotate_vi}")
     challenge = build_challenge([item], order_value_vnd=5_000_000, catalog=CATALOG, rng=random.Random(2))
     assert "Áo {fingers} {code}" in challenge.beats[0].variants[0].instruction_vi
     assert "cổ {rotate_vi}" in challenge.beats[1].variants[0].instruction_vi
@@ -282,10 +282,10 @@ def test_bad_items_are_refused() -> None:
     with pytest.raises(ChallengeError, match="twice"):
         build_challenge([*make_items(2), make_items(1)[0]], order_value_vnd=None, catalog=CATALOG)
     with pytest.raises(ChallengeError, match="not_verifiable"):
-        item = ChallengeItem(ulid(1), "x", ComplaintGroup.not_verifiable, None, None)
+        item = ChallengeItem("i1", "x", ComplaintGroup.not_verifiable, None, None)
         build_challenge([item], order_value_vnd=None, catalog=CATALOG)
     with pytest.raises(ChallengeError, match="80"):
-        item = ChallengeItem(ulid(1), "x", ComplaintGroup.physical_damage, None, "y" * 81)
+        item = ChallengeItem("i1", "x", ComplaintGroup.physical_damage, None, "y" * 81)
         build_challenge([item], order_value_vnd=None, catalog=CATALOG)
 
 
@@ -315,7 +315,7 @@ def test_the_code_sentence_reads_right_for_one_item_and_for_three(count: int) ->
 
 @pytest.mark.parametrize("name", ["", "   ", "\t"])
 def test_a_blank_product_name_is_called_this_item(name: str) -> None:
-    item = ChallengeItem(ulid(1), name, ComplaintGroup.physical_damage, None, "miệng")
+    item = ChallengeItem("i1", name, ComplaintGroup.physical_damage, None, "miệng")
     challenge = build_challenge([item], order_value_vnd=None, catalog=CATALOG, rng=random.Random(3))
     texts = [v.instruction_vi for beat in challenge.beats for v in beat.variants]
     assert any(t.startswith("Đưa máy lại gần món này, dùng") for t in texts)

@@ -36,13 +36,15 @@
     },
     "buyer_order_item": {
       "title": "BuyerOrderItem",
-      "description": "One item of the order as the buyer sees it. An item with has_active_request true already has an open request and cannot be picked.",
+      "description": "One line of the order as the buyer sees it. Two lines of one product are two units, each picked on its own. A line with has_active_request true already has an open request and cannot be picked.",
       "type": "object",
       "additionalProperties": false,
-      "required": ["product_id", "product_name", "images", "has_active_request"],
+      "required": ["item_id", "product_id", "product_name", "price_vnd", "images", "has_active_request"],
       "properties": {
+        "item_id": { "$ref": "common.schema.json#/$defs/item_id" },
         "product_id": { "$ref": "common.schema.json#/$defs/ulid" },
         "product_name": { "type": "string", "minLength": 1, "maxLength": 120 },
+        "price_vnd": { "$ref": "common.schema.json#/$defs/price_vnd" },
         "images": { "type": "array", "maxItems": 3, "items": { "$ref": "#/$defs/buyer_product_image" } },
         "has_active_request": { "type": "boolean" }
       }
@@ -65,25 +67,25 @@
     },
     "buyer_request_item": {
       "title": "BuyerRequestItem",
-      "description": "One item the buyer complains about: an item of the order whose has_active_request is false, with the complaint about it. For group (c), for example, the missing item.",
+      "description": "One order line the buyer complains about (its has_active_request is false), with the complaint about it. For group (c), for example, the missing unit.",
       "type": "object",
       "additionalProperties": false,
-      "required": ["product_id", "complaint_text"],
+      "required": ["item_id", "complaint_text"],
       "properties": {
-        "product_id": { "$ref": "common.schema.json#/$defs/ulid" },
+        "item_id": { "$ref": "common.schema.json#/$defs/item_id" },
         "complaint_text": { "type": "string", "minLength": 5, "maxLength": 1000 }
       }
     },
     "buyer_request_create": {
       "title": "BuyerRequestCreate",
-      "description": "Body of POST /api/buyer/shops/{shop_id}/requests: one request for any of the order items that have no active request yet (1 to 10), photographed in one capture session. The same order code can send another request later for the remaining items. No two items share a product_id; JSON Schema cannot say this, so the route checks it. No address: docs/plan.md section 0.",
+      "description": "Body of POST /api/buyer/shops/{shop_id}/requests: one request for any of the order items that have no active request yet (1 to 10), photographed in one capture session. The same order code can send another request later for the remaining lines. No two items share an item_id; JSON Schema cannot say this, so the route checks it. No address: docs/plan.md section 0.",
       "type": "object",
       "additionalProperties": false,
-      "required": ["order_code", "buyer_name", "buyer_phone", "consent", "items"],
+      "required": ["order_code", "buyer_name", "buyer_email", "consent", "items"],
       "properties": {
         "order_code": { "type": "string", "minLength": 1, "maxLength": 40 },
         "buyer_name": { "type": "string", "minLength": 1, "maxLength": 100 },
-        "buyer_phone": { "$ref": "common.schema.json#/$defs/phone_vn" },
+        "buyer_email": { "$ref": "common.schema.json#/$defs/email" },
         "consent": {
           "type": "boolean",
           "const": true,
@@ -110,8 +112,9 @@
     },
     "capture_session_status": {
       "title": "CaptureSessionStatus",
+      "description": "assessing and extra_pending are P1 (extra beat, docs/10-web-guide.md section 5.5): the server never returns them until P1 is turned on. Without P1 the session goes from open straight to complete.",
       "type": "string",
-      "enum": ["open", "complete", "expired"]
+      "enum": ["open", "assessing", "extra_pending", "complete", "expired"]
     },
     "buyer_beat_state": {
       "title": "BuyerBeatState",
@@ -135,6 +138,7 @@
         "max_attempts",
         "template_id",
         "product_names",
+        "item_labels",
         "instruction_vi",
         "time_limit_s",
         "issued_at",
@@ -154,6 +158,13 @@
           "maxItems": 4,
           "items": { "type": "string", "minLength": 1, "maxLength": 120 }
         },
+        "item_labels": {
+          "description": "The units to photograph, in the same order: the product name, plus \" (món k/m)\" when the order has m lines of that product, for example \"Cốc gốm men lam (món 2/2)\".",
+          "type": "array",
+          "minItems": 1,
+          "maxItems": 4,
+          "items": { "type": "string", "minLength": 1, "maxLength": 140 }
+        },
         "instruction_vi": { "type": "string", "minLength": 1, "maxLength": 300 },
         "time_limit_s": { "type": "integer", "const": 20 },
         "issued_at": { "type": "string", "format": "date-time" },
@@ -163,7 +174,7 @@
     },
     "buyer_session": {
       "title": "BuyerSession",
-      "description": "Response of GET /api/buyer/session and POST /api/buyer/handoff/redeem. beats has one entry per beat: ceil(n/4) + n + 1 for n items to photograph, so 3 for 1 item and 14 for 10. current_beat is the beat in progress, if any.",
+      "description": "Response of GET /api/buyer/session and POST /api/buyer/handoff/redeem. beats has one entry per beat: ceil(n/4) + n + 1 for n items to photograph, so 3 for 1 item and 14 for 10, plus (P1) one extra beat per item that needs more evidence. current_beat is the beat in progress, if any.",
       "type": "object",
       "additionalProperties": false,
       "required": ["status", "capture_expires_at", "beats", "current_beat"],
@@ -173,7 +184,7 @@
         "beats": {
           "type": "array",
           "minItems": 3,
-          "maxItems": 15,
+          "maxItems": 25,
           "items": { "$ref": "#/$defs/buyer_beat_state" }
         },
         "current_beat": { "anyOf": [{ "$ref": "#/$defs/beat_view" }, { "type": "null" }] }

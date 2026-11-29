@@ -4,7 +4,7 @@
     "schema_version": "1.0",
     "items": [
       {
-        "product_id": "01KB2X9R4M7P3Q5S8T2V6W0YZA",
+        "item_id": "i1",
         "group": "physical_damage",
         "wrong_item_kind": null,
         "damage_location_vi": "miệng bình",
@@ -12,7 +12,7 @@
         "product_mismatch_note_vi": null
       },
       {
-        "product_id": "01KB2XB4D6F8H0K2M4P6R8T0VW",
+        "item_id": "i2",
         "group": "physical_damage",
         "wrong_item_kind": null,
         "damage_location_vi": "vành đĩa",
@@ -20,7 +20,7 @@
         "product_mismatch_note_vi": null
       },
       {
-        "product_id": "01KB2W7N3P5R7T9V1X3Z5B7D9F",
+        "item_id": "i3",
         "group": "physical_damage",
         "wrong_item_kind": null,
         "damage_location_vi": "quai cốc",
@@ -28,7 +28,7 @@
         "product_mismatch_note_vi": null
       },
       {
-        "product_id": "01KB2XC6E8G0J2M4P6R8T0W2Y4",
+        "item_id": "i4",
         "group": "wrong_item",
         "wrong_item_kind": "size",
         "damage_location_vi": "nhãn cỡ ở cổ áo",
@@ -36,7 +36,7 @@
         "product_mismatch_note_vi": null
       },
       {
-        "product_id": "01KB2XD8F0H2K4N6Q8S0V2X4Z6",
+        "item_id": "i5",
         "group": "physical_damage",
         "wrong_item_kind": null,
         "damage_location_vi": "mép khăn",
@@ -71,10 +71,10 @@
         "index": 1,
         "role": "overview",
         "template_id": "overview_fingers",
-        "product_ids": [
-          "01KB2X9R4M7P3Q5S8T2V6W0YZA",
-          "01KB2XB4D6F8H0K2M4P6R8T0VW",
-          "01KB2W7N3P5R7T9V1X3Z5B7D9F"
+        "item_ids": [
+          "i1",
+          "i2",
+          "i3"
         ],
         "time_limit_s": 20,
         "variants": [
@@ -102,8 +102,8 @@
         "index": 2,
         "role": "closeup",
         "template_id": "closeup_point",
-        "product_ids": [
-          "01KB2X9R4M7P3Q5S8T2V6W0YZA"
+        "item_ids": [
+          "i1"
         ],
         "time_limit_s": 20,
         "variants": [
@@ -127,8 +127,8 @@
         "index": 3,
         "role": "closeup",
         "template_id": "closeup_point",
-        "product_ids": [
-          "01KB2XB4D6F8H0K2M4P6R8T0VW"
+        "item_ids": [
+          "i2"
         ],
         "time_limit_s": 20,
         "variants": [
@@ -152,8 +152,8 @@
         "index": 4,
         "role": "closeup",
         "template_id": "closeup_point",
-        "product_ids": [
-          "01KB2W7N3P5R7T9V1X3Z5B7D9F"
+        "item_ids": [
+          "i3"
         ],
         "time_limit_s": 20,
         "variants": [
@@ -177,9 +177,9 @@
         "index": 5,
         "role": "overview",
         "template_id": "overview_fingers",
-        "product_ids": [
-          "01KB2XC6E8G0J2M4P6R8T0W2Y4",
-          "01KB2XD8F0H2K4N6Q8S0V2X4Z6"
+        "item_ids": [
+          "i4",
+          "i5"
         ],
         "time_limit_s": 20,
         "variants": [
@@ -205,8 +205,8 @@
         "index": 6,
         "role": "closeup",
         "template_id": "size_label",
-        "product_ids": [
-          "01KB2XC6E8G0J2M4P6R8T0W2Y4"
+        "item_ids": [
+          "i4"
         ],
         "time_limit_s": 20,
         "variants": [
@@ -230,8 +230,8 @@
         "index": 7,
         "role": "closeup",
         "template_id": "closeup_point",
-        "product_ids": [
-          "01KB2XD8F0H2K4N6Q8S0V2X4Z6"
+        "item_ids": [
+          "i5"
         ],
         "time_limit_s": 20,
         "variants": [
@@ -255,8 +255,8 @@
         "index": 8,
         "role": "rotate",
         "template_id": "rotate_view",
-        "product_ids": [
-          "01KB2XB4D6F8H0K2M4P6R8T0VW"
+        "item_ids": [
+          "i2"
         ],
         "time_limit_s": 20,
         "variants": [

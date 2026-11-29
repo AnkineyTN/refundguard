@@ -4,7 +4,7 @@
     "schema_version": "1.0",
     "items": [
       {
-        "product_id": "01KB2X9R4M7P3Q5S8T2V6W0YZA",
+        "item_id": "i1",
         "group": "physical_damage",
         "wrong_item_kind": null,
         "damage_location_vi": "miệng bình",
@@ -39,8 +39,8 @@
         "index": 1,
         "role": "overview",
         "template_id": "overview_fingers",
-        "product_ids": [
-          "01KB2X9R4M7P3Q5S8T2V6W0YZA"
+        "item_ids": [
+          "i1"
         ],
         "time_limit_s": 20,
         "variants": [
@@ -68,8 +68,8 @@
         "index": 2,
         "role": "closeup",
         "template_id": "closeup_point",
-        "product_ids": [
-          "01KB2X9R4M7P3Q5S8T2V6W0YZA"
+        "item_ids": [
+          "i1"
         ],
         "time_limit_s": 20,
         "variants": [
@@ -93,8 +93,8 @@
         "index": 3,
         "role": "rotate",
         "template_id": "rotate_view",
-        "product_ids": [
-          "01KB2X9R4M7P3Q5S8T2V6W0YZA"
+        "item_ids": [
+          "i1"
         ],
         "time_limit_s": 20,
         "variants": [

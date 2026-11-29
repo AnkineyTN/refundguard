@@ -4,7 +4,7 @@ Cập nhật: 29/11/2026. Dành cho người phụ trách B và coding agent c�
 
 Tài liệu này mô tả luồng mà nhóm đã chốt và cách web gọi API để khớp với backend. Hợp đồng chi tiết vẫn là `docs/contracts/api.md` và `contracts/*.schema.json`. Khi tài liệu này và hợp đồng lệch nhau, **hợp đồng thắng**; báo cho Thái để sửa tài liệu này.
 
-> **Trạng thái:** luồng ở mục 1 cần 8 thay đổi hợp đồng (mục 2, từ CR-1 tới CR-8). Phiên điều phối đang làm các thay đổi này trong một PR hợp đồng riêng. Trước khi PR đó merge, `contracts/` chưa có các trường mới: dựng mock theo đúng tên trường ở mục 2, rồi chuyển sang type sinh ra khi PR merge.
+> **Trạng thái:** 8 thay đổi hợp đồng ở mục 2 (CR-1 tới CR-8) đã vào `contracts/` và `docs/contracts/` trong PR `feat(contracts): order lines, prices and emails (T02)`. Dùng type sinh ra (`@refundguard/contracts/types`) và mock từ `contracts/examples/valid/`.
 
 ## 1. Luồng đã chốt
 
@@ -68,10 +68,10 @@ Phiên điều phối làm các thay đổi này trong một PR hợp đồng, s
 | CR-4 | Tra mã đơn | Món có `product_id`, `product_name`, `images`, `has_active_request` | Thêm `item_id` và `price_vnd` cho mỗi dòng |
 | CR-5 | Gửi yêu cầu | `buyer_phone`; `items[]`: `product_id`, `complaint_text`; lỗi `product_not_in_order` | `buyer_email` thay `buyer_phone`. `items[]`: `item_id`, `complaint_text`, không trùng `item_id`. Lỗi đổi thành `item_not_in_order` |
 | CR-6 | Yêu cầu và quyết định | Món trong `RequestDetail`, `RequestSummary`, `DecisionRequest` theo `product_id`; `buyer` gồm `full_name`, `phone` | Theo `item_id` (vẫn kèm `product_id`, `product_name`, thêm `price_vnd`). `buyer` gồm `full_name`, `email` |
-| CR-7 | Payload AI và nhịp | Món trong phân loại, thử thách, thẩm định theo `product_id`; `BeatView.product_names` | Theo `item_id`. `BeatView` thêm `item_labels`, ví dụ `["Cốc gốm men lam (món 2/2)"]`, để người mua biết chụp đơn vị nào khi có món trùng |
+| CR-7 | Payload AI và nhịp | Món trong phân loại, thử thách, thẩm định theo `product_id`; `BeatView.product_names` | Theo `item_id`; payload AI có thêm `item_label` cho mỗi đơn vị (cùng cách đặt tên với `item_labels`). `BeatView` thêm `item_labels`, ví dụ `["Cốc gốm men lam (món 2/2)"]`, để người mua biết chụp đơn vị nào khi có món trùng |
 | CR-8 | Nhịp bổ sung (P1) | Chưa có | `beat_role` thêm `extra`; `capture_session_status` thêm `assessing` và `extra_pending`; `request_status` thêm `awaiting_extra`. Chi tiết ở mục 5.5 |
 
-Ghi chú cho backend về món trùng: với nhiều đơn vị của cùng một sản phẩm, thẩm định một đơn vị phải xem cả khung cận cảnh của các đơn vị cùng loại. Như vậy hệ thống bắt được trường hợp người mua chụp cùng một chiếc cốc vỡ hai lần để đòi hoàn hai chiếc.
+Ghi chú cho backend về món trùng: với nhiều đơn vị của cùng một sản phẩm, thẩm định một đơn vị phải xem cả khung cận cảnh của các đơn vị cùng loại. Như vậy hệ thống bắt được trường hợp người mua chụp cùng một chiếc cốc vỡ hai lần để đòi hoàn hai chiếc. Trong hợp đồng: `AssessInput.sibling_closeup_keys` (tối đa 3 khung), ảnh căn cứ `sibling_1`–`sibling_3`, và luật cứng `duplicate_unit`; trang kết luận hiện luật này như các luật cứng khác.
 
 ## 3. Trang và route
 

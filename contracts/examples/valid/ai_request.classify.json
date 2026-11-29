@@ -6,8 +6,9 @@
     "order_value_vnd": 1350000,
     "items": [
       {
-        "product_id": "01KB2X9R4M7P3Q5S8T2V6W0YZA",
+        "item_id": "i1",
         "product_name": "Bình gốm men lam",
+        "item_label": "Bình gốm men lam",
         "complaint_text": "Bình giao tới bị mẻ một miếng ở miệng bình, mép rất sắc."
       }
     ]

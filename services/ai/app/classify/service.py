@@ -3,7 +3,7 @@
 One call to the model (``runner.run``, task ``classify``, fast tier) covers every item and returns, for each, the
 group, the kind of wrong item, the damage location and the product-mismatch flag. Code then decides everything else:
 
-1. the answer is re-checked (``check_model_output``): the same ``product_id`` in the same order, each once, and a
+1. the answer is re-checked (``check_model_output``): the same ``item_id`` in the same order, each once, and a
    ``wrong_item_kind`` only for group (b);
 2. the challenge (3 to 15 beats, 20 seconds, templates, random parts, handwritten code for high-value orders) comes
    from ``build_challenge`` and never from the model; it is ``None`` when every item is group (c);
@@ -58,15 +58,15 @@ def classify(
     """Classify every item of a request. ``catalog`` defaults to ``catalog.json``; ``rng`` to ``secrets.SystemRandom()``.
 
     Does not raise for anything the model does. It raises ``ChallengeError`` for a bad ``HIGH_VALUE_ORDER_VND``
-    or catalog (a deployment mistake) and for a ``product_id`` that appears twice in the input; both are found
+    or catalog (a deployment mistake) and for a ``item_id`` that appears twice in the input; both are found
     before the model is called. It lets an exception that is not an
     ``LLMError`` through, because that is a bug and not a bad answer.
     """
     active_catalog = catalog if catalog is not None else load_catalog()
     generator = rng if rng is not None else default_rng()
     high_value_threshold_vnd()  # a bad HIGH_VALUE_ORDER_VND must fail here, before the model is paid for
-    if len({item.product_id for item in input.items}) != len(input.items):
-        raise ChallengeError("a product_id appears twice in the items of a request")  # also before the model call
+    if len({item.item_id for item in input.items}) != len(input.items):
+        raise ChallengeError("an item_id appears twice in the items of a request")  # also before the model call
 
     try:
         answer = runner.run(
@@ -102,7 +102,7 @@ def _item(entry: ClassifyItemOutput) -> ClassificationItem:
     playable = entry.group is not ComplaintGroup.not_verifiable
     note = (clean_note(entry.product_mismatch_note_vi) or DEFAULT_MISMATCH_NOTE_VI) if entry.product_mismatch else None
     return ClassificationItem(
-        product_id=entry.product_id,
+        item_id=entry.item_id,
         group=entry.group,
         wrong_item_kind=entry.wrong_item_kind,
         damage_location_vi=clean_location(entry.damage_location_vi) if playable else None,
@@ -117,7 +117,7 @@ def _fallback(
     """Every item group (a) and nothing the model said (docs/contracts/ai.md section 3)."""
     items = [
         ClassificationItem(
-            product_id=item.product_id,
+            item_id=item.item_id,
             group=ComplaintGroup.physical_damage,
             wrong_item_kind=None,
             damage_location_vi=None,
@@ -134,11 +134,11 @@ def _challenge(
     input: ClassifyInput, items: Sequence[ClassificationItem], catalog: BeatCatalog, rng: random.Random
 ) -> Challenge | None:
     """The challenge for the items of groups (a) and (b), or ``None`` when every item is group (c)."""
-    names = {item.product_id: item.product_name for item in input.items}
+    labels = {item.item_id: item.item_label for item in input.items}
     playable = [
         ChallengeItem(
-            product_id=item.product_id,
-            product_name=names[item.product_id],
+            item_id=item.item_id,
+            item_label=labels[item.item_id],
             group=item.group,
             wrong_item_kind=item.wrong_item_kind,
             damage_location_vi=item.damage_location_vi,

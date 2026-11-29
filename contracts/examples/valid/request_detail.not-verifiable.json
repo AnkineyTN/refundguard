@@ -11,13 +11,15 @@
   },
   "buyer": {
     "full_name": "Trần Văn Minh",
-    "phone": "0987654321"
+    "email": "minh.tran@example.com"
   },
   "classification_source": "model",
   "items": [
     {
+      "item_id": "i2",
       "product_id": "01KB2XB4D6F8H0K2M4P6R8T0VW",
       "product_name": "Đĩa gốm men lam",
+      "price_vnd": 400000,
       "reference_images": [
         {
           "image_id": "01KB2XB2A4C6E8G0J2M4N6Q8S0",
@@ -26,7 +28,7 @@
       ],
       "complaint_text": "Đơn của mình có bình và đĩa, nhưng trong hộp chỉ có bình, không thấy đĩa.",
       "classification": {
-        "product_id": "01KB2XB4D6F8H0K2M4P6R8T0VW",
+        "item_id": "i2",
         "group": "not_verifiable",
         "wrong_item_kind": null,
         "damage_location_vi": null,

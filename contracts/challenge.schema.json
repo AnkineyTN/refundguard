@@ -17,19 +17,19 @@
     },
     "challenge_beat": {
       "title": "ChallengeBeat",
-      "description": "One beat. product_ids are the items it shows: every item of its group (at most 4) for an overview, exactly one item for a closeup or for the rotate beat.",
+      "description": "One beat. item_ids are the units it shows: every unit of its group (at most 4) for an overview, exactly one unit for a closeup or for the rotate beat.",
       "type": "object",
       "additionalProperties": false,
-      "required": ["index", "role", "template_id", "product_ids", "time_limit_s", "variants"],
+      "required": ["index", "role", "template_id", "item_ids", "time_limit_s", "variants"],
       "properties": {
         "index": { "$ref": "common.schema.json#/$defs/beat_index" },
         "role": { "$ref": "common.schema.json#/$defs/beat_role" },
         "template_id": { "$ref": "common.schema.json#/$defs/template_id" },
-        "product_ids": {
+        "item_ids": {
           "type": "array",
           "minItems": 1,
           "maxItems": 4,
-          "items": { "$ref": "common.schema.json#/$defs/ulid" }
+          "items": { "$ref": "common.schema.json#/$defs/item_id" }
         },
         "time_limit_s": { "type": "integer", "const": 20 },
         "variants": {
@@ -42,7 +42,7 @@
     },
     "challenge": {
       "title": "Challenge",
-      "description": "Full challenge with every random part already drawn. The server splits the n items to photograph (groups a and b) into ceil(n/4) groups of at most 4, in request order. Each group gets one overview beat, followed by one closeup per item of the group. The last beat is the only rotate beat, for an item the server picked at random with secrets. Beats = ceil(n/4) + n + 1: 1 item = 3 beats, 10 items = 14 beats. Server-side secret: the API reveals one beat at a time, only after the camera runs.",
+      "description": "Full challenge with every random part already drawn. The server splits the n units to photograph (groups a and b; two lines of one product are two units) into ceil(n/4) groups of at most 4, in request order. Each group gets one overview beat, followed by one closeup per item of the group. The last beat is the only rotate beat, for an item the server picked at random with secrets. Beats = ceil(n/4) + n + 1: 1 item = 3 beats, 10 items = 14 beats. Server-side secret: the API reveals one beat at a time, only after the camera runs.",
       "type": "object",
       "additionalProperties": false,
       "required": ["schema_version", "catalog_version", "code_required", "beats"],
@@ -118,7 +118,7 @@
                   "required": ["role"],
                   "properties": { "role": { "enum": ["closeup", "rotate"] } }
                 },
-                "then": { "type": "object", "properties": { "product_ids": { "type": "array", "maxItems": 1 } } }
+                "then": { "type": "object", "properties": { "item_ids": { "type": "array", "maxItems": 1 } } }
               }
             }
           ]

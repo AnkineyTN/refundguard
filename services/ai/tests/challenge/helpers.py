@@ -54,8 +54,8 @@ def make_items(count: int, *, kinds: dict[int, WrongItemKind] | None = None) -> 
     kinds = kinds or {}
     return [
         ChallengeItem(
-            product_id=ulid(index),
-            product_name=f"Sản phẩm {index}",
+            item_id=f"i{index + 1}",
+            item_label=f"Sản phẩm {index}",
             group=ComplaintGroup.wrong_item if index in kinds else ComplaintGroup.physical_damage,
             wrong_item_kind=kinds.get(index),
             damage_location_vi=f"chỗ hỏng {index}",

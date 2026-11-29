@@ -6,8 +6,10 @@
       "order_code": "DH-9T3W5X",
       "items": [
         {
+          "item_id": "i1",
           "product_id": "01KB2XC6E8G0J2M4P6R8T0W2Y4",
           "product_name": "Áo thun cotton xanh",
+          "price_vnd": 180000,
           "group": "wrong_item",
           "label": "suspected_fake",
           "trust_score": 31,
@@ -26,24 +28,30 @@
       "order_code": "DH-8N4P6Q",
       "items": [
         {
+          "item_id": "i1",
           "product_id": "01KB2X9R4M7P3Q5S8T2V6W0YZA",
           "product_name": "Bình gốm men lam",
+          "price_vnd": 950000,
           "group": "physical_damage",
           "label": "trusted",
           "trust_score": 100,
           "decision": null
         },
         {
+          "item_id": "i2",
           "product_id": "01KB2XB4D6F8H0K2M4P6R8T0VW",
           "product_name": "Đĩa gốm men lam",
+          "price_vnd": 400000,
           "group": "wrong_item",
           "label": "need_more_evidence",
           "trust_score": 91,
           "decision": null
         },
         {
+          "item_id": "i3",
           "product_id": "01KB2W7N3P5R7T9V1X3Z5B7D9F",
           "product_name": "Cốc sứ trắng",
+          "price_vnd": 120000,
           "group": "not_verifiable",
           "label": "not_photo_verified",
           "trust_score": null,
@@ -62,8 +70,10 @@
       "order_code": "DH-7K2Q9M",
       "items": [
         {
+          "item_id": "i1",
           "product_id": "01KB2X9R4M7P3Q5S8T2V6W0YZA",
           "product_name": "Bình gốm men lam",
+          "price_vnd": 950000,
           "group": "physical_damage",
           "label": "trusted",
           "trust_score": 93,
@@ -82,8 +92,10 @@
       "order_code": "DH-2M6Q8V",
       "items": [
         {
+          "item_id": "i1",
           "product_id": "01KB2X9R4M7P3Q5S8T2V6W0YZA",
           "product_name": "Bình gốm men lam",
+          "price_vnd": 950000,
           "group": "physical_damage",
           "label": null,
           "trust_score": null,

@@ -5,13 +5,14 @@
   "$defs": {
     "beat_check_item": {
       "title": "BeatCheckItem",
-      "description": "An item the beat shows, with its classification.",
+      "description": "A unit the beat shows, with its classification. Two units of one product have the same product_name and different item_label.",
       "type": "object",
       "additionalProperties": false,
-      "required": ["product_id", "product_name", "group", "wrong_item_kind", "damage_location_vi"],
+      "required": ["item_id", "product_name", "item_label", "group", "wrong_item_kind", "damage_location_vi"],
       "properties": {
-        "product_id": { "$ref": "common.schema.json#/$defs/ulid" },
+        "item_id": { "$ref": "common.schema.json#/$defs/item_id" },
         "product_name": { "type": "string", "minLength": 1, "maxLength": 120 },
+        "item_label": { "type": "string", "minLength": 1, "maxLength": 140 },
         "group": { "$ref": "common.schema.json#/$defs/complaint_group" },
         "wrong_item_kind": { "anyOf": [{ "$ref": "common.schema.json#/$defs/wrong_item_kind" }, { "type": "null" }] },
         "damage_location_vi": { "type": ["string", "null"], "minLength": 1, "maxLength": 80 }

@@ -25,7 +25,7 @@ PROMPT_VERSION = "classify-v2"
 SYSTEM_PROMPT = """\
 You classify buyer complaints about the items of one online order. The user message has one <item> block per \
 item. Answer with one JSON object that matches the schema, and nothing else: "items" has one entry for every \
-<item> block, in the same order, each exactly once, with the product_id copied exactly from its block.
+<item> block, in the same order, each exactly once, with the item_id copied exactly from its block.
 
 You never decide how many photo steps there are, how long a step lasts, which step is used, or any random \
 detail such as finger counts, directions or codes: the server does that after your answer, and the schema has \
@@ -82,9 +82,9 @@ def build_system_prompt() -> str:
 def build_user_text(input: ClassifyInput) -> str:
     """One block per item, in request order: the product name and the complaint, escaped, then a reminder."""
     blocks = [
-        f'<item product_id="{item.product_id}">\n'
+        f'<item item_id="{item.item_id}">\n'
         f"<product_name>{escape_data(item.product_name)}</product_name>\n"
-        f'<complaint product_id="{item.product_id}">\n{escape_data(item.complaint_text)}\n</complaint>\n'
+        f'<complaint item_id="{item.item_id}">\n{escape_data(item.complaint_text)}\n</complaint>\n'
         "</item>"
         for item in input.items
     ]
