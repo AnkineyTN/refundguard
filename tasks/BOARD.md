@@ -7,13 +7,13 @@ Trạng thái: `todo`, `doing`, `review`, `changes`, `merged`, `cut`.
 | Mã | Việc | Làn | Giao cho | Trạng thái | Nhánh / PR | Phụ thuộc | Ghi chú |
 |---|---|---|---|---|---|---|---|
 | T00 | Chuyển repo sang thiết kế trong `docs/plan.md`; đơn có nhiều món; một yêu cầu nhiều món, chụp chung một phiên | Chung | điều phối (Opus) | merged | PR #3, #4 và #5 đã merge vào `main` | — |  |
-| T02 | Hướng dẫn web (`docs/10`) và 8 thay đổi hợp đồng CR-1..CR-8: email, giá, đơn nhiều dòng được trùng sản phẩm, `item_id`, `buyer_email`, nhịp bổ sung P1 | Chung | điều phối (Opus) | review | `feat/T02-contract-changes`, PR vào `main` | T00 |  |
+| T02 | Hướng dẫn web (`docs/10`) và 8 thay đổi hợp đồng CR-1..CR-8: email, giá, đơn nhiều dòng được trùng sản phẩm, `item_id`, `buyer_email`, nhịp bổ sung P1 | Chung | điều phối (Opus) | merged | PR #6 đã merge vào `main` (`c26aa7d`) | T00 |  |
 | T00-ai | `services/ai/app/llm`: runner, `FakeLLMClient`, adapter Anthropic, smoke cho A1 | AI | sonnet-dev | merged | gộp vào `feat/T00-plan-architecture` | phần hợp đồng của T00 |  |
 | T00-api | Khung `services/api`: router, lỗi, cấu hình, 9 bảng, handler mẫu + test `moto` | API | sonnet-dev | merged | gộp vào `feat/T00-plan-architecture` | phần hợp đồng của T00 |  |
 | A1 | Chọn mô hình bằng số đo | AI | Thái | todo | — | — |  |
 | A2 | Phân loại mọi món một lần + bộ dựng thử thách 3–15 nhịp | AI | kiro | merged | gộp vào `feat/T00-multi-item-requests` (`3ce588c`, chờ PR #4) | hợp đồng nhiều món | Kiro: A2 + A4 dùng chung 71,30 credit (kể cả vòng sửa 1). Review vòng 2: APPROVE |
-| A3 | Kiểm tra từng nhịp (mã + prompt; đo 60 khung do người) | AI | kiro | todo | thẻ `tasks/A3.md` (đã thêm phần T02); giao khi PR T02 merge | hợp đồng nhiều món, A2 |  |
-| A4 | Thẩm định từng món + công thức điểm | AI | kiro | changes | `feat/A4-kiro` (`51e4f71`); sau PR T02, Kiro cập nhật theo `item_id` và đơn vị trùng, rồi review vòng 2 | hợp đồng nhiều món | Kiro: A2 + A4 dùng chung 71,30 credit (kể cả vòng sửa 1). Review vòng 1: REQUEST_CHANGES; vòng 2 đang kiểm |
+| A3 | Kiểm tra từng nhịp (mã + prompt; đo 60 khung do người) | AI | kiro | doing | `feat/A3-kiro`, từ `main` (`c26aa7d`) | hợp đồng nhiều món, A2 |  |
+| A4 | Thẩm định từng món + công thức điểm | AI | kiro | doing | `feat/A4-kiro` đã gộp `main` (`498c706`); Kiro đang cập nhật theo T02, sau đó review vòng 2 | hợp đồng nhiều món | Kiro: A2 + A4 dùng chung 71,30 credit (kể cả vòng sửa 1). Review vòng 1: REQUEST_CHANGES; vòng 2 đang kiểm |
 | A5 | Entrypoint AgentCore, chạy được trong Lambda (deploy do người) | Hạ tầng | kiro | todo | — | A3, A4, C1b |  |
 | A6 | Script đánh giá 4 lớp (chụp bộ kiểm thử: cả nhóm) | AI | kiro (script) | todo | — | A4 |  |
 | A7 | Nhịp bổ sung (P1), trợ lý hỏi đáp (P2) | AI | — | todo | — | P0 xong |  |
@@ -27,7 +27,7 @@ Trạng thái: `todo`, `doing`, `review`, `changes`, `merged`, `cut`.
 | B7 | Video 3 phút | — | thành viên B | todo | — | P0 xong |  |
 | C1a | Tài khoản AWS, Budgets, IAM user, Anthropic Console, khóa trong SSM | Hạ tầng | Thái | todo | — | — |  |
 | C1b | Hạ tầng dạng mã: S3 + CloudFront, API Gateway + Lambda, DynamoDB | Hạ tầng | kiro | review | APPROVE vòng 2; gộp vào `feat/T00-multi-item-requests` (chờ PR merge) | T00 (C1a chỉ cần trước khi deploy) | Kiro: 9,14 credit (2 vòng review) |
-| C2a | Bảng DynamoDB, đăng ký và đăng nhập, cookie phiên | API | sonnet-dev | changes | worktree `agent-a2fc8b902814db500` (`37a4387`: đã sửa vòng 1); sau PR T02 thêm `email` (CR-1), rồi review vòng 2 | T00 | Review vòng 1: REQUEST_CHANGES (logout không phiên phải 401; khóa ký giải mã base64, đúng 32 byte) |
+| C2a | Bảng DynamoDB, đăng ký và đăng nhập, cookie phiên | API | sonnet-dev | doing | worktree `agent-a2fc8b902814db500` đã gộp `main`; đang thêm `email` (CR-1), sau đó review vòng 2 | T00 | Review vòng 1: REQUEST_CHANGES (logout không phiên phải 401; khóa ký giải mã base64, đúng 32 byte) |
 | C2b | Sản phẩm, đơn, link shop, tra mã đơn + khóa tạm theo IP | API | kiro | todo | thẻ `tasks/C2b.md` (đã theo T02: giá, dòng đơn, `item_id`); giao Kiro khi C2a qua review | C2a |  |
 | C2c | Gửi yêu cầu nhiều món (khóa từng món, ước tính chi phí), phiên chụp 3–15 nhịp, URL ký sẵn, chuyển thiết bị; nhận 2 ý nghiệm thu của A2 | API | sonnet-dev (Kiro nếu Sonnet hết hạn mức lúc 18:20) | todo | thẻ `tasks/C2c.md` (đã thêm phần T02) | C2a, C2b |  |
 | C3 | Pipeline thẩm định từng món, `AiClient` thật, hộp yêu cầu và trang kết luận, quyết định từng món, mở lại | API | sonnet-dev (Kiro nếu Sonnet hết hạn mức lúc 18:20) | todo | thẻ `tasks/C3.md` (đã thêm phần T02) | C2c (A4, A5 khi chạy thật) |  |
