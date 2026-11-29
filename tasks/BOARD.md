@@ -10,9 +10,9 @@ Trạng thái: `todo`, `doing`, `review`, `changes`, `merged`, `cut`.
 | T00-ai | `services/ai/app/llm`: runner, `FakeLLMClient`, adapter Anthropic, smoke cho A1 | AI | sonnet-dev | merged | gộp vào `feat/T00-plan-architecture` | phần hợp đồng của T00 |  |
 | T00-api | Khung `services/api`: router, lỗi, cấu hình, 9 bảng, handler mẫu + test `moto` | API | sonnet-dev | merged | gộp vào `feat/T00-plan-architecture` | phần hợp đồng của T00 |  |
 | A1 | Chọn mô hình bằng số đo | AI | Thái | todo | — | — |  |
-| A2 | Phân loại mọi món một lần + bộ dựng thử thách 3–15 nhịp | AI | kiro | doing | `feat/A2-kiro`, từ `feat/T00-multi-item-requests`; thẻ `tasks/A2.md` | hợp đồng nhiều món |  |
+| A2 | Phân loại mọi món một lần + bộ dựng thử thách 3–15 nhịp | AI | kiro | review | `feat/A2-kiro` (`202d9dd`), từ `feat/T00-multi-item-requests` | hợp đồng nhiều món | Kiro: chờ số credit (chạy song song với A4) |
 | A3 | Kiểm tra từng nhịp (mã + prompt; đo 60 khung do người) | AI | sonnet-dev | todo | — | T00 |  |
-| A4 | Thẩm định từng món + công thức điểm | AI | kiro | doing | `feat/A4-kiro`, từ `feat/T00-multi-item-requests`; thẻ `tasks/A4.md` | hợp đồng nhiều món |  |
+| A4 | Thẩm định từng món + công thức điểm | AI | kiro | review | `feat/A4-kiro` (`37d8f33`), từ `feat/T00-multi-item-requests` | hợp đồng nhiều món | Kiro: chờ số credit (chạy song song với A2) |
 | A5 | Entrypoint AgentCore, chạy được trong Lambda (deploy do người) | Hạ tầng | kiro | todo | — | A3, A4, C1b |  |
 | A6 | Script đánh giá 4 lớp (chụp bộ kiểm thử: cả nhóm) | AI | kiro (script) | todo | — | A4 |  |
 | A7 | Nhịp bổ sung (P1), trợ lý hỏi đáp (P2) | AI | — | todo | — | P0 xong |  |
@@ -26,8 +26,8 @@ Trạng thái: `todo`, `doing`, `review`, `changes`, `merged`, `cut`.
 | B7 | Video 3 phút | — | thành viên B | todo | — | P0 xong |  |
 | C1a | Tài khoản AWS, Budgets, IAM user, Anthropic Console, khóa trong SSM | Hạ tầng | Thái | todo | — | — |  |
 | C1b | Hạ tầng dạng mã: S3 + CloudFront, API Gateway + Lambda, DynamoDB | Hạ tầng | kiro | review | APPROVE vòng 2; gộp vào `feat/T00-multi-item-requests` (chờ PR merge) | T00 (C1a chỉ cần trước khi deploy) | Kiro: 9,14 credit (2 vòng review) |
-| C2a | Bảng DynamoDB, đăng ký và đăng nhập, cookie phiên | API | sonnet-dev | doing | worktree `agent-a2fc8b902814db500`, chưa commit; dừng vì hết hạn mức Sonnet, chạy tiếp sau 18:20 | T00 |  |
-| C2b | Sản phẩm, đơn, link shop, tra mã đơn + khóa tạm theo IP | API | kiro | todo | — | C2a |  |
+| C2a | Bảng DynamoDB, đăng ký và đăng nhập, cookie phiên | API | sonnet-dev | doing | worktree `agent-a2fc8b902814db500`, chạy tiếp từ 18:22 khi hạn mức Sonnet mở lại | T00 |  |
+| C2b | Sản phẩm, đơn, link shop, tra mã đơn + khóa tạm theo IP | API | kiro | todo | thẻ `tasks/C2b.md`; giao Kiro khi C2a qua review | C2a |  |
 | C2c | Gửi yêu cầu nhiều món (khóa từng món, ước tính chi phí), phiên chụp 3–15 nhịp, URL ký sẵn, chuyển thiết bị; nhận 2 ý nghiệm thu của A2 | API | sonnet-dev (Kiro nếu Sonnet hết hạn mức lúc 18:20) | todo | thẻ `tasks/C2c.md` | C2a, C2b |  |
 | C3 | Pipeline thẩm định từng món, `AiClient` thật, hộp yêu cầu và trang kết luận, quyết định từng món, mở lại | API | sonnet-dev (Kiro nếu Sonnet hết hạn mức lúc 18:20) | todo | thẻ `tasks/C3.md` | C2c (A4, A5 khi chạy thật) |  |
 | C4 | Giới hạn tần suất, xóa dữ liệu (endpoint 17, 27), kiểm trần chi phí khi chạy thật | API | sonnet-dev | todo | — | C3 |  |
