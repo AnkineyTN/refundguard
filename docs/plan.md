@@ -8,7 +8,7 @@ Nov 26, 2026 · @Phạm Văn Thái
 
 | Thay đổi | Đánh giá | Điều chỉnh đã đưa vào kế hoạch |
 | --- | --- | --- |
-| Link và mã QR cố định của shop; người mua tự gửi yêu cầu | Ổn. Sát cách bán hàng thật hơn và giám khảo tự dùng được | Mỗi mã đơn chỉ tạo 1 yêu cầu, nên mỗi giám khảo cần một mã đơn mới: thêm nút “Tạo đơn dùng thử” (B3, C5) |
+| Link và mã QR cố định của shop; người mua tự gửi yêu cầu | Ổn. Sát cách bán hàng thật hơn và giám khảo tự dùng được | Mỗi món của một đơn chỉ tạo 1 yêu cầu, nên mỗi giám khảo cần một mã đơn mới: thêm nút “Tạo đơn dùng thử” (B3, C5) |
 | Tra mã đơn trước khi gọi mô hình | Ổn, chặn được phí. Còn hở: mã đơn dễ đoán thì người lạ gửi hộ và khóa đơn của người mua thật | Khóa tạm sau 5 lần nhập sai mỗi IP trong 10 phút; người bán mở lại được yêu cầu; hệ thống gợi ý mã đơn có phần ngẫu nhiên (3.2.2, 3.12) |
 | Đăng nhập bằng số điện thoại và mật khẩu, không OTP | Ổn cho cuộc thi. Số điện thoại không được xác minh và chưa có cách khôi phục mật khẩu | Băm mật khẩu, khóa tạm khi nhập sai; ghi rõ giới hạn này trên slide (3.8, 3.12) |
 | AI phân loại khiếu nại thành 3 nhóm | Ổn. Hai chỗ phải định nghĩa thêm: nhóm (b) đảo nghĩa tín hiệu “khớp ảnh gốc”; nhóm (c) là đường né camera | Nhóm (b) có nhánh tính điểm riêng; nhóm (c) không có kết luận 3 mức, luôn hiện “Chưa xác thực bằng ảnh” (3.4.1, 3.6) |
@@ -67,7 +67,7 @@ Bốn câu nên hỏi BTC:
 | --- | --- | --- |
 | Thuộc ít nhất 1 trong 3 chủ đề | Đạt | Chủ đề chính là Chống lừa đảo: người bán được cảnh báo trước khi hoàn tiền. Chủ đề phụ là Trợ lý AI: trợ lý thẩm định cho người bán và đội tra soát. Không nên nhận An ninh mạng, vì đề mô tả chủ đề này là phát hiện lỗ hổng, bất thường, xâm nhập. |
 | Nêu rõ đối tượng người dùng | Đạt | Đã có 3 nhóm. Cần xếp thứ tự ưu tiên, xem mục 3.2. |
-| Sản phẩm cụ thể, dùng trực tuyến, không chỉ là bản trình diễn | Đạt có điều kiện | Giám khảo phải tự gửi một yêu cầu mới, tự chụp và nhận kết luận thật. Vì mỗi mã đơn chỉ tạo được 1 yêu cầu, tài khoản dùng thử có nút “Tạo đơn dùng thử” để lấy mã đơn mới. Bộ yêu cầu mẫu chỉ để làm đầy hộp yêu cầu. |
+| Sản phẩm cụ thể, dùng trực tuyến, không chỉ là bản trình diễn | Đạt có điều kiện | Giám khảo phải tự gửi một yêu cầu mới, tự chụp và nhận kết luận thật. Vì mỗi món của một đơn chỉ tạo được 1 yêu cầu, tài khoản dùng thử có nút “Tạo đơn dùng thử” để lấy mã đơn mới. Bộ yêu cầu mẫu chỉ để làm đầy hộp yêu cầu. |
 | Giám khảo tự dùng thử, không phụ thuộc máy của đội | Đạt có điều kiện | Camera trình duyệt cần HTTPS và quyền truy cập. Giám khảo thường mở bằng laptop, nên cần mã QR để chuyển sang điện thoại và tài khoản dùng thử. |
 | AI là thành phần cốt lõi | Đạt | Bỏ AI thì chỉ còn một form chụp ảnh. Lưu ý: phần chống giả không được nằm hết ở mã ngẫu nhiên và hạn giờ; AI phải làm phần khó là đối chiếu nhiều khung hình và giải thích. |
 | “Dùng được ngay hôm nay” | Đạt | Link và mã QR cố định của shop in lên gói hàng hoặc gửi qua Zalo, Messenger; chạy được mà không cần sàn hay ví tích hợp. |
@@ -110,15 +110,15 @@ Các ca trong really.md xảy ra ở Trung Quốc: bài [Tuổi Trẻ](https://t
 
 1. Đăng ký tài khoản: họ tên, số điện thoại, tên shop, mật khẩu. Đăng nhập bằng số điện thoại và mật khẩu; không làm OTP SMS.
 2. Tạo sản phẩm: tên sản phẩm, 1–3 ảnh gốc.
-3. Tạo đơn hàng đã bán: mã đơn, sản phẩm của đơn, giá trị đơn (tùy chọn). Sản phẩm và đơn là hai đối tượng riêng, vì một sản phẩm bán ra nhiều đơn. Mã đơn là duy nhất trong một shop; hệ thống gợi ý sẵn mã có phần ngẫu nhiên.
+3. Tạo đơn hàng đã bán: mã đơn, 1–10 sản phẩm của đơn (mỗi sản phẩm là một món, không trùng nhau), giá trị đơn (tùy chọn). Sản phẩm và đơn là hai đối tượng riêng: một đơn có nhiều món, một sản phẩm bán ra nhiều đơn. Mã đơn là duy nhất trong một shop; hệ thống gợi ý sẵn mã có phần ngẫu nhiên.
 4. Lấy một link và mã QR cố định của shop để in lên gói hàng hoặc đăng công khai.
 5. Hộp “Yêu cầu hoàn hàng”: danh sách yêu cầu xếp theo điểm rủi ro, lọc được theo nhãn; yêu cầu nhóm (c) nằm ở tab “Chưa xác thực bằng ảnh”. Mở một yêu cầu thì thấy trang kết luận: nhãn, điểm, bảng 6 tín hiệu, khung hình có ô lưới, hành động đề xuất, tin nhắn soạn sẵn, nút quyết định và nút mở lại yêu cầu.
 
 ### 3.2.2 Luồng người mua (không cần đăng nhập)
 
 1. Mở link hoặc quét mã QR của shop.
-2. Nhập mã đơn. Hệ thống tra mã đơn trong dữ liệu của shop đó. Đúng thì hiện sản phẩm của đơn kèm ảnh để người mua xác nhận “đúng món này”. Sai thì báo lỗi và không gọi mô hình nào; quá 5 lần sai trong 10 phút từ một IP thì khóa tạm. Không hiện danh sách sản phẩm của shop.
-3. Nhập họ tên, số điện thoại và lời khiếu nại; đồng ý điều khoản về dữ liệu và camera. Mỗi mã đơn chỉ tạo được 1 yêu cầu, tính từ lúc gửi form này; phiên chụp dở được tiếp tục trong 30 phút.
+2. Nhập mã đơn. Hệ thống tra mã đơn trong dữ liệu của shop đó. Đúng thì hiện các món của đơn kèm ảnh để người mua chọn món cần khiếu nại; thiếu hàng thì chọn món bị thiếu. Món đã có yêu cầu thì không chọn được; mọi món đều đã có yêu cầu thì báo “Đơn này đã gửi yêu cầu”. Sai thì báo lỗi và không gọi mô hình nào; quá 5 lần sai trong 10 phút từ một IP thì khóa tạm. Không hiện danh sách sản phẩm của shop.
+3. Nhập họ tên, số điện thoại và lời khiếu nại; đồng ý điều khoản về dữ liệu và camera. Mỗi món của đơn chỉ tạo được 1 yêu cầu, tính từ lúc gửi form này; phiên chụp dở được tiếp tục trong 30 phút.
 4. AI phân loại khiếu nại rồi chọn nội dung thử thách (mục 3.4.1).
 5. Chụp 3 nhịp. AI kiểm tra từng nhịp rồi thẩm định tổng hợp; kết quả vào hộp yêu cầu của người bán. Người mua chỉ thấy “Đã gửi, người bán sẽ phản hồi”.
 6. Nếu mở trên máy tính: người mua điền form trên máy tính, rồi quét mã QR để chuyển sang điện thoại chụp, giữ nguyên phiên. Mã QR mang token phiên dùng một lần, hạn 10 phút, không chứa thông tin cá nhân.
@@ -263,7 +263,7 @@ P0 phải có trong bài nộp. P1 chỉ làm nếu P0 xong trước 12:00 ngày
 | Camera ảo (OBS, giả lập) bơm luồng dựng sẵn | Đọc nhãn thiết bị camera; chỉ cho chụp trên điện thoại; chỉ dẫn chỉ lộ sau khi camera chạy | Web không chứng thực được camera; người có kỹ năng vẫn vượt được |
 | Chụp lại màn hình đang hiện ảnh giả | Nhịp đổi góc và cử chỉ tay; mô hình tìm viền màn hình, phản chiếu | Màn hình chất lượng cao, chụp khéo |
 | Dùng món hàng khác đã hỏng sẵn | Đối chiếu với ảnh gốc của người bán | Hàng cùng mẫu, đã hỏng từ trước |
-| Phá ngân sách bằng cách gọi liên tục | Mã đơn sai không gọi mô hình; mỗi mã đơn 1 yêu cầu; giới hạn theo shop và theo IP; trần chi phí theo ngày | Không đáng kể |
+| Phá ngân sách bằng cách gọi liên tục | Mã đơn sai không gọi mô hình; mỗi món của đơn 1 yêu cầu; giới hạn theo shop và theo IP; trần chi phí theo ngày | Không đáng kể |
 | Dò mã đơn, hoặc gửi yêu cầu hộ để khóa đơn của người mua thật | Khóa tạm sau 5 lần nhập sai mỗi IP trong 10 phút; người bán mở lại được yêu cầu; mã đơn gợi ý có phần ngẫu nhiên | Mã đơn người bán tự đặt có thể dễ đoán; ai biết mã đơn thì xem được tên và ảnh sản phẩm |
 | Chèn chỉ dẫn vào lời khiếu nại để điều khiển mô hình | Lời khiếu nại là dữ liệu; đầu ra ép theo JSON Schema và được mã kiểm tra lại; điểm, nhãn, số nhịp, hạn giờ do mã quyết định | Mô hình vẫn có thể bị kéo sang nhóm (c) hoặc viết lời giải thích lệch |
 | Khai lý do nhóm (c) để né camera | Nhóm (c) không có kết luận 3 mức, luôn hiện “Chưa xác thực bằng ảnh” | Sản phẩm không giúp người bán kiểm chứng nhóm này |
@@ -430,7 +430,7 @@ BTC chỉ chấm bài nộp gần nhất trước hạn, nên nộp sớm một 
 **Cách làm:**
 
 1. Mô tả kho mẫu nhịp bằng JSON, tối đa 10 mẫu: mã mẫu, nhóm khiếu nại áp dụng, tham số cho phép, câu chỉ dẫn tiếng Việt, điều AI phải thấy.
-2. Viết prompt phân loại cho Haiku 5.5. Đầu vào: tên sản phẩm của đơn và lời khiếu nại đặt trong khối dữ liệu riêng. Đầu ra theo JSON Schema: nhóm (a), (b) hoặc (c), vị trí hỏng, mã mẫu nhịp, tham số, cờ không khớp sản phẩm.
+2. Viết prompt phân loại cho Haiku 5.5. Đầu vào: tên món người mua chọn và lời khiếu nại đặt trong khối dữ liệu riêng. Đầu ra theo JSON Schema: nhóm (a), (b) hoặc (c), vị trí hỏng, mã mẫu nhịp, tham số, cờ không khớp sản phẩm.
 3. Viết mã kiểm tra đầu ra: mã mẫu phải có trong kho và đúng nhóm, tham số nằm trong tập cho phép. Sai thì dùng 3 nhịp mặc định ngẫu nhiên.
 4. Viết hàm phát nhịp: server chèn phần ngẫu nhiên (số ngón, bên, hướng chỉ, mã viết tay cho đơn giá trị cao), luôn đủ 3 nhịp, gắn hạn 20 giây, lưu vào phiên.
 5. Chỉ trả nhịp kế tiếp khi nhịp trước đã có khung hình.
@@ -556,7 +556,7 @@ BTC chỉ chấm bài nộp gần nhất trước hạn, nên nộp sớm một 
 
 **Cách làm:**
 
-1. Trang shop: ô nhập mã đơn. Đúng thì hiện sản phẩm của đơn kèm ảnh và nút “Đúng món này”; sai thì báo lỗi. Không hiện danh sách sản phẩm của shop.
+1. Trang shop: ô nhập mã đơn. Đúng thì hiện các món của đơn kèm ảnh để chọn món cần khiếu nại (món đã gửi yêu cầu thì mờ đi, không chọn được); sai thì báo lỗi. Không hiện danh sách sản phẩm của shop.
 2. Form: họ tên, số điện thoại, lời khiếu nại; ô đồng ý điều khoản về dữ liệu và camera, nêu mục đích và thời gian lưu.
 3. Yêu cầu nhóm (c): hiện ngay “Đã gửi, người bán sẽ phản hồi”, không mở camera.
 4. Màn hình camera: chỉ dẫn chữ to kèm hình minh họa, đồng hồ đếm ngược, khung canh sản phẩm.
@@ -580,7 +580,7 @@ BTC chỉ chấm bài nộp gần nhất trước hạn, nên nộp sớm một 
 
 1. Đăng ký (họ tên, số điện thoại, tên shop, mật khẩu) và đăng nhập bằng số điện thoại với mật khẩu; có sẵn tài khoản dùng thử.
 2. Tạo sản phẩm: tên, 1–3 ảnh gốc.
-3. Tạo đơn: mã đơn (hệ thống gợi ý sẵn mã có phần ngẫu nhiên), sản phẩm, giá trị đơn tùy chọn. Nút “Tạo đơn dùng thử” sinh ngay một đơn từ sản phẩm mẫu.
+3. Tạo đơn: mã đơn (hệ thống gợi ý sẵn mã có phần ngẫu nhiên), 1–10 sản phẩm, giá trị đơn tùy chọn. Nút “Tạo đơn dùng thử” sinh ngay một đơn từ 1–2 sản phẩm mẫu.
 4. Trang link và mã QR cố định của shop, có nút tải ảnh QR để in.
 
 **Nghiệm thu:**
@@ -678,7 +678,7 @@ BTC chỉ chấm bài nộp gần nhất trước hạn, nên nộp sớm một 
 3. Endpoint người bán: đăng ký, đăng nhập, tạo sản phẩm, tạo đơn, lấy link shop, danh sách yêu cầu, lấy kết luận, ghi quyết định, mở lại yêu cầu.
 4. Endpoint người mua: tra mã đơn, gửi yêu cầu, lấy token chuyển thiết bị, lấy nhịp, xin URL tải ảnh, báo xong nhịp.
 5. Băm mật khẩu bằng scrypt; ký cookie phiên bằng khóa lưu trong SSM Parameter Store; tạo tài khoản dùng thử cố định.
-6. Ghi có điều kiện khi tạo yêu cầu, để mỗi mã đơn chỉ có 1 yêu cầu kể cả khi hai người gửi cùng lúc.
+6. Ghi có điều kiện khi tạo yêu cầu, để mỗi món của đơn chỉ có 1 yêu cầu kể cả khi hai người gửi cùng lúc.
 
 **Nghiệm thu:**
 

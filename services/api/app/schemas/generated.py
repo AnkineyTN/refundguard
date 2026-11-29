@@ -39,6 +39,7 @@ class ApiErrorCode(StrEnum):
     login_locked = "login_locked"
     order_code_taken = "order_code_taken"
     request_exists = "request_exists"
+    product_not_in_order = "product_not_in_order"
     lookup_locked = "lookup_locked"
     rate_limited = "rate_limited"
     session_expired = "session_expired"
@@ -583,19 +584,17 @@ class BuyerProductImage(BaseModel):
     )
 
 
-class BuyerProductView(BaseModel):
-    model_config = ConfigDict(
-        extra="forbid",
-    )
-    name: str = Field(..., max_length=120, min_length=1)
-    images: list[BuyerProductImage] = Field(..., max_length=3)
-
-
 class BuyerRequestCreate(BaseModel):
     model_config = ConfigDict(
         extra="forbid",
     )
     order_code: str = Field(..., max_length=40, min_length=1)
+    product_id: str = Field(
+        ...,
+        description="ULID in Crockford base32; sorts by creation time.",
+        pattern="^[0-9A-HJKMNP-TV-Z]{26}$",
+        title="Ulid",
+    )
     buyer_name: str = Field(..., max_length=100, min_length=1)
     buyer_phone: str = Field(
         ...,
@@ -809,26 +808,21 @@ class OrderCreateRequest(BaseModel):
         pattern="^[A-Z0-9][A-Z0-9_-]{2,31}$",
         title="OrderCode",
     )
+    product_ids: list[Ulid] = Field(..., max_length=10, min_length=1)
+    order_value_vnd: VndAmount | None
+
+
+class OrderItem(BaseModel):
+    model_config = ConfigDict(
+        extra="forbid",
+    )
     product_id: str = Field(
         ...,
         description="ULID in Crockford base32; sorts by creation time.",
         pattern="^[0-9A-HJKMNP-TV-Z]{26}$",
         title="Ulid",
     )
-    order_value_vnd: VndAmount | None
-
-
-class OrderLookupResult(BaseModel):
-    model_config = ConfigDict(
-        extra="forbid",
-    )
-    order_code: str = Field(
-        ...,
-        description="Order code after normalization (trimmed, upper case). Unique within a shop.",
-        pattern="^[A-Z0-9][A-Z0-9_-]{2,31}$",
-        title="OrderCode",
-    )
-    product: BuyerProductView
+    product_name: str = Field(..., max_length=120, min_length=1)
 
 
 class OrderRequestRef(BaseModel):
@@ -836,6 +830,12 @@ class OrderRequestRef(BaseModel):
         extra="forbid",
     )
     request_id: str = Field(
+        ...,
+        description="ULID in Crockford base32; sorts by creation time.",
+        pattern="^[0-9A-HJKMNP-TV-Z]{26}$",
+        title="Ulid",
+    )
+    product_id: str = Field(
         ...,
         description="ULID in Crockford base32; sorts by creation time.",
         pattern="^[0-9A-HJKMNP-TV-Z]{26}$",
@@ -1154,6 +1154,21 @@ class BeatUploadUrls(BaseModel):
     frames: list[FrameUpload] = Field(..., max_length=3, min_length=3)
 
 
+class BuyerOrderItem(BaseModel):
+    model_config = ConfigDict(
+        extra="forbid",
+    )
+    product_id: str = Field(
+        ...,
+        description="ULID in Crockford base32; sorts by creation time.",
+        pattern="^[0-9A-HJKMNP-TV-Z]{26}$",
+        title="Ulid",
+    )
+    product_name: str = Field(..., max_length=120, min_length=1)
+    images: list[BuyerProductImage] = Field(..., max_length=3)
+    has_active_request: bool
+
+
 class CaptureBeatView(BaseModel):
     model_config = ConfigDict(
         extra="forbid",
@@ -1193,17 +1208,11 @@ class Order(BaseModel):
         pattern="^[A-Z0-9][A-Z0-9_-]{2,31}$",
         title="OrderCode",
     )
-    product_id: str = Field(
-        ...,
-        description="ULID in Crockford base32; sorts by creation time.",
-        pattern="^[0-9A-HJKMNP-TV-Z]{26}$",
-        title="Ulid",
-    )
-    product_name: str = Field(..., max_length=120, min_length=1)
+    items: list[OrderItem] = Field(..., max_length=10, min_length=1)
     order_value_vnd: VndAmount | None
     created_at: AwareDatetime
     is_trial: bool
-    request: OrderRequestRef | None
+    active_requests: list[OrderRequestRef] = Field(..., max_length=10)
 
 
 class OrderList(BaseModel):
@@ -1211,6 +1220,19 @@ class OrderList(BaseModel):
         extra="forbid",
     )
     items: list[Order]
+
+
+class OrderLookupResult(BaseModel):
+    model_config = ConfigDict(
+        extra="forbid",
+    )
+    order_code: str = Field(
+        ...,
+        description="Order code after normalization (trimmed, upper case). Unique within a shop.",
+        pattern="^[A-Z0-9][A-Z0-9_-]{2,31}$",
+        title="OrderCode",
+    )
+    items: list[BuyerOrderItem] = Field(..., max_length=10, min_length=1)
 
 
 class Product(BaseModel):

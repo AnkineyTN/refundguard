@@ -4,7 +4,14 @@ import type {
   BeatAttemptOutcome,
   BeatCheckOutcome,
   BeatView,
+  BuyerOrderItem,
+  BuyerRequestCreate,
   CaptureMeta,
+  Order,
+  OrderCreateRequest,
+  OrderItem,
+  OrderLookupResult,
+  OrderRequestRef,
   RequestDetail,
   RequestLabel,
   Signal,
@@ -78,4 +85,23 @@ test("array, nullable and union shapes", () => {
   expectTypeOf<RequestDetail["verdict"]>().toEqualTypeOf<Verdict | null>();
   expectTypeOf<RequestDetail["trust_score"]>().toEqualTypeOf<number | null>();
   expectTypeOf<AiRequest["mode"]>().toEqualTypeOf<"classify" | "check_beat" | "assess">();
+});
+
+test("an order has 1-N items and the buyer names the item of each request", () => {
+  expectTypeOf<Order["items"]>().toEqualTypeOf<OrderItem[]>();
+  expectTypeOf<Order["active_requests"]>().toEqualTypeOf<OrderRequestRef[]>();
+  expectTypeOf<OrderRequestRef["product_id"]>().toEqualTypeOf<string>();
+  expectTypeOf<OrderCreateRequest["product_ids"]>().toEqualTypeOf<string[]>();
+  expectTypeOf<OrderLookupResult["items"]>().toEqualTypeOf<BuyerOrderItem[]>();
+  expectTypeOf<BuyerOrderItem["has_active_request"]>().toEqualTypeOf<boolean>();
+
+  // @ts-expect-error product_id is required: the buyer picks one item, also for group (c)
+  const body: BuyerRequestCreate = {
+    order_code: "DH-7K2Q9M",
+    buyer_name: "Trần Văn Minh",
+    buyer_phone: "0987654321",
+    complaint_text: "Bình giao tới bị mẻ ở miệng bình.",
+    consent: true,
+  };
+  void body;
 });

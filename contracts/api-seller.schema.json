@@ -134,41 +134,64 @@
     },
     "order_create_request": {
       "title": "OrderCreateRequest",
-      "description": "Body of POST /api/seller/orders.",
+      "description": "Body of POST /api/seller/orders. product_ids are the order's items in display order, one product each, all from this shop. The generated Pydantic models drop uniqueItems, so the route itself rejects a repeated product_id.",
       "type": "object",
       "additionalProperties": false,
-      "required": ["order_code", "product_id", "order_value_vnd"],
+      "required": ["order_code", "product_ids", "order_value_vnd"],
       "properties": {
         "order_code": { "$ref": "common.schema.json#/$defs/order_code" },
-        "product_id": { "$ref": "common.schema.json#/$defs/ulid" },
+        "product_ids": {
+          "type": "array",
+          "minItems": 1,
+          "maxItems": 10,
+          "uniqueItems": true,
+          "items": { "$ref": "common.schema.json#/$defs/ulid" }
+        },
         "order_value_vnd": { "anyOf": [{ "$ref": "common.schema.json#/$defs/vnd_amount" }, { "type": "null" }] }
+      }
+    },
+    "order_item": {
+      "title": "OrderItem",
+      "description": "One item of an order: one product, with its name copied when the order was created.",
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["product_id", "product_name"],
+      "properties": {
+        "product_id": { "$ref": "common.schema.json#/$defs/ulid" },
+        "product_name": { "type": "string", "minLength": 1, "maxLength": 120 }
       }
     },
     "order_request_ref": {
       "title": "OrderRequestRef",
+      "description": "The active request of one item: it holds that item's lock until the seller reopens it.",
       "type": "object",
       "additionalProperties": false,
-      "required": ["request_id", "status", "label"],
+      "required": ["request_id", "product_id", "status", "label"],
       "properties": {
         "request_id": { "$ref": "common.schema.json#/$defs/ulid" },
+        "product_id": { "$ref": "common.schema.json#/$defs/ulid" },
         "status": { "$ref": "common.schema.json#/$defs/request_status" },
         "label": { "anyOf": [{ "$ref": "common.schema.json#/$defs/request_label" }, { "type": "null" }] }
       }
     },
     "order": {
       "title": "Order",
-      "description": "Response of POST /api/seller/orders and POST /api/seller/orders/trial; item of OrderList. request is the active request, if any.",
+      "description": "Response of POST /api/seller/orders and POST /api/seller/orders/trial; item of OrderList. No two items share a product_id. active_requests has at most one request per item and never lists a reopened request.",
       "type": "object",
       "additionalProperties": false,
-      "required": ["order_code", "product_id", "product_name", "order_value_vnd", "created_at", "is_trial", "request"],
+      "required": ["order_code", "items", "order_value_vnd", "created_at", "is_trial", "active_requests"],
       "properties": {
         "order_code": { "$ref": "common.schema.json#/$defs/order_code" },
-        "product_id": { "$ref": "common.schema.json#/$defs/ulid" },
-        "product_name": { "type": "string", "minLength": 1, "maxLength": 120 },
+        "items": {
+          "type": "array",
+          "minItems": 1,
+          "maxItems": 10,
+          "items": { "$ref": "#/$defs/order_item" }
+        },
         "order_value_vnd": { "anyOf": [{ "$ref": "common.schema.json#/$defs/vnd_amount" }, { "type": "null" }] },
         "created_at": { "type": "string", "format": "date-time" },
         "is_trial": { "type": "boolean" },
-        "request": { "anyOf": [{ "$ref": "#/$defs/order_request_ref" }, { "type": "null" }] }
+        "active_requests": { "type": "array", "maxItems": 10, "items": { "$ref": "#/$defs/order_request_ref" } }
       }
     },
     "order_list": {
@@ -245,6 +268,7 @@
     },
     "request_product_view": {
       "title": "RequestProductView",
+      "description": "The order item the buyer picked; for group (c), the missing item.",
       "type": "object",
       "additionalProperties": false,
       "required": ["product_id", "name", "images"],

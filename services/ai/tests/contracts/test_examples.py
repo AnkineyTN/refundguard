@@ -15,12 +15,14 @@ EXAMPLES = CONTRACTS / "examples"
 BUNDLE = json.loads((CONTRACTS / "generated" / "bundle.schema.json").read_text(encoding="utf-8"))
 TITLES: dict[str, str] = {name: d["title"] for name, d in BUNDLE["$defs"].items() if "title" in d}
 
-# Every invalid example breaks a cross-field rule that only JSON Schema validators enforce
-# (x-validation-only defs). Pydantic accepts them, so the producing code must enforce these rules:
-# classification -> A2, challenge -> A2, verdict -> A4.
+# Every invalid example breaks a rule that only JSON Schema validators enforce: a cross-field rule in an
+# x-validation-only def, or uniqueItems, which datamodel-codegen drops. Pydantic accepts them, so the code
+# that produces or receives the payload must enforce these rules: classification -> A2, challenge -> A2,
+# verdict -> A4, order_create_request (no repeated product_id) -> the POST /api/seller/orders route (C2b).
 AJV_ONLY = {
     "classification.not-verifiable-with-templates",
     "challenge.beats-out-of-order",
+    "order_create_request.duplicate-product",
     "verdict.duplicate-signal-key",
     "verdict.trusted-with-challenge-failed",
 }

@@ -51,7 +51,7 @@ Mọi phản hồi không phải 2xx có body `ApiErrorResponse`: `{"error": {"c
 | 404 | `not_found`, `shop_not_found`, `product_not_found`, `order_not_found` | Không có tài nguyên |
 | 409 | `phone_taken` | Số điện thoại đã đăng ký |
 | 409 | `order_code_taken` | Mã đơn đã có trong shop |
-| 409 | `request_exists` | Đơn này đã có yêu cầu ("Đơn này đã gửi yêu cầu") |
+| 409 | `request_exists` | Món này đã có yêu cầu đang mở ("Món này đã gửi yêu cầu"). Ở bước tra mã đơn (19), chỉ trả khi mọi món của đơn đều đã có yêu cầu ("Đơn này đã gửi yêu cầu") |
 | 409 | `beat_not_ready` | Xin URL tải ảnh cho nhịp chưa được phát |
 | 409 | `session_complete` | Đã chụp xong 3 nhịp |
 | 409 | `session_moved` | Phiên đã chuyển sang thiết bị khác |
@@ -60,6 +60,7 @@ Mọi phản hồi không phải 2xx có body `ApiErrorResponse`: `{"error": {"c
 | 410 | `beat_closed` | Đã quá hạn nhịp cộng 5 giây |
 | 410 | `handoff_invalid` | Token chuyển thiết bị sai, đã dùng hoặc hết hạn |
 | 413 | `frame_too_large` | Khung hình lớn hơn 1,5 MB |
+| 422 | `product_not_in_order` | `product_id` khi gửi yêu cầu không phải một món của đơn |
 | 422 | `frames_missing` | Báo xong nhịp nhưng thiếu khung hình trên S3; không tính lần thử |
 | 429 | `login_locked`, `lookup_locked`, `rate_limited` | Bị khóa tạm hoặc giới hạn tần suất; có `details.retry_after_s` |
 | 502 | `ai_unavailable` | Không gọi được hàm AI khi tạo yêu cầu; người mua gửi lại được |
@@ -88,7 +89,7 @@ Mọi endpoint trừ đăng ký và đăng nhập cần cookie `tk_seller`. Shop
 | 8 | `GET /api/seller/products` | — | 200 `ProductList` | — |
 | 9 | `GET /api/seller/order-code-suggestion` | — | 200 `OrderCodeSuggestion` | — |
 | 10 | `POST /api/seller/orders` | `OrderCreateRequest` | 201 `Order` | `order_code_taken`, `product_not_found` |
-| 11 | `POST /api/seller/orders/trial` | — | 201 `Order` (`is_trial: true`) | `product_not_found` (shop chưa có sản phẩm) |
+| 11 | `POST /api/seller/orders/trial` | — | 201 `Order` (`is_trial: true`) | `product_not_found` (shop chưa có sản phẩm mẫu) |
 | 12 | `GET /api/seller/orders` | — | 200 `OrderList` | — |
 | 13 | `GET /api/seller/requests?label=&status=` | — | 200 `RequestList` | — |
 | 14 | `GET /api/seller/requests/{request_id}` | — | 200 `RequestDetail` | `not_found` |
@@ -100,14 +101,19 @@ Ghi chú:
 
 - **Đăng ký:** tạo shop với `shop_id` ngẫu nhiên và tài khoản theo số điện thoại; `shop_url` = `{PUBLIC_BASE_URL}/s/{shop_id}`. Trang người mua chỉ hiện `shop_name`, không hiện họ tên người bán.
 - **Ảnh gốc:** gọi (6) tối đa 3 lần, `PUT` từng file JPEG lên `upload_url` với header `Content-Type: image/jpeg`, rồi gọi (7) với các `image_id`. API kiểm từng ảnh có trên S3 và nằm dưới `references/{shop_id}/`.
-- **Đơn dùng thử (C5):** tạo đơn có mã gợi ý ngẫu nhiên từ sản phẩm đầu tiên của shop; tài khoản dùng thử dùng nút này để mỗi giám khảo có một mã đơn riêng.
+- **Tạo đơn (10):** một đơn có 1–10 món, mỗi món là một sản phẩm của shop. `product_ids` giữ thứ tự hiển thị và không được trùng nhau:
+  - `product_id` không có trong shop thì `404 product_not_found`.
+  - `product_id` lặp lại thì `400 validation_failed`. Model Pydantic sinh ra bỏ qua `uniqueItems`, nên route tự kiểm.
+  - API chép tên sản phẩm vào từng món (`items[].product_name`) và tạo sẵn `active_requests: {}` (`data.md`, bảng `orders`).
+- **Đơn dùng thử (C5):** tạo đơn có mã gợi ý ngẫu nhiên, gồm 1 hoặc 2 sản phẩm mẫu (`is_sample`) chọn ngẫu nhiên trong shop. Shop chỉ có 1 sản phẩm mẫu thì đơn có 1 món; chưa có sản phẩm mẫu nào thì `product_not_found`. Tài khoản dùng thử dùng nút này để mỗi giám khảo có một mã đơn riêng.
+- **Danh sách đơn (12):** `active_requests` của mỗi đơn là các yêu cầu đang giữ khóa, mỗi món tối đa 1, kèm trạng thái và nhãn. Yêu cầu đã mở lại không nằm trong đó.
 - **Hộp yêu cầu (13):**
   - Không truyền `label` thì trả mọi yêu cầu trừ nhóm (c). `label=not_photo_verified` là tab "Chưa xác thực bằng ảnh". `status=` lọc thêm theo trạng thái.
   - Thứ tự xếp theo rủi ro: `needs_human` → `suspected_fake` → `need_more_evidence` → `trusted` → `assessing` → `capturing` → `capture_expired` → `reopened`. Cùng hạng thì `trust_score` thấp đứng trước, rồi mới tới yêu cầu mới hơn.
   - MVP không phân trang; trả tối đa 500 yêu cầu mới nhất.
 - **Trang kết luận (14):** URL ảnh là presigned GET hạn 15 phút, sinh lại mỗi lần gọi. Khi `status` là `assessing`, web gọi lại endpoint này mỗi 2 giây. `verdict` là null với nhóm (c), và cho tới khi thẩm định xong.
 - **Quyết định (15):** ghi đè quyết định trước nếu có; mỗi lần ghi thêm một dòng nhật ký `decision_recorded`. Nghi giả luôn do người quyết định; API không tự hoàn tiền.
-- **Mở lại (16):** yêu cầu chuyển `reopened`, xóa `active_request_id` của đơn để người mua gửi được yêu cầu mới bằng cùng mã đơn. Dùng khi người lạ gửi hộ, hoặc khi cần người mua chụp lại.
+- **Mở lại (16):** yêu cầu chuyển `reopened`, và chỉ khóa của món đó được xóa (`active_requests.<product_id>` trong bảng `orders`). Các món khác của đơn giữ nguyên yêu cầu của chúng. Người mua gửi được yêu cầu mới cho món đó bằng cùng mã đơn. Dùng khi người lạ gửi hộ, hoặc khi cần người mua chụp lại.
 
 ## 6. Endpoint người mua
 
@@ -116,8 +122,8 @@ Người mua không có tài khoản. Bước (20) cấp cookie `tk_buyer`; các
 | # | Method và path | Body | 2xx | Lỗi riêng |
 |---|---|---|---|---|
 | 18 | `GET /api/buyer/shops/{shop_id}` | — | 200 `ShopPublic` | `shop_not_found` |
-| 19 | `POST /api/buyer/shops/{shop_id}/order-lookup` | `OrderLookupRequest` | 200 `OrderLookupResult` | `order_not_found`, `request_exists`, `lookup_locked` |
-| 20 | `POST /api/buyer/shops/{shop_id}/requests` | `BuyerRequestCreate` | 201 `BuyerRequestCreated`, đặt cookie | `order_not_found`, `request_exists`, `lookup_locked`, `daily_cap_reached`, `ai_unavailable` |
+| 19 | `POST /api/buyer/shops/{shop_id}/order-lookup` | `OrderLookupRequest` | 200 `OrderLookupResult` | `order_not_found`, `request_exists` (mọi món đều đã có yêu cầu), `lookup_locked` |
+| 20 | `POST /api/buyer/shops/{shop_id}/requests` | `BuyerRequestCreate` | 201 `BuyerRequestCreated`, đặt cookie | `order_not_found`, `product_not_in_order`, `request_exists`, `lookup_locked`, `daily_cap_reached`, `ai_unavailable` |
 | 21 | `GET /api/buyer/session` | — | 200 `BuyerSession` | `unauthenticated`, `session_expired`, `session_moved` |
 | 22 | `POST /api/buyer/session/handoff` | — | 201 `HandoffCreated` | `session_complete`, `session_expired` |
 | 23 | `POST /api/buyer/handoff/redeem` | `HandoffRedeemRequest` | 200 `BuyerSession`, đặt cookie | `handoff_invalid` |
@@ -126,12 +132,24 @@ Người mua không có tài khoản. Bước (20) cấp cookie `tk_buyer`; các
 | 26 | `POST /api/buyer/session/beats/{index}/complete` | `BeatCompleteRequest` | 200 `BeatCompleteResult` | `invalid_state`, `frames_missing`, `frame_too_large` |
 | 27 | `DELETE /api/buyer/session/frames` | — | 204 | — |
 
+### Tra mã đơn (19)
+
+1. Chuẩn hóa mã đơn (bỏ khoảng trắng, viết hoa) rồi kiểm khóa IP. Không có đơn thì `order_not_found` và tính một lần tra sai.
+2. Trả mọi món của đơn theo thứ tự người bán nhập. Mỗi món gồm tên, ảnh gốc (URL GET ký sẵn, hạn 15 phút) và `has_active_request` (món đã có trong `active_requests` của đơn). Ảnh đọc từ bảng `products` bằng một `BatchGetItem`.
+3. Mọi món đều đã có yêu cầu thì trả `409 request_exists`, thay cho danh sách.
+4. Web hiện các món để người mua chọn món cần khiếu nại; thiếu hàng (nhóm c) thì chọn món bị thiếu. Món có `has_active_request: true` hiện mờ, kèm dòng "Món này đã gửi yêu cầu", và không chọn được.
+
 ### Gửi yêu cầu (20)
 
 1. Chuẩn hóa mã đơn (bỏ khoảng trắng, viết hoa) rồi kiểm khóa IP. Không có đơn thì `order_not_found` và tính một lần tra sai.
-2. Đơn đã có `active_request_id` thì trả `request_exists`.
-3. Gọi hàm AI ở chế độ `classify`. Gói AI tự lùi về 3 nhịp mặc định khi mô hình lỗi. Chỉ khi không gọi được chính hàm AI thì trả `ai_unavailable`, và chưa khóa đơn.
-4. Ghi trong một `TransactWriteItems`: đặt `active_request_id` cho đơn với điều kiện `attribute_not_exists(active_request_id)`, tạo yêu cầu, và tạo phiên chụp nếu là nhóm (a) hoặc (b). Hai người gửi cùng lúc thì chỉ một người thành công; người kia nhận `request_exists`.
+2. `product_id` không phải một món của đơn thì `422 product_not_in_order`; lỗi này không tính là lần tra sai. Món đó đã có trong `active_requests` thì `409 request_exists`.
+3. Gọi hàm AI ở chế độ `classify` với tên của món đó. Gói AI tự lùi về 3 nhịp mặc định khi mô hình lỗi. Chỉ khi không gọi được chính hàm AI thì trả `ai_unavailable`, và chưa khóa món.
+4. Ghi trong một `TransactWriteItems`:
+   - khóa món bằng `SET active_requests.#pid = :rid`, điều kiện `attribute_not_exists(active_requests.#pid)` (`#pid` là `product_id`);
+   - tạo yêu cầu;
+   - tạo phiên chụp nếu là nhóm (a) hoặc (b).
+
+   Hai người gửi cùng lúc cho cùng một món thì chỉ một người thành công; người kia nhận `request_exists`. Hai món khác nhau của cùng một đơn thì cả hai đều thành công.
 5. Nhóm (c): yêu cầu ở trạng thái `ready` với nhãn `not_photo_verified`; trả `capture_required: false`, web hiện "Đã gửi, người bán sẽ phản hồi" và không mở camera.
 
 ### Luồng chụp 3 nhịp (21–26)

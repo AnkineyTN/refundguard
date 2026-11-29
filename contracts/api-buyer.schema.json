@@ -34,35 +34,44 @@
         "url": { "$ref": "common.schema.json#/$defs/web_url" }
       }
     },
-    "buyer_product_view": {
-      "title": "BuyerProductView",
+    "buyer_order_item": {
+      "title": "BuyerOrderItem",
+      "description": "One item of the order as the buyer sees it. An item with has_active_request true already has an open request and cannot be picked.",
       "type": "object",
       "additionalProperties": false,
-      "required": ["name", "images"],
+      "required": ["product_id", "product_name", "images", "has_active_request"],
       "properties": {
-        "name": { "type": "string", "minLength": 1, "maxLength": 120 },
-        "images": { "type": "array", "maxItems": 3, "items": { "$ref": "#/$defs/buyer_product_image" } }
+        "product_id": { "$ref": "common.schema.json#/$defs/ulid" },
+        "product_name": { "type": "string", "minLength": 1, "maxLength": 120 },
+        "images": { "type": "array", "maxItems": 3, "items": { "$ref": "#/$defs/buyer_product_image" } },
+        "has_active_request": { "type": "boolean" }
       }
     },
     "order_lookup_result": {
       "title": "OrderLookupResult",
-      "description": "Response of POST /api/buyer/shops/{shop_id}/order-lookup: the product of that one order, for the \"Đúng món này\" step.",
+      "description": "Response of POST /api/buyer/shops/{shop_id}/order-lookup: the items of that one order, in the order the seller entered them, for the buyer to pick the item to complain about. At least one item has has_active_request false: when every item has one, the API answers 409 request_exists instead.",
       "type": "object",
       "additionalProperties": false,
-      "required": ["order_code", "product"],
+      "required": ["order_code", "items"],
       "properties": {
         "order_code": { "$ref": "common.schema.json#/$defs/order_code" },
-        "product": { "$ref": "#/$defs/buyer_product_view" }
+        "items": {
+          "type": "array",
+          "minItems": 1,
+          "maxItems": 10,
+          "items": { "$ref": "#/$defs/buyer_order_item" }
+        }
       }
     },
     "buyer_request_create": {
       "title": "BuyerRequestCreate",
-      "description": "Body of POST /api/buyer/shops/{shop_id}/requests. No address: docs/plan.md section 0.",
+      "description": "Body of POST /api/buyer/shops/{shop_id}/requests. product_id is the item picked from OrderLookupResult.items and must belong to the order; for group (c) it is the missing item. No address: docs/plan.md section 0.",
       "type": "object",
       "additionalProperties": false,
-      "required": ["order_code", "buyer_name", "buyer_phone", "complaint_text", "consent"],
+      "required": ["order_code", "product_id", "buyer_name", "buyer_phone", "complaint_text", "consent"],
       "properties": {
         "order_code": { "type": "string", "minLength": 1, "maxLength": 40 },
+        "product_id": { "$ref": "common.schema.json#/$defs/ulid" },
         "buyer_name": { "type": "string", "minLength": 1, "maxLength": 100 },
         "buyer_phone": { "$ref": "common.schema.json#/$defs/phone_vn" },
         "complaint_text": { "type": "string", "minLength": 5, "maxLength": 1000 },

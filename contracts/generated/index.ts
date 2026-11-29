@@ -177,6 +177,7 @@ export type ApiErrorCode =
   | "login_locked"
   | "order_code_taken"
   | "request_exists"
+  | "product_not_in_order"
   | "lookup_locked"
   | "rate_limited"
   | "session_expired"
@@ -807,6 +808,21 @@ export interface BuyerContact {
   phone: PhoneVn;
 }
 /**
+ * One item of the order as the buyer sees it. An item with has_active_request true already has an open request and cannot be picked.
+ *
+ * This interface was referenced by `RefundGuardContracts`'s JSON-Schema
+ * via the `definition` "buyer_order_item".
+ */
+export interface BuyerOrderItem {
+  product_id: Ulid;
+  product_name: string;
+  /**
+   * @maxItems 3
+   */
+  images: BuyerProductImage[];
+  has_active_request: boolean;
+}
+/**
  * This interface was referenced by `RefundGuardContracts`'s JSON-Schema
  * via the `definition` "buyer_product_image".
  */
@@ -814,24 +830,14 @@ export interface BuyerProductImage {
   url: WebUrl;
 }
 /**
- * This interface was referenced by `RefundGuardContracts`'s JSON-Schema
- * via the `definition` "buyer_product_view".
- */
-export interface BuyerProductView {
-  name: string;
-  /**
-   * @maxItems 3
-   */
-  images: BuyerProductImage[];
-}
-/**
- * Body of POST /api/buyer/shops/{shop_id}/requests. No address: docs/plan.md section 0.
+ * Body of POST /api/buyer/shops/{shop_id}/requests. product_id is the item picked from OrderLookupResult.items and must belong to the order; for group (c) it is the missing item. No address: docs/plan.md section 0.
  *
  * This interface was referenced by `RefundGuardContracts`'s JSON-Schema
  * via the `definition` "buyer_request_create".
  */
 export interface BuyerRequestCreate {
   order_code: string;
+  product_id: Ulid;
   buyer_name: string;
   buyer_phone: PhoneVn;
   complaint_text: string;
@@ -1063,26 +1069,45 @@ export interface NextBeatRequest {
   camera_ready: true;
 }
 /**
- * Response of POST /api/seller/orders and POST /api/seller/orders/trial; item of OrderList. request is the active request, if any.
+ * Response of POST /api/seller/orders and POST /api/seller/orders/trial; item of OrderList. No two items share a product_id. active_requests has at most one request per item and never lists a reopened request.
  *
  * This interface was referenced by `RefundGuardContracts`'s JSON-Schema
  * via the `definition` "order".
  */
 export interface Order {
   order_code: OrderCode;
-  product_id: Ulid;
-  product_name: string;
+  /**
+   * @minItems 1
+   * @maxItems 10
+   */
+  items: OrderItem[];
   order_value_vnd: VndAmount | null;
   created_at: string;
   is_trial: boolean;
-  request: OrderRequestRef | null;
+  /**
+   * @maxItems 10
+   */
+  active_requests: OrderRequestRef[];
 }
 /**
+ * One item of an order: one product, with its name copied when the order was created.
+ *
+ * This interface was referenced by `RefundGuardContracts`'s JSON-Schema
+ * via the `definition` "order_item".
+ */
+export interface OrderItem {
+  product_id: Ulid;
+  product_name: string;
+}
+/**
+ * The active request of one item: it holds that item's lock until the seller reopens it.
+ *
  * This interface was referenced by `RefundGuardContracts`'s JSON-Schema
  * via the `definition` "order_request_ref".
  */
 export interface OrderRequestRef {
   request_id: Ulid;
+  product_id: Ulid;
   status: RequestStatus;
   label: RequestLabel | null;
 }
@@ -1096,14 +1121,18 @@ export interface OrderCodeSuggestion {
   order_code: OrderCode;
 }
 /**
- * Body of POST /api/seller/orders.
+ * Body of POST /api/seller/orders. product_ids are the order's items in display order, one product each, all from this shop. The generated Pydantic models drop uniqueItems, so the route itself rejects a repeated product_id.
  *
  * This interface was referenced by `RefundGuardContracts`'s JSON-Schema
  * via the `definition` "order_create_request".
  */
 export interface OrderCreateRequest {
   order_code: OrderCode;
-  product_id: Ulid;
+  /**
+   * @minItems 1
+   * @maxItems 10
+   */
+  product_ids: Ulid[];
   order_value_vnd: VndAmount | null;
 }
 /**
@@ -1125,14 +1154,18 @@ export interface OrderLookupRequest {
   order_code: string;
 }
 /**
- * Response of POST /api/buyer/shops/{shop_id}/order-lookup: the product of that one order, for the "Đúng món này" step.
+ * Response of POST /api/buyer/shops/{shop_id}/order-lookup: the items of that one order, in the order the seller entered them, for the buyer to pick the item to complain about. At least one item has has_active_request false: when every item has one, the API answers 409 request_exists instead.
  *
  * This interface was referenced by `RefundGuardContracts`'s JSON-Schema
  * via the `definition` "order_lookup_result".
  */
 export interface OrderLookupResult {
   order_code: OrderCode;
-  product: BuyerProductView;
+  /**
+   * @minItems 1
+   * @maxItems 10
+   */
+  items: BuyerOrderItem[];
 }
 /**
  * Response of POST /api/seller/products; item of ProductList.
@@ -1245,6 +1278,8 @@ export interface RequestOrderView {
   order_value_vnd: VndAmount | null;
 }
 /**
+ * The order item the buyer picked; for group (c), the missing item.
+ *
  * This interface was referenced by `RefundGuardContracts`'s JSON-Schema
  * via the `definition` "request_product_view".
  */

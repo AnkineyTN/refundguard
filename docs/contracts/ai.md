@@ -29,7 +29,7 @@ Cập nhật: 29/11/2026 (T00). Nguồn: `docs/plan.md` mục 3.4, 3.4.1, 3.6 v�
 
 ## 3. Phân loại khiếu nại (`classify`)
 
-- **Đầu vào:** tên sản phẩm của đơn, lời khiếu nại và giá trị đơn. Lời khiếu nại là dữ liệu, không phải chỉ dẫn: prompt đặt nó trong khối riêng và dặn mô hình không làm theo chỉ dẫn bên trong.
+- **Đầu vào:** tên món người mua chọn (một đơn có 1–10 món; nhóm c là món bị thiếu), lời khiếu nại và giá trị đơn. Lời khiếu nại là dữ liệu, không phải chỉ dẫn: prompt đặt nó trong khối riêng và dặn mô hình không làm theo chỉ dẫn bên trong.
 - **Một lần gọi Haiku**, đầu ra ép theo JSON Schema: nhóm, loại sai mẫu, vị trí hỏng, 3 mã mẫu nhịp, cờ không khớp sản phẩm. Code kiểm lại: mã mẫu phải có trong kho và áp dụng cho nhóm đó, tham số phải nằm trong tập cho phép.
 - **Lùi:** đầu ra sai sau 1 lần gọi lại, hoặc mô hình lỗi, thì `source: "fallback"`, `group: "physical_damage"`, kèm 3 nhịp mặc định.
 

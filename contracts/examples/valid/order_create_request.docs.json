@@ -1,5 +1,8 @@
 {
   "order_code": "DH-7K2Q9M",
-  "product_id": "01KB2X9R4M7P3Q5S8T2V6W0YZA",
+  "product_ids": [
+    "01KB2X9R4M7P3Q5S8T2V6W0YZA",
+    "01KB2XB4D6F8H0K2M4P6R8T0VW"
+  ],
   "order_value_vnd": 1350000
 }

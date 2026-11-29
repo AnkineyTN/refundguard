@@ -185,6 +185,7 @@
         "login_locked",
         "order_code_taken",
         "request_exists",
+        "product_not_in_order",
         "lookup_locked",
         "rate_limited",
         "session_expired",
@@ -1180,6 +1181,38 @@
         }
       }
     },
+    "buyer_order_item": {
+      "title": "BuyerOrderItem",
+      "description": "One item of the order as the buyer sees it. An item with has_active_request true already has an open request and cannot be picked.",
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "product_id",
+        "product_name",
+        "images",
+        "has_active_request"
+      ],
+      "properties": {
+        "product_id": {
+          "$ref": "#/$defs/ulid"
+        },
+        "product_name": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 120
+        },
+        "images": {
+          "type": "array",
+          "maxItems": 3,
+          "items": {
+            "$ref": "#/$defs/buyer_product_image"
+          }
+        },
+        "has_active_request": {
+          "type": "boolean"
+        }
+      }
+    },
     "buyer_product_image": {
       "title": "BuyerProductImage",
       "type": "object",
@@ -1193,36 +1226,14 @@
         }
       }
     },
-    "buyer_product_view": {
-      "title": "BuyerProductView",
-      "type": "object",
-      "additionalProperties": false,
-      "required": [
-        "name",
-        "images"
-      ],
-      "properties": {
-        "name": {
-          "type": "string",
-          "minLength": 1,
-          "maxLength": 120
-        },
-        "images": {
-          "type": "array",
-          "maxItems": 3,
-          "items": {
-            "$ref": "#/$defs/buyer_product_image"
-          }
-        }
-      }
-    },
     "buyer_request_create": {
       "title": "BuyerRequestCreate",
-      "description": "Body of POST /api/buyer/shops/{shop_id}/requests. No address: docs/plan.md section 0.",
+      "description": "Body of POST /api/buyer/shops/{shop_id}/requests. product_id is the item picked from OrderLookupResult.items and must belong to the order; for group (c) it is the missing item. No address: docs/plan.md section 0.",
       "type": "object",
       "additionalProperties": false,
       "required": [
         "order_code",
+        "product_id",
         "buyer_name",
         "buyer_phone",
         "complaint_text",
@@ -1233,6 +1244,9 @@
           "type": "string",
           "minLength": 1,
           "maxLength": 40
+        },
+        "product_id": {
+          "$ref": "#/$defs/ulid"
         },
         "buyer_name": {
           "type": "string",
@@ -2338,29 +2352,28 @@
     },
     "order": {
       "title": "Order",
-      "description": "Response of POST /api/seller/orders and POST /api/seller/orders/trial; item of OrderList. request is the active request, if any.",
+      "description": "Response of POST /api/seller/orders and POST /api/seller/orders/trial; item of OrderList. No two items share a product_id. active_requests has at most one request per item and never lists a reopened request.",
       "type": "object",
       "additionalProperties": false,
       "required": [
         "order_code",
-        "product_id",
-        "product_name",
+        "items",
         "order_value_vnd",
         "created_at",
         "is_trial",
-        "request"
+        "active_requests"
       ],
       "properties": {
         "order_code": {
           "$ref": "#/$defs/order_code"
         },
-        "product_id": {
-          "$ref": "#/$defs/ulid"
-        },
-        "product_name": {
-          "type": "string",
-          "minLength": 1,
-          "maxLength": 120
+        "items": {
+          "type": "array",
+          "minItems": 1,
+          "maxItems": 10,
+          "items": {
+            "$ref": "#/$defs/order_item"
+          }
         },
         "order_value_vnd": {
           "anyOf": [
@@ -2379,15 +2392,12 @@
         "is_trial": {
           "type": "boolean"
         },
-        "request": {
-          "anyOf": [
-            {
-              "$ref": "#/$defs/order_request_ref"
-            },
-            {
-              "type": "null"
-            }
-          ]
+        "active_requests": {
+          "type": "array",
+          "maxItems": 10,
+          "items": {
+            "$ref": "#/$defs/order_request_ref"
+          }
         }
       }
     },
@@ -2413,20 +2423,26 @@
     },
     "order_create_request": {
       "title": "OrderCreateRequest",
-      "description": "Body of POST /api/seller/orders.",
+      "description": "Body of POST /api/seller/orders. product_ids are the order's items in display order, one product each, all from this shop. The generated Pydantic models drop uniqueItems, so the route itself rejects a repeated product_id.",
       "type": "object",
       "additionalProperties": false,
       "required": [
         "order_code",
-        "product_id",
+        "product_ids",
         "order_value_vnd"
       ],
       "properties": {
         "order_code": {
           "$ref": "#/$defs/order_code"
         },
-        "product_id": {
-          "$ref": "#/$defs/ulid"
+        "product_ids": {
+          "type": "array",
+          "minItems": 1,
+          "maxItems": 10,
+          "uniqueItems": true,
+          "items": {
+            "$ref": "#/$defs/ulid"
+          }
         },
         "order_value_vnd": {
           "anyOf": [
@@ -2437,6 +2453,26 @@
               "type": "null"
             }
           ]
+        }
+      }
+    },
+    "order_item": {
+      "title": "OrderItem",
+      "description": "One item of an order: one product, with its name copied when the order was created.",
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "product_id",
+        "product_name"
+      ],
+      "properties": {
+        "product_id": {
+          "$ref": "#/$defs/ulid"
+        },
+        "product_name": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 120
         }
       }
     },
@@ -2475,33 +2511,43 @@
     },
     "order_lookup_result": {
       "title": "OrderLookupResult",
-      "description": "Response of POST /api/buyer/shops/{shop_id}/order-lookup: the product of that one order, for the \"Đúng món này\" step.",
+      "description": "Response of POST /api/buyer/shops/{shop_id}/order-lookup: the items of that one order, in the order the seller entered them, for the buyer to pick the item to complain about. At least one item has has_active_request false: when every item has one, the API answers 409 request_exists instead.",
       "type": "object",
       "additionalProperties": false,
       "required": [
         "order_code",
-        "product"
+        "items"
       ],
       "properties": {
         "order_code": {
           "$ref": "#/$defs/order_code"
         },
-        "product": {
-          "$ref": "#/$defs/buyer_product_view"
+        "items": {
+          "type": "array",
+          "minItems": 1,
+          "maxItems": 10,
+          "items": {
+            "$ref": "#/$defs/buyer_order_item"
+          }
         }
       }
     },
     "order_request_ref": {
       "title": "OrderRequestRef",
+      "description": "The active request of one item: it holds that item's lock until the seller reopens it.",
       "type": "object",
       "additionalProperties": false,
       "required": [
         "request_id",
+        "product_id",
         "status",
         "label"
       ],
       "properties": {
         "request_id": {
+          "$ref": "#/$defs/ulid"
+        },
+        "product_id": {
           "$ref": "#/$defs/ulid"
         },
         "status": {
@@ -2859,6 +2905,7 @@
     },
     "request_product_view": {
       "title": "RequestProductView",
+      "description": "The order item the buyer picked; for group (c), the missing item.",
       "type": "object",
       "additionalProperties": false,
       "required": [

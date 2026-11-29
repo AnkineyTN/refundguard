@@ -2,25 +2,46 @@
   "items": [
     {
       "order_code": "DH-4N8P2R",
-      "product_id": "01KB2X9R4M7P3Q5S8T2V6W0YZA",
-      "product_name": "Bình gốm men lam",
+      "items": [
+        {
+          "product_id": "01KB2W7N3P5R7T9V1X3Z5B7D9F",
+          "product_name": "Cốc sứ trắng"
+        }
+      ],
       "order_value_vnd": null,
       "created_at": "2026-11-29T07:50:30.000Z",
       "is_trial": true,
-      "request": null
+      "active_requests": []
     },
     {
       "order_code": "DH-7K2Q9M",
-      "product_id": "01KB2X9R4M7P3Q5S8T2V6W0YZA",
-      "product_name": "Bình gốm men lam",
+      "items": [
+        {
+          "product_id": "01KB2X9R4M7P3Q5S8T2V6W0YZA",
+          "product_name": "Bình gốm men lam"
+        },
+        {
+          "product_id": "01KB2XB4D6F8H0K2M4P6R8T0VW",
+          "product_name": "Đĩa gốm men lam"
+        }
+      ],
       "order_value_vnd": 1350000,
       "created_at": "2026-11-29T07:45:00.000Z",
       "is_trial": false,
-      "request": {
-        "request_id": "01KB2Y3J6Q8W4N5T7V9XAC0DEF",
-        "status": "ready",
-        "label": "trusted"
-      }
+      "active_requests": [
+        {
+          "request_id": "01KB2Y3J6Q8W4N5T7V9XAC0DEF",
+          "product_id": "01KB2X9R4M7P3Q5S8T2V6W0YZA",
+          "status": "ready",
+          "label": "trusted"
+        },
+        {
+          "request_id": "01KB2Z0A1B2C3D4E5F6G7H8J9K",
+          "product_id": "01KB2XB4D6F8H0K2M4P6R8T0VW",
+          "status": "ready",
+          "label": "not_photo_verified"
+        }
+      ]
     }
   ]
 }

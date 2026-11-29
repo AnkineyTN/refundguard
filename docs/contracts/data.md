@@ -46,18 +46,20 @@ Mọi khóa đều kiểu chuỗi (`S`).
 
 ### `orders`
 
-`shop_id`, `order_code` (viết hoa), `product_id`, `product_name` (chép sẵn để hiện danh sách), `order_value_vnd` (không có thuộc tính này khi giá trị đơn để trống), `created_at`, `is_trial`, `active_request_id` (không có khi đơn chưa có yêu cầu).
+`shop_id`, `order_code` (viết hoa), `items`, `order_value_vnd` (không có thuộc tính này khi giá trị đơn để trống), `created_at`, `is_trial`, `active_requests`.
 
+- `items`: danh sách 1–10 map `{product_id, product_name}` theo thứ tự người bán nhập, không trùng `product_id`. Tên sản phẩm được chép lúc tạo đơn để hiện danh sách. Ảnh vẫn đọc từ `products`; MVP không có thao tác xóa sản phẩm, nên mọi món luôn trỏ tới một sản phẩm còn tồn tại.
+- `active_requests`: map `product_id → request_id` của các yêu cầu đang giữ khóa, mỗi món tối đa 1. Tạo sẵn `{}` lúc tạo đơn, vì DynamoDB chỉ cho `SET` một đường dẫn lồng khi map cha đã có.
 - Tạo đơn: Put với `attribute_not_exists(order_code)`. Mã đơn nhờ vậy là duy nhất trong shop; hai shop vẫn có thể dùng trùng mã.
-- **Mỗi đơn một yêu cầu:** `UPDATE SET active_request_id = :rid`, điều kiện `attribute_exists(order_code) AND attribute_not_exists(active_request_id)`.
-- Mở lại: `REMOVE active_request_id`, điều kiện `active_request_id = :rid`.
+- **Mỗi món một yêu cầu:** `UPDATE SET active_requests.#pid = :rid`, điều kiện `attribute_exists(order_code) AND attribute_not_exists(active_requests.#pid)`, với `ExpressionAttributeNames` `{"#pid": <product_id>}`. Phải dùng tên thay thế vì ULID bắt đầu bằng chữ số, không viết thẳng vào biểu thức được. Món thuộc đơn hay không thì code kiểm trên `items` trước khi ghi; `items` không đổi sau khi tạo đơn.
+- Mở lại: `REMOVE active_requests.#pid`, điều kiện `active_requests.#pid = :rid`. Chỉ món đó được mở khóa; các món khác giữ nguyên.
 
 ### `requests`
 
 | Thuộc tính | Nội dung |
 |---|---|
 | `shop_id`, `request_id` | Khóa; `request_id` là ULID nên tự xếp theo thời gian |
-| `order_code`, `product_id`, `product_name` | Đơn và sản phẩm |
+| `order_code`, `product_id`, `product_name` | Đơn và món bị khiếu nại (nhóm c: món bị thiếu) |
 | `buyer_name`, `buyer_phone` | Dữ liệu cá nhân, chỉ shop này đọc |
 | `complaint_text` | Lời khiếu nại |
 | `client_ip_hash` | IP đã băm |
@@ -70,7 +72,7 @@ Mọi khóa đều kiểu chuỗi (`S`).
 | `created_at`, `updated_at`, `capture_expires_at`, `assessed_at` | Thời điểm |
 
 - Tạo yêu cầu: một `TransactWriteItems` gồm 3 thao tác:
-  1. Update `orders` để khóa đơn, như mô tả ở trên.
+  1. Update `orders` để khóa món, như mô tả ở trên.
   2. Put `requests` với `attribute_not_exists(request_id)`.
   3. Put `capture_sessions`, chỉ với nhóm (a) và (b).
 
