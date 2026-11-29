@@ -7,6 +7,7 @@ dependencies = [
     "anthropic>=1,<2",
     "pydantic>=2.9",
     "pillow>=10.1",
+    "boto3>=1.35",
 ]
 
 [dependency-groups]
@@ -16,6 +17,12 @@ dev = [
     "mypy>=1.13",
     "datamodel-code-generator>=0.26",
     "jsonschema[format-nongpl]>=4.23",
+    "moto[s3,ssm]>=5",
+    "boto3-stubs[s3,ssm]>=1.35",
+]
+# Only for the AgentCore Runtime image, not for the Lambda package (uv sync --group agentcore).
+agentcore = [
+    "bedrock-agentcore>=0.1",
 ]
 
 [tool.uv]
@@ -33,3 +40,11 @@ testpaths = ["tests"]
 python_version = "3.12"
 strict = true
 plugins = ["pydantic.mypy"]
+
+[[tool.mypy.overrides]]
+module = ["bedrock_agentcore", "bedrock_agentcore.*"]
+ignore_missing_imports = true
+
+[[tool.mypy.overrides]]
+module = "app.agentcore_app"
+disallow_untyped_decorators = false
