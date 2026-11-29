@@ -1,0 +1,127 @@
+"""HttpError: the internal exception behind every non-2xx response (docs/contracts/api.md section 3).
+
+A route raises `HttpError(status, code, message_vi, details)`; the handler turns it into an `ApiErrorResponse`.
+It is not called ApiError so it is never confused with the generated `ApiError` model.
+"""
+
+from __future__ import annotations
+
+from collections.abc import Mapping
+from typing import Any
+
+from pydantic import ValidationError
+
+from app.schemas.generated import ApiError, ApiErrorCode, ApiErrorDetails, ApiErrorResponse, ApiFieldError
+
+# `details.fields` is capped so a hostile body cannot make the response huge.
+MAX_FIELD_ERRORS = 20
+_MAX_FIELD_NAME = 100  # contracts/api-common.schema.json#/$defs/api_field_error
+
+
+class HttpError(Exception):
+    """Raise from a route to answer with an error status and an `ApiErrorResponse` body.
+
+    `message_vi` is shown to people. It never reaches logs: `str()` and `repr()` carry only the status and code.
+    The envelope is built here, so a bad code, message or details fails where the error is raised.
+    """
+
+    def __init__(
+        self,
+        status: int,
+        code: ApiErrorCode | str,
+        message_vi: str,
+        details: ApiErrorDetails | Mapping[str, Any] | None = None,
+    ) -> None:
+        if not 400 <= status <= 599:
+            raise ValueError(f"status must be an HTTP error status, got {status}")
+        error_code = ApiErrorCode(code)
+        if details is None:
+            details_model = ApiErrorDetails()
+        elif isinstance(details, ApiErrorDetails):
+            details_model = details
+        else:
+            details_model = ApiErrorDetails.model_validate(details)
+        super().__init__(status, error_code.value)
+        self.status = status
+        self.code = error_code
+        self.message_vi = message_vi
+        self.details = details_model
+        self.response_model = ApiErrorResponse(
+            error=ApiError(code=error_code, message_vi=message_vi, details=details_model)
+        )
+
+    def __str__(self) -> str:
+        return f"HTTP {self.status} {self.code.value}"
+
+
+# ----------------------------------------------------------------------- errors the framework raises
+
+
+def not_found() -> HttpError:
+    return HttpError(404, ApiErrorCode.not_found, "Không tìm thấy đường dẫn này.")
+
+
+def forbidden() -> HttpError:
+    return HttpError(403, ApiErrorCode.forbidden, "Bạn không có quyền truy cập.")
+
+
+def internal_error() -> HttpError:
+    return HttpError(500, ApiErrorCode.internal_error, "Hệ thống đang gặp lỗi. Bạn thử lại sau ít phút.")
+
+
+def validation_failed(fields: list[ApiFieldError]) -> HttpError:
+    """400 for a body that does not fit its schema; `details.fields` says which fields."""
+    return HttpError(
+        400,
+        ApiErrorCode.validation_failed,
+        "Dữ liệu gửi lên chưa hợp lệ. Bạn kiểm tra lại rồi thử lại.",
+        ApiErrorDetails(fields=fields),
+    )
+
+
+def body_invalid(message_vi: str) -> HttpError:
+    """400 for a body that cannot be read at all (not JSON, wrong content type, empty)."""
+    return validation_failed([ApiFieldError(field="body", message_vi=message_vi)])
+
+
+# ------------------------------------------------------------------- pydantic errors -> details.fields
+
+_FIELD_MESSAGES_VI: dict[str, str] = {
+    "missing": "Thiếu thông tin này.",
+    "extra_forbidden": "Trường này không được hỗ trợ.",
+    "json_invalid": "Nội dung không phải JSON hợp lệ.",
+    "string_too_short": "Nội dung quá ngắn.",
+    "string_too_long": "Nội dung quá dài.",
+    "too_short": "Danh sách có quá ít phần tử.",
+    "too_long": "Danh sách có quá nhiều phần tử.",
+    "string_pattern_mismatch": "Định dạng chưa đúng.",
+    "literal_error": "Giá trị không nằm trong các lựa chọn cho phép.",
+    "enum": "Giá trị không nằm trong các lựa chọn cho phép.",
+    "greater_than": "Giá trị quá nhỏ.",
+    "greater_than_equal": "Giá trị quá nhỏ.",
+    "less_than": "Giá trị quá lớn.",
+    "less_than_equal": "Giá trị quá lớn.",
+}
+_TYPE_MESSAGE_VI = "Kiểu dữ liệu chưa đúng."
+_DEFAULT_MESSAGE_VI = "Giá trị không hợp lệ."
+
+
+def _message_vi(error_type: str) -> str:
+    if error_type in _FIELD_MESSAGES_VI:
+        return _FIELD_MESSAGES_VI[error_type]
+    if error_type.endswith(("_type", "_parsing")):
+        return _TYPE_MESSAGE_VI
+    return _DEFAULT_MESSAGE_VI
+
+
+def fields_from_validation_error(error: ValidationError) -> list[ApiFieldError]:
+    """One entry per failing field: its dotted path and a fixed Vietnamese message.
+
+    The message depends on the kind of failure only. It never repeats what the sender typed, because that may be a
+    name or a phone number (AGENTS.md rule 9).
+    """
+    fields: list[ApiFieldError] = []
+    for item in error.errors(include_url=False, include_context=False, include_input=False)[:MAX_FIELD_ERRORS]:
+        path = ".".join(str(part) for part in item["loc"]) or "body"
+        fields.append(ApiFieldError(field=path[:_MAX_FIELD_NAME], message_vi=_message_vi(item["type"])))
+    return fields

@@ -1,0 +1,357 @@
+{
+  "schema_version": "1.0",
+  "mode": "assess",
+  "input": {
+    "request_id": "01KB2Y3J6Q8W4N5T7V9XAC0DEF",
+    "group": "physical_damage",
+    "wrong_item_kind": null,
+    "product_name": "Bình gốm men lam",
+    "complaint_text": "Bình giao tới bị mẻ một miếng ở miệng bình, mép rất sắc.",
+    "damage_location_vi": "miệng bình",
+    "reference_image_keys": [
+      "references/k7m4q2xa/01KB2X8M1C3D5F7H9J2K4M6N8P.jpg",
+      "references/k7m4q2xa/01KB2X8M1C3D5F7H9J2K4M6N8Q.jpg"
+    ],
+    "beats": [
+      {
+        "index": 1,
+        "template_id": "overview_fingers",
+        "status": "passed",
+        "attempts": [
+          {
+            "attempt": 1,
+            "params": {
+              "fingers": 3,
+              "hand_side": "left",
+              "code": "472"
+            },
+            "instruction_vi": "Giơ 3 ngón tay bên trái sản phẩm, để thấy toàn bộ sản phẩm trong khung. Đặt cạnh sản phẩm tờ giấy ghi số 472.",
+            "outcome": "fail",
+            "frame_keys": [
+              "frames/k7m4q2xa/01KB2Y3J6Q8W4N5T7V9XAC0DEF/b1-a1-f0.jpg",
+              "frames/k7m4q2xa/01KB2Y3J6Q8W4N5T7V9XAC0DEF/b1-a1-f1.jpg",
+              "frames/k7m4q2xa/01KB2Y3J6Q8W4N5T7V9XAC0DEF/b1-a1-f2.jpg"
+            ],
+            "check": {
+              "schema_version": "1.0",
+              "outcome": "fail",
+              "observations": {
+                "frame_quality": [
+                  "ok",
+                  "ok"
+                ],
+                "product_visible": true,
+                "whole_product_visible": true,
+                "hand_visible": true,
+                "finger_count": 2,
+                "hand_side": "left",
+                "pointing_from": null,
+                "points_at_damage": null,
+                "damage_visible": null,
+                "damage_location": null,
+                "view_changed": null,
+                "rotation": null,
+                "same_object_as_previous": null,
+                "code_read": "472",
+                "label_text": null,
+                "screen_or_print_visible": false
+              },
+              "hint_code": "finger_count_mismatch",
+              "hint_vi": "Số ngón tay chưa đúng yêu cầu. Giơ lại đúng số ngón tay.",
+              "best_frame_index": 0,
+              "prompt_version": "check-beat-v1",
+              "llm_usage": [
+                {
+                  "task": "check_beat",
+                  "tier": "fast",
+                  "provider": "anthropic",
+                  "model": "claude-haiku-5-5",
+                  "attempt": 1,
+                  "input_tokens": 2610,
+                  "output_tokens": 160,
+                  "latency_ms": 1850,
+                  "cost_usd_micros": 341,
+                  "ok": true,
+                  "error_code": null
+                }
+              ]
+            },
+            "capture_meta": {
+              "beat_shown_at_client": "2026-11-29T08:00:40.150Z",
+              "frame_captured_at_client": [
+                "2026-11-29T08:00:52.410Z",
+                "2026-11-29T08:00:53.020Z",
+                "2026-11-29T08:00:53.630Z"
+              ],
+              "camera_label": "Back Camera",
+              "facing_mode": "environment",
+              "track_width": 1920,
+              "track_height": 1080,
+              "device_is_mobile": true,
+              "hidden_count": 0,
+              "camera_restarted": false,
+              "user_agent": "Mozilla/5.0 (iPhone; CPU iPhone OS 18_1 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/18.1 Mobile/15E148 Safari/604.1"
+            },
+            "issued_at": "2026-11-29T08:00:40.000Z",
+            "completed_at": "2026-11-29T08:00:58.300Z"
+          },
+          {
+            "attempt": 2,
+            "params": {
+              "fingers": 5,
+              "hand_side": "right",
+              "code": "819"
+            },
+            "instruction_vi": "Giơ 5 ngón tay bên phải sản phẩm, để thấy toàn bộ sản phẩm trong khung. Đặt cạnh sản phẩm tờ giấy ghi số 819.",
+            "outcome": "pass",
+            "frame_keys": [
+              "frames/k7m4q2xa/01KB2Y3J6Q8W4N5T7V9XAC0DEF/b1-a2-f0.jpg",
+              "frames/k7m4q2xa/01KB2Y3J6Q8W4N5T7V9XAC0DEF/b1-a2-f1.jpg",
+              "frames/k7m4q2xa/01KB2Y3J6Q8W4N5T7V9XAC0DEF/b1-a2-f2.jpg"
+            ],
+            "check": {
+              "schema_version": "1.0",
+              "outcome": "pass",
+              "observations": {
+                "frame_quality": [
+                  "ok",
+                  "ok"
+                ],
+                "product_visible": true,
+                "whole_product_visible": true,
+                "hand_visible": true,
+                "finger_count": 5,
+                "hand_side": "right",
+                "pointing_from": null,
+                "points_at_damage": null,
+                "damage_visible": null,
+                "damage_location": null,
+                "view_changed": null,
+                "rotation": null,
+                "same_object_as_previous": null,
+                "code_read": "819",
+                "label_text": null,
+                "screen_or_print_visible": false
+              },
+              "hint_code": null,
+              "hint_vi": null,
+              "best_frame_index": 1,
+              "prompt_version": "check-beat-v1",
+              "llm_usage": [
+                {
+                  "task": "check_beat",
+                  "tier": "fast",
+                  "provider": "anthropic",
+                  "model": "claude-haiku-5-5",
+                  "attempt": 1,
+                  "input_tokens": 2610,
+                  "output_tokens": 160,
+                  "latency_ms": 1850,
+                  "cost_usd_micros": 341,
+                  "ok": true,
+                  "error_code": null
+                }
+              ]
+            },
+            "capture_meta": {
+              "beat_shown_at_client": "2026-11-29T08:01:05.160Z",
+              "frame_captured_at_client": [
+                "2026-11-29T08:01:15.200Z",
+                "2026-11-29T08:01:15.810Z",
+                "2026-11-29T08:01:16.420Z"
+              ],
+              "camera_label": "Back Camera",
+              "facing_mode": "environment",
+              "track_width": 1920,
+              "track_height": 1080,
+              "device_is_mobile": true,
+              "hidden_count": 0,
+              "camera_restarted": false,
+              "user_agent": "Mozilla/5.0 (iPhone; CPU iPhone OS 18_1 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/18.1 Mobile/15E148 Safari/604.1"
+            },
+            "issued_at": "2026-11-29T08:01:05.000Z",
+            "completed_at": "2026-11-29T08:01:21.900Z"
+          }
+        ]
+      },
+      {
+        "index": 2,
+        "template_id": "closeup_point",
+        "status": "passed",
+        "attempts": [
+          {
+            "attempt": 1,
+            "params": {
+              "point_from": "top"
+            },
+            "instruction_vi": "Đưa máy lại gần, dùng ngón trỏ chỉ vào miệng bình từ phía trên.",
+            "outcome": "pass",
+            "frame_keys": [
+              "frames/k7m4q2xa/01KB2Y3J6Q8W4N5T7V9XAC0DEF/b2-a1-f0.jpg",
+              "frames/k7m4q2xa/01KB2Y3J6Q8W4N5T7V9XAC0DEF/b2-a1-f1.jpg",
+              "frames/k7m4q2xa/01KB2Y3J6Q8W4N5T7V9XAC0DEF/b2-a1-f2.jpg"
+            ],
+            "check": {
+              "schema_version": "1.0",
+              "outcome": "pass",
+              "observations": {
+                "frame_quality": [
+                  "ok",
+                  "ok"
+                ],
+                "product_visible": true,
+                "whole_product_visible": false,
+                "hand_visible": true,
+                "finger_count": 1,
+                "hand_side": null,
+                "pointing_from": "top",
+                "points_at_damage": true,
+                "damage_visible": true,
+                "damage_location": "miệng bình, phía trước",
+                "view_changed": null,
+                "rotation": null,
+                "same_object_as_previous": true,
+                "code_read": null,
+                "label_text": null,
+                "screen_or_print_visible": false
+              },
+              "hint_code": null,
+              "hint_vi": null,
+              "best_frame_index": 2,
+              "prompt_version": "check-beat-v1",
+              "llm_usage": [
+                {
+                  "task": "check_beat",
+                  "tier": "fast",
+                  "provider": "anthropic",
+                  "model": "claude-haiku-5-5",
+                  "attempt": 1,
+                  "input_tokens": 2610,
+                  "output_tokens": 160,
+                  "latency_ms": 1850,
+                  "cost_usd_micros": 341,
+                  "ok": true,
+                  "error_code": null
+                }
+              ]
+            },
+            "capture_meta": {
+              "beat_shown_at_client": "2026-11-29T08:02:00.180Z",
+              "frame_captured_at_client": [
+                "2026-11-29T08:02:11.410Z",
+                "2026-11-29T08:02:12.020Z",
+                "2026-11-29T08:02:12.630Z"
+              ],
+              "camera_label": "Back Camera",
+              "facing_mode": "environment",
+              "track_width": 1920,
+              "track_height": 1080,
+              "device_is_mobile": true,
+              "hidden_count": 0,
+              "camera_restarted": false,
+              "user_agent": "Mozilla/5.0 (iPhone; CPU iPhone OS 18_1 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/18.1 Mobile/15E148 Safari/604.1"
+            },
+            "issued_at": "2026-11-29T08:02:00.000Z",
+            "completed_at": "2026-11-29T08:02:16.700Z"
+          }
+        ]
+      },
+      {
+        "index": 3,
+        "template_id": "rotate_view",
+        "status": "passed",
+        "attempts": [
+          {
+            "attempt": 1,
+            "params": {
+              "rotate": "right"
+            },
+            "instruction_vi": "Xoay sản phẩm sang phải để thấy mặt bên, vẫn giữ miệng bình trong khung.",
+            "outcome": "late",
+            "frame_keys": [],
+            "check": null,
+            "capture_meta": null,
+            "issued_at": "2026-11-29T08:02:40.000Z",
+            "completed_at": null
+          },
+          {
+            "attempt": 2,
+            "params": {
+              "rotate": "left"
+            },
+            "instruction_vi": "Xoay sản phẩm sang trái để thấy mặt bên, vẫn giữ miệng bình trong khung.",
+            "outcome": "pass",
+            "frame_keys": [
+              "frames/k7m4q2xa/01KB2Y3J6Q8W4N5T7V9XAC0DEF/b3-a2-f0.jpg",
+              "frames/k7m4q2xa/01KB2Y3J6Q8W4N5T7V9XAC0DEF/b3-a2-f1.jpg",
+              "frames/k7m4q2xa/01KB2Y3J6Q8W4N5T7V9XAC0DEF/b3-a2-f2.jpg"
+            ],
+            "check": {
+              "schema_version": "1.0",
+              "outcome": "pass",
+              "observations": {
+                "frame_quality": [
+                  "ok",
+                  "ok"
+                ],
+                "product_visible": true,
+                "whole_product_visible": null,
+                "hand_visible": null,
+                "finger_count": null,
+                "hand_side": null,
+                "pointing_from": null,
+                "points_at_damage": null,
+                "damage_visible": true,
+                "damage_location": "miệng bình, nhìn từ mặt bên",
+                "view_changed": true,
+                "rotation": "left",
+                "same_object_as_previous": true,
+                "code_read": null,
+                "label_text": null,
+                "screen_or_print_visible": false
+              },
+              "hint_code": null,
+              "hint_vi": null,
+              "best_frame_index": 0,
+              "prompt_version": "check-beat-v1",
+              "llm_usage": [
+                {
+                  "task": "check_beat",
+                  "tier": "fast",
+                  "provider": "anthropic",
+                  "model": "claude-haiku-5-5",
+                  "attempt": 1,
+                  "input_tokens": 2610,
+                  "output_tokens": 160,
+                  "latency_ms": 1850,
+                  "cost_usd_micros": 341,
+                  "ok": true,
+                  "error_code": null
+                }
+              ]
+            },
+            "capture_meta": {
+              "beat_shown_at_client": "2026-11-29T08:03:10.170Z",
+              "frame_captured_at_client": [
+                "2026-11-29T08:03:20.900Z",
+                "2026-11-29T08:03:21.510Z",
+                "2026-11-29T08:03:22.120Z"
+              ],
+              "camera_label": "Back Camera",
+              "facing_mode": "environment",
+              "track_width": 1920,
+              "track_height": 1080,
+              "device_is_mobile": true,
+              "hidden_count": 0,
+              "camera_restarted": false,
+              "user_agent": "Mozilla/5.0 (iPhone; CPU iPhone OS 18_1 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/18.1 Mobile/15E148 Safari/604.1"
+            },
+            "issued_at": "2026-11-29T08:03:10.000Z",
+            "completed_at": "2026-11-29T08:03:26.400Z"
+          }
+        ]
+      }
+    ],
+    "tier": "strong"
+  }
+}

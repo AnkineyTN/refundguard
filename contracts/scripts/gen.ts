@@ -1,5 +1,5 @@
 import { execFileSync } from "node:child_process";
-import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
+import { copyFileSync, mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { dirname, join, resolve } from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
@@ -47,6 +47,9 @@ export function generatePython(codegen: JsonSchema, outputPath: string): void {
         "--use-double-quotes",
         "--field-constraints",
         "--use-subclass-enum",
+        // Fields use the underlying str/int (with constraints) instead of RootModel wrappers.
+        "--collapse-root-models",
+        "--use-type-alias",
         "--output-datetime-class", "AwareDatetime",
         "--extra-fields", "forbid",
         "--disable-timestamp",
@@ -72,8 +75,16 @@ async function main(): Promise<void> {
 
   writeText(join(generatedDir, "bundle.schema.json"), JSON.stringify(toPublishedSchema(bundle), null, 2) + "\n");
   writeText(join(generatedDir, "index.ts"), await generateTs(codegen));
-  generatePython(codegen, join(repoRoot, "services", "ai", "app", "schemas", "generated.py"));
-  console.log("contracts:gen → contracts/generated/{bundle.schema.json,index.ts}, services/ai/app/schemas/generated.py");
+  const aiModels = join(repoRoot, "services", "ai", "app", "schemas", "generated.py");
+  const apiModels = join(repoRoot, "services", "api", "app", "schemas", "generated.py");
+  generatePython(codegen, aiModels);
+  // services/api never imports services/ai: it gets its own identical copy of the models.
+  mkdirSync(dirname(apiModels), { recursive: true });
+  copyFileSync(aiModels, apiModels);
+  console.log(
+    "contracts:gen → contracts/generated/{bundle.schema.json,index.ts}, " +
+      "services/{ai,api}/app/schemas/generated.py",
+  );
 }
 
 if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {

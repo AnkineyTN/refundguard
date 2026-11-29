@@ -1,0 +1,135 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "beat-check.schema.json",
+  "$ref": "#/$defs/beat_check_result",
+  "$defs": {
+    "beat_check_input": {
+      "title": "BeatCheckInput",
+      "description": "Input of the AI function in mode check_beat. The AI package reads the frames from S3 itself.",
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "request_id",
+        "group",
+        "wrong_item_kind",
+        "product_name",
+        "damage_location_vi",
+        "beat_index",
+        "attempt",
+        "template_id",
+        "params",
+        "instruction_vi",
+        "frame_keys",
+        "previous_frame_key"
+      ],
+      "properties": {
+        "request_id": { "$ref": "common.schema.json#/$defs/ulid" },
+        "group": { "$ref": "common.schema.json#/$defs/complaint_group" },
+        "wrong_item_kind": { "anyOf": [{ "$ref": "common.schema.json#/$defs/wrong_item_kind" }, { "type": "null" }] },
+        "product_name": { "type": "string", "minLength": 1, "maxLength": 120 },
+        "damage_location_vi": { "type": ["string", "null"], "minLength": 1, "maxLength": 80 },
+        "beat_index": { "$ref": "common.schema.json#/$defs/beat_index" },
+        "attempt": { "$ref": "common.schema.json#/$defs/beat_attempt_no" },
+        "template_id": { "$ref": "common.schema.json#/$defs/template_id" },
+        "params": { "$ref": "common.schema.json#/$defs/beat_params" },
+        "instruction_vi": { "type": "string", "minLength": 1, "maxLength": 300 },
+        "frame_keys": {
+          "type": "array",
+          "minItems": 1,
+          "maxItems": 3,
+          "items": { "$ref": "common.schema.json#/$defs/s3_key" }
+        },
+        "previous_frame_key": {
+          "description": "Best frame of the previous beat, for same-object and angle-change checks. null on beat 1.",
+          "anyOf": [{ "$ref": "common.schema.json#/$defs/s3_key" }, { "type": "null" }]
+        }
+      }
+    },
+    "beat_observations": {
+      "title": "BeatObservations",
+      "description": "What the model saw. The model returns observations only; code decides the outcome. null = not applicable to this beat, or not visible.",
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "frame_quality",
+        "product_visible",
+        "whole_product_visible",
+        "hand_visible",
+        "finger_count",
+        "hand_side",
+        "pointing_from",
+        "points_at_damage",
+        "damage_visible",
+        "damage_location",
+        "view_changed",
+        "rotation",
+        "same_object_as_previous",
+        "code_read",
+        "label_text",
+        "screen_or_print_visible"
+      ],
+      "properties": {
+        "frame_quality": {
+          "type": "array",
+          "minItems": 1,
+          "maxItems": 3,
+          "items": { "$ref": "common.schema.json#/$defs/image_quality" }
+        },
+        "product_visible": { "type": "boolean" },
+        "whole_product_visible": { "type": ["boolean", "null"] },
+        "hand_visible": { "type": ["boolean", "null"] },
+        "finger_count": { "type": ["integer", "null"], "minimum": 0, "maximum": 10 },
+        "hand_side": { "anyOf": [{ "$ref": "common.schema.json#/$defs/hand_side" }, { "type": "null" }] },
+        "pointing_from": { "anyOf": [{ "$ref": "common.schema.json#/$defs/point_direction" }, { "type": "null" }] },
+        "points_at_damage": { "type": ["boolean", "null"] },
+        "damage_visible": { "type": ["boolean", "null"] },
+        "damage_location": { "type": ["string", "null"], "maxLength": 120 },
+        "view_changed": { "type": ["boolean", "null"] },
+        "rotation": { "anyOf": [{ "$ref": "common.schema.json#/$defs/rotate_direction" }, { "type": "null" }] },
+        "same_object_as_previous": { "type": ["boolean", "null"] },
+        "code_read": { "type": ["string", "null"], "maxLength": 10 },
+        "label_text": { "type": ["string", "null"], "maxLength": 120 },
+        "screen_or_print_visible": {
+          "type": "boolean",
+          "description": "A screen bezel, moire, glare or print edge suggests a photo of a photo."
+        }
+      }
+    },
+    "beat_check_result": {
+      "title": "BeatCheckResult",
+      "description": "Success output of the AI function in mode check_beat.",
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "schema_version",
+        "outcome",
+        "observations",
+        "hint_code",
+        "hint_vi",
+        "best_frame_index",
+        "prompt_version",
+        "llm_usage"
+      ],
+      "properties": {
+        "schema_version": { "$ref": "common.schema.json#/$defs/schema_version" },
+        "outcome": { "$ref": "common.schema.json#/$defs/beat_check_outcome" },
+        "observations": { "$ref": "#/$defs/beat_observations" },
+        "hint_code": { "anyOf": [{ "$ref": "common.schema.json#/$defs/hint_code" }, { "type": "null" }] },
+        "hint_vi": {
+          "type": ["string", "null"],
+          "minLength": 1,
+          "maxLength": 200,
+          "description": "Fixed sentence chosen by code from hint_code; never written by the model."
+        },
+        "best_frame_index": {
+          "type": ["integer", "null"],
+          "minimum": 0,
+          "maximum": 2,
+          "description": "Index in the uploaded frames (0-2) of the clearest frame, picked by code from frame_quality."
+        },
+        "prompt_version": { "type": "string", "minLength": 1, "maxLength": 40 },
+        "llm_usage": { "type": "array", "items": { "$ref": "common.schema.json#/$defs/llm_usage" } }
+      }
+    }
+  }
+}

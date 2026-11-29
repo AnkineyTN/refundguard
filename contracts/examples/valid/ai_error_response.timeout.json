@@ -1,0 +1,48 @@
+{
+  "schema_version": "1.0",
+  "error": {
+    "code": "llm_timeout",
+    "message": "assess: strong tier timed out on 3 attempts",
+    "llm_usage": [
+      {
+        "task": "assess",
+        "tier": "strong",
+        "provider": "anthropic",
+        "model": "claude-sonnet-5-5",
+        "attempt": 1,
+        "input_tokens": 0,
+        "output_tokens": 0,
+        "latency_ms": 45000,
+        "cost_usd_micros": 0,
+        "ok": false,
+        "error_code": "llm_timeout"
+      },
+      {
+        "task": "assess",
+        "tier": "strong",
+        "provider": "anthropic",
+        "model": "claude-sonnet-5-5",
+        "attempt": 2,
+        "input_tokens": 0,
+        "output_tokens": 0,
+        "latency_ms": 45000,
+        "cost_usd_micros": 0,
+        "ok": false,
+        "error_code": "llm_timeout"
+      },
+      {
+        "task": "assess",
+        "tier": "strong",
+        "provider": "anthropic",
+        "model": "claude-sonnet-5-5",
+        "attempt": 3,
+        "input_tokens": 0,
+        "output_tokens": 0,
+        "latency_ms": 45000,
+        "cost_usd_micros": 0,
+        "ok": false,
+        "error_code": "llm_timeout"
+      }
+    ]
+  }
+}

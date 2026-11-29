@@ -1,0 +1,14 @@
+{
+  "order_code": "DH-7K2Q9M",
+  "product": {
+    "name": "Bình gốm men lam",
+    "images": [
+      {
+        "url": "https://tk-prod-media-123456789012.s3.ap-southeast-1.amazonaws.com/references/k7m4q2xa/01KB2X8M1C3D5F7H9J2K4M6N8P.jpg?X-Amz-Algorithm=AWS4-HMAC-SHA256&X-Amz-Credential=ASIAEXAMPLE%2F20261129%2Fap-southeast-1%2Fs3%2Faws4_request&X-Amz-Date=20261129T080000Z&X-Amz-Expires=900&X-Amz-SignedHeaders=host&X-Amz-Signature=3f1c0e9d2b7a4c6e8f0a1b2c3d4e5f60718293a4b5c6d7e8f90a1b2c3d4e5f6a"
+      },
+      {
+        "url": "https://tk-prod-media-123456789012.s3.ap-southeast-1.amazonaws.com/references/k7m4q2xa/01KB2X8M1C3D5F7H9J2K4M6N8Q.jpg?X-Amz-Algorithm=AWS4-HMAC-SHA256&X-Amz-Credential=ASIAEXAMPLE%2F20261129%2Fap-southeast-1%2Fs3%2Faws4_request&X-Amz-Date=20261129T080000Z&X-Amz-Expires=900&X-Amz-SignedHeaders=host&X-Amz-Signature=3f1c0e9d2b7a4c6e8f0a1b2c3d4e5f60718293a4b5c6d7e8f90a1b2c3d4e5f6a"
+      }
+    ]
+  }
+}

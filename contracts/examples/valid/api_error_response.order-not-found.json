@@ -1,0 +1,7 @@
+{
+  "error": {
+    "code": "order_not_found",
+    "message_vi": "Không tìm thấy mã đơn này trong shop. Bạn kiểm tra lại mã trên gói hàng hoặc tin nhắn của shop.",
+    "details": {}
+  }
+}

@@ -1,0 +1,10 @@
+{
+  "schema_version": "1.0",
+  "mode": "classify",
+  "input": {
+    "request_id": "01KB2Y3J6Q8W4N5T7V9XAC0DEF",
+    "product_name": "Bình gốm men lam",
+    "complaint_text": "Bình giao tới bị mẻ một miếng ở miệng bình, mép rất sắc.",
+    "order_value_vnd": 1350000
+  }
+}

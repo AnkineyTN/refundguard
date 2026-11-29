@@ -1,0 +1,31 @@
+{
+  "schema_version": "1.0",
+  "classification": {
+    "schema_version": "1.0",
+    "group": "not_verifiable",
+    "wrong_item_kind": null,
+    "damage_location_vi": null,
+    "template_ids": [],
+    "product_mismatch": false,
+    "product_mismatch_note_vi": null,
+    "source": "model",
+    "catalog_version": "catalog-2026-11-29",
+    "prompt_version": "classify-v1",
+    "llm_usage": [
+      {
+        "task": "classify",
+        "tier": "fast",
+        "provider": "anthropic",
+        "model": "claude-haiku-5-5",
+        "attempt": 1,
+        "input_tokens": 1480,
+        "output_tokens": 190,
+        "latency_ms": 920,
+        "cost_usd_micros": 243,
+        "ok": true,
+        "error_code": null
+      }
+    ]
+  },
+  "challenge": null
+}

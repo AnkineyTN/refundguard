@@ -3,143 +3,119 @@
   "$id": "verdict.schema.json",
   "$ref": "#/$defs/verdict",
   "$defs": {
-    "verdict_request": {
-      "title": "VerdictRequest",
-      "description": "Body of POST /v1/verdicts (worker → ai).",
+    "assess_attempt": {
+      "title": "AssessAttempt",
+      "description": "One try of a beat as the API recorded it. A late try has no frames and no check.",
       "type": "object",
       "additionalProperties": false,
       "required": [
-        "schema_version",
-        "request_id",
-        "request_code",
-        "reason",
-        "description",
-        "product",
-        "challenge",
-        "duplicates",
-        "previous_verdict"
-      ],
-      "properties": {
-        "schema_version": { "$ref": "common.schema.json#/$defs/schema_version" },
-        "request_id": { "type": "string", "minLength": 1 },
-        "request_code": { "type": "string", "pattern": "^HS-[A-HJ-NP-Z2-9]{6}$" },
-        "reason": { "$ref": "common.schema.json#/$defs/refund_reason" },
-        "description": { "type": "string", "maxLength": 500 },
-        "product": { "$ref": "#/$defs/verdict_product" },
-        "challenge": { "$ref": "#/$defs/verdict_challenge" },
-        "duplicates": { "type": "array", "items": { "$ref": "#/$defs/duplicate" } },
-        "previous_verdict": { "anyOf": [{ "$ref": "#/$defs/verdict" }, { "type": "null" }] }
-      }
-    },
-    "verdict_product": {
-      "title": "VerdictProduct",
-      "type": "object",
-      "additionalProperties": false,
-      "required": ["sku", "name", "description", "reference_images"],
-      "properties": {
-        "sku": { "type": "string", "minLength": 1 },
-        "name": { "type": "string", "minLength": 1 },
-        "description": { "type": "string" },
-        "reference_images": { "type": "array", "items": { "$ref": "#/$defs/reference_image" } }
-      }
-    },
-    "reference_image": {
-      "title": "ReferenceImage",
-      "type": "object",
-      "additionalProperties": false,
-      "required": ["s3_key"],
-      "properties": {
-        "s3_key": { "type": "string", "minLength": 1 }
-      }
-    },
-    "verdict_challenge": {
-      "title": "VerdictChallenge",
-      "type": "object",
-      "additionalProperties": false,
-      "required": ["attempt_no", "steps"],
-      "properties": {
-        "attempt_no": { "type": "integer", "minimum": 1, "maximum": 3 },
-        "steps": { "type": "array", "items": { "$ref": "#/$defs/verdict_step" } }
-      }
-    },
-    "verdict_step": {
-      "title": "VerdictStep",
-      "type": "object",
-      "additionalProperties": false,
-      "required": ["index", "kind", "status", "frames"],
-      "properties": {
-        "index": { "type": "integer", "minimum": 0 },
-        "kind": { "$ref": "common.schema.json#/$defs/step_kind" },
-        "status": { "$ref": "common.schema.json#/$defs/step_status" },
-        "frames": { "type": "array", "items": { "$ref": "#/$defs/verdict_frame" } }
-      }
-    },
-    "verdict_frame": {
-      "title": "VerdictFrame",
-      "description": "One received frame. `late` frames have no image and no observations.",
-      "type": "object",
-      "additionalProperties": false,
-      "required": [
-        "attempt_no",
+        "attempt",
         "params",
-        "s3_key",
+        "instruction_vi",
         "outcome",
-        "observations",
+        "frame_keys",
+        "check",
+        "capture_meta",
         "issued_at",
-        "received_at",
-        "capture_meta"
+        "completed_at"
       ],
       "properties": {
-        "attempt_no": { "type": "integer", "minimum": 1 },
-        "params": { "$ref": "common.schema.json#/$defs/step_params" },
-        "s3_key": { "type": ["string", "null"] },
-        "outcome": { "$ref": "common.schema.json#/$defs/frame_outcome" },
-        "observations": { "anyOf": [{ "$ref": "check-step.schema.json#/$defs/observations" }, { "type": "null" }] },
+        "attempt": { "$ref": "common.schema.json#/$defs/beat_attempt_no" },
+        "params": { "$ref": "common.schema.json#/$defs/beat_params" },
+        "instruction_vi": { "type": "string", "minLength": 1, "maxLength": 300 },
+        "outcome": { "$ref": "common.schema.json#/$defs/beat_attempt_outcome" },
+        "frame_keys": {
+          "type": "array",
+          "maxItems": 3,
+          "items": { "$ref": "common.schema.json#/$defs/s3_key" }
+        },
+        "check": { "anyOf": [{ "$ref": "beat-check.schema.json#/$defs/beat_check_result" }, { "type": "null" }] },
+        "capture_meta": { "anyOf": [{ "$ref": "capture-meta.schema.json#/$defs/capture_meta" }, { "type": "null" }] },
         "issued_at": { "type": "string", "format": "date-time" },
-        "received_at": { "type": "string", "format": "date-time" },
-        "capture_meta": { "$ref": "capture-meta.schema.json#/$defs/capture_meta" }
+        "completed_at": { "type": ["string", "null"], "format": "date-time" }
       }
     },
-    "duplicate": {
-      "title": "Duplicate",
+    "assess_beat": {
+      "title": "AssessBeat",
       "type": "object",
       "additionalProperties": false,
-      "required": ["frame_s3_key", "match_type", "distance", "other_request_code"],
+      "required": ["index", "template_id", "status", "attempts"],
       "properties": {
-        "frame_s3_key": { "type": "string", "minLength": 1 },
-        "match_type": { "$ref": "#/$defs/match_type" },
-        "distance": { "type": "integer", "minimum": 0, "maximum": 64 },
-        "other_request_code": { "type": ["string", "null"] }
+        "index": { "$ref": "common.schema.json#/$defs/beat_index" },
+        "template_id": { "$ref": "common.schema.json#/$defs/template_id" },
+        "status": { "$ref": "common.schema.json#/$defs/beat_status" },
+        "attempts": {
+          "type": "array",
+          "minItems": 1,
+          "maxItems": 2,
+          "items": { "$ref": "#/$defs/assess_attempt" }
+        }
       }
     },
-    "match_type": {
-      "title": "MatchType",
-      "type": "string",
-      "enum": ["same_request", "other_request", "reference_image"]
+    "assess_input": {
+      "title": "AssessInput",
+      "description": "Input of the AI function in mode assess. tier is strong, or fast once the daily soft cost cap is passed.",
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "request_id",
+        "group",
+        "wrong_item_kind",
+        "product_name",
+        "complaint_text",
+        "damage_location_vi",
+        "reference_image_keys",
+        "beats",
+        "tier"
+      ],
+      "properties": {
+        "request_id": { "$ref": "common.schema.json#/$defs/ulid" },
+        "group": { "$ref": "common.schema.json#/$defs/complaint_group" },
+        "wrong_item_kind": { "anyOf": [{ "$ref": "common.schema.json#/$defs/wrong_item_kind" }, { "type": "null" }] },
+        "product_name": { "type": "string", "minLength": 1, "maxLength": 120 },
+        "complaint_text": { "type": "string", "minLength": 5, "maxLength": 1000 },
+        "damage_location_vi": { "type": ["string", "null"], "minLength": 1, "maxLength": 80 },
+        "reference_image_keys": {
+          "type": "array",
+          "minItems": 1,
+          "maxItems": 3,
+          "items": { "$ref": "common.schema.json#/$defs/s3_key" }
+        },
+        "beats": {
+          "type": "array",
+          "minItems": 3,
+          "maxItems": 3,
+          "items": { "$ref": "#/$defs/assess_beat" }
+        },
+        "tier": { "$ref": "common.schema.json#/$defs/llm_tier" }
+      }
     },
     "signal": {
       "title": "Signal",
       "type": "object",
       "additionalProperties": false,
-      "required": ["key", "value", "weight", "status", "evidence_vi", "frame_refs"],
+      "required": ["key", "status", "weight_pct", "explanation_vi", "grid_refs"],
       "properties": {
         "key": { "$ref": "common.schema.json#/$defs/signal_key" },
-        "value": { "type": "number", "minimum": 0, "maximum": 1 },
-        "weight": { "type": "number", "minimum": 0, "maximum": 1 },
-        "status": { "$ref": "#/$defs/signal_status" },
-        "evidence_vi": { "type": "string" },
-        "frame_refs": { "type": "array", "items": { "type": "string" } }
+        "status": { "$ref": "common.schema.json#/$defs/signal_status" },
+        "weight_pct": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 100,
+          "description": "Public weight used by the scoring code; the six weights add up to 100."
+        },
+        "explanation_vi": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 300,
+          "description": "At most 2 sentences, in Vietnamese."
+        },
+        "grid_refs": {
+          "type": "array",
+          "maxItems": 6,
+          "items": { "$ref": "common.schema.json#/$defs/grid_ref" }
+        }
       }
-    },
-    "signal_status": {
-      "title": "SignalStatus",
-      "type": "string",
-      "enum": ["ok", "weak", "fail", "skipped"]
-    },
-    "verdict_label": {
-      "title": "VerdictLabel",
-      "type": "string",
-      "enum": ["accept", "review", "reject"]
     },
     "hard_rule": {
       "title": "HardRule",
@@ -147,82 +123,143 @@
       "additionalProperties": false,
       "required": ["code", "message_vi"],
       "properties": {
-        "code": { "$ref": "#/$defs/hard_rule_code" },
-        "message_vi": { "type": "string", "minLength": 1 }
+        "code": { "$ref": "common.schema.json#/$defs/hard_rule_code" },
+        "message_vi": { "type": "string", "minLength": 1, "maxLength": 200 }
       }
     },
-    "hard_rule_code": {
-      "title": "HardRuleCode",
-      "type": "string",
-      "enum": [
-        "duplicate_across_requests",
-        "reused_reference_image",
-        "code_step_failed",
-        "object_mismatch",
-        "virtual_camera",
-        "no_defect_visible"
-      ]
-    },
-    "defect": {
-      "title": "Defect",
+    "evidence_image": {
+      "title": "EvidenceImage",
+      "description": "Which stored image each image slot of the assessment refers to.",
       "type": "object",
       "additionalProperties": false,
-      "required": ["type", "location_vi", "description_vi"],
+      "required": ["slot", "s3_key"],
       "properties": {
-        "type": { "$ref": "common.schema.json#/$defs/defect_type" },
-        "location_vi": { "type": ["string", "null"] },
-        "description_vi": { "type": ["string", "null"] }
+        "slot": { "$ref": "common.schema.json#/$defs/image_slot" },
+        "s3_key": { "$ref": "common.schema.json#/$defs/s3_key" }
       }
     },
-    "verdict_messages": {
-      "title": "VerdictMessages",
+    "reply_drafts": {
+      "title": "ReplyDrafts",
+      "description": "Ready-to-send replies to the buyer, one per seller decision. Written from fixed templates by code.",
       "type": "object",
       "additionalProperties": false,
-      "required": ["to_seller_vi", "to_buyer_accept_vi", "to_buyer_reshoot_vi", "to_buyer_reject_vi"],
+      "required": ["refund", "reject", "request_more_evidence"],
       "properties": {
-        "to_seller_vi": { "type": "string", "minLength": 1 },
-        "to_buyer_accept_vi": { "type": "string", "minLength": 1 },
-        "to_buyer_reshoot_vi": { "type": "string", "minLength": 1 },
-        "to_buyer_reject_vi": { "type": "string", "minLength": 1 }
+        "refund": { "type": "string", "minLength": 1, "maxLength": 1000 },
+        "reject": { "type": "string", "minLength": 1, "maxLength": 1000 },
+        "request_more_evidence": { "type": "string", "minLength": 1, "maxLength": 1000 }
       }
     },
     "verdict": {
       "title": "Verdict",
-      "description": "Response of POST /v1/verdicts; stored verbatim in verdicts.payload.",
+      "description": "Success output of the AI function in mode assess, for groups (a) and (b). Score, label and hard rules come from code; the model only reports observations. Stored as-is in requests.verdict.",
       "type": "object",
       "additionalProperties": false,
       "required": [
         "schema_version",
         "request_id",
-        "score",
         "label",
-        "low_confidence",
+        "trust_score",
         "signals",
-        "weakest_signal",
         "hard_rules",
-        "defect",
+        "suggested_action",
         "summary_vi",
-        "messages",
-        "suggested_focus",
+        "damage_description_vi",
+        "evidence_images",
+        "reply_drafts",
+        "model_tier",
+        "scoring_version",
         "prompt_version",
         "llm_usage"
       ],
       "properties": {
         "schema_version": { "$ref": "common.schema.json#/$defs/schema_version" },
-        "request_id": { "type": "string", "minLength": 1 },
-        "score": { "type": "integer", "minimum": 0, "maximum": 100 },
-        "label": { "$ref": "#/$defs/verdict_label" },
-        "low_confidence": { "type": "boolean" },
-        "signals": { "type": "array", "minItems": 6, "maxItems": 6, "items": { "$ref": "#/$defs/signal" } },
-        "weakest_signal": { "$ref": "common.schema.json#/$defs/signal_key" },
-        "hard_rules": { "type": "array", "items": { "$ref": "#/$defs/hard_rule" } },
-        "defect": { "$ref": "#/$defs/defect" },
-        "summary_vi": { "type": "string" },
-        "messages": { "$ref": "#/$defs/verdict_messages" },
-        "suggested_focus": { "anyOf": [{ "$ref": "common.schema.json#/$defs/signal_key" }, { "type": "null" }] },
-        "prompt_version": { "type": "string", "minLength": 1 },
+        "request_id": { "$ref": "common.schema.json#/$defs/ulid" },
+        "label": { "$ref": "common.schema.json#/$defs/verdict_label" },
+        "trust_score": { "type": "integer", "minimum": 0, "maximum": 100 },
+        "signals": {
+          "type": "array",
+          "minItems": 6,
+          "maxItems": 6,
+          "items": { "$ref": "#/$defs/signal" }
+        },
+        "hard_rules": {
+          "type": "array",
+          "maxItems": 3,
+          "items": { "$ref": "#/$defs/hard_rule" }
+        },
+        "suggested_action": { "$ref": "common.schema.json#/$defs/suggested_action" },
+        "summary_vi": { "type": "string", "minLength": 1, "maxLength": 400 },
+        "damage_description_vi": { "type": ["string", "null"], "minLength": 1, "maxLength": 300 },
+        "evidence_images": {
+          "type": "array",
+          "minItems": 1,
+          "maxItems": 6,
+          "items": { "$ref": "#/$defs/evidence_image" }
+        },
+        "reply_drafts": { "$ref": "#/$defs/reply_drafts" },
+        "model_tier": { "$ref": "common.schema.json#/$defs/llm_tier" },
+        "scoring_version": { "type": "string", "minLength": 1, "maxLength": 40 },
+        "prompt_version": { "type": "string", "minLength": 1, "maxLength": 40 },
         "llm_usage": { "type": "array", "items": { "$ref": "common.schema.json#/$defs/llm_usage" } }
+      },
+      "allOf": [{ "$ref": "#/$defs/verdict_signals_rule" }, { "$ref": "#/$defs/verdict_hard_rules_rule" }]
+    },
+    "verdict_signals_rule": {
+      "x-validation-only": true,
+      "description": "Each of the 6 signal keys appears exactly once (6 items, every key contained).",
+      "type": "object",
+      "properties": {
+        "signals": {
+          "type": "array",
+          "allOf": [
+            {
+              "type": "array",
+              "contains": { "type": "object", "required": ["key"], "properties": { "key": { "const": "challenge_compliance" } } }
+            },
+            {
+              "type": "array",
+              "contains": { "type": "object", "required": ["key"], "properties": { "key": { "const": "same_object" } } }
+            },
+            {
+              "type": "array",
+              "contains": { "type": "object", "required": ["key"], "properties": { "key": { "const": "damage_consistency" } } }
+            },
+            {
+              "type": "array",
+              "contains": { "type": "object", "required": ["key"], "properties": { "key": { "const": "reference_match" } } }
+            },
+            {
+              "type": "array",
+              "contains": { "type": "object", "required": ["key"], "properties": { "key": { "const": "claim_match" } } }
+            },
+            {
+              "type": "array",
+              "contains": { "type": "object", "required": ["key"], "properties": { "key": { "const": "capture_integrity" } } }
+            }
+          ]
+        }
       }
+    },
+    "verdict_hard_rules_rule": {
+      "x-validation-only": true,
+      "description": "AGENTS.md rule 3: a failed challenge or a virtual camera can never be trusted.",
+      "type": "object",
+      "if": {
+        "type": "object",
+        "required": ["hard_rules"],
+        "properties": {
+          "hard_rules": {
+            "type": "array",
+            "contains": {
+              "type": "object",
+              "required": ["code"],
+              "properties": { "code": { "enum": ["challenge_failed", "virtual_camera"] } }
+            }
+          }
+        }
+      },
+      "then": { "type": "object", "properties": { "label": { "not": { "const": "trusted" } } } }
     }
   }
 }

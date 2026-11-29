@@ -6,7 +6,9 @@ Trạng thái: `todo`, `doing`, `review`, `changes`, `merged`, `cut`.
 
 | Mã | Việc | Làn | Giao cho | Trạng thái | Nhánh / PR | Phụ thuộc |
 |---|---|---|---|---|---|---|
-| T00 | Chuyển repo sang thiết kế trong `docs/plan.md`: `docs/contracts/`, viết lại `contracts/`, khung `services/api`, `app/llm` | Chung | điều phối (Opus) | todo | — | — |
+| T00 | Chuyển repo sang thiết kế trong `docs/plan.md`: `docs/contracts/`, viết lại `contracts/`, khung `services/api`, `app/llm` | Chung | điều phối (Opus) | review | `feat/T00-plan-architecture`, PR vào `chore/agent-workflow` (phụ thuộc PR #1) | — |
+| T00-ai | `services/ai/app/llm`: runner, `FakeLLMClient`, adapter Anthropic, smoke cho A1 | AI | sonnet-dev | merged | gộp vào `feat/T00-plan-architecture` | phần hợp đồng của T00 |
+| T00-api | Khung `services/api`: router, lỗi, cấu hình, 9 bảng, handler mẫu + test `moto` | API | sonnet-dev | merged | gộp vào `feat/T00-plan-architecture` | phần hợp đồng của T00 |
 | A1 | Chọn mô hình bằng số đo | AI | Thái | todo | — | — |
 | A2 | Phân loại khiếu nại + bộ sinh thử thách | AI | sonnet-dev | todo | — | T00 |
 | A3 | Kiểm tra từng nhịp (mã + prompt; đo 60 khung do người) | AI | sonnet-dev | todo | — | T00 |

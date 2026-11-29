@@ -5,6 +5,7 @@ on:
   push:
     branches: [main]
 
+# Every job runs offline: no Anthropic or AWS secret is available here.
 jobs:
   contracts:
     runs-on: ubuntu-latest
@@ -21,5 +22,33 @@ jobs:
       - name: Generated contracts are up to date
         run: pnpm contracts:check
       - run: pnpm --filter @refundguard/contracts test
-      - run: uv run pytest tests/contracts
+
+  ai:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
         working-directory: services/ai
+    env:
+      LLM_PROVIDER: fake
+    steps:
+      - uses: actions/checkout@v4
+      - uses: astral-sh/setup-uv@v6
+      - run: uv sync --frozen
+      - run: uv run ruff check .
+      - run: uv run mypy app
+      - run: uv run pytest -q
+
+  api:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: services/api
+    env:
+      AI_RUNTIME: fake
+    steps:
+      - uses: actions/checkout@v4
+      - uses: astral-sh/setup-uv@v6
+      - run: uv sync --frozen
+      - run: uv run ruff check .
+      - run: uv run mypy app
+      - run: uv run pytest -q

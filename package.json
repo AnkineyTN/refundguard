@@ -8,6 +8,6 @@
   "scripts": {
     "test": "pnpm -r test",
     "contracts:gen": "pnpm --filter @refundguard/contracts gen",
-    "contracts:check": "pnpm contracts:gen && test -z \"$(git status --porcelain -- contracts/generated services/ai/app/schemas/generated.py)\" || (echo \"contracts/generated or services/ai/app/schemas/generated.py is stale: run pnpm contracts:gen and commit\" >&2; git status --porcelain -- contracts/generated services/ai/app/schemas/generated.py >&2; exit 1)"
+    "contracts:check": "pnpm contracts:gen && test -z \"$(git status --porcelain -- contracts/generated services/ai/app/schemas/generated.py services/api/app/schemas/generated.py)\" || (echo \"generated contract files are stale: run pnpm contracts:gen and commit\" >&2; git status --porcelain -- contracts/generated services/ai/app/schemas/generated.py services/api/app/schemas/generated.py >&2; exit 1)"
   }
 }

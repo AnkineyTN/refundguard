@@ -21,7 +21,7 @@ Ba điểm còn phải nhóm tự chốt:
 
 - Lịch ở mục 6 giả định tối 28/11 chưa có lát cắt đầu-cuối. Nếu đã có thì cổng P0 kéo sớm lại được.
 - Đơn hàng cần thêm trường giá trị đơn (tùy chọn), vì nhịp mã viết tay chỉ bật cho đơn giá trị cao.
-- Địa chỉ của người bán và người mua là dữ liệu cá nhân phải lưu và xóa đúng cam kết. Nếu sản phẩm không dùng tới thì nên bỏ khỏi form.
+- Địa chỉ của người bán và người mua là dữ liệu cá nhân phải lưu và xóa đúng cam kết. Nếu sản phẩm không dùng tới thì nên bỏ khỏi form. **Chốt 29/11 (T00): bỏ trường địa chỉ ở cả form người bán và form người mua; đăng ký người bán thêm trường tên shop** (`docs/contracts/api.md`).
 
 ## 1. Kết luận
 
@@ -108,7 +108,7 @@ Các ca trong really.md xảy ra ở Trung Quốc: bài [Tuổi Trẻ](https://t
 
 ### 3.2.1 Luồng người bán (cần đăng nhập)
 
-1. Đăng ký tài khoản: họ tên, số điện thoại, địa chỉ, mật khẩu. Đăng nhập bằng số điện thoại và mật khẩu; không làm OTP SMS.
+1. Đăng ký tài khoản: họ tên, số điện thoại, tên shop, mật khẩu. Đăng nhập bằng số điện thoại và mật khẩu; không làm OTP SMS.
 2. Tạo sản phẩm: tên sản phẩm, 1–3 ảnh gốc.
 3. Tạo đơn hàng đã bán: mã đơn, sản phẩm của đơn, giá trị đơn (tùy chọn). Sản phẩm và đơn là hai đối tượng riêng, vì một sản phẩm bán ra nhiều đơn. Mã đơn là duy nhất trong một shop; hệ thống gợi ý sẵn mã có phần ngẫu nhiên.
 4. Lấy một link và mã QR cố định của shop để in lên gói hàng hoặc đăng công khai.
@@ -118,7 +118,7 @@ Các ca trong really.md xảy ra ở Trung Quốc: bài [Tuổi Trẻ](https://t
 
 1. Mở link hoặc quét mã QR của shop.
 2. Nhập mã đơn. Hệ thống tra mã đơn trong dữ liệu của shop đó. Đúng thì hiện sản phẩm của đơn kèm ảnh để người mua xác nhận “đúng món này”. Sai thì báo lỗi và không gọi mô hình nào; quá 5 lần sai trong 10 phút từ một IP thì khóa tạm. Không hiện danh sách sản phẩm của shop.
-3. Nhập họ tên, số điện thoại, địa chỉ và lời khiếu nại; đồng ý điều khoản về dữ liệu và camera. Mỗi mã đơn chỉ tạo được 1 yêu cầu, tính từ lúc gửi form này; phiên chụp dở được tiếp tục trong 30 phút.
+3. Nhập họ tên, số điện thoại và lời khiếu nại; đồng ý điều khoản về dữ liệu và camera. Mỗi mã đơn chỉ tạo được 1 yêu cầu, tính từ lúc gửi form này; phiên chụp dở được tiếp tục trong 30 phút.
 4. AI phân loại khiếu nại rồi chọn nội dung thử thách (mục 3.4.1).
 5. Chụp 3 nhịp. AI kiểm tra từng nhịp rồi thẩm định tổng hợp; kết quả vào hộp yêu cầu của người bán. Người mua chỉ thấy “Đã gửi, người bán sẽ phản hồi”.
 6. Nếu mở trên máy tính: người mua điền form trên máy tính, rồi quét mã QR để chuyển sang điện thoại chụp, giữ nguyên phiên. Mã QR mang token phiên dùng một lần, hạn 10 phút, không chứa thông tin cá nhân.
@@ -185,7 +185,7 @@ Mô hình không bao giờ được hỏi “ảnh này có phải do AI tạo k
 | Loại | Nội dung |
 | --- | --- |
 | Đầu vào từ người bán | Tài khoản shop; sản phẩm (tên, 1–3 ảnh gốc); đơn (mã đơn, sản phẩm, giá trị đơn tùy chọn) |
-| Đầu vào từ người mua | Mã đơn, họ tên, số điện thoại, địa chỉ, lời khiếu nại; 9 khung hình (3 nhịp × 3), thời điểm từng khung, nhãn thiết bị camera |
+| Đầu vào từ người mua | Mã đơn, họ tên, số điện thoại, lời khiếu nại; 9 khung hình (3 nhịp × 3), thời điểm từng khung, nhãn thiết bị camera |
 | Đầu vào của mô hình | Khung hình đã thu nhỏ về 1024 × 768, chỉ dẫn của từng nhịp, ảnh gốc, lời khiếu nại, nhóm khiếu nại |
 | Kết luận | `TRUSTED` (Đáng tin), `NEED_MORE_EVIDENCE` (Cần thêm bằng chứng) hoặc `SUSPECTED_FAKE` (Nghi giả), kèm điểm tin cậy 0–100; nhóm (c) chỉ mang nhãn “Chưa xác thực bằng ảnh” |
 | Căn cứ | 6 tín hiệu; mỗi tín hiệu đạt, không đạt hoặc chưa rõ, kèm một câu giải thích và ô lưới liên quan trên ảnh |
@@ -226,7 +226,7 @@ P0 phải có trong bài nộp. P1 chỉ làm nếu P0 xong trước 12:00 ngày
 - Mọi kết luận có căn cứ hiển thị; trường hợp “Nghi giả” luôn do người quyết định.
 - Người mua thấy màn hình đồng ý trước khi mở camera; khung hình tự xóa sau 7 ngày; có nút xóa ngay.
 - Mật khẩu chỉ lưu dạng băm; đăng nhập sai 5 lần thì khóa tạm.
-- Họ tên, số điện thoại, địa chỉ của người mua chỉ shop nhận yêu cầu xem được, và không nằm trong URL hay mã QR.
+- Họ tên, số điện thoại của người mua chỉ shop nhận yêu cầu xem được, và không nằm trong URL hay mã QR.
 - Dữ liệu của shop này không lộ sang shop khác; người mua chỉ thấy sản phẩm của đúng mã đơn mình nhập.
 
 ### 3.9 Ràng buộc
@@ -557,7 +557,7 @@ BTC chỉ chấm bài nộp gần nhất trước hạn, nên nộp sớm một 
 **Cách làm:**
 
 1. Trang shop: ô nhập mã đơn. Đúng thì hiện sản phẩm của đơn kèm ảnh và nút “Đúng món này”; sai thì báo lỗi. Không hiện danh sách sản phẩm của shop.
-2. Form: họ tên, số điện thoại, địa chỉ, lời khiếu nại; ô đồng ý điều khoản về dữ liệu và camera, nêu mục đích và thời gian lưu.
+2. Form: họ tên, số điện thoại, lời khiếu nại; ô đồng ý điều khoản về dữ liệu và camera, nêu mục đích và thời gian lưu.
 3. Yêu cầu nhóm (c): hiện ngay “Đã gửi, người bán sẽ phản hồi”, không mở camera.
 4. Màn hình camera: chỉ dẫn chữ to kèm hình minh họa, đồng hồ đếm ngược, khung canh sản phẩm.
 5. Tự lấy 3 khung hình mỗi nhịp, thu nhỏ về 1024 × 768, tải lên S3 bằng URL ký sẵn.
@@ -578,7 +578,7 @@ BTC chỉ chấm bài nộp gần nhất trước hạn, nên nộp sớm một 
 
 **Cách làm:**
 
-1. Đăng ký (họ tên, số điện thoại, địa chỉ, mật khẩu) và đăng nhập bằng số điện thoại với mật khẩu; có sẵn tài khoản dùng thử.
+1. Đăng ký (họ tên, số điện thoại, tên shop, mật khẩu) và đăng nhập bằng số điện thoại với mật khẩu; có sẵn tài khoản dùng thử.
 2. Tạo sản phẩm: tên, 1–3 ảnh gốc.
 3. Tạo đơn: mã đơn (hệ thống gợi ý sẵn mã có phần ngẫu nhiên), sản phẩm, giá trị đơn tùy chọn. Nút “Tạo đơn dùng thử” sinh ngay một đơn từ sản phẩm mẫu.
 4. Trang link và mã QR cố định của shop, có nút tải ảnh QR để in.

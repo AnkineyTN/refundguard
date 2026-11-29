@@ -3,84 +3,85 @@
   "$id": "challenge.schema.json",
   "$ref": "#/$defs/challenge",
   "$defs": {
+    "beat_variant": {
+      "title": "BeatVariant",
+      "description": "Parameters and rendered instruction for one try of a beat.",
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["attempt", "params", "instruction_vi"],
+      "properties": {
+        "attempt": { "$ref": "common.schema.json#/$defs/beat_attempt_no" },
+        "params": { "$ref": "common.schema.json#/$defs/beat_params" },
+        "instruction_vi": { "type": "string", "minLength": 1, "maxLength": 300 }
+      }
+    },
+    "challenge_beat": {
+      "title": "ChallengeBeat",
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["index", "template_id", "time_limit_s", "variants"],
+      "properties": {
+        "index": { "$ref": "common.schema.json#/$defs/beat_index" },
+        "template_id": { "$ref": "common.schema.json#/$defs/template_id" },
+        "time_limit_s": { "type": "integer", "const": 20 },
+        "variants": {
+          "type": "array",
+          "minItems": 2,
+          "maxItems": 2,
+          "items": { "$ref": "#/$defs/beat_variant" }
+        }
+      }
+    },
     "challenge": {
       "title": "Challenge",
-      "description": "Response of POST /v1/challenges.",
+      "description": "Full 3-beat challenge with every random part already drawn. Server-side secret: the API reveals one beat at a time, only after the camera runs.",
       "type": "object",
       "additionalProperties": false,
-      "required": ["schema_version", "challenge_version", "seed", "steps"],
+      "required": ["schema_version", "catalog_version", "code_required", "beats"],
       "properties": {
         "schema_version": { "$ref": "common.schema.json#/$defs/schema_version" },
-        "challenge_version": { "type": "string", "minLength": 1 },
-        "seed": { "type": "string", "minLength": 1 },
-        "steps": { "type": "array", "minItems": 1, "items": { "$ref": "#/$defs/challenge_step" } }
-      },
-      "allOf": [{ "$ref": "#/$defs/challenge_first_step_rule" }]
-    },
-    "challenge_step": {
-      "title": "ChallengeStep",
-      "description": "One step of a challenge; also the response of POST /v1/challenges/step-variant.",
-      "type": "object",
-      "additionalProperties": false,
-      "required": ["index", "kind", "instruction_vi", "params", "time_limit_s"],
-      "properties": {
-        "index": { "type": "integer", "minimum": 0 },
-        "kind": { "$ref": "common.schema.json#/$defs/step_kind" },
-        "instruction_vi": { "type": "string", "minLength": 1 },
-        "params": { "$ref": "common.schema.json#/$defs/step_params" },
-        "time_limit_s": { "type": "integer", "minimum": 1 }
-      },
-      "allOf": [{ "$ref": "common.schema.json#/$defs/step_kind_params_rule" }]
-    },
-    "challenge_request": {
-      "title": "ChallengeRequest",
-      "description": "Body of POST /v1/challenges.",
-      "type": "object",
-      "additionalProperties": false,
-      "required": ["request_id", "reason", "product", "attempt_no", "focus_signal", "seed"],
-      "properties": {
-        "request_id": { "type": "string", "minLength": 1 },
-        "reason": { "$ref": "common.schema.json#/$defs/refund_reason" },
-        "product": { "$ref": "common.schema.json#/$defs/product_ref" },
-        "attempt_no": { "type": "integer", "minimum": 1, "maximum": 3 },
-        "focus_signal": { "anyOf": [{ "$ref": "common.schema.json#/$defs/signal_key" }, { "type": "null" }] },
-        "seed": { "type": ["string", "null"] }
-      }
-    },
-    "step_variant_request": {
-      "title": "StepVariantRequest",
-      "description": "Body of POST /v1/challenges/step-variant. Response is a ChallengeStep.",
-      "type": "object",
-      "additionalProperties": false,
-      "required": ["seed", "reason", "step", "attempt_no"],
-      "properties": {
-        "seed": { "type": "string", "minLength": 1 },
-        "reason": { "$ref": "common.schema.json#/$defs/refund_reason" },
-        "step": { "$ref": "#/$defs/variant_source_step" },
-        "attempt_no": { "type": "integer", "minimum": 2 }
-      }
-    },
-    "variant_source_step": {
-      "title": "VariantSourceStep",
-      "type": "object",
-      "additionalProperties": false,
-      "required": ["index", "kind", "params"],
-      "properties": {
-        "index": { "type": "integer", "minimum": 0 },
-        "kind": { "$ref": "common.schema.json#/$defs/step_kind" },
-        "params": { "$ref": "common.schema.json#/$defs/step_params" }
-      },
-      "allOf": [{ "$ref": "common.schema.json#/$defs/step_kind_params_rule" }]
-    },
-    "challenge_first_step_rule": {
-      "x-validation-only": true,
-      "description": "Step 0 is always code_with_product (docs/05 §2.2).",
-      "type": "object",
-      "properties": {
-        "steps": {
+        "catalog_version": { "type": "string", "minLength": 1, "maxLength": 40 },
+        "code_required": { "type": "boolean" },
+        "beats": {
           "type": "array",
-          "prefixItems": [
-            { "type": "object", "properties": { "kind": { "const": "code_with_product" } }, "required": ["kind"] }
+          "minItems": 3,
+          "maxItems": 3,
+          "items": { "$ref": "#/$defs/challenge_beat" }
+        }
+      },
+      "allOf": [{ "$ref": "#/$defs/challenge_beats_rule" }]
+    },
+    "challenge_beats_rule": {
+      "x-validation-only": true,
+      "description": "Beats are numbered 1, 2, 3 in order, and every beat lists variant 1 then variant 2.",
+      "type": "object",
+      "properties": {
+        "beats": {
+          "type": "array",
+          "allOf": [
+            {
+              "type": "array",
+              "prefixItems": [
+                { "type": "object", "required": ["index"], "properties": { "index": { "const": 1 } } },
+                { "type": "object", "required": ["index"], "properties": { "index": { "const": 2 } } },
+                { "type": "object", "required": ["index"], "properties": { "index": { "const": 3 } } }
+              ]
+            },
+            {
+              "type": "array",
+              "items": {
+                "type": "object",
+                "properties": {
+                  "variants": {
+                    "type": "array",
+                    "prefixItems": [
+                      { "type": "object", "required": ["attempt"], "properties": { "attempt": { "const": 1 } } },
+                      { "type": "object", "required": ["attempt"], "properties": { "attempt": { "const": 2 } } }
+                    ]
+                  }
+                }
+              }
+            }
           ]
         }
       }
