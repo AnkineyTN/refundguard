@@ -389,6 +389,9 @@ def test_a_large_frame_is_shrunk_to_fit_1024_by_768_and_gets_a_grid() -> None:
         ((1600, 1200), (1024, 768)),
         ((1024, 768), (1024, 768)),
         ((600, 800), (600, 800)),  # a small frame is never enlarged
+        ((1024, 1024), (768, 768)),  # square: the short side is the limit
+        ((1280, 720), (1024, 576)),  # 16:9: the long side is the limit
+        ((720, 1280), (576, 1024)),
     ],
 )
 def test_a_frame_fits_a_long_side_of_1024_and_a_short_side_of_768_either_way_up(
