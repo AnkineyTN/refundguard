@@ -24,7 +24,7 @@ from typing import Any
 
 from botocore.exceptions import ClientError
 
-from app import audit, capture_session, clock, cost, crypto, db, ids, lookup_guard, orders
+from app import audit, capture_session, clock, cost, crypto, db, ids, lookup_guard, orders, rate_limit
 from app.ai_client import AiClient, AiUnavailable, get_ai_client
 from app.config import get_settings
 from app.errors import (
@@ -208,7 +208,16 @@ def _write(
 
 
 def submit(shop_id: str, request: Request, body: BuyerRequestCreate) -> Response:
-    """Endpoint 20."""
+    """Endpoint 20. A daily-limit place taken on the way is given back when a later step fails (C4)."""
+    holds = rate_limit.Holds()
+    try:
+        return _submit(shop_id, request, body, holds)
+    except BaseException:
+        holds.release_all()  # `503 daily_cap_reached`, `502 ai_unavailable`, a lost write, a bug: not the buyer's fault
+        raise
+
+
+def _submit(shop_id: str, request: Request, body: BuyerRequestCreate, holds: rate_limit.Holds) -> Response:
     settings = get_settings()
     chosen_ids = [item.item_id for item in body.items]
     repeated = [
@@ -233,6 +242,10 @@ def submit(shop_id: str, request: Request, body: BuyerRequestCreate) -> Response
         raise item_not_in_order()
     if any(item_id in (row.get("active_requests") or {}) for item_id in chosen_ids):
         raise request_exists()
+    holds.reserve(rate_limit.REQUESTS, ip_hash, settings.rate_requests_per_ip_day, now_s)  # 429 rate_limited
+    # A shop at its daily limit of capture sessions is refused before the model is called (it is taken for real
+    # below, once the answer says the request has a capture).
+    rate_limit.check(rate_limit.SESSIONS, shop_id, settings.rate_sessions_per_shop_day, now_s)
     if cost.hard_cap_reached(settings):
         raise daily_cap_reached()
 
@@ -241,6 +254,8 @@ def submit(shop_id: str, request: Request, body: BuyerRequestCreate) -> Response
     classified = {item.item_id: item for item in answer.classification.items}
     photographed = [item_id for item_id in chosen_ids if classified[item_id].group is not ComplaintGroup.not_verifiable]
     capture_required = bool(photographed)
+    if capture_required:
+        holds.reserve(rate_limit.SESSIONS, shop_id, settings.rate_sessions_per_shop_day, now_s)
 
     created = clock.now()
     created_at = clock.iso_utc(created)

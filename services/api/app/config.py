@@ -36,6 +36,9 @@ ENV_VARS: tuple[str, ...] = (
     "COST_EST_ASSESS_STRONG_MICROS",
     "COST_EST_ASSESS_FAST_MICROS",
     "AI_INVOKE_TIMEOUT_S",
+    "RATE_REQUESTS_PER_IP_DAY",
+    "RATE_SESSIONS_PER_SHOP_DAY",
+    "RATE_IMAGES_PER_SHOP_DAY",
 )
 
 DEFAULT_TABLE_PREFIX = "tk-local-"
@@ -47,6 +50,10 @@ DEFAULT_COST_EST_CHECK_BEAT_MICROS = 500
 DEFAULT_COST_EST_ASSESS_STRONG_MICROS = 25_000
 DEFAULT_COST_EST_ASSESS_FAST_MICROS = 1_500
 DEFAULT_AI_INVOKE_TIMEOUT_S = 25  # inside the 29 s of API Gateway
+# C4: daily limits (api.md section 2). Loose on purpose: judges may share one Wi-Fi; the daily cost cap is the real limit.
+DEFAULT_RATE_REQUESTS_PER_IP_DAY = 20
+DEFAULT_RATE_SESSIONS_PER_SHOP_DAY = 40
+DEFAULT_RATE_IMAGES_PER_SHOP_DAY = 60
 
 
 class ConfigError(ValueError):
@@ -74,6 +81,10 @@ class Settings:
     cost_est_assess_strong_micros: int = DEFAULT_COST_EST_ASSESS_STRONG_MICROS
     cost_est_assess_fast_micros: int = DEFAULT_COST_EST_ASSESS_FAST_MICROS
     ai_invoke_timeout_s: int = DEFAULT_AI_INVOKE_TIMEOUT_S
+    # C4: requests per IP per day, capture sessions per shop per day, product-image uploads per shop per day.
+    rate_requests_per_ip_day: int = DEFAULT_RATE_REQUESTS_PER_IP_DAY
+    rate_sessions_per_shop_day: int = DEFAULT_RATE_SESSIONS_PER_SHOP_DAY
+    rate_images_per_shop_day: int = DEFAULT_RATE_IMAGES_PER_SHOP_DAY
 
     @classmethod
     def from_env(cls, env: Mapping[str, str]) -> Settings:
@@ -106,6 +117,15 @@ class Settings:
             ),
             cost_est_assess_fast_micros=_count(env, "COST_EST_ASSESS_FAST_MICROS", DEFAULT_COST_EST_ASSESS_FAST_MICROS),
             ai_invoke_timeout_s=_count(env, "AI_INVOKE_TIMEOUT_S", DEFAULT_AI_INVOKE_TIMEOUT_S, minimum=1),
+            rate_requests_per_ip_day=_count(
+                env, "RATE_REQUESTS_PER_IP_DAY", DEFAULT_RATE_REQUESTS_PER_IP_DAY, minimum=1
+            ),
+            rate_sessions_per_shop_day=_count(
+                env, "RATE_SESSIONS_PER_SHOP_DAY", DEFAULT_RATE_SESSIONS_PER_SHOP_DAY, minimum=1
+            ),
+            rate_images_per_shop_day=_count(
+                env, "RATE_IMAGES_PER_SHOP_DAY", DEFAULT_RATE_IMAGES_PER_SHOP_DAY, minimum=1
+            ),
         )
 
 

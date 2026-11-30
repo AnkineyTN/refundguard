@@ -255,3 +255,16 @@ def handoff_invalid() -> HttpError:
     return HttpError(
         410, ApiErrorCode.handoff_invalid, "Mã QR không dùng được nữa. Bạn quét lại mã mới trên máy tính nhé."
     )
+
+
+# ------------------------------------------------------------------------------------ daily rate limits (C4)
+
+
+def rate_limited(retry_after_s: int) -> HttpError:
+    """429 when a daily limit (per IP, or per shop) is used up. `retry_after_s` runs to 00:00 UTC of the next day."""
+    return HttpError(
+        429,
+        ApiErrorCode.rate_limited,
+        "Bạn đã gửi quá nhiều lần trong ngày. Vui lòng thử lại vào ngày mai.",
+        {"retry_after_s": retry_after_s},
+    )

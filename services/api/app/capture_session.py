@@ -405,15 +405,20 @@ def _close(
     return BeatNextStep.next_beat
 
 
-def _attempt_summary(attempt: dict[str, Any]) -> dict[str, Any]:
+def _attempt_summary(attempt: dict[str, Any], *, frames_deleted: bool = False) -> dict[str, Any]:
     """An attempt as `AttemptView` with `s3_key` in place of `url` (what `app.inbox` reads back). Nothing else of the
-    session's attempt record goes here: `params`, `check` and the like stay in `capture_sessions`."""
+    session's attempt record goes here: `params`, `check` and the like stay in `capture_sessions`.
+
+    Once the frames of the request were deleted (C4, `cleanup.py` sets `frames_deleted` on the session) no `s3_key` is
+    written again: `frames` stays empty."""
     return {
         "attempt": attempt["attempt"],
         "instruction_vi": attempt["instruction_vi"],
         "outcome": attempt["outcome"],
         "hint_vi": attempt["hint_vi"],
-        "frames": [{"frame_index": number, "s3_key": key} for number, key in enumerate(attempt["frame_keys"])],
+        "frames": []
+        if frames_deleted
+        else [{"frame_index": number, "s3_key": key} for number, key in enumerate(attempt["frame_keys"])],
         "issued_at": attempt["issued_at"],
         "completed_at": attempt["completed_at"],
     }
@@ -422,6 +427,7 @@ def _attempt_summary(attempt: dict[str, Any]) -> dict[str, Any]:
 def _capture_summary(state: dict[str, Any]) -> list[dict[str, Any]]:
     """`requests.capture` (data.md): the beats as `CaptureBeatView`, with `s3_key` instead of `url` in each frame."""
     summary: list[dict[str, Any]] = []
+    deleted = bool(state.get("frames_deleted", False))
     for challenge_beat, beat in zip(state["challenge"]["beats"], state["beats"], strict=True):
         summary.append(
             {
@@ -430,7 +436,7 @@ def _capture_summary(state: dict[str, Any]) -> list[dict[str, Any]]:
                 "template_id": challenge_beat["template_id"],
                 "item_ids": challenge_beat["item_ids"],
                 "status": beat["status"],
-                "attempts": [_attempt_summary(attempt) for attempt in beat["attempts"]],
+                "attempts": [_attempt_summary(attempt, frames_deleted=deleted) for attempt in beat["attempts"]],
             }
         )
     return summary
