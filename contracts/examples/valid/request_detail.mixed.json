@@ -7,7 +7,7 @@
   "is_sample": false,
   "order": {
     "order_code": "DH-8N4P6Q",
-    "order_value_vnd": 1470000
+    "order_value_vnd": 1710000
   },
   "buyer": {
     "full_name": "Phạm Thị Lan",
@@ -20,6 +20,8 @@
       "product_id": "01KB2X9R4M7P3Q5S8T2V6W0YZA",
       "product_name": "Bình gốm men lam",
       "price_vnd": 950000,
+      "quantity": 1,
+      "line_value_vnd": 950000,
       "reference_images": [
         {
           "image_id": "01KB2X8M1C3D5F7H9J2K4M6N8P",
@@ -190,6 +192,8 @@
       "product_id": "01KB2XB4D6F8H0K2M4P6R8T0VW",
       "product_name": "Đĩa gốm men lam",
       "price_vnd": 400000,
+      "quantity": 1,
+      "line_value_vnd": 400000,
       "reference_images": [
         {
           "image_id": "01KB2XB2A4C6E8G0J2M4N6Q8S0",
@@ -355,8 +359,10 @@
       "product_id": "01KB2W7N3P5R7T9V1X3Z5B7D9F",
       "product_name": "Cốc sứ trắng",
       "price_vnd": 120000,
+      "quantity": 3,
+      "line_value_vnd": 360000,
       "reference_images": [],
-      "complaint_text": "Trong hộp không có chiếc cốc nào.",
+      "complaint_text": "Trong hộp không có chiếc cốc nào, đáng lẽ phải có 3 chiếc.",
       "classification": {
         "item_id": "i3",
         "group": "not_verifiable",
@@ -371,7 +377,7 @@
       "evidence_images": [],
       "decision": {
         "decision": "refund",
-        "note": "Shop gửi bù chiếc cốc còn thiếu.",
+        "note": "Shop gửi bù 3 chiếc cốc còn thiếu.",
         "decided_at": "2026-11-29T09:20:00.000Z"
       }
     }

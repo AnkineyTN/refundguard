@@ -5,7 +5,7 @@
   "$defs": {
     "beat_check_item": {
       "title": "BeatCheckItem",
-      "description": "A unit the beat shows, with its classification. Two units of one product have the same product_name and different item_label.",
+      "description": "A unit the beat shows, with its classification. item_label is exactly product_name.",
       "type": "object",
       "additionalProperties": false,
       "required": ["item_id", "product_name", "item_label", "group", "wrong_item_kind", "damage_location_vi"],

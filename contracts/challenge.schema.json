@@ -42,7 +42,7 @@
     },
     "challenge": {
       "title": "Challenge",
-      "description": "Full challenge with every random part already drawn. The server splits the n units to photograph (groups a and b; two lines of one product are two units) into ceil(n/4) groups of at most 4, in request order. Each group gets one overview beat, followed by one closeup per item of the group. The last beat is the only rotate beat, for an item the server picked at random with secrets. Beats = ceil(n/4) + n + 1: 1 item = 3 beats, 10 items = 14 beats. Server-side secret: the API reveals one beat at a time, only after the camera runs.",
+      "description": "Full challenge with every random part already drawn. The server splits the n units to photograph (order lines of groups a and b; a line is one product and the buyer photographs one unit of it) into ceil(n/4) groups of at most 4, in request order. Each group gets one overview beat, followed by one closeup per item of the group. The last beat is the only rotate beat, for an item the server picked at random with secrets. Beats = ceil(n/4) + n + 1: 1 item = 3 beats, 10 items = 14 beats. Server-side secret: the API reveals one beat at a time, only after the camera runs.",
       "type": "object",
       "additionalProperties": false,
       "required": ["schema_version", "catalog_version", "code_required", "beats"],

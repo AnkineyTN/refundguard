@@ -24,6 +24,15 @@ AJV_ONLY = {
     "challenge.beats-out-of-order",
     "verdict.duplicate-signal-key",
     "verdict.trusted-with-challenge-failed",
+    # minProperties is not carried over to Pydantic: the route of PATCH /api/seller/products checks it (C2e).
+    "product_update_request.empty",
+}
+
+# Invalid examples whose rule Pydantic does enforce (range, extra="forbid"): both validators reject them.
+PYDANTIC_REJECTS = {
+    "order_create_request.quantity-100",
+    "order_create_request.quantity-zero",
+    "order_update_request.with-order-code",
 }
 
 
@@ -46,13 +55,19 @@ def test_valid_example_parses(path: Path) -> None:
 
 
 def test_invalid_examples_are_the_ajv_only_cases() -> None:
-    assert {p.stem for p in _examples("invalid")} == AJV_ONLY
+    assert {p.stem for p in _examples("invalid")} == AJV_ONLY | PYDANTIC_REJECTS
 
 
-@pytest.mark.parametrize("path", _examples("invalid"), ids=lambda p: p.stem)
+@pytest.mark.parametrize("path", [p for p in _examples("invalid") if p.stem in AJV_ONLY], ids=lambda p: p.stem)
 def test_ajv_only_case_passes_pydantic(path: Path) -> None:
     """Documents the gap: these must be rejected by the producing code, not by the model classes."""
     _adapter(path).validate_python(_load(path))
+
+
+@pytest.mark.parametrize("path", [p for p in _examples("invalid") if p.stem in PYDANTIC_REJECTS], ids=lambda p: p.stem)
+def test_range_and_extra_key_cases_are_rejected_by_pydantic(path: Path) -> None:
+    with pytest.raises(ValidationError):
+        _adapter(path).validate_python(_load(path))
 
 
 def test_unknown_key_rejected() -> None:

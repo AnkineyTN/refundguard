@@ -20,6 +20,8 @@
       "product_id": "01KB2XB4D6F8H0K2M4P6R8T0VW",
       "product_name": "Đĩa gốm men lam",
       "price_vnd": 400000,
+      "quantity": 1,
+      "line_value_vnd": 400000,
       "reference_images": [
         {
           "image_id": "01KB2XB2A4C6E8G0J2M4N6Q8S0",

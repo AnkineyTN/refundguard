@@ -90,7 +90,7 @@
           "items": { "$ref": "common.schema.json#/$defs/s3_key" }
         },
         "sibling_closeup_keys": {
-          "description": "Best frame of the closeup beat of up to 3 other units of the same product in this request, so the model can tell whether two units are the same physical object (hard rule duplicate_unit). Empty when the product has one unit.",
+          "description": "Best frame of the closeup beat of up to 3 other units of the same product in this request, so the model can tell whether two units are the same physical object (hard rule duplicate_unit). Always empty since T03: an order has no two lines of the same product. Kept in the contract.",
           "type": "array",
           "maxItems": 3,
           "items": { "$ref": "common.schema.json#/$defs/s3_key" }

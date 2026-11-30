@@ -5,7 +5,7 @@
   "$defs": {
     "classify_item_input": {
       "title": "ClassifyItemInput",
-      "description": "One unit of the request: an order line the buyer picked and the complaint about it. item_label is product_name, plus \" (món k/m)\" when the order has m lines of that product.",
+      "description": "One unit of the request: an order line the buyer picked and the complaint about it. item_label is exactly product_name (an order has no two lines of the same product, so no per-unit suffix).",
       "type": "object",
       "additionalProperties": false,
       "required": ["item_id", "product_name", "item_label", "complaint_text"],

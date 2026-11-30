@@ -96,12 +96,29 @@
         "url": { "$ref": "common.schema.json#/$defs/web_url" }
       }
     },
-    "product": {
-      "title": "Product",
-      "description": "Response of POST /api/seller/products; item of ProductList.",
+    "product_update_request": {
+      "title": "ProductUpdateRequest",
+      "description": "Body of PATCH /api/seller/products/{product_id}. At least one of name, price_vnd and image_ids; a field left out keeps its value. image_ids, when present, replaces the whole list of reference images and every id must already be uploaded. Rejected with 409 product_in_use while the product is in an order.",
       "type": "object",
       "additionalProperties": false,
-      "required": ["product_id", "name", "price_vnd", "images", "created_at", "is_sample"],
+      "minProperties": 1,
+      "properties": {
+        "name": { "type": "string", "minLength": 1, "maxLength": 120 },
+        "price_vnd": { "$ref": "common.schema.json#/$defs/price_vnd" },
+        "image_ids": {
+          "type": "array",
+          "minItems": 1,
+          "maxItems": 3,
+          "items": { "$ref": "common.schema.json#/$defs/ulid" }
+        }
+      }
+    },
+    "product": {
+      "title": "Product",
+      "description": "Response of POST /api/seller/products and PATCH /api/seller/products/{product_id}; item of ProductList. in_use is true when at least one existing order has this product; the product can then be neither edited nor deleted (409 product_in_use).",
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["product_id", "name", "price_vnd", "images", "created_at", "is_sample", "in_use"],
       "properties": {
         "product_id": { "$ref": "common.schema.json#/$defs/ulid" },
         "name": { "type": "string", "minLength": 1, "maxLength": 120 },
@@ -113,7 +130,8 @@
           "items": { "$ref": "#/$defs/product_image" }
         },
         "created_at": { "type": "string", "format": "date-time" },
-        "is_sample": { "type": "boolean" }
+        "is_sample": { "type": "boolean" },
+        "in_use": { "type": "boolean" }
       }
     },
     "product_list": {
@@ -138,18 +156,19 @@
     },
     "order_create_item": {
       "title": "OrderCreateItem",
-      "description": "One line of a new order: a product of this shop and, optionally, the price the unit was sold at.",
+      "description": "One line of an order: a product of this shop, how many units were sold (quantity, 1 to 99, default 1 when left out) and, optionally, the price of one unit.",
       "type": "object",
       "additionalProperties": false,
       "required": ["product_id"],
       "properties": {
         "product_id": { "$ref": "common.schema.json#/$defs/ulid" },
+        "quantity": { "$ref": "common.schema.json#/$defs/quantity" },
         "price_vnd": { "$ref": "common.schema.json#/$defs/price_vnd" }
       }
     },
     "order_create_request": {
       "title": "OrderCreateRequest",
-      "description": "Body of POST /api/seller/orders. items are the order lines in display order, 1 to 10; the same product may appear on several lines, one line per unit. A line without price_vnd takes the current price of the product. The server computes the order total.",
+      "description": "Body of POST /api/seller/orders. items are the order lines in display order, 1 to 10, each a different product with a quantity. No two lines share a product_id; JSON Schema cannot say this, so the route checks it (400 validation_failed on items.<n>.product_id). A line without price_vnd takes the current price of the product. The server computes the line values and the order total.",
       "type": "object",
       "additionalProperties": false,
       "required": ["order_code", "items"],
@@ -163,17 +182,34 @@
         }
       }
     },
-    "order_item": {
-      "title": "OrderItem",
-      "description": "One line of an order: one unit of a product, with the product name copied and the price set when the order was created. item_id is i1..i10 in line order.",
+    "order_update_request": {
+      "title": "OrderUpdateRequest",
+      "description": "Body of PUT /api/seller/orders/{order_code}: the new list of lines, replacing the old one. Same rules as OrderCreateRequest.items; the order code does not change. item_id is assigned again, i1..i10 in the new line order. Rejected with 409 order_has_requests once the order has had a request.",
       "type": "object",
       "additionalProperties": false,
-      "required": ["item_id", "product_id", "product_name", "price_vnd"],
+      "required": ["items"],
+      "properties": {
+        "items": {
+          "type": "array",
+          "minItems": 1,
+          "maxItems": 10,
+          "items": { "$ref": "#/$defs/order_create_item" }
+        }
+      }
+    },
+    "order_item": {
+      "title": "OrderItem",
+      "description": "One line of an order: a product with a quantity. The product name and the unit price are copied or set when the order is created. line_value_vnd is price_vnd times quantity. item_id is i1..i10 in line order.",
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["item_id", "product_id", "product_name", "price_vnd", "quantity", "line_value_vnd"],
       "properties": {
         "item_id": { "$ref": "common.schema.json#/$defs/item_id" },
         "product_id": { "$ref": "common.schema.json#/$defs/ulid" },
         "product_name": { "type": "string", "minLength": 1, "maxLength": 120 },
-        "price_vnd": { "$ref": "common.schema.json#/$defs/price_vnd" }
+        "price_vnd": { "$ref": "common.schema.json#/$defs/price_vnd" },
+        "quantity": { "$ref": "common.schema.json#/$defs/quantity" },
+        "line_value_vnd": { "$ref": "common.schema.json#/$defs/vnd_amount" }
       }
     },
     "order_request_ref": {
@@ -191,10 +227,10 @@
     },
     "order": {
       "title": "Order",
-      "description": "Response of POST /api/seller/orders and POST /api/seller/orders/trial; item of OrderList. order_value_vnd is the sum of items[].price_vnd. active_requests has at most one request per line (item_id) and never lists a reopened request.",
+      "description": "Response of POST /api/seller/orders, POST /api/seller/orders/trial and PUT /api/seller/orders/{order_code}; item of OrderList. order_value_vnd is the sum of items[].line_value_vnd. active_requests has at most one request per line (item_id) and never lists a reopened request. has_requests is true once the order has had at least one request, reopened ones included, and never goes back to false; the order can then be neither edited nor deleted (409 order_has_requests).",
       "type": "object",
       "additionalProperties": false,
-      "required": ["order_code", "items", "order_value_vnd", "created_at", "is_trial", "active_requests"],
+      "required": ["order_code", "items", "order_value_vnd", "created_at", "is_trial", "has_requests", "active_requests"],
       "properties": {
         "order_code": { "$ref": "common.schema.json#/$defs/order_code" },
         "items": {
@@ -206,6 +242,7 @@
         "order_value_vnd": { "$ref": "common.schema.json#/$defs/vnd_amount" },
         "created_at": { "type": "string", "format": "date-time" },
         "is_trial": { "type": "boolean" },
+        "has_requests": { "type": "boolean" },
         "active_requests": { "type": "array", "maxItems": 10, "items": { "$ref": "#/$defs/order_request_ref" } }
       }
     },
@@ -221,14 +258,28 @@
     },
     "request_item_summary": {
       "title": "RequestItemSummary",
+      "description": "One order line in the inbox. quantity and line_value_vnd are copied from the line when the request is sent; the decision applies to the whole line.",
       "type": "object",
       "additionalProperties": false,
-      "required": ["item_id", "product_id", "product_name", "price_vnd", "group", "label", "trust_score", "decision"],
+      "required": [
+        "item_id",
+        "product_id",
+        "product_name",
+        "price_vnd",
+        "quantity",
+        "line_value_vnd",
+        "group",
+        "label",
+        "trust_score",
+        "decision"
+      ],
       "properties": {
         "item_id": { "$ref": "common.schema.json#/$defs/item_id" },
         "product_id": { "$ref": "common.schema.json#/$defs/ulid" },
         "product_name": { "type": "string", "minLength": 1, "maxLength": 120 },
         "price_vnd": { "$ref": "common.schema.json#/$defs/price_vnd" },
+        "quantity": { "$ref": "common.schema.json#/$defs/quantity" },
+        "line_value_vnd": { "$ref": "common.schema.json#/$defs/vnd_amount" },
         "group": { "$ref": "common.schema.json#/$defs/complaint_group" },
         "label": { "anyOf": [{ "$ref": "common.schema.json#/$defs/request_label" }, { "type": "null" }] },
         "trust_score": { "type": ["integer", "null"], "minimum": 0, "maximum": 100 },
@@ -270,7 +321,7 @@
     },
     "request_list": {
       "title": "RequestList",
-      "description": "Response of GET /api/seller/requests, already sorted by risk (docs/contracts/api.md).",
+      "description": "Response of GET /api/seller/requests, already sorted by risk (docs/contracts/api.md); newest first when the order_code filter is given.",
       "type": "object",
       "additionalProperties": false,
       "required": ["items"],
@@ -327,7 +378,7 @@
     },
     "capture_beat_view": {
       "title": "CaptureBeatView",
-      "description": "One beat of the capture session; item_ids are the units (order lines) it shows.",
+      "description": "One beat of the capture session; item_ids are the order lines it shows (one unit of each is photographed).",
       "type": "object",
       "additionalProperties": false,
       "required": ["index", "role", "template_id", "item_ids", "status", "attempts"],
@@ -369,7 +420,7 @@
     },
     "request_item_view": {
       "title": "RequestItemView",
-      "description": "One item of the request on the verdict page, with its own classification, verdict, label, score and decision. verdict is null for group (c) and until the assessment of this item is ready.",
+      "description": "One order line of the request on the verdict page, with its own classification, verdict, label, score and decision. The buyer photographs one unit; the verdict and the decision apply to the whole line (quantity, line_value_vnd, both copied when the request is sent). verdict is null for group (c) and until the assessment of this item is ready.",
       "type": "object",
       "additionalProperties": false,
       "required": [
@@ -377,6 +428,8 @@
         "product_id",
         "product_name",
         "price_vnd",
+        "quantity",
+        "line_value_vnd",
         "reference_images",
         "complaint_text",
         "classification",
@@ -391,6 +444,8 @@
         "product_id": { "$ref": "common.schema.json#/$defs/ulid" },
         "product_name": { "type": "string", "minLength": 1, "maxLength": 120 },
         "price_vnd": { "$ref": "common.schema.json#/$defs/price_vnd" },
+        "quantity": { "$ref": "common.schema.json#/$defs/quantity" },
+        "line_value_vnd": { "$ref": "common.schema.json#/$defs/vnd_amount" },
         "reference_images": { "type": "array", "maxItems": 3, "items": { "$ref": "#/$defs/product_image" } },
         "complaint_text": { "type": "string", "minLength": 5, "maxLength": 1000 },
         "classification": { "$ref": "classification.schema.json#/$defs/classification_item" },
