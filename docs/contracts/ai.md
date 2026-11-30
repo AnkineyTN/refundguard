@@ -58,7 +58,7 @@ Cập nhật: 29/11/2026 (T00). Nguồn: `docs/plan.md` mục 3.4, 3.4.1, 3.6 v�
   | Khóa | Giá trị | Dùng cho |
   |---|---|---|
   | `fingers` | 1–5 | Giơ ngón tay ở nhịp toàn cảnh |
-  | `hand_side` | `left` \| `right` | Tay ở bên nào các món |
+  | `hand_side` | `left` \| `right` | Tay ở bên trái hay bên phải của các món, nhìn từ camera (bên trái của ảnh là bên trái) |
   | `point_from` | `top` \| `left` \| `right` | Hướng chỉ vào chỗ hỏng hoặc nhãn cỡ |
   | `rotate` | `left` \| `right` | Hướng xoay món ở nhịp đổi góc |
   | `code` | 3 chữ số | Mã viết tay, chỉ ở nhịp toàn cảnh đầu tiên, khi `order_value_vnd` ≥ `HIGH_VALUE_ORDER_VND` (mặc định 1.000.000đ); khi đó `code_required: true` |
@@ -102,17 +102,42 @@ Cập nhật: 29/11/2026 (T00). Nguồn: `docs/plan.md` mục 3.4, 3.4.1, 3.6 v�
   | `capture_integrity` | Toàn vẹn phiên chụp | Code: lần thử quá giờ, nhãn camera ảo, `hidden_count`, `camera_restarted`, lệch giờ máy và server; cộng quan sát `screen_or_print_visible` |
 
   `status` gồm `pass` | `fail` | `unclear` | `not_applicable`. Tín hiệu `not_applicable` không tính vào điểm.
-- **Điểm:** `trust_score` 0–100 do code tính từ trạng thái và trọng số. A4 chốt trọng số, ngưỡng nhãn và `scoring_version`, rồi ghi công thức vào tài liệu này.
+- **Điểm** (`scoring_version` = `scoring-v3`): `trust_score` 0–100 là hàm thuần của 6 trạng thái tín hiệu, do `services/ai/app/assess/scoring.py` tính. Các luật cứng chỉ tác động lên nhãn, không lên điểm. Mô hình không cho điểm và không chọn nhãn.
+
+  | `key` | Trọng số (`weight_pct`) |
+  |---|---|
+  | `challenge_compliance` | 25 |
+  | `same_object` | 15 |
+  | `damage_consistency` | 15 |
+  | `reference_match` | 15 |
+  | `claim_match` | 20 |
+  | `capture_integrity` | 10 |
+
+  - Mỗi tín hiệu được tính theo tỷ lệ trọng số: `pass` 100%, `unclear` 50%, `fail` 0%. Tín hiệu `not_applicable` bỏ khỏi cả tử số lẫn mẫu số, nên các trọng số còn lại tự quy về 100; `weight_pct` vẫn ghi trọng số công khai của nó.
+  - `trust_score` = tổng (trọng số × tỷ lệ) / tổng trọng số của các tín hiệu được tính, làm tròn nửa lên. Không có tín hiệu nào được tính thì điểm là 0.
+  - `challenge_compliance` (code): `pass` khi mọi nhịp của món có ít nhất một lần thử `pass`; ngược lại `fail`. Không có `unclear`.
+  - `capture_integrity` (code): `fail` khi nhãn camera khớp danh sách camera ảo (`VIRTUAL_CAMERA_PATTERNS`, so khớp không phân biệt hoa thường: `obs`, `manycam`, `xsplit`, `splitcam`, `snap camera`, `camo`, `ndi`, `droidcam`, `iriun`, `epoccam`, `vcam`, `mmhmm`, `streamlabs`, `webcamoid`, `v4l2loopback`, `unity video capture`, `virtual cam`, `virtual camera`, `virtual webcam`; mỗi mẫu khớp theo từ nguyên vẹn, nên "Virtual Reality Headset" không khớp), hoặc có dấu hiệu chụp lại màn hình hay ảnh in (quan sát `screen_or_print_visible` của lời gọi `assess`, hoặc của kiểm tra nhịp ở lần thử có khung hình). Còn lại là `unclear` khi có một trong: từ 2 lần thử quá giờ trở lên, tổng `hidden_count` từ 2 trở lên, `camera_restarted`, giờ máy lệch giờ server quá 60 giây (so `beat_shown_at_client` với `issued_at`), lần thử có khung hình mà thiếu `capture_meta`. Không có điều nào thì `pass`.
+  - `same_object` là `not_applicable` khi món có đúng 1 ảnh chụp. `damage_consistency` là `not_applicable` với nhóm (b). Không có ảnh chụp nào thì không gọi mô hình: `same_object`, `reference_match`, `claim_match` và (nhóm (a)) `damage_consistency` là `unclear`, với lời giải thích "Chưa có ảnh chụp nào để đối chiếu".
+  - Nhóm (b) đọc ngược `reference_match`: mô hình trả "giống ảnh gốc ở điểm người mua nêu" (`yes`) thì tín hiệu là `fail`, "khác" (`no`) thì là `pass`. Nhóm (a) đọc xuôi.
+  - **Nhãn**, xét theo thứ tự:
+    1. Có luật cứng `virtual_camera`: `suspected_fake`.
+    2. Không có khung hình nào được chụp: tối đa `need_more_evidence`. Không có ảnh chưa phải căn cứ là giả.
+    3. Điểm dưới 45: `suspected_fake`.
+    4. Có luật cứng `challenge_failed`, `screen_detected` hoặc `duplicate_unit`, hoặc có tín hiệu `fail`, hoặc điểm dưới 80: `need_more_evidence`.
+    5. Nhóm (b) mà `reference_match` khác `pass`: tối đa `need_more_evidence`. Ảnh gốc là căn cứ riêng duy nhất cho khiếu nại nhóm (b), và màu dễ ra "chưa rõ" vì ánh sáng, nên chưa đủ để "Đáng tin". Luật này chỉ đổi nhãn, điểm vẫn tính như cũ.
+    6. Còn lại: `trusted`.
+
+  Vì vậy `trusted` đòi hỏi điểm từ 80, không tín hiệu `fail`, không luật cứng nào, và với nhóm (b) thì `reference_match` là `pass`. `screen_detected` và `duplicate_unit` chặn `trusted` như hai luật kia nhưng không tự đẩy nhãn xuống `suspected_fake`; nhãn đó chỉ do điểm hoặc camera ảo quyết định. `duplicate_unit` không đẩy xuống `suspected_fake` vì quan sát "cùng một vật" của mô hình chưa đủ chắc để kết luận gian lận (người mua có thể chụp nhầm cùng một đơn vị hai lần), nên để người bán xem lại. Luật chỉ bật khi mô hình trả `yes`; `no` hoặc `unclear` thì không bật, và món không có `sibling_*` thì không hỏi mô hình câu này. Đổi trọng số, ngưỡng hay luật nhãn thì đổi `scoring_version`.
 - **Luật cứng (`hard_rules`):**
 
   | `code` | Điều kiện | Tác động |
   |---|---|---|
   | `challenge_failed` | Có nhịp của món `failed` (trượt cả 2 lần, kể cả quá giờ) | Không thể `trusted` |
-  | `virtual_camera` | Nhãn camera khớp danh sách camera ảo (OBS, ManyCam, ...) | Không thể `trusted` |
-  | `duplicate_unit` | Khung cận cảnh của đơn vị này cho thấy cùng một vật với một đơn vị khác cùng sản phẩm (`sibling_*`) | Không thể `trusted`; A4 quyết định có đẩy xuống `suspected_fake` không |
-  | `screen_detected` | Có dấu hiệu chụp lại màn hình hoặc ảnh in | A4 quyết định mức chặn |
+  | `virtual_camera` | Nhãn camera khớp danh sách camera ảo (OBS, ManyCam, ...) | Luôn `suspected_fake` |
+  | `duplicate_unit` | Khung cận cảnh của đơn vị này cho thấy cùng một vật với một đơn vị khác cùng sản phẩm (`sibling_*`) | Không thể `trusted`, không tự đẩy xuống `suspected_fake` (xem mục **Điểm**) |
+  | `screen_detected` | Có dấu hiệu chụp lại màn hình hoặc ảnh in | Không thể `trusted`, không tự đẩy xuống `suspected_fake` |
 
-  Schema có luật chỉ ajv kiểm: `hard_rules` chứa `challenge_failed` hoặc `virtual_camera` thì `label` không thể là `trusted`.
+  Schema có luật chỉ ajv kiểm: `hard_rules` chứa bất kỳ luật nào trong bảng thì `label` không thể là `trusted`.
 - **Hành động đề xuất:** `trusted` → `refund`; `need_more_evidence` → `request_more_evidence`; `suspected_fake` → `human_review`.
 - **Tin nhắn trả lời:** `reply_drafts` của từng món có sẵn 3 câu theo 3 quyết định (`refund`, `reject`, `request_more_evidence`). Code soạn từ mẫu cố định, điền mã đơn và tên món.
 - Nhãn của cả yêu cầu là nhãn tệ nhất trong các món, do API tính (`api.md` mục 5).
@@ -138,7 +163,7 @@ TS và Pydantic không biểu diễn được các luật dưới đây, nên co
 | `classification_item_rule` | Chỉ món nhóm (b) có `wrong_item_kind` | A2 |
 | `challenge_beats_rule` | Nhịp đánh số 1..n theo thứ tự; nhịp 1 là toàn cảnh; đúng một nhịp đổi góc; nhịp cận cảnh và đổi góc chỉ có một món; biến thể 1 rồi biến thể 2 | A2 |
 | `verdict_signals_rule` | Đủ 6 tín hiệu, mỗi key đúng một lần | A4 |
-| `verdict_hard_rules_rule` | Có `challenge_failed` hoặc `virtual_camera` thì không `trusted` | A4 |
+| `verdict_hard_rules_rule` | Có `challenge_failed`, `virtual_camera`, `screen_detected` hoặc `duplicate_unit` thì không `trusted` | A4 |
 
 Có các luật mà cả schema cũng không diễn tả được, nên chỉ code bảo đảm:
 

@@ -145,8 +145,8 @@
           "request_more_evidence": "Shop cần thêm ảnh của Bình gốm men lam để xử lý đơn DH-8N4P6Q. Bạn mở lại link của shop và chụp thêm giúp shop nhé."
         },
         "model_tier": "strong",
-        "scoring_version": "scoring-v2",
-        "prompt_version": "assess-v1",
+        "scoring_version": "scoring-v3",
+        "prompt_version": "assess-v3",
         "llm_usage": [
           {
             "task": "assess",
@@ -310,8 +310,8 @@
           "request_more_evidence": "Shop cần thêm ảnh của Đĩa gốm men lam để xử lý đơn DH-8N4P6Q. Bạn mở lại link của shop và chụp thêm giúp shop nhé."
         },
         "model_tier": "strong",
-        "scoring_version": "scoring-v2",
-        "prompt_version": "assess-v1",
+        "scoring_version": "scoring-v3",
+        "prompt_version": "assess-v3",
         "llm_usage": [
           {
             "task": "assess",

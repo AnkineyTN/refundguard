@@ -87,3 +87,9 @@ Thẻ này viết trước T02. Khi chữ trong thẻ và hợp đồng lệch n
 - `BeatView` thêm `item_labels` (cùng cách đặt tên), cạnh `product_names`.
 - P1: `beat_role: extra`, `capture_session_status` `assessing`/`extra_pending` và `request_status: awaiting_extra` đã có trong hợp đồng, nhưng server **không bao giờ trả** các giá trị này trong thẻ này. Phiên đi thẳng từ `open` sang `complete`.
 - Thêm tiêu chí: đơn có 2 dòng cùng sản phẩm gửi được 2 yêu cầu riêng (mỗi lần một dòng), hoặc một yêu cầu gồm cả hai dòng; `BeatView.item_labels` của 2 dòng đó khác nhau.
+
+## Ghi chú từ review C2b
+
+- Bước 1 của "Gửi yêu cầu (20)" kiểm khóa tra mã theo IP: dùng lại hàm giữ chỗ và trả chỗ của `app/lookup_guard.py` (C2b), không viết bộ đếm riêng. Giữ chỗ trước khi đọc `orders`; mã đúng thì trả chỗ.
+- Hàng `requests` phải có `status`, `items[].item_id` và `items[].label` đúng `data.md`: danh sách đơn (12) đọc các thuộc tính này để dựng `active_requests`.
+- Test "lỗi không gọi hàm AI" phải kiểm trên bản `fake` của `AiClient` (đếm lời gọi), để test còn bắt được lỗi khi có mã gọi hàm AI.

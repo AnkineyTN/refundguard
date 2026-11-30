@@ -3790,7 +3790,7 @@
       ]
     },
     "verdict_hard_rules_rule": {
-      "description": "AGENTS.md rule 3: a failed challenge or a virtual camera can never be trusted.",
+      "description": "AGENTS.md rule 3: a failed challenge, a virtual camera, a screen or a duplicate unit can never be trusted.",
       "type": "object",
       "if": {
         "type": "object",
@@ -3809,7 +3809,9 @@
                 "code": {
                   "enum": [
                     "challenge_failed",
-                    "virtual_camera"
+                    "virtual_camera",
+                    "screen_detected",
+                    "duplicate_unit"
                   ]
                 }
               }
