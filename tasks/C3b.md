@@ -41,6 +41,8 @@ Nối bước thẩm định: `PipelineFunction` gọi `assess` cho từng món 
   - đơn vị nào lỗi hoặc quá thời gian thì không có kết luận; yêu cầu chuyển `needs_human`, các đơn vị khác giữ kết luận;
   - cộng chi phí của mọi lần gọi, kể cả `error.llm_usage`, bằng `cost.add_usage`; ghi `assessment_ready` hoặc `assessment_failed` bằng `audit.record`;
   - gọi lại cho yêu cầu đã `ready`, `needs_human` hay `reopened` thì không làm gì (Lambda có thể gọi lại một sự kiện `Event`);
+  - mọi lần ghi của pipeline lên `requests` có điều kiện `#s = :assessing`. Người bán có thể mở lại (16) khi yêu cầu đang thẩm định (ghi chú từ review C3a); khi đó pipeline dừng, không ghi đè `reopened`. Có test cho ca này;
+  - đọc dữ liệu của từng lần thử (`frame_keys`, `best_frame_index`, `check`, `capture_meta`, `params`) từ `capture_sessions.beats[].attempts[]`. `requests.capture` chỉ là bản tóm tắt cho trang kết luận, dạng `CaptureBeatView`, với khung hình `{frame_index, s3_key}` (điều phối chốt sau review C3a và C2c). Pipeline không ghi vào `requests.capture`;
   - không bao giờ ném lỗi ra ngoài làm yêu cầu treo ở `assessing`.
 - **`AgentCoreAiClient`:** `InvokeAgentRuntime` tới `AI_AGENT_RUNTIME_ARN` với cùng phong bì của `ai.md` mục 2. Lỗi gọi thì ném `AiUnavailable`. Test bằng `botocore.stub.Stubber` hoặc client giả.
 - **Test đi hết luồng** (`tests/e2e/`): trên moto với `FakeAiClient`, gửi yêu cầu (20) → phát và báo xong từng nhịp (24–26) → gọi thẳng `pipeline.handler` với đúng payload mà `RecordingPipelineTrigger` ghi lại → hộp yêu cầu (13) và trang kết luận (14) thấy kết luận của từng món. Test này bắt chỗ lệch giữa hàng do C2c ghi và hàng do C3a đọc.

@@ -46,6 +46,11 @@ PROMPT_FILE="$WT/.agent-prompt.md"
   echo "Test chạy offline (LLM_PROVIDER=fake; DynamoDB và S3 dùng moto)."
   echo "Khi xong: chạy lệnh kiểm thử trong thẻ; ghi tasks/$TASK.report.md theo mẫu trong docs/09; git add -A; commit theo Conventional Commits, có ($TASK) ở cuối."
   echo "Không push, không đổi nhánh, không deploy, không sửa file ngoài mục \"Được sửa\"."
+  echo
+  echo "## Ghi file"
+  echo "Mọi file là UTF-8 không BOM, xuống dòng LF (.editorconfig). Ghi file bằng công cụ sửa file của bạn, hoặc bằng Python: open(p, \"w\", encoding=\"utf-8\", newline=\"\\n\")."
+  echo "Không dùng Set-Content, Out-File, echo ... > hay here-string của PowerShell để ghi file: chúng đã làm hỏng tiếng Việt (thành ? hoặc Ã...) và thêm BOM ở các thẻ trước."
+  echo "Trước khi commit, kiểm mọi file đã sửa: không bắt đầu bằng EF BB BF, giải mã được bằng UTF-8, không có chữ Việt bị thay bằng ? hay Ã, áº, Ä‘."
   if [ -n "$FEEDBACK" ]; then
     echo
     echo "## Vòng sửa theo review"

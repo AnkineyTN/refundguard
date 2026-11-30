@@ -7,7 +7,7 @@ and the one retake). The server hands out one beat at a time and keeps the clock
   (passed, or failed on its second try). A beat has 20 seconds; the upload URLs and the "done" call are accepted
   for 5 seconds more. The times are the server's (`app.clock`), never the browser's;
 - which unit the rotate beat is about stays in the stored challenge until that beat is shown (`BeatView`);
-- one beat attempt is a record in `beats[i].attempts` with what the pipeline will need: the parameters, the S3 keys of
+- one beat attempt is a record in `capture_sessions.beats[i].attempts` with what the pipeline will need: the parameters, the S3 keys of
   the 3 frames, the check result, the capture meta and the times. An attempt that failed because the AI function could
   not be reached is removed again (it does not count), so the next call to `next_beat` shows the same attempt;
 - every write of the session is conditional on `rev` and raises it by one, so two calls at once cannot both win.
@@ -158,7 +158,9 @@ def load_session(request: Request) -> LoadedSession:
     - No cookie, a bad signature, claims that are not ours, or no such session: `401 unauthenticated`.
     - A genuine cookie that is past its expiry, or a session past its `expires_at`: `410 session_expired`. The
       cookie's `exp` is read here instead of in `session.read`, so that an old cookie says "expired" and not "no
-      session". An open session that has run out is marked `expired` (and its request `capture_expired`).
+      session". An open session that has run out is marked `expired` (and its request `capture_expired`, with what
+      was captured so far).
+    - A request the seller reopened (`reopened`): `410 session_expired`, and the session is marked `expired`.
 
     C2d adds the check of `dev` (`409 session_moved`) here, and only here.
     """
@@ -180,6 +182,10 @@ def load_session(request: Request) -> LoadedSession:
         raise unauthenticated()
     if cookie_expired or _parse(row["expires_at"]) <= now:
         _mark_expired(row, now)
+        raise session_expired()
+    request_row = db.get_item("requests", {"shop_id": shop_id, "request_id": request_id})
+    if request_row is not None and request_row.get("status") == "reopened":
+        _expire_session_only(row)  # the seller took the request back: this session is over
         raise session_expired()
     return LoadedSession(row=row, shop_id=shop_id, request_id=request_id, dev=dev, now=now)
 
@@ -211,12 +217,13 @@ def _mark_expired(row: dict[str, Any], now: datetime) -> None:
                     "Update": {
                         "TableName": db.table_name("requests"),
                         "Key": {"shop_id": row["shop_id"], "request_id": row["request_id"]},
-                        "UpdateExpression": "SET #s = :expired, updated_at = :now",
+                        "UpdateExpression": "SET #s = :expired, capture = :capture, updated_at = :now",
                         "ConditionExpression": "#s = :capturing",
                         "ExpressionAttributeNames": {"#s": "status"},
                         "ExpressionAttributeValues": {
                             ":expired": "capture_expired",
                             ":capturing": "capturing",
+                            ":capture": _capture_summary(row),
                             ":now": stamp,
                         },
                     }
@@ -228,6 +235,22 @@ def _mark_expired(row: dict[str, Any], now: datetime) -> None:
     audit.record_best_effort(
         row["shop_id"], row["request_id"], LogActor.system, LogAction.capture_expired, "Phiên chụp đã hết hạn."
     )
+
+
+def _expire_session_only(row: dict[str, Any]) -> None:
+    """Best effort: mark a session `expired` (conditional on `rev`) and leave its request as the seller set it."""
+    if row.get("status") == EXPIRED:
+        return
+    try:
+        db.table("capture_sessions").update_item(
+            Key={"request_id": row["request_id"]},
+            UpdateExpression="SET #s = :expired, rev = :new",
+            ConditionExpression="rev = :rev",
+            ExpressionAttributeNames={"#s": "status"},
+            ExpressionAttributeValues={":expired": EXPIRED, ":rev": row["rev"], ":new": row["rev"] + 1},
+        )
+    except ClientError:
+        return  # a write of the session got in first: the next call finds the request still reopened
 
 
 # -------------------------------------------------------------------------------------------- views
@@ -342,9 +365,22 @@ def _close(
     return BeatNextStep.next_beat
 
 
+def _attempt_summary(attempt: dict[str, Any]) -> dict[str, Any]:
+    """An attempt as `AttemptView` with `s3_key` in place of `url` (what `app.inbox` reads back). Nothing else of the
+    session's attempt record goes here: `params`, `check` and the like stay in `capture_sessions`."""
+    return {
+        "attempt": attempt["attempt"],
+        "instruction_vi": attempt["instruction_vi"],
+        "outcome": attempt["outcome"],
+        "hint_vi": attempt["hint_vi"],
+        "frames": [{"frame_index": number, "s3_key": key} for number, key in enumerate(attempt["frame_keys"])],
+        "issued_at": attempt["issued_at"],
+        "completed_at": attempt["completed_at"],
+    }
+
+
 def _capture_summary(state: dict[str, Any]) -> list[dict[str, Any]]:
-    """`requests.capture` (data.md): the beats as `CaptureBeatView` with S3 keys, plus what the pipeline needs of an
-    attempt (`params`, `check`, `capture_meta`, `best_frame_index`)."""
+    """`requests.capture` (data.md): the beats as `CaptureBeatView`, with `s3_key` instead of `url` in each frame."""
     summary: list[dict[str, Any]] = []
     for challenge_beat, beat in zip(state["challenge"]["beats"], state["beats"], strict=True):
         summary.append(
@@ -354,7 +390,7 @@ def _capture_summary(state: dict[str, Any]) -> list[dict[str, Any]]:
                 "template_id": challenge_beat["template_id"],
                 "item_ids": challenge_beat["item_ids"],
                 "status": beat["status"],
-                "attempts": beat["attempts"],
+                "attempts": [_attempt_summary(attempt) for attempt in beat["attempts"]],
             }
         )
     return summary
@@ -369,13 +405,14 @@ def _save(loaded: LoadedSession, state: dict[str, Any], *, finish_request: bool)
             "Update": {
                 "TableName": db.table_name("capture_sessions"),
                 "Key": {"request_id": loaded.request_id},
-                "UpdateExpression": "SET beats = :beats, current_index = :ci, #s = :status, rev = :new",
+                "UpdateExpression": "SET beats = :beats, current_index = :ci, #s = :status, started = :started, rev = :new",
                 "ConditionExpression": "rev = :rev",
                 "ExpressionAttributeNames": {"#s": "status"},
                 "ExpressionAttributeValues": {
                     ":beats": state["beats"],
                     ":ci": state["current_index"],
                     ":status": state["status"],
+                    ":started": bool(state.get("started", False)),
                     ":rev": row["rev"],
                     ":new": row["rev"] + 1,
                 },
@@ -415,8 +452,35 @@ def _after_save(loaded: LoadedSession, events: list[Event], *, finished: bool) -
     if finished:
         try:
             get_pipeline_trigger().start(loaded.shop_id, loaded.request_id)
-        except Exception as error:  # noqa: BLE001  the capture is saved; a lost start is logged for a person to see
+        except Exception as error:  # noqa: BLE001  the capture is saved; the buyer is done either way
             logger.error("pipeline_start_failed request_id=%s type=%s", loaded.request_id, type(error).__name__)
+            _hand_to_seller(loaded)
+
+
+def _hand_to_seller(loaded: LoadedSession) -> None:
+    """The pipeline could not be started: the request goes from `assessing` to `needs_human` (conditional, so a
+    pipeline that did start is never overwritten) and the seller decides without a verdict."""
+    try:
+        db.table("requests").update_item(
+            Key={"shop_id": loaded.shop_id, "request_id": loaded.request_id},
+            UpdateExpression="SET #s = :needs_human, updated_at = :now",
+            ConditionExpression="#s = :assessing",
+            ExpressionAttributeNames={"#s": "status"},
+            ExpressionAttributeValues={
+                ":needs_human": "needs_human",
+                ":assessing": "assessing",
+                ":now": _iso(clock.now()),
+            },
+        )
+    except ClientError:
+        return  # the request already moved on
+    audit.record_best_effort(
+        loaded.shop_id,
+        loaded.request_id,
+        LogActor.system,
+        LogAction.assessment_failed,
+        "Không khởi động được bước thẩm định. Người bán xem và quyết định.",
+    )
 
 
 # ------------------------------------------------------------------------------------------- endpoint 24
@@ -445,7 +509,8 @@ def next_beat(loaded: LoadedSession) -> BeatView:
             _after_save(loaded, events, finished=True)
             raise session_complete()
         beat = state["beats"][state["current_index"] - 1]
-    first_beat_ever = not any(each["attempts"] for each in state["beats"])
+    first_beat_ever = not state.get("started", False)  # not "no attempts": an uncounted try leaves none behind
+    state["started"] = True
     attempt = _issue(state, beat, now)
     if first_beat_ever:
         events.append((LogActor.buyer, LogAction.capture_started, "Người mua mở camera và bắt đầu chụp."))
@@ -582,7 +647,9 @@ def _run_check(
     return answer
 
 
-def _result(index: int, attempt: int, outcome: str, hint_vi: str | None, step: BeatNextStep) -> BeatCompleteResult:
+def _result(
+    index: int, attempt: int, outcome: str, hint_vi: str | None, step: BeatNextStep, *, counted: bool = True
+) -> BeatCompleteResult:
     return BeatCompleteResult.model_validate(
         {
             "index": index,
@@ -590,7 +657,9 @@ def _result(index: int, attempt: int, outcome: str, hint_vi: str | None, step: B
             "outcome": outcome,
             "hint_vi": hint_vi,
             "next": step,
-            "attempts_left": MAX_ATTEMPTS - attempt,
+            "attempts_left": MAX_ATTEMPTS - attempt
+            if counted
+            else 1,  # the contract allows 0 or 1; an uncounted try is not spent
         }
     )
 
@@ -628,7 +697,7 @@ def complete_beat(loaded: LoadedSession, index: int, body: BeatCompleteRequest) 
         if check is None:
             beat["attempts"].pop()  # not counted: next_beat shows this attempt again
             _save(loaded, state, finish_request=False)
-            return _result(index, number, "unclear", BUSY_HINT_VI, BeatNextStep.retry)
+            return _result(index, number, "unclear", BUSY_HINT_VI, BeatNextStep.retry, counted=False)
         outcome = check.outcome.value
         hint_vi = None if outcome == "pass" else (check.hint_vi or _FALLBACK_HINT_VI)
         attempt["frame_keys"] = keys

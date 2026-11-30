@@ -62,6 +62,9 @@ ARN of a role that trusts this repository's GitHub OIDC provider. The file holds
 - Limit the trust policy condition `token.actions.githubusercontent.com:sub` to
   `repo:<owner>/<repo>:ref:refs/heads/main`.
 - The deploy role needs `ssm:GetParameters`, so CloudFormation can read `{{resolve:ssm:...}}`.
+- For the web upload, add: `cloudformation:DescribeStacks` on the stack `thatkhong-<stage>`; `s3:ListBucket`,
+  `s3:PutObject` and `s3:DeleteObject` on the web bucket (`ListBucket` on the bucket ARN, the other two on `<bucket ARN>/*`);
+  `cloudfront:CreateInvalidation` on the distribution.
 - C1a uses the default KMS key `aws/ssm`. With a customer-managed key, the functions also need `kms:Decrypt`.
 
 The optional inputs `public_base_url` and `ai_agent_runtime_arn` are passed to SAM only when filled in. Left empty,
@@ -69,14 +72,21 @@ the parameter keeps its default on a new stack and its previous value on an upda
 
 ## Upload the web app
 
-Build `apps/web`, then copy `dist/` to the web bucket and clear the CloudFront cache. Read the names from the outputs
-`WebBucketName` and `DistributionId`.
+The `deploy` workflow does this after `Deploy`. The web steps run only when the input `deploy_web` is on (the default)
+and `apps/web/package.json` exists in the checkout. They:
 
-```bash
-pnpm --filter web build
-aws s3 sync apps/web/dist s3://<WebBucketName> --delete
-aws cloudfront create-invalidation --distribution-id <DistributionId> --paths "/*"
-```
+1. install with `pnpm install --frozen-lockfile` (Node version from `.nvmrc`);
+2. run `pnpm --filter web --fail-if-no-match build` (the real API build, not `build:mock`);
+3. run `pnpm --filter web check:bundle` if the script exists; a failure stops the workflow before the upload;
+4. read `WebBucketName` and `DistributionId` from the outputs of the stack `thatkhong-<stage>`;
+5. upload `apps/web/dist` in three syncs: `assets/` first with `Cache-Control: public, max-age=31536000, immutable`;
+   then every other file, `index.html` included, with `no-cache`; then one `sync --delete` to remove old files,
+   which leaves the headers of the files just uploaded alone;
+6. create a CloudFront invalidation for `/*` without waiting for it.
+
+Turn the web part off by setting `deploy_web` to false when running the workflow. The final step writes `CloudFrontUrl`
+to the job summary, with or without the web part. After the first deploy, run the workflow again with `public_base_url`
+set to that URL.
 
 ## Notes
 

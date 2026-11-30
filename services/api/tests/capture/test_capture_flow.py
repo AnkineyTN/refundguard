@@ -8,10 +8,10 @@ from urllib.parse import parse_qs, urlparse
 
 import pytest
 
-from app import cost, db
+from app import cost, db, inbox
 from app.ai_client import AiUnavailable, FakeAiClient
 from app.pipeline_trigger import RecordingPipelineTrigger
-from app.schemas.generated import AiErrorResponse, BeatCheckOutcome
+from app.schemas.generated import AiErrorResponse, BeatCheckOutcome, CaptureBeatView
 from tests.capture.helpers import (
     CAPTURE_META,
     Started,
@@ -83,10 +83,32 @@ def test_a_seller_cookie_is_not_a_buyer_cookie(one_line: Started) -> None:
     assert handler(event, None)["statusCode"] == 401
 
 
+def _signed(**claims: Any) -> str:
+    from app import clock
+    from app.session import issue
+    from app.signing_key import get_signing_key
+
+    return issue("buyer", claims, ttl_s=1800, key=get_signing_key(), now_s=clock.epoch_s())
+
+
 def test_a_cookie_signed_for_another_request_finds_no_session(one_line: Started) -> None:
-    other = start(make_shop(many_lines(1), order_code="DH-OTHER1"))
-    assert get_session(other)["statusCode"] == 200
-    assert get_session(one_line)["statusCode"] == 200
+    from app import clock
+    from app.ids import new_ulid
+
+    # properly signed, but the request has no session
+    unknown = _signed(shop_id=one_line.shop.shop_id, request_id=new_ulid(clock.epoch_s() * 1000), dev="d" * 22)
+    response = buyer_call("GET", "/api/buyer/session", cookie=unknown)
+    assert response["statusCode"] == 401 and error_code(response) == "unauthenticated"
+    # properly signed, the session exists, but it belongs to another shop
+    other_shop = make_shop(many_lines(1), order_code="DH-OTHER1").shop_id
+    foreign = _signed(shop_id=other_shop, request_id=one_line.request_id, dev=session_row(one_line)["device_nonce"])
+    for response in (
+        buyer_call("GET", "/api/buyer/session", cookie=foreign),
+        buyer_call("POST", "/api/buyer/session/beats/next", body={"camera_ready": True}, cookie=foreign),
+    ):
+        assert response["statusCode"] == 401 and error_code(response) == "unauthenticated"
+    assert session_row(one_line)["beats"][0]["attempts"] == []  # nothing was started
+    assert get_session(one_line)["statusCode"] == 200  # the real cookie still works
 
 
 def test_the_session_is_gone_after_30_minutes(one_line: Started, fake_clock: FakeClock) -> None:
@@ -639,9 +661,48 @@ def test_the_request_keeps_the_capture_for_the_pipeline(one_line: Started) -> No
     assert [beat["status"] for beat in capture] == ["passed"] * 3
     assert all(beat["item_ids"] == ["i1"] for beat in capture)
     first = capture[0]["attempts"][0]
-    assert first["frame_keys"][0].endswith("b1-a1-f0.jpg") and first["check"]["outcome"] == "pass"
+    assert set(first) == {"attempt", "instruction_vi", "outcome", "hint_vi", "frames", "issued_at", "completed_at"}
+    assert [frame["frame_index"] for frame in first["frames"]] == [0, 1, 2]
+    assert first["frames"][0]["s3_key"].endswith("b1-a1-f0.jpg") and first["outcome"] == "pass"
+    # what only the pipeline needs stays in the session row
+    kept = session_row(one_line)["beats"][0]["attempts"][0]
+    assert kept["frame_keys"][0].endswith("b1-a1-f0.jpg") and kept["check"]["outcome"] == "pass"
     assert request["items"][0]["verdict"] is None  # the pipeline writes the verdict
     assert request["updated_at"].startswith("2026-11-29T08:00:00")
+
+
+def _as_urls(capture: list[dict[str, Any]]) -> list[dict[str, Any]]:
+    """`requests.capture` with every `s3_key` swapped for a URL, the way `app.inbox` serves it."""
+    beats: list[dict[str, Any]] = json.loads(json.dumps(capture, default=str))
+    for beat in beats:
+        for attempt in beat["attempts"]:
+            attempt["frames"] = [
+                {"frame_index": frame["frame_index"], "url": f"https://media.example.com/{frame['s3_key']}"}
+                for frame in attempt["frames"]
+            ]
+    return beats
+
+
+def test_the_stored_capture_has_the_shape_of_capture_beat_view(fake_ai: FakeAiClient) -> None:
+    started = start(make_shop(many_lines(1), order_code="DH-SHAPE1"))
+    fake_ai.beat_outcomes.append(BeatCheckOutcome.fail)  # beat 1: a failed try, then a passing retake
+    play_all(started)
+    capture = request_row(started)["capture"]
+    for beat in _as_urls(capture):
+        CaptureBeatView.model_validate(beat)
+        assert_matches_schema("capture_beat_view", beat)
+        for attempt in beat["attempts"]:
+            assert [frame["frame_index"] for frame in attempt["frames"]] == [0, 1, 2]
+    assert [attempt["attempt"] for attempt in capture[0]["attempts"]] == [1, 2]
+    assert [attempt["outcome"] for attempt in capture[0]["attempts"]] == ["fail", "pass"]
+
+
+def test_the_conclusion_page_reads_a_request_that_was_just_captured(one_line: Started) -> None:
+    play_all(one_line)
+    detail = inbox.detail(one_line.shop.shop_id, one_line.request_id)
+    assert_matches_schema("request_detail", json.loads(detail.model_dump_json()))
+    assert [beat.index for beat in detail.capture] == [1, 2, 3]
+    assert all(len(attempt.frames) == 3 for beat in detail.capture for attempt in beat.attempts)
 
 
 def test_after_the_end_the_buyer_cannot_go_on(one_line: Started, trigger: RecordingPipelineTrigger) -> None:
@@ -662,12 +723,23 @@ def test_a_request_the_seller_reopened_cannot_be_finished(one_line: Started, tri
         ExpressionAttributeNames={"#s": "status"},
         ExpressionAttributeValues={":s": "reopened"},
     )
-    next_beat(one_line)
-    put_frames(one_line, 3, 1)
-    response = complete(one_line, 3, 1)
-    assert response["statusCode"] == 409
+    response = next_beat(one_line)  # (24) after the reopen
+    assert response["statusCode"] == 410 and error_code(response) == "session_expired"
     assert trigger.invocations == [] and request_row(one_line)["status"] == "reopened"
-    assert session_row(one_line)["status"] == "open"
+    assert session_row(one_line)["status"] == "expired"
+
+
+def test_every_endpoint_of_the_session_says_expired_once_the_request_is_reopened(one_line: Started) -> None:
+    next_beat(one_line)
+    db.table("requests").update_item(
+        Key={"shop_id": one_line.shop.shop_id, "request_id": one_line.request_id},
+        UpdateExpression="SET #s = :s",
+        ExpressionAttributeNames={"#s": "status"},
+        ExpressionAttributeValues={":s": "reopened"},
+    )
+    for response in (get_session(one_line), next_beat(one_line), upload_urls(one_line, 1), complete(one_line, 1, 1)):
+        assert response["statusCode"] == 410 and error_code(response) == "session_expired"
+    assert session_row(one_line)["status"] == "expired"
 
 
 def test_a_failed_start_of_the_pipeline_does_not_fail_the_buyer(
@@ -682,8 +754,87 @@ def test_a_failed_start_of_the_pipeline_does_not_fail_the_buyer(
     monkeypatch.setattr(capture_session, "get_pipeline_trigger", lambda *_: Broken())
     results = play_all(one_line)
     assert results[-1]["next"] == "done"
-    assert request_row(one_line)["status"] == "assessing"
+    assert request_row(one_line)["status"] == "needs_human"  # not stuck in `assessing`
+    assert session_row(one_line)["status"] == "complete"
+    assert audit_actions(one_line.request_id)[-1] == "assessment_failed"
     assert "pipeline_start_failed" in caplog.text and "secret" not in caplog.text
+
+
+def test_a_config_error_when_starting_the_pipeline_also_ends_in_needs_human(
+    one_line: Started, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    from app import capture_session
+    from app.config import ConfigError
+
+    def broken(*_: Any) -> None:
+        raise ConfigError("PIPELINE_FUNCTION_NAME is not set")
+
+    monkeypatch.setattr(capture_session, "get_pipeline_trigger", broken)
+    assert play_all(one_line)[-1]["next"] == "done"
+    assert request_row(one_line)["status"] == "needs_human"
+
+
+def test_a_failed_start_does_not_overwrite_a_request_that_already_moved_on(
+    one_line: Started, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    from app import capture_session
+
+    class MovesThenBreaks:
+        def start(self, shop_id: str, request_id: str) -> None:
+            db.table("requests").update_item(
+                Key={"shop_id": shop_id, "request_id": request_id},
+                UpdateExpression="SET #s = :s",
+                ExpressionAttributeNames={"#s": "status"},
+                ExpressionAttributeValues={":s": "decided"},
+            )
+            raise RuntimeError("late")
+
+    monkeypatch.setattr(capture_session, "get_pipeline_trigger", lambda *_: MovesThenBreaks())
+    play_all(one_line)
+    assert request_row(one_line)["status"] == "decided"
+
+
+# ----------------------------------------------------------------------- attempts left, capture_started
+
+
+def test_attempts_left_stays_when_the_second_try_is_not_counted(one_line: Started, fake_ai: FakeAiClient) -> None:
+    fake_ai.beat_outcomes.append(BeatCheckOutcome.fail)
+    first = json_body(play(one_line))
+    assert first["next"] == "retry" and first["attempts_left"] == 1
+    fake_ai.fail_next("check_beat", AI_DOWN)
+    next_beat(one_line)
+    put_frames(one_line, 1, 2)
+    body = json_body(complete(one_line, 1, 2))
+    assert body["next"] == "retry" and body["attempts_left"] == 1  # never 0 together with a retry
+    final = json_body(play(one_line))  # the replayed second try
+    assert final["attempt"] == 2 and final["attempts_left"] == 0 and final["next"] != "retry"
+
+
+def test_capture_started_is_logged_once_when_the_first_check_fails(one_line: Started, fake_ai: FakeAiClient) -> None:
+    fake_ai.fail_next("check_beat", AI_DOWN)
+    next_beat(one_line)
+    put_frames(one_line, 1, 1)
+    complete(one_line, 1, 1)
+    next_beat(one_line)  # shows the same attempt again
+    assert audit_actions(one_line.request_id).count("capture_started") == 1
+    play_all(one_line)
+    assert audit_actions(one_line.request_id).count("capture_started") == 1
+
+
+def test_a_capture_that_ran_out_keeps_the_beats_taken_so_far(four_lines: Started, fake_clock: FakeClock) -> None:
+    play(four_lines)
+    next_beat(four_lines)
+    fake_clock.advance(30 * 60 + 1)
+    assert error_code(get_session(four_lines)) == "session_expired"
+    request = request_row(four_lines)
+    assert request["status"] == "capture_expired"
+    assert [beat["status"] for beat in request["capture"]][:2] == ["passed", "issued"]
+    assert len(request["capture"][0]["attempts"][0]["frames"]) == 3
+    assert (
+        request["capture"][1]["attempts"][0]["frames"] == [] and request["capture"][1]["attempts"][0]["outcome"] is None
+    )
+    for beat in _as_urls(request["capture"]):
+        CaptureBeatView.model_validate(beat)
 
 
 # --------------------------------------------------------------------------------- cost and audit
@@ -693,10 +844,12 @@ def test_the_cost_of_every_check_is_in_the_daily_counter(one_line: Started, fake
     fake_ai.cost_micros["classify"] = 100
     fake_ai.cost_micros["check_beat"] = 7
     started = start(make_shop(many_lines(1), order_code="DH-COST01"))
+    after_classify = cost.today_micros()
     play_all(started)
     counter = db.get_item("counters", {"counter_key": cost.counter_key()})
     assert counter is not None
-    assert counter["llm_calls"] >= 4 and counter["cost_usd_micros"] >= 100 + 3 * 7
+    assert cost.today_micros() - after_classify == 3 * 7  # three beats, one check each
+    assert counter["llm_calls"] >= 4
 
 
 def test_the_audit_log_follows_the_capture(one_line: Started) -> None:

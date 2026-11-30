@@ -2,12 +2,14 @@
 
 from __future__ import annotations
 
+import base64
+import json
 import threading
 from typing import Any
 
 import pytest
 
-from app import cost, db
+from app import clock, cost, db
 from app.ai_client import AiUnavailable, FakeAiClient
 from app.pipeline_trigger import RecordingPipelineTrigger
 from app.schemas.generated import (
@@ -31,6 +33,13 @@ from tests.contract_schema import assert_matches_schema
 from tests.events import error_code, json_body
 
 pytestmark = pytest.mark.usefixtures("_moto")
+
+
+def session_row_of(shop: Shop) -> dict[str, Any]:
+    request = db.query_by_shop("requests", shop.shop_id, newest_first=True, limit=1)[0]
+    row = db.get_item("capture_sessions", {"request_id": request["request_id"]})
+    assert row is not None
+    return row
 
 
 def audit_actions(request_id: str) -> list[str]:
@@ -107,7 +116,13 @@ def test_the_response_sets_the_buyer_cookie() -> None:
         part.strip() for part in header.split(";")[1:]
     }
     payload_part = cookie_of(response).split(".")[0]
-    assert payload_part  # the claims are covered by the C2a session tests; here only the cookie exists
+    padded = payload_part + "=" * (-len(payload_part) % 4)
+    claims = json.loads(base64.urlsafe_b64decode(padded))
+    row = session_row_of(shop)
+    assert claims["typ"] == "buyer" and claims["shop_id"] == shop.shop_id
+    assert claims["request_id"] == row["request_id"]
+    assert claims["exp"] - clock.epoch_s() == 30 * 60
+    assert claims["dev"] == row["device_nonce"]
 
 
 def test_a_duplicate_item_id_is_a_400_and_calls_no_model(fake_ai: FakeAiClient) -> None:
