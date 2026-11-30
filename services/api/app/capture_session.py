@@ -238,19 +238,41 @@ def _mark_expired(row: dict[str, Any], now: datetime) -> None:
 
 
 def _expire_session_only(row: dict[str, Any]) -> None:
-    """Best effort: mark a session `expired` (conditional on `rev`) and leave its request as the seller set it."""
+    """Best effort: mark a session `expired` (conditional on `rev`) and keep what it captured in `requests.capture`.
+    The request stays as the seller set it (`reopened`): its `status` does not change."""
     if row.get("status") == EXPIRED:
         return
     try:
-        db.table("capture_sessions").update_item(
-            Key={"request_id": row["request_id"]},
-            UpdateExpression="SET #s = :expired, rev = :new",
-            ConditionExpression="rev = :rev",
-            ExpressionAttributeNames={"#s": "status"},
-            ExpressionAttributeValues={":expired": EXPIRED, ":rev": row["rev"], ":new": row["rev"] + 1},
+        db.dynamodb_client().transact_write_items(
+            TransactItems=[
+                {
+                    "Update": {
+                        "TableName": db.table_name("capture_sessions"),
+                        "Key": {"request_id": row["request_id"]},
+                        "UpdateExpression": "SET #s = :expired, rev = :new",
+                        "ConditionExpression": "rev = :rev",
+                        "ExpressionAttributeNames": {"#s": "status"},
+                        "ExpressionAttributeValues": {":expired": EXPIRED, ":rev": row["rev"], ":new": row["rev"] + 1},
+                    }
+                },
+                {
+                    "Update": {
+                        "TableName": db.table_name("requests"),
+                        "Key": {"shop_id": row["shop_id"], "request_id": row["request_id"]},
+                        "UpdateExpression": "SET capture = :capture, updated_at = :now",
+                        "ConditionExpression": "#s = :reopened",
+                        "ExpressionAttributeNames": {"#s": "status"},
+                        "ExpressionAttributeValues": {
+                            ":reopened": "reopened",
+                            ":capture": _capture_summary(row),
+                            ":now": _iso(clock.now()),
+                        },
+                    }
+                },
+            ]
         )
     except ClientError:
-        return  # a write of the session got in first: the next call finds the request still reopened
+        return  # a write of the session or of the request got in first: the next call finds it still reopened
 
 
 # -------------------------------------------------------------------------------------------- views
@@ -396,9 +418,10 @@ def _capture_summary(state: dict[str, Any]) -> list[dict[str, Any]]:
     return summary
 
 
-def _save(loaded: LoadedSession, state: dict[str, Any], *, finish_request: bool) -> None:
+def _save(loaded: LoadedSession, state: dict[str, Any], *, finish_request: bool, record_capture: bool = False) -> None:
     """Write the session, conditional on `rev`. With `finish_request` the request moves to `assessing` and gets its
-    `capture` in the same transaction. A lost race (or a request that is no longer `capturing`) is `409 invalid_state`."""
+    `capture` in the same transaction. With `record_capture` (an attempt just closed) the request gets its `capture`
+    summary and keeps its status. A lost race (or a request that is no longer `capturing`) is `409 invalid_state`."""
     row = loaded.row
     items: list[dict[str, Any]] = [
         {
@@ -430,6 +453,23 @@ def _save(loaded: LoadedSession, state: dict[str, Any], *, finish_request: bool)
                     "ExpressionAttributeNames": {"#s": "status"},
                     "ExpressionAttributeValues": {
                         ":assessing": "assessing",
+                        ":capturing": "capturing",
+                        ":capture": _capture_summary(state),
+                        ":now": _iso(loaded.now),
+                    },
+                }
+            }
+        )
+    elif record_capture:
+        items.append(
+            {
+                "Update": {
+                    "TableName": db.table_name("requests"),
+                    "Key": {"shop_id": loaded.shop_id, "request_id": loaded.request_id},
+                    "UpdateExpression": "SET capture = :capture, updated_at = :now",
+                    "ConditionExpression": "#s = :capturing",
+                    "ExpressionAttributeNames": {"#s": "status"},
+                    "ExpressionAttributeValues": {
                         ":capturing": "capturing",
                         ":capture": _capture_summary(state),
                         ":now": _iso(loaded.now),
@@ -500,6 +540,7 @@ def next_beat(loaded: LoadedSession) -> BeatView:
     events: list[Event] = []
     beat = state["beats"][state["current_index"] - 1]
     running = _open_attempt(beat)
+    closed_late = False
     if running is not None:
         if now <= _parse(running["deadline_at"]) + timedelta(seconds=GRACE_S):
             return _beat_view(state, beat, running, now)
@@ -508,13 +549,14 @@ def next_beat(loaded: LoadedSession) -> BeatView:
             _save(loaded, state, finish_request=True)
             _after_save(loaded, events, finished=True)
             raise session_complete()
+        closed_late = True
         beat = state["beats"][state["current_index"] - 1]
     first_beat_ever = not state.get("started", False)  # not "no attempts": an uncounted try leaves none behind
     state["started"] = True
     attempt = _issue(state, beat, now)
     if first_beat_ever:
         events.append((LogActor.buyer, LogAction.capture_started, "Người mua mở camera và bắt đầu chụp."))
-    _save(loaded, state, finish_request=False)
+    _save(loaded, state, finish_request=False, record_capture=closed_late)
     _after_save(loaded, events, finished=False)
     return _beat_view(state, beat, attempt, now)
 
@@ -707,6 +749,6 @@ def complete_beat(loaded: LoadedSession, index: int, body: BeatCompleteRequest) 
 
     step = _close(state, beat, attempt, outcome=outcome, hint_vi=hint_vi, now=now, events=events)
     finished = step is BeatNextStep.done
-    _save(loaded, state, finish_request=finished)
+    _save(loaded, state, finish_request=finished, record_capture=True)
     _after_save(loaded, events, finished=finished)
     return _result(index, number, outcome, hint_vi, step)

@@ -68,4 +68,15 @@ Test hai yêu cầu đồng thời chung một dòng từng chập chờn: moto 
 - **Test yếu:** `test_a_cookie_signed_for_another_request_finds_no_session` giờ ký cookie hợp lệ cho `request_id` không có phiên và cho `shop_id` khác hàng phiên, cả hai trả `401 unauthenticated`. `test_the_response_sets_the_buyer_cookie` giải mã cookie và kiểm `typ`, `shop_id`, `request_id`, `exp` (30 phút), `dev` khớp `device_nonce`.
 - **Nên sửa (đã làm):** phiên hết hạn giữa chừng ghi `requests.capture` các nhịp đã chụp (test `test_a_capture_that_ran_out_keeps_the_beats_taken_so_far`); test chi phí so bằng `==` trên phần tăng thêm của ba lần `check_beat`.
 
-Lệnh kiểm thử vòng 1: `ruff check .`: `All checks passed!`; `ruff format --check .`: sạch; `mypy app tests`: `Success: no issues found in 93 source files`; `pytest -q`: xem dòng kết quả dưới đây.
+Lệnh kiểm thử vòng 1: `ruff check .`: `All checks passed!`; `ruff format --check .`: sạch; `mypy app tests`: `Success: no issues found in 93 source files`; `pytest -q`: `1058 passed in 846.54s` (số của lần chạy đầu, xem mục "Kết quả" ở trên).
+
+## Vòng 2 (sửa theo review)
+
+Đã `git merge main` để lấy `data.md` mới.
+
+- **Bản tóm tắt sau mỗi lần thử:** `_save` có thêm `record_capture`. Khi một lần thử vừa đóng (`complete_beat`, và nhánh `late` của `next_beat`), cùng `TransactWriteItems` có thêm một Update `requests`: `SET capture, updated_at`, điều kiện `status = capturing`. Nhánh AI lỗi (`pop`) không ghi.
+- **Yêu cầu mở lại giữa phiên:** `_expire_session_only` ghi bản tóm tắt hiện có vào `requests.capture` cùng lúc đặt phiên `expired`, điều kiện `status = reopened`, không đổi `status`.
+- **Test mới:** `test_the_summary_is_written_after_every_attempt_while_capturing` (3 khung `{frame_index, s3_key}`, `inbox.detail` hợp lệ), `test_a_late_attempt_is_in_the_summary_with_no_frames`, và kiểm `capture` được giữ trong `test_a_request_the_seller_reopened_cannot_be_finished`.
+- **Sửa nhỏ:** test "không ghi đè" dùng `ready` thay cho `decided`.
+
+Lệnh vòng 2: `ruff check .` sạch; `ruff format --check .` sạch; `mypy app tests`: `Success: no issues found in 93 source files`; `pytest -q`: `1182 passed, 1 skipped in 273.24s` (riêng `tests/capture`: 155 test, đều đạt).

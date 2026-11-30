@@ -10,6 +10,7 @@ import pytest
 
 from app import cost, db, inbox
 from app.ai_client import AiUnavailable, FakeAiClient
+from app.capture_session import frame_key
 from app.pipeline_trigger import RecordingPipelineTrigger
 from app.schemas.generated import AiErrorResponse, BeatCheckOutcome, CaptureBeatView
 from tests.capture.helpers import (
@@ -727,6 +728,32 @@ def test_a_request_the_seller_reopened_cannot_be_finished(one_line: Started, tri
     assert response["statusCode"] == 410 and error_code(response) == "session_expired"
     assert trigger.invocations == [] and request_row(one_line)["status"] == "reopened"
     assert session_row(one_line)["status"] == "expired"
+    assert [beat["status"] for beat in request_row(one_line)["capture"]][:2] == ["passed", "passed"]  # kept
+
+
+def test_the_summary_is_written_after_every_attempt_while_capturing(one_line: Started) -> None:
+    play(one_line)  # beat 1 passes
+    request = request_row(one_line)
+    assert request["status"] == "capturing"
+    assert request["capture"][0]["attempts"][0]["frames"] == [
+        {"frame_index": 0, "s3_key": frame_key(one_line.shop.shop_id, one_line.request_id, 1, 1, 0)},
+        {"frame_index": 1, "s3_key": frame_key(one_line.shop.shop_id, one_line.request_id, 1, 1, 1)},
+        {"frame_index": 2, "s3_key": frame_key(one_line.shop.shop_id, one_line.request_id, 1, 1, 2)},
+    ]
+    detail = inbox.detail(one_line.shop.shop_id, one_line.request_id)
+    assert_matches_schema("request_detail", json.loads(detail.model_dump_json()))
+    assert [beat.index for beat in detail.capture][:1] == [1] and len(detail.capture[0].attempts[0].frames) == 3
+
+
+def test_a_late_attempt_is_in_the_summary_with_no_frames(one_line: Started, fake_clock: FakeClock) -> None:
+    next_beat(one_line)
+    fake_clock.advance(26)
+    next_beat(one_line)  # records attempt 1 as late, shows the retake
+    request = request_row(one_line)
+    assert request["status"] == "capturing"
+    attempts = request["capture"][0]["attempts"]
+    assert attempts[0]["outcome"] == "late" and attempts[0]["frames"] == []
+    assert attempts[1]["outcome"] is None
 
 
 def test_every_endpoint_of_the_session_says_expired_once_the_request_is_reopened(one_line: Started) -> None:
@@ -785,13 +812,13 @@ def test_a_failed_start_does_not_overwrite_a_request_that_already_moved_on(
                 Key={"shop_id": shop_id, "request_id": request_id},
                 UpdateExpression="SET #s = :s",
                 ExpressionAttributeNames={"#s": "status"},
-                ExpressionAttributeValues={":s": "decided"},
+                ExpressionAttributeValues={":s": "ready"},
             )
             raise RuntimeError("late")
 
     monkeypatch.setattr(capture_session, "get_pipeline_trigger", lambda *_: MovesThenBreaks())
     play_all(one_line)
-    assert request_row(one_line)["status"] == "decided"
+    assert request_row(one_line)["status"] == "ready"
 
 
 # ----------------------------------------------------------------------- attempts left, capture_started
