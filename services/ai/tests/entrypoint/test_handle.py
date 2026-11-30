@@ -8,8 +8,10 @@ from typing import Any
 import pytest
 
 from app import entrypoint
-from app.llm.fake import FakeBadJSON, FakeLLMClient, fake_runner
+from app.llm.fake import FakeBadJSON, FakeJSON, FakeLLMClient, fake_runner
+from app.runtime import LazyRuntime, start
 from app.schemas.generated import AiErrorResponse
+from tests.classify.helpers import model_answer
 from tests.entrypoint.helpers import (
     SECRET_COMPLAINT,
     SECRET_KEY,
@@ -21,7 +23,9 @@ from tests.entrypoint.helpers import (
     classify_request,
     classify_runner,
     contract_def_errors,
+    example,
     frames,
+    rate_limited_runner,
     timeout_runner,
 )
 
@@ -40,6 +44,16 @@ def test_classify_example_gives_a_valid_classify_result() -> None:
     assert contract_def_errors("classify_result", response) == []
     assert response["classification"]["source"] == "model"
     assert response["challenge"] is not None
+
+
+def test_the_single_item_classify_example_gives_a_valid_classify_result() -> None:
+    request = example("ai_request.classify")
+    runner = fake_runner(FakeLLMClient(script={"classify": [FakeJSON(model_answer(1))]}))
+
+    response = entrypoint.handle(request, runner=runner, frames=frames())
+
+    assert contract_def_errors("classify_result", response) == []
+    assert response["classification"]["source"] == "model"
 
 
 def test_check_beat_example_gives_a_valid_beat_check_result() -> None:
@@ -139,6 +153,23 @@ def test_a_timeout_in_check_beat_and_assess_keeps_the_code_and_every_usage(make_
 
 
 @pytest.mark.parametrize("make_request", [check_beat_request, assess_request])
+def test_a_rate_limit_in_check_beat_and_assess_keeps_the_code_and_every_usage(make_request: Any) -> None:
+    response = entrypoint.handle(make_request(), runner=rate_limited_runner(), frames=frames())
+
+    error = assert_error(response, "llm_rate_limited")
+    assert len(error["llm_usage"]) == 3  # 1 attempt and 2 retries
+    assert all(row["ok"] is False and row["error_code"] == "llm_rate_limited" for row in error["llm_usage"])
+
+
+def test_a_rate_limit_in_classify_is_a_fallback_result_and_not_an_error() -> None:
+    response = entrypoint.handle(classify_request(), runner=rate_limited_runner(), frames=frames())
+
+    assert contract_def_errors("classify_result", response) == []
+    assert response["classification"]["source"] == "fallback"
+    assert response["classification"]["llm_usage"] != []
+
+
+@pytest.mark.parametrize("make_request", [check_beat_request, assess_request])
 def test_a_bad_answer_twice_in_check_beat_and_assess_is_llm_bad_output(make_request: Any) -> None:
     mode = make_request()["mode"]
     client = FakeLLMClient(script={mode: [FakeBadJSON(), FakeBadJSON()]})
@@ -204,3 +235,14 @@ def test_handle_never_raises_for_a_hostile_payload() -> None:
     response = entrypoint.handle(Hostile(mode="classify"), runner=classify_runner(), frames=frames())
 
     assert_error(response, "internal_error")
+
+
+def test_serve_never_raises_when_start_up_failed_and_the_payload_is_hostile(monkeypatch: pytest.MonkeyPatch) -> None:
+    class Hostile(dict[str, Any]):
+        def get(self, *args: Any, **kwargs: Any) -> Any:
+            raise RuntimeError("no")
+
+    monkeypatch.setattr(entrypoint, "RUNTIME", LazyRuntime(lambda: start({})))
+
+    for payload in (Hostile(mode="classify"), "not a mapping", None, 42, ["classify"]):
+        assert_error(entrypoint.serve(payload), "internal_error")

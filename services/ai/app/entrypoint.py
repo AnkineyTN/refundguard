@@ -184,8 +184,11 @@ def serve(payload: object) -> dict[str, Any]:
     if runtime is None:
         started = time.monotonic()
         mode = UNKNOWN_MODE
-        if isinstance(payload, Mapping) and isinstance(payload.get("mode"), str) and payload["mode"] in _MODES:
-            mode = payload["mode"]
+        try:
+            if isinstance(payload, Mapping) and isinstance(payload.get("mode"), str) and payload["mode"] in _MODES:
+                mode = payload["mode"]
+        except Exception:  # noqa: BLE001  a hostile payload only costs the mode name in the log line
+            mode = UNKNOWN_MODE
         response = error_response(AiErrorCode.internal_error, "the function is not configured correctly")
         _log_request(mode, response, [], started)
         return response

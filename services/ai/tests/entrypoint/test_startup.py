@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import json
 import logging
 import os
 from typing import Any
@@ -12,7 +13,8 @@ from moto import mock_aws
 
 from app import entrypoint
 from app.runtime import LazyRuntime, start
-from tests.entrypoint.helpers import classify_request
+from app.runtime.startup import configure_logging
+from tests.entrypoint.helpers import check_beat_request, classify_request
 
 API_KEY = "sk-ant-test-0123456789-SECRET"
 KEY_PARAM = "/thatkhong/dev/anthropic-api-key"
@@ -113,6 +115,58 @@ def test_the_fake_provider_does_not_read_ssm(monkeypatch: pytest.MonkeyPatch) ->
 
     assert response["error"]["code"] == "bad_input"
     assert "ssm" not in factory.services
+
+
+def test_the_fake_provider_starts_without_a_media_bucket(
+    monkeypatch: pytest.MonkeyPatch, caplog: pytest.LogCaptureFixture
+) -> None:
+    caplog.set_level(logging.INFO)
+    factory = CountingFactory()
+    install(monkeypatch, {"LLM_PROVIDER": "fake"}, factory)
+
+    bad = entrypoint.handler(BAD_REQUEST, None)
+    beat = entrypoint.handler(check_beat_request(), None)
+
+    assert bad["error"]["code"] == "bad_input"
+    assert beat["error"]["code"] == "internal_error"
+    assert API_KEY not in json.dumps(beat) and "frames/" not in json.dumps(beat)
+    assert factory.services == []  # no s3 and no ssm client
+    assert "startup_failed" not in caplog.text
+
+
+def test_the_boto_loggers_stay_at_warning_even_at_debug_level(
+    aws: Any, monkeypatch: pytest.MonkeyPatch, caplog: pytest.LogCaptureFixture
+) -> None:
+    monkeypatch.setenv("LOG_LEVEL", "DEBUG")
+    caplog.set_level(logging.DEBUG)
+    install(monkeypatch, ANTHROPIC_ENV, CountingFactory())
+
+    entrypoint.handler(BAD_REQUEST, None)
+    entrypoint.handler(check_beat_request(), None)
+
+    assert API_KEY not in caplog.text
+    for name in ("botocore", "boto3", "urllib3"):
+        assert logging.getLogger(name).getEffectiveLevel() == logging.WARNING
+
+
+def test_the_app_logger_logs_info_by_default(monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.delenv("LOG_LEVEL", raising=False)
+    logging.getLogger("app").setLevel(logging.WARNING)  # what a Lambda root logger would give
+
+    configure_logging()
+
+    assert logging.getLogger("app").getEffectiveLevel() == logging.INFO
+    assert logging.getLogger("app.entrypoint").isEnabledFor(logging.INFO)
+
+
+def test_the_app_logger_follows_log_level(monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setenv("LOG_LEVEL", "error")
+
+    configure_logging()
+
+    assert logging.getLogger("app").getEffectiveLevel() == logging.ERROR
+    monkeypatch.delenv("LOG_LEVEL")
+    configure_logging()
 
 
 @pytest.mark.parametrize(

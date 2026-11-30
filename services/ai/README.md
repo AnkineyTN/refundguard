@@ -17,10 +17,10 @@ Giống `AiFunction` trong `infra.md` mục 3:
 | `LLM_PROVIDER` | `anthropic` khi deploy; `fake` để chạy thử |
 | `LLM_FAST_MODEL`, `LLM_STRONG_MODEL`, các biến `LLM_*` khác | theo `llm.md` |
 | `ANTHROPIC_KEY_PARAM` | tên tham số SSM SecureString chứa khóa, ví dụ `/thatkhong/dev/anthropic-api-key` |
-| `MEDIA_BUCKET` | bucket ảnh; hàm chỉ đọc `frames/*` và `references/*` |
+| `MEDIA_BUCKET` | bucket ảnh; chỉ bắt buộc khi `LLM_PROVIDER=anthropic`; hàm chỉ đọc `frames/*` và `references/*` |
 | `HIGH_VALUE_ORDER_VND` | mặc định 1000000 |
 
-Khóa Anthropic chỉ được đọc từ SSM một lần mỗi container (`GetParameter`, `WithDecryption=True`). Không đặt `ANTHROPIC_API_KEY` và không đặt khóa vào biến môi trường. Khởi động lỗi thì mọi request trả `internal_error` và log một dòng `startup_failed`; request sau thử khởi động lại. Đừng bật log mức DEBUG trên môi trường thật: `botocore` ghi cả nội dung phản hồi của SSM ở mức đó.
+Khóa Anthropic chỉ được đọc từ SSM một lần mỗi container (`GetParameter`, `WithDecryption=True`). Không đặt `ANTHROPIC_API_KEY` và không đặt khóa vào biến môi trường. Khởi động lỗi thì mọi request trả `internal_error` và log một dòng `startup_failed`; request sau thử khởi động lại. Logger `botocore`, `boto3`, `urllib3` luôn ở WARNING, bất kể `LOG_LEVEL`, vì `botocore` ghi cả nội dung phản hồi của SSM ở mức DEBUG. Logger `app` theo `LOG_LEVEL`, mặc định INFO.
 
 ### Chạy thử local (không gọi mô hình, không gọi AWS)
 
@@ -86,7 +86,7 @@ agentcore invoke '{"schema_version":"1.0","mode":"classify","input":{...}}'
 Vai trò thực thi của runtime cần đúng hai quyền, như `AiFunction`:
 
 - `s3:GetObject` trên `arn:aws:s3:::<bucket>/frames/*` và `arn:aws:s3:::<bucket>/references/*`;
-- `ssm:GetParameter` trên tham số khóa Anthropic (và `kms:Decrypt` nếu dùng khóa KMS riêng).
+- `ssm:GetParameter` trên tham số khóa Anthropic (C1a dùng khóa mặc định `aws/ssm` nên không cần `kms:Decrypt`).
 
 Sau khi deploy, đặt `AI_RUNTIME=agentcore` và `AI_AGENT_RUNTIME_ARN` cho `ApiFunction` và `PipelineFunction`.
 

@@ -7,7 +7,7 @@ import json
 from pathlib import Path
 from typing import Any
 
-from app.llm.errors import LLMTimeoutError
+from app.llm.errors import LLMRateLimitError, LLMTimeoutError
 from app.llm.fake import FakeJSON, FakeLLMClient, fake_runner
 from app.llm.runner import LLMRunner
 from tests.assess.helpers import VERDICT_VALIDATOR, StubReader, observations
@@ -56,6 +56,12 @@ def assess_runner() -> LLMRunner:
 def timeout_runner() -> LLMRunner:
     """A model that times out on every attempt (the runner retries, then gives up)."""
     runner, _client = runner_that_raises(lambda: LLMTimeoutError("timeout"))
+    return runner
+
+
+def rate_limited_runner() -> LLMRunner:
+    """A model that answers 429 on every attempt (the runner retries, then gives up)."""
+    runner, _client = runner_that_raises(lambda: LLMRateLimitError("429"))
     return runner
 
 
