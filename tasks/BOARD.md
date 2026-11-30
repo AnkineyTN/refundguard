@@ -71,3 +71,4 @@ Mốc lát cắt đầu-cuối hết ngày 29/11 đã trễ. Các mốc kiểm d
 - **Credit Kiro:** sau mỗi đợt, Thái đọc số credit rồi ghi vào đây. Còn dưới 450 thì báo trước khi giao đợt 2; còn dưới 200 thì dừng giao thêm cho Kiro.
   - Đã dùng tới 18:55 ngày 29/11: C1b 9,14; A2 + A4 (kể cả vòng sửa 1) 71,30. Tổng 80,44/1.000.
   - 10:55 ngày 30/11, trước đợt 2: đã dùng 161,61/1.000, còn 838,39 (gồm A3 2 lần, A4 theo T02, C2b 2 lần, A5 2 lần, A6 2 lần, C1c 2 lần).
+  - 02:40 ngày 01/12, trước T03: đã dùng 332,89/1.500 (được nạp thêm 500), còn 1.167,11 (gồm đợt 2, đợt 3 và các vòng sửa, kể cả 2 lần Kiro sập ở C2c, C4).
