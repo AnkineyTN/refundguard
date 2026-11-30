@@ -14,6 +14,7 @@ from app.capture_session import frame_key
 from app.pipeline_trigger import RecordingPipelineTrigger
 from app.schemas.generated import AiErrorResponse, BeatCheckOutcome, CaptureBeatView
 from tests.capture.helpers import (
+    AWAITS_C3C,
     CAPTURE_META,
     Started,
     buyer_call,
@@ -194,22 +195,22 @@ def test_the_beat_sequence_has_overviews_closeups_and_a_last_rotate() -> None:
     assert views[0]["item_labels"] == ["Món 1", "Món 2", "Món 3"]
 
 
-def test_two_lines_of_one_product_have_different_labels_in_their_beats() -> None:
-    shop = make_shop(["Cốc sứ trắng", "Cốc sứ trắng"])
+def test_beat_labels_are_the_bare_product_names_and_a_quantity_adds_no_beat() -> None:
+    shop = make_shop(["Cốc sứ trắng", "Đĩa sứ"], quantities=[3, 2])
     started = start(shop)
     overview = json_body(next_beat(started))
-    assert overview["item_labels"] == ["Cốc sứ trắng (món 1/2)", "Cốc sứ trắng (món 2/2)"]
-    assert overview["product_names"] == ["Cốc sứ trắng", "Cốc sứ trắng"]
+    assert overview["item_labels"] == ["Cốc sứ trắng", "Đĩa sứ"]
+    assert overview["product_names"] == ["Cốc sứ trắng", "Đĩa sứ"]
     put_frames(started, 1, 1)
     complete(started, 1, 1)
     first = json_body(next_beat(started))
     put_frames(started, 2, 1)
     complete(started, 2, 1)
     second = json_body(next_beat(started))
-    assert first["item_labels"] == ["Cốc sứ trắng (món 1/2)"]
-    assert second["item_labels"] == ["Cốc sứ trắng (món 2/2)"]
-    assert first["item_labels"] != second["item_labels"]
-    assert "Cốc sứ trắng (món 2/2)" in second["instruction_vi"]
+    assert first["item_labels"] == ["Cốc sứ trắng"]
+    assert second["item_labels"] == ["Đĩa sứ"]
+    assert "Đĩa sứ" in second["instruction_vi"]
+    assert "(món" not in json.dumps([overview, first, second], ensure_ascii=False)
 
 
 def test_the_rotate_unit_is_not_revealed_before_its_beat(fake_ai: FakeAiClient) -> None:
@@ -698,6 +699,7 @@ def test_the_stored_capture_has_the_shape_of_capture_beat_view(fake_ai: FakeAiCl
     assert [attempt["outcome"] for attempt in capture[0]["attempts"]] == ["fail", "pass"]
 
 
+@AWAITS_C3C
 def test_the_conclusion_page_reads_a_request_that_was_just_captured(one_line: Started) -> None:
     play_all(one_line)
     detail = inbox.detail(one_line.shop.shop_id, one_line.request_id)
@@ -731,6 +733,7 @@ def test_a_request_the_seller_reopened_cannot_be_finished(one_line: Started, tri
     assert [beat["status"] for beat in request_row(one_line)["capture"]][:2] == ["passed", "passed"]  # kept
 
 
+@AWAITS_C3C
 def test_the_summary_is_written_after_every_attempt_while_capturing(one_line: Started) -> None:
     play(one_line)  # beat 1 passes
     request = request_row(one_line)
