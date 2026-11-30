@@ -109,7 +109,7 @@ Ghi chú:
   - `product_id` không có trong shop thì `404 product_not_found`.
   - API gán `item_id` từ `i1` tới `i10` theo thứ tự dòng, chép tên sản phẩm (`items[].product_name`), tính `order_value_vnd` bằng tổng `price_vnd`, và tạo sẵn `active_requests: {}` (`data.md`, bảng `orders`). Body không có `order_value_vnd`.
 - **Đơn dùng thử (C5):** tạo đơn có mã gợi ý ngẫu nhiên, gồm 1 hoặc 2 dòng, mỗi dòng một sản phẩm mẫu (`is_sample`) chọn ngẫu nhiên trong shop, giá lấy từ sản phẩm. Shop chỉ có 1 sản phẩm mẫu thì đơn có 1 món; chưa có sản phẩm mẫu nào thì `product_not_found`. Tài khoản dùng thử dùng nút này để mỗi giám khảo có một mã đơn riêng.
-- **Danh sách đơn (12):** `active_requests` của mỗi đơn liệt kê từng dòng (`item_id`) đang bị khóa, kèm yêu cầu giữ khóa (một yêu cầu có thể giữ nhiều dòng), trạng thái của yêu cầu và nhãn của dòng. Yêu cầu đã mở lại không nằm trong đó.
+- **Danh sách đơn (12):** `active_requests` của mỗi đơn liệt kê từng dòng (`item_id`) đang bị khóa, kèm yêu cầu giữ khóa (một yêu cầu có thể giữ nhiều dòng), trạng thái của yêu cầu và nhãn của dòng. Yêu cầu đã mở lại không nằm trong đó. MVP không phân trang; trả tối đa 500 đơn mới nhất (theo `created_at`), giống hộp yêu cầu.
 - **Hộp yêu cầu (13):**
   - Nhãn của yêu cầu là nhãn tệ nhất trong các món, xếp từ tệ tới tốt: `suspected_fake` → `need_more_evidence` → `not_photo_verified` → `trusted`. `trust_score` của yêu cầu là điểm thấp nhất trong các món có điểm. Cả hai là null cho tới khi mọi món đều có nhãn.
   - Không truyền `label` thì trả mọi yêu cầu có ít nhất một món nhóm (a) hoặc (b). `label=<nhãn>` trả các yêu cầu có ít nhất một món mang nhãn đó; `label=not_photo_verified` là tab "Chưa xác thực bằng ảnh". `status=` lọc thêm theo trạng thái.

@@ -2,12 +2,13 @@
 
 from __future__ import annotations
 
-from app import db
-from app.errors import HttpError
+from app import clock, crypto, db, lookup_guard, orders
+from app.errors import HttpError, order_fully_requested, order_not_found
 from app.gateway import Request, Response
 from app.ids import is_shop_id
 from app.router import Router
-from app.schemas.generated import ApiErrorCode, ShopPublic
+from app.schemas.generated import ApiErrorCode, OrderLookupRequest, ShopPublic
+from app.signing_key import get_signing_key
 
 router = Router()
 
@@ -30,3 +31,26 @@ def get_shop(request: Request) -> Response:
     if item is None:
         raise _shop_not_found()
     return Response.json(ShopPublic(shop_id=item["shop_id"], shop_name=item["shop_name"]))
+
+
+@router.post("/api/buyer/shops/{shop_id}/order-lookup")
+def order_lookup(request: Request) -> Response:
+    """Endpoint 19: the lines of one order, for the buyer to pick the ones to complain about.
+
+    No model is called here, right or wrong code. The IP first takes one of its 5 places in the 10-minute window
+    (`429 lookup_locked` when none is left), before any table of orders is read. A wrong code, or a shop id that
+    cannot exist, keeps the place (`404 order_not_found`); a right code gives it back.
+    """
+    shop_id = request.path_params["shop_id"]
+    body = request.parse_body(OrderLookupRequest)
+    now_s = clock.epoch_s()
+    ip_hash = crypto.keyed_hash(get_signing_key(), lookup_guard.ip_bucket(request.client_ip))
+    lookup_guard.reserve(ip_hash, now_s)
+    row = orders.find_order(shop_id, orders.normalize_code(body.order_code)) if is_shop_id(shop_id) else None
+    if row is None:
+        raise order_not_found()
+    lookup_guard.release(ip_hash, now_s)
+    result = orders.lookup_view(shop_id, row)
+    if all(item.has_active_request for item in result.items):
+        raise order_fully_requested()
+    return Response.json(result)

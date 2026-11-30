@@ -11,17 +11,20 @@ from __future__ import annotations
 import base64
 import hashlib
 from collections.abc import Iterator
-from typing import Any
+from typing import TYPE_CHECKING, Any, cast
 
 import boto3
 import pytest
 from moto import mock_aws
 
-from app import clock, db, signing_key
+from app import clock, db, media, signing_key
 from app.config import ENV_VARS, get_settings
 from app.tables import create_tables
 from tests import offline
 from tests.fake_clock import FakeClock
+
+if TYPE_CHECKING:
+    from mypy_boto3_s3.literals import BucketLocationConstraintType
 
 # The session signing key, as infra.md section 6 describes it: 32 random bytes, kept in SSM as base64 text. These are
 # fixed (a hash of a label) so tests repeat, and they are only ever used against moto.
@@ -63,9 +66,11 @@ def _clean_app_env(monkeypatch: pytest.MonkeyPatch) -> Iterator[None]:
     monkeypatch.setenv("AI_RUNTIME", "fake")
     db.reset_cache()
     signing_key.reset_cache()
+    media.reset_cache()
     yield
     db.reset_cache()
     signing_key.reset_cache()
+    media.reset_cache()
 
 
 @pytest.fixture
@@ -79,6 +84,18 @@ def aws() -> Iterator[None]:
 def tables(aws: None) -> list[str]:
     """The 9 DynamoDB tables of docs/contracts/data.md, created in moto under the test prefix."""
     return create_tables(db.dynamodb_client(), get_settings().table_prefix)
+
+
+@pytest.fixture
+def media_bucket(aws: None) -> str:
+    """The media bucket of docs/contracts/data.md section 3, created in moto under the configured name."""
+    settings = get_settings()
+    s3 = boto3.client("s3", region_name=settings.aws_region)
+    s3.create_bucket(
+        Bucket=settings.media_bucket,
+        CreateBucketConfiguration={"LocationConstraint": cast("BucketLocationConstraintType", settings.aws_region)},
+    )
+    return settings.media_bucket
 
 
 @pytest.fixture
