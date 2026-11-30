@@ -33,6 +33,11 @@ def post_order(seller: Seller, body: Any) -> dict[str, Any]:
     return call("POST", "/api/seller/orders", body=body, cookie=seller.cookie)
 
 
+def lines_of(seller: Seller, count: int) -> list[dict[str, Any]]:
+    """`count` order lines, each of a product of its own (an order never holds one product twice)."""
+    return [{"product_id": add_product(seller, f"Món {n}")["product_id"]} for n in range(count)]
+
+
 # ------------------------------------------------------------------------------------ 9: suggestion
 
 
@@ -77,10 +82,18 @@ def test_an_order_of_one_line_takes_the_products_price(seller: Seller) -> None:
     assert_matches_schema("order", body)
     assert body["order_code"] == "DH-7K2Q9M"
     assert body["items"] == [
-        {"item_id": "i1", "product_id": product["product_id"], "product_name": "Cốc gốm men lam", "price_vnd": 250_000}
+        {
+            "item_id": "i1",
+            "product_id": product["product_id"],
+            "product_name": "Cốc gốm men lam",
+            "price_vnd": 250_000,
+            "quantity": 1,
+            "line_value_vnd": 250_000,
+        }
     ]
     assert body["order_value_vnd"] == 250_000
     assert body["is_trial"] is False
+    assert body["has_requests"] is False
     assert body["active_requests"] == []
 
 
@@ -92,10 +105,18 @@ def test_the_order_row_is_what_data_md_describes(seller: Seller) -> None:
     row = db.get_item("orders", {"shop_id": seller.shop_id, "order_code": "DH-ROW001"})
     assert row is not None
     assert row["items"] == [
-        {"item_id": "i1", "product_id": product["product_id"], "product_name": "Cốc", "price_vnd": 90_000}
+        {
+            "item_id": "i1",
+            "product_id": product["product_id"],
+            "product_name": "Cốc",
+            "price_vnd": 90_000,
+            "quantity": 1,
+            "line_value_vnd": 90_000,
+        }
     ]
     assert row["order_value_vnd"] == 90_000
     assert row["active_requests"] == {}
+    assert row["has_requests"] is False
     assert row["is_trial"] is False
     assert row["created_at"].endswith("Z")
 
@@ -112,47 +133,37 @@ def test_an_order_of_ten_lines_numbers_them_in_order(seller: Seller) -> None:
     assert body["order_value_vnd"] == sum(10_000 * (n + 1) for n in range(10))
 
 
-def test_two_lines_may_hold_the_same_product(seller: Seller) -> None:
+def test_the_lines_keep_the_order_they_were_sent_in(seller: Seller) -> None:
     cup = add_product(seller, "Cốc gốm men lam", 120_000)
     plate = add_product(seller, "Đĩa", 80_000)
-    items = [{"product_id": cup["product_id"]}, {"product_id": cup["product_id"]}, {"product_id": plate["product_id"]}]
+    items = [{"product_id": plate["product_id"]}, {"product_id": cup["product_id"], "quantity": 2}]
     body = json_body(post_order(seller, {"order_code": "DH-TWO002", "items": items}))
     assert_matches_schema("order", body)
     assert [(i["item_id"], i["product_id"]) for i in body["items"]] == [
-        ("i1", cup["product_id"]),
+        ("i1", plate["product_id"]),
         ("i2", cup["product_id"]),
-        ("i3", plate["product_id"]),
     ]
-    assert body["order_value_vnd"] == 120_000 * 2 + 80_000
+    assert body["order_value_vnd"] == 80_000 + 120_000 * 2
 
 
 def test_item_ids_follow_the_order_of_the_lines_not_of_the_products(seller: Seller) -> None:
     plate = add_product(seller, "Plate", 80_000)  # created first, so its id sorts first
     cup = add_product(seller, "Cup", 120_000)
-    items = [
-        {"product_id": plate["product_id"]},
-        {"product_id": cup["product_id"]},
-        {"product_id": plate["product_id"]},
-    ]
+    items = [{"product_id": plate["product_id"]}, {"product_id": cup["product_id"]}]
     body = json_body(post_order(seller, {"order_code": "DH-SEQ003", "items": items}))
     assert [(i["item_id"], i["product_id"]) for i in body["items"]] == [
         ("i1", plate["product_id"]),
         ("i2", cup["product_id"]),
-        ("i3", plate["product_id"]),
     ]
-    assert [i["product_name"] for i in body["items"]] == ["Plate", "Cup", "Plate"]
-    reversed_items = [items[1], items[0], items[2]]  # [cup, plate, plate]
-    again = json_body(post_order(seller, {"order_code": "DH-SEQ004", "items": reversed_items}))
-    assert [(i["item_id"], i["product_name"]) for i in again["items"]] == [
-        ("i1", "Cup"),
-        ("i2", "Plate"),
-        ("i3", "Plate"),
-    ]
+    assert [i["product_name"] for i in body["items"]] == ["Plate", "Cup"]
+    again = json_body(post_order(seller, {"order_code": "DH-SEQ004", "items": [items[1], items[0]]}))
+    assert [(i["item_id"], i["product_name"]) for i in again["items"]] == [("i1", "Cup"), ("i2", "Plate")]
 
 
 def test_a_null_price_is_400_and_a_missing_one_is_the_current_price(seller: Seller) -> None:
     cup = add_product(seller, "Cup", 120_000)
-    items = [{"product_id": cup["product_id"]}, {"product_id": cup["product_id"], "price_vnd": None}]
+    plate = add_product(seller, "Plate", 80_000)
+    items = [{"product_id": cup["product_id"]}, {"product_id": plate["product_id"], "price_vnd": None}]
     response = post_order(seller, {"order_code": "DH-NULL01", "items": items})
     assert response["statusCode"] == 400
     assert error_code(response) == "validation_failed"
@@ -166,10 +177,11 @@ def test_a_null_price_is_400_and_a_missing_one_is_the_current_price(seller: Sell
 
 def test_a_line_may_be_sold_at_another_price(seller: Seller) -> None:
     cup = add_product(seller, "Cốc", 120_000)
-    items = [{"product_id": cup["product_id"], "price_vnd": 99_000}, {"product_id": cup["product_id"]}]
+    plate = add_product(seller, "Đĩa", 80_000)
+    items = [{"product_id": cup["product_id"], "price_vnd": 99_000}, {"product_id": plate["product_id"]}]
     body = json_body(post_order(seller, {"order_code": "DH-SALE01", "items": items}))
-    assert [i["price_vnd"] for i in body["items"]] == [99_000, 120_000]
-    assert body["order_value_vnd"] == 219_000
+    assert [i["price_vnd"] for i in body["items"]] == [99_000, 80_000]
+    assert body["order_value_vnd"] == 179_000
 
 
 def test_the_price_on_the_order_does_not_change_the_product(seller: Seller) -> None:
@@ -304,7 +316,8 @@ def test_a_trial_order_has_one_or_two_sample_lines(seller: Seller) -> None:
         ids = [line["product_id"] for line in lines]
         assert set(ids) <= samples and plain not in ids
         assert len(set(ids)) == len(ids)  # one line per product
-        assert body["order_value_vnd"] == sum(line["price_vnd"] for line in lines)
+        assert body["order_value_vnd"] == sum(line["price_vnd"] * line["quantity"] for line in lines)
+        assert all(1 <= line["quantity"] <= 3 for line in lines)
         sizes.add(len(lines))
         codes.add(body["order_code"])
     assert sizes == {1, 2}  # both happen
@@ -314,9 +327,16 @@ def test_a_trial_order_has_one_or_two_sample_lines(seller: Seller) -> None:
 def test_a_trial_line_takes_the_price_of_its_product(seller: Seller) -> None:
     sample = add_product(seller, "Mẫu", 77_000, sample=True)
     body = json_body(call("POST", "/api/seller/orders/trial", cookie=seller.cookie))
-    assert body["items"] == [
-        {"item_id": "i1", "product_id": sample["product_id"], "product_name": "Mẫu", "price_vnd": 77_000}
-    ]
+    [line] = body["items"]
+    assert line["quantity"] in (1, 2, 3)
+    assert line == {
+        "item_id": "i1",
+        "product_id": sample["product_id"],
+        "product_name": "Mẫu",
+        "price_vnd": 77_000,
+        "quantity": line["quantity"],
+        "line_value_vnd": 77_000 * line["quantity"],
+    }
 
 
 def test_with_one_sample_the_trial_order_has_one_line(seller: Seller) -> None:
@@ -359,8 +379,7 @@ def test_an_empty_shop_has_an_empty_order_list(seller: Seller) -> None:
 
 
 def test_the_list_shows_every_locked_line_with_its_request_status_and_label(seller: Seller) -> None:
-    cup = add_product(seller)
-    add_order(seller, "DH-LOCK01", [{"product_id": cup["product_id"]}] * 3)
+    add_order(seller, "DH-LOCK01", lines_of(seller, 3))
     first, second = new_request_id(), new_request_id()
     put_request(seller.shop_id, first, status="needs_human", labels={"i1": "suspected_fake", "i2": "trusted"})
     put_request(seller.shop_id, second, status="assessing", labels={"i3": None})
@@ -377,8 +396,7 @@ def test_the_list_shows_every_locked_line_with_its_request_status_and_label(sell
 
 
 def test_a_line_with_no_request_is_not_listed(seller: Seller) -> None:
-    cup = add_product(seller)
-    add_order(seller, "DH-LOCK02", [{"product_id": cup["product_id"]}] * 2)
+    add_order(seller, "DH-LOCK02", lines_of(seller, 2))
     rid = new_request_id()
     put_request(seller.shop_id, rid, status="ready", labels={"i2": "trusted"})
     lock_line(seller.shop_id, "DH-LOCK02", "i2", rid)
@@ -402,7 +420,7 @@ def test_the_requests_table_is_read_once_per_list_and_only_when_a_line_is_locked
     cup = add_product(seller)
     add_order(seller, "DH-READ01", [{"product_id": cup["product_id"]}])
     add_order(seller, "DH-READ02", [{"product_id": cup["product_id"]}])
-    add_order(seller, "DH-READ03", [{"product_id": cup["product_id"]}] * 2)
+    add_order(seller, "DH-READ03", lines_of(seller, 2))
     read: list[str] = []
     real = db.query_by_shop
 

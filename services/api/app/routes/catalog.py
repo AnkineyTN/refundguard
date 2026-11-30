@@ -10,7 +10,7 @@ from app import orders, products, rate_limit
 from app.config import get_settings
 from app.gateway import Request, Response
 from app.router import Router
-from app.schemas.generated import OrderCreateRequest, ProductCreateRequest
+from app.schemas.generated import OrderCreateRequest, OrderUpdateRequest, ProductCreateRequest, ProductUpdateRequest
 from app.session import require_seller
 
 router = Router()
@@ -62,3 +62,37 @@ def create_trial_order(request: Request) -> Response:
 def list_orders(request: Request) -> Response:
     """Endpoint 12: the shop's orders, newest first, with the open request of each locked line."""
     return Response.json(orders.list_orders(require_seller(request)))
+
+
+@router.route("PATCH", "/api/seller/products/{product_id}")
+def update_product(request: Request) -> Response:
+    """Endpoint 28: change a product that no order holds. 404 `product_not_found`, 409 `product_in_use`."""
+    shop_id = require_seller(request)
+    product_id = request.path_params["product_id"]
+    products.editable_row(shop_id, product_id)  # 404 and 409 come before 400
+    body = request.parse_body(ProductUpdateRequest)
+    return Response.json(products.update_product(shop_id, product_id, body))
+
+
+@router.delete("/api/seller/products/{product_id}")
+def delete_product(request: Request) -> Response:
+    """Endpoint 29: delete a product that no order holds. 204."""
+    products.delete_product(require_seller(request), request.path_params["product_id"])
+    return Response.no_content()
+
+
+@router.put("/api/seller/orders/{order_code}")
+def update_order(request: Request) -> Response:
+    """Endpoint 30: replace the lines of an order that has no request. 404, 409 `order_has_requests`."""
+    shop_id = require_seller(request)
+    order_code = request.path_params["order_code"]
+    orders.untouched_row(shop_id, order_code)  # 404 and 409 come before 400
+    body = request.parse_body(OrderUpdateRequest)
+    return Response.json(orders.update_order(shop_id, order_code, body))
+
+
+@router.delete("/api/seller/orders/{order_code}")
+def delete_order(request: Request) -> Response:
+    """Endpoint 31: delete an order that has no request. 204."""
+    orders.delete_order(require_seller(request), request.path_params["order_code"])
+    return Response.no_content()
