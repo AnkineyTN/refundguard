@@ -21,7 +21,7 @@ from typing import Any
 from boto3.dynamodb.conditions import Key
 from botocore.exceptions import ClientError
 
-from app import clock, db, ids, media, products
+from app import audit, clock, db, ids, media, products
 from app.errors import HttpError, validation_failed
 from app.schemas.generated import (
     ApiErrorCode,
@@ -346,23 +346,6 @@ def detail(shop_id: str, request_id: str) -> RequestDetail:
 # --------------------------------------------------------------------------------------------- audit
 
 
-def _record_audit(shop_id: str, request_id: str, actor: LogActor, action: LogAction, detail_vi: str) -> None:
-    """One `audit_log` row (data.md): sort key `<at>#<ULID>`. The text holds no name, email or phone number."""
-    moment = clock.now()
-    at = clock.iso_utc(moment)
-    db.table("audit_log").put_item(
-        Item={
-            "request_id": request_id,
-            "at_event": f"{at}#{ids.new_ulid(int(moment.timestamp() * 1000))}",
-            "shop_id": shop_id,
-            "at": at,
-            "actor": actor.value,
-            "action": action.value,
-            "detail_vi": detail_vi[:300],
-        }
-    )
-
-
 def _conditional_failed(error: ClientError) -> bool:
     return error.response.get("Error", {}).get("Code") == "ConditionalCheckFailedException"
 
@@ -422,7 +405,7 @@ def decide(shop_id: str, request_id: str, body: DecisionRequest) -> RequestDetai
     for entry in body.items:
         index = position[entry.item_id]
         name = stored_items[index]["product_name"]
-        _record_audit(
+        audit.record(
             shop_id,
             request_id,
             LogActor.seller,
@@ -483,7 +466,7 @@ def reopen(shop_id: str, request_id: str) -> RequestDetail:
         if error.response.get("Error", {}).get("Code") == "TransactionCanceledException":
             raise invalid_state("Yêu cầu này đã được mở lại hoặc không còn giữ món nào của đơn.") from None
         raise
-    _record_audit(
+    audit.record(
         shop_id,
         request_id,
         LogActor.seller,
