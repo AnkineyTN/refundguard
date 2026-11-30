@@ -18,6 +18,7 @@ the `request_id`; C2d adds the check of the device there.
 
 from __future__ import annotations
 
+import hmac
 import logging
 import math
 from copy import deepcopy
@@ -39,6 +40,7 @@ from app.errors import (
     not_found,
     session_complete,
     session_expired,
+    session_moved,
     unauthenticated,
 )
 from app.gateway import Request
@@ -183,11 +185,27 @@ def load_session(request: Request) -> LoadedSession:
     if cookie_expired or _parse(row["expires_at"]) <= now:
         _mark_expired(row, now)
         raise session_expired()
+    if not hmac.compare_digest(str(row.get("device_nonce", "")).encode(), dev.encode()):
+        raise session_moved()  # the session moved to another device (C2d): this cookie is the old one
     request_row = db.get_item("requests", {"shop_id": shop_id, "request_id": request_id})
     if request_row is not None and request_row.get("status") == "reopened":
         _expire_session_only(row)  # the seller took the request back: this session is over
         raise session_expired()
     return LoadedSession(row=row, shop_id=shop_id, request_id=request_id, dev=dev, now=now)
+
+
+def device_nonce_update(row: dict[str, Any], dev: str) -> dict[str, Any]:
+    """The `TransactItems` entry that gives an open session a new `device_nonce`, conditional on `rev` (C2d)."""
+    return {
+        "Update": {
+            "TableName": db.table_name("capture_sessions"),
+            "Key": {"request_id": row["request_id"]},
+            "UpdateExpression": "SET device_nonce = :dev, rev = :new",
+            "ConditionExpression": "rev = :rev AND #s = :open",
+            "ExpressionAttributeNames": {"#s": "status"},
+            "ExpressionAttributeValues": {":dev": dev, ":open": OPEN, ":rev": row["rev"], ":new": row["rev"] + 1},
+        }
+    }
 
 
 def _mark_expired(row: dict[str, Any], now: datetime) -> None:

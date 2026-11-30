@@ -245,3 +245,13 @@ def daily_cap_reached() -> HttpError:
     return HttpError(
         503, ApiErrorCode.daily_cap_reached, "Hệ thống đã đạt giới hạn trong ngày. Bạn quay lại vào ngày mai nhé."
     )
+
+
+def session_moved() -> HttpError:
+    return HttpError(409, ApiErrorCode.session_moved, "Phiên chụp đã chuyển sang thiết bị khác.")
+
+
+def handoff_invalid() -> HttpError:
+    return HttpError(
+        410, ApiErrorCode.handoff_invalid, "Mã QR không dùng được nữa. Bạn quét lại mã mới trên máy tính nhé."
+    )
