@@ -1,12 +1,18 @@
 import { screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { setupServer } from "msw/node";
+import { useLocation } from "react-router";
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it } from "vitest";
 import { buyerHandlers } from "@/mocks/handlers/buyer";
 import { clearJar } from "@/mocks/jar";
 import { getState, resetStore, updateSettings } from "@/mocks/store";
 import { renderRoutes } from "@/test/render";
+import { claimedFrom } from "./claimed";
 import ShopPage from "./ShopPage";
+
+function CaptureProbe() {
+  return <p data-testid="claimed">{claimedFrom(useLocation().state).join(" | ")}</p>;
+}
 
 const server = setupServer(...buyerHandlers);
 beforeAll(() => server.listen({ onUnhandledFrame: "error" }));
@@ -20,7 +26,7 @@ afterAll(() => server.close());
 
 const routes = [
   { path: "/s/:shopId", element: <ShopPage /> },
-  { path: "/capture", element: <p>capture</p> },
+  { path: "/capture", element: <CaptureProbe /> },
   { path: "/done", element: <p>done</p> },
 ];
 
@@ -76,5 +82,23 @@ describe("ShopPage", () => {
     await lookup("DH-NOPE00");
     expect(await screen.findByText(/Không tìm thấy mã đơn này/)).toBeInTheDocument();
     expect(screen.getByLabelText("Mã đơn hàng")).toHaveValue("DH-NOPE00");
+  });
+
+  it("one broken item and one missing item: both are sent, the capture screen gets both labels", async () => {
+    const { router } = await lookup("DH-7K2Q9M");
+    await userEvent.click(await screen.findByRole("checkbox", { name: "Bình gốm men lam" }));
+    await userEvent.click(screen.getByRole("checkbox", { name: "Bộ 6 chén men rạn" }));
+    const boxes = screen.getAllByLabelText("Món này gặp vấn đề gì?");
+    await userEvent.type(boxes[0]!, "Bình bị vỡ ở miệng.");
+    await userEvent.type(boxes[1]!, "Shop giao thiếu hàng.");
+    await userEvent.type(screen.getByLabelText("Họ tên"), "Trần Minh");
+    await userEvent.type(screen.getByLabelText("Email"), "minh@example.com");
+    await userEvent.click(screen.getByRole("checkbox", { name: /Tôi đồng ý/ }));
+    await userEvent.click(screen.getByRole("button", { name: "Gửi yêu cầu" }));
+    await waitFor(() => expect(router.state.location.pathname).toBe("/capture"));
+    expect(screen.getByTestId("claimed")).toHaveTextContent("Bình gốm men lam | Bộ 6 chén men rạn");
+    const req = Object.values(getState().requests).find((r) => r.order_code === "DH-7K2Q9M")!;
+    expect(req.items.map((i) => i.group)).toEqual(["physical_damage", "not_verifiable"]);
+    expect(getState().sessions[req.request_id]!.beats).toHaveLength(3);
   });
 });

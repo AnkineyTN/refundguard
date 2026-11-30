@@ -1,6 +1,4 @@
-import type { DecisionItem, RequestItemView, RequestStatus, SellerDecision } from "@refundguard/contracts/types";
-import { useState } from "react";
-import { errorMessageVi } from "@/api/errors";
+import type { RequestItemView, RequestStatus, SellerDecision } from "@refundguard/contracts/types";
 import { CopyButton } from "@/components/CopyButton";
 import { Alert } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
@@ -9,22 +7,27 @@ import { DECISION_VI } from "@/lib/sellerLabels";
 
 const DECISIONS: SellerDecision[] = ["refund", "reject", "request_more_evidence"];
 
-/** The seller's decision for one item (endpoint 15), with the 3 reply drafts of its verdict ready to copy. */
+/** A decision the seller picked for one item and has not sent yet. */
+export interface DecisionDraft {
+  decision: SellerDecision;
+  note: string;
+}
+
+/**
+ * The seller's choice for one item, with the 3 reply drafts of its verdict ready to copy. It only picks: the verdict
+ * page sends every picked item in one call of endpoint 15.
+ */
 export function DecisionPanel({
   item,
   status,
-  onDecide,
-  pending,
-  error,
+  value,
+  onChange,
 }: {
   item: RequestItemView;
   status: RequestStatus;
-  onDecide: (d: DecisionItem) => void;
-  pending: boolean;
-  error: unknown;
+  value: DecisionDraft | null;
+  onChange: (next: DecisionDraft | null) => void;
 }) {
-  const [choice, setChoice] = useState<SellerDecision | null>(item.decision?.decision ?? null);
-  const [note, setNote] = useState(item.decision?.note ?? "");
   if (status === "assessing" || status === "awaiting_extra") return <Alert tone="info">Đang thẩm định… trang tự cập nhật.</Alert>;
   if (status === "capturing") return <Alert tone="info">Người mua đang chụp.</Alert>;
   if (status !== "ready" && status !== "needs_human") return null;
@@ -47,25 +50,31 @@ export function DecisionPanel({
         </div>
       )}
       {item.decision && (
-        <p className="text-sm text-slate-600">
+        <p className="text-sm text-slate-600" data-testid="decided">
           Đã quyết định: <strong>{DECISION_VI[item.decision.decision]}</strong> lúc {new Date(item.decision.decided_at).toLocaleString("vi-VN")}
         </p>
       )}
-      <div className="flex flex-wrap gap-2">
+      <div className="flex flex-wrap gap-2" role="group" aria-label="Quyết định cho món này">
         {DECISIONS.map((d) => (
-          <Button key={d} variant={choice === d ? "default" : "outline"} onClick={() => setChoice(d)}>
+          <Button
+            key={d}
+            variant={value?.decision === d ? "default" : "outline"}
+            aria-pressed={value?.decision === d}
+            onClick={() => onChange(value?.decision === d ? null : { decision: d, note: value?.note ?? "" })}
+          >
             {DECISION_VI[d]}
           </Button>
         ))}
       </div>
-      {choice && (
-        <div className="flex flex-col gap-2">
+      {value && (
+        <div className="flex flex-col gap-1">
           <Label htmlFor={`decision-note-${item.item_id}`}>Ghi chú nội bộ</Label>
-          <Textarea id={`decision-note-${item.item_id}`} maxLength={1000} value={note} onChange={(e) => setNote(e.target.value)} />
-          {error != null && <Alert tone="error">{errorMessageVi(error)}</Alert>}
-          <Button disabled={pending} onClick={() => onDecide({ item_id: item.item_id, decision: choice, note: note.trim() || null })}>
-            {pending ? "Đang lưu…" : `Xác nhận: ${DECISION_VI[choice]}`}
-          </Button>
+          <Textarea
+            id={`decision-note-${item.item_id}`}
+            maxLength={1000}
+            value={value.note}
+            onChange={(e) => onChange({ ...value, note: e.target.value })}
+          />
         </div>
       )}
     </div>

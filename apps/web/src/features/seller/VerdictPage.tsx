@@ -1,4 +1,4 @@
-import type { DecisionItem, RequestDetail, RequestItemView } from "@refundguard/contracts/types";
+import type { RequestDetail, RequestItemView } from "@refundguard/contracts/types";
 import { useState } from "react";
 import { Link, useParams } from "react-router";
 import { errorMessageVi } from "@/api/errors";
@@ -8,38 +8,40 @@ import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { formatVnd, shortItemLabels } from "@/lib/items";
-import { BEAT_ROLE_VI, REQUEST_STATUS_VI, slotVi } from "@/lib/sellerLabels";
+import { LabelBadge } from "@/components/LabelBadge";
+import { BEAT_ROLE_VI, DECISION_VI, REQUEST_STATUS_VI, slotVi } from "@/lib/sellerLabels";
 import { useDecide, useDeleteFrames, useReopen, useRequestDetail } from "@/queries/seller";
-import { DecisionPanel } from "./DecisionPanel";
+import { DecisionPanel, type DecisionDraft } from "./DecisionPanel";
 import { VerdictSummary } from "./VerdictSummary";
 
 const OUTCOME_VI = { pass: "Đạt", fail: "Không đạt", unclear: "Chưa rõ", late: "Quá hạn" } as const;
+
+const NoPhotoBadge = () => <Badge variant="secondary">Không cần chụp</Badge>;
 
 /** One card per item: reference photos, complaint, verdict with the 4×4 grid on its evidence, decision. */
 function ItemCard({
   item,
   title,
   status,
-  onDecide,
-  pending,
-  error,
+  draft,
+  onDraft,
 }: {
   item: RequestItemView;
   title: string;
   status: RequestDetail["status"];
-  onDecide: (d: DecisionItem) => void;
-  pending: boolean;
-  error: unknown;
+  draft: DecisionDraft | null;
+  onDraft: (d: DecisionDraft | null) => void;
 }) {
   const [focus, setFocus] = useState<{ image: string; cell: string } | null>(null);
   const cellsFor = (slot: string) =>
     focus ? (focus.image === slot ? [focus.cell] : []) : (item.verdict?.signals.flatMap((s) => s.grid_refs.filter((g) => g.image === slot).map((g) => g.cell)) ?? []);
   return (
-    <Card data-testid={`item-card-${item.item_id}`}>
+    <Card data-testid={`item-card-${item.item_id}`} id={`item-${item.item_id}`} className="scroll-mt-4">
       <CardHeader>
         <CardTitle className="flex flex-wrap items-center gap-2 text-base">
           {title}
           <span className="text-sm font-normal text-slate-500">{formatVnd(item.price_vnd)}</span>
+          {item.classification.group === "not_verifiable" && <NoPhotoBadge />}
         </CardTitle>
       </CardHeader>
       <CardContent className="grid gap-4 lg:grid-cols-[1fr_360px]">
@@ -71,7 +73,7 @@ function ItemCard({
         </div>
         <div className="flex flex-col gap-4">
           <VerdictSummary item={item} onRef={(image, cell) => setFocus(focus?.image === image && focus.cell === cell ? null : { image, cell })} />
-          <DecisionPanel key={item.decision?.decided_at ?? "none"} item={item} status={status} onDecide={onDecide} pending={pending} error={error} />
+          <DecisionPanel item={item} status={status} value={draft} onChange={onDraft} />
         </div>
       </CardContent>
     </Card>
@@ -85,11 +87,26 @@ export default function VerdictPage() {
   const decide = useDecide(id);
   const reopen = useReopen(id);
   const del = useDeleteFrames(id);
+  const [drafts, setDrafts] = useState<Record<string, DecisionDraft>>({});
   if (q.isPending) return <p className="p-6 text-center text-sm text-slate-500">Đang tải…</p>;
   if (q.isError) return <Alert tone="error">{errorMessageVi(q.error)}</Alert>;
   const d = q.data;
   const titles = shortItemLabels(d.items);
   const labelOf = (itemId: string) => titles[d.items.findIndex((i) => i.item_id === itemId)] ?? itemId;
+  const picked = d.items.filter((i) => drafts[i.item_id]);
+  const setDraft = (itemId: string, next: DecisionDraft | null) =>
+    setDrafts((cur) => {
+      const out = { ...cur };
+      if (next) out[itemId] = next;
+      else delete out[itemId];
+      return out;
+    });
+  /** Endpoint 15: every picked item in one call, in item order. */
+  const send = () =>
+    decide.mutate(
+      { items: picked.map((i) => ({ item_id: i.item_id, decision: drafts[i.item_id]!.decision, note: drafts[i.item_id]!.note.trim() || null })) },
+      { onSuccess: () => setDrafts({}) },
+    );
   return (
     <div className="flex flex-col gap-4">
       <Link to="/seller/requests" className="text-sm underline">
@@ -112,6 +129,24 @@ export default function VerdictPage() {
           </p>
           {(d.status === "assessing" || d.status === "awaiting_extra") && <Alert tone="info">Đang thẩm định… trang tự cập nhật.</Alert>}
           {d.status === "needs_human" && <Alert tone="warning">Cần người xem: thẩm định tự động không xong, bạn xem ảnh và tự quyết định.</Alert>}
+          <div className="flex flex-col gap-1">
+            <p className="font-medium">Yêu cầu gồm {d.items.length} món:</p>
+            <ul className="flex flex-col divide-y divide-slate-100 rounded-md border border-slate-200" data-testid="item-summary">
+              {d.items.map((item, n) => (
+                <li key={item.item_id}>
+                  <a href={`#item-${item.item_id}`} className="flex flex-wrap items-center gap-2 px-3 py-2 hover:bg-slate-50">
+                    <span className="font-medium">{titles[n]}</span>
+                    <span className="text-slate-500">{formatVnd(item.price_vnd)}</span>
+                    {item.classification.group === "not_verifiable" && <NoPhotoBadge />}
+                    <span className="ml-auto flex items-center gap-2">
+                      {item.label && <LabelBadge label={item.label} score={item.trust_score} />}
+                      {item.decision && <span className="text-xs text-slate-500">Đã quyết định: {DECISION_VI[item.decision.decision]}</span>}
+                    </span>
+                  </a>
+                </li>
+              ))}
+            </ul>
+          </div>
         </CardContent>
       </Card>
       {d.items.map((item, n) => (
@@ -120,11 +155,26 @@ export default function VerdictPage() {
           item={item}
           title={titles[n]!}
           status={d.status}
-          onDecide={(dec) => decide.mutate({ items: [dec] })}
-          pending={decide.isPending && decide.variables?.items[0]?.item_id === item.item_id}
-          error={decide.variables?.items[0]?.item_id === item.item_id ? decide.error : null}
+          draft={drafts[item.item_id] ?? null}
+          onDraft={(next) => setDraft(item.item_id, next)}
         />
       ))}
+      {picked.length > 0 && (
+        <div className="sticky bottom-0 z-10 flex flex-wrap items-center gap-2 rounded-lg border border-slate-300 bg-white p-3 shadow-lg" data-testid="decision-bar">
+          <span className="text-sm">
+            {picked.map((i) => `${labelOf(i.item_id)}: ${DECISION_VI[drafts[i.item_id]!.decision]}`).join(" · ")}
+          </span>
+          {decide.isError && <Alert tone="error">{errorMessageVi(decide.error)}</Alert>}
+          <span className="ml-auto flex gap-2">
+            <Button variant="outline" onClick={() => setDrafts({})} disabled={decide.isPending}>
+              Bỏ chọn
+            </Button>
+            <Button onClick={send} disabled={decide.isPending}>
+              {decide.isPending ? "Đang lưu…" : `Gửi quyết định cho ${picked.length} món`}
+            </Button>
+          </span>
+        </div>
+      )}
       {d.capture.length > 0 && (
         <Card>
           <CardHeader>

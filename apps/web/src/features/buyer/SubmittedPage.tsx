@@ -1,13 +1,17 @@
 import { useMutation } from "@tanstack/react-query";
+import { useLocation } from "react-router";
 import { errorMessageVi } from "@/api/errors";
 import { api } from "@/api/http";
 import { Alert } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
+import { claimedFrom } from "./claimed";
 
 /** The buyer only ever sees this; never a score, label or signal (docs/10-web-guide.md §5.6). */
 export default function SubmittedPage() {
   const del = useMutation({ mutationFn: () => api("buyer.deleteFrames", {}) });
+  // Arriving straight from the form (no capture) means no item needed photos.
+  const claimed = claimedFrom(useLocation().state);
   return (
     <Card className="mx-auto max-w-md text-center">
       <CardHeader>
@@ -15,6 +19,11 @@ export default function SubmittedPage() {
         <CardDescription>Người bán sẽ phản hồi qua email của bạn. Bạn có thể đóng trang này.</CardDescription>
       </CardHeader>
       <CardContent className="flex flex-col gap-2">
+        {claimed.length > 0 && (
+          <p className="text-sm text-slate-700" data-testid="claimed-items">
+            Shop đã nhận đủ yêu cầu cho {claimed.length} món ({claimed.join(", ")}). Các món này không cần chụp ảnh.
+          </p>
+        )}
         {del.isSuccess ? (
           <Alert tone="success">Đã xoá ảnh bạn chụp.</Alert>
         ) : (

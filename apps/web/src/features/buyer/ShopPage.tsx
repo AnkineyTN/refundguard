@@ -6,7 +6,9 @@ import { Alert } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Input, Label } from "@/components/ui/form";
+import { shortItemLabels } from "@/lib/items";
 import { useCreateRequest, useLookupMutation, useShop } from "@/queries/buyer";
+import type { ClaimedState } from "./claimed";
 import { ItemPicker, pickedItems } from "./ItemPicker";
 
 const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
@@ -129,7 +131,9 @@ function ClaimStep({
         consent: true,
         items,
       });
-      navigate(res.capture_required ? "/capture" : "/done", { replace: true });
+      const labels = shortItemLabels(order.items);
+      const state: ClaimedState = { claimed: order.items.flatMap((i, n) => (i.item_id in picked ? [labels[n]!] : [])) };
+      navigate(res.capture_required ? "/capture" : "/done", { replace: true, state });
     } catch (e) {
       if (isApiError(e, "request_exists")) {
         // Someone sent a request for one of these lines first: refresh the lines and ask the buyer to pick again.

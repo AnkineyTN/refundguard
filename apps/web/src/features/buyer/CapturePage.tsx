@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useReducer, useRef, useState } from "react";
-import { Link, Navigate, useNavigate } from "react-router";
+import { Link, Navigate, useLocation, useNavigate } from "react-router";
 import { errorMessageVi, isApiError } from "@/api/errors";
 import { api } from "@/api/http";
 import { putFrame, uploadFailedVi, UploadError } from "@/api/upload";
@@ -17,6 +17,7 @@ import { createServerClock, type Clock } from "@/lib/time";
 import { cn } from "@/lib/utils";
 import { useBuyerSession } from "@/queries/buyer";
 import { CameraGate } from "./CameraGate";
+import { claimedFrom } from "./claimed";
 import { CaptureIntro } from "./CaptureIntro";
 import { HandoffQr } from "./HandoffQr";
 import { ResultPanel } from "./ResultPanel";
@@ -44,6 +45,7 @@ function endReasonOf(e: unknown): EndReason | null {
  */
 function CaptureScreen() {
   const navigate = useNavigate();
+  const claimed = claimedFrom(useLocation().state);
   const session = useBuyerSession();
   const [state, dispatch] = useReducer(captureReducer, initialCapture);
   const [clock, setClock] = useState<Clock | null>(null);
@@ -228,7 +230,7 @@ function CaptureScreen() {
   const beatCount = session.data.beats.length;
   return (
     <>
-      {!active && <CaptureIntro beats={beatCount} onStart={onStart} pending={false} error={state.error} resuming={resuming} />}
+      {!active && <CaptureIntro claimed={claimed} beats={beatCount} onStart={onStart} pending={false} error={state.error} resuming={resuming} />}
       <section className={cn("mx-auto flex max-w-lg flex-col gap-3", !active && "hidden")} aria-label="Màn hình chụp">
         {beat && (
           <div className="flex flex-col gap-1">
@@ -241,8 +243,11 @@ function CaptureScreen() {
             <div className="h-1.5 overflow-hidden rounded bg-slate-200" aria-hidden>
               <div className="h-full bg-slate-900" style={{ width: `${((beat.index - 1) / beatCount) * 100}%` }} />
             </div>
-            <p className="text-sm text-slate-700" data-testid="beat-items">
-              <span className="font-medium">{ROLE_VI[beat.role]}:</span> {beat.item_labels.join(", ")}
+            <p className="rounded-md bg-sky-50 px-3 py-2 text-base text-sky-950" data-testid="beat-items">
+              <span className="font-semibold">
+                {ROLE_VI[beat.role]} {beat.item_labels.length > 1 ? `${beat.item_labels.length} món` : "món"}:
+              </span>{" "}
+              {beat.item_labels.join(", ")}
             </p>
             <p className="text-lg font-semibold leading-snug" data-testid="beat-instruction">
               {beat.instruction_vi}
