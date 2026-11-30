@@ -20,14 +20,14 @@ Trạng thái: `todo`, `doing`, `review`, `changes`, `merged`, `cut`.
 | A7b | Trợ lý hỏi đáp (P2) | AI | — | cut | — | — | Đưa lên slide lộ trình |
 | A8 | Số liệu và 3 slide kỹ thuật | — | Thái | todo | — | A6 |  |
 | B1 | Thử camera trên máy thật | Web | thành viên B | todo | — | link HTTPS (deploy lần 1) |  |
-| B2 | Trang người mua: tra mã đơn, chọn nhiều món, form, phiên chụp nhiều nhịp | Web | thành viên B | doing | `origin/feat/T02-web` | T02 | Chạy mock theo hợp đồng T00. Cần: lên hợp đồng T02, mở PR vào `main`, nối API thật |
-| B3 | Tài khoản, sản phẩm, đơn, link shop | Web | thành viên B | doing | `origin/feat/T02-web` | T02 | Như B2. Ưu tiên form đăng ký: đăng ký tự do được giữ |
-| B4 | Hộp "Yêu cầu hoàn hàng" + trang kết luận | Web | thành viên B | doing | `origin/feat/T02-web` | T02, C3a | Như B2 |
-| B5 | Chặn đường tắt: nhãn camera, chuyển phiên bằng QR | Web | thành viên B | doing | `origin/feat/T02-web` | B2, C2d | Như B2 |
+| B2 | Trang người mua: tra mã đơn, chọn nhiều món, form, phiên chụp nhiều nhịp | Web | thành viên B | merged | vào `main` qua PR #19 (`d920322`) | T02 | Bạn B tự merge lúc 18:23 ngày 30/11, CI xanh; chưa qua `reviewer`. Bật lên link thật ở lần deploy kế tiếp (C1c tự build web) |
+| B3 | Tài khoản, sản phẩm, đơn, link shop | Web | thành viên B | merged | vào `main` qua PR #19 (`d920322`) | T02 | Bạn B tự merge lúc 18:23 ngày 30/11, CI xanh; chưa qua `reviewer`. Bật lên link thật ở lần deploy kế tiếp (C1c tự build web) |
+| B4 | Hộp "Yêu cầu hoàn hàng" + trang kết luận | Web | thành viên B | merged | vào `main` qua PR #19 (`d920322`) | T02, C3a | Bạn B tự merge lúc 18:23 ngày 30/11, CI xanh; chưa qua `reviewer`. Bật lên link thật ở lần deploy kế tiếp (C1c tự build web) |
+| B5 | Chặn đường tắt: nhãn camera, chuyển phiên bằng QR | Web | thành viên B | merged | vào `main` qua PR #19 (`d920322`) | B2, C2d | Bạn B tự merge lúc 18:23 ngày 30/11, CI xanh; chưa qua `reviewer`. Bật lên link thật ở lần deploy kế tiếp (C1c tự build web) |
 | B6a | Khung chat trợ lý (P1) | Web | — | todo | — | cổng P0 | Hoãn tới cổng P0 12:00 ngày 01/12 (quy tắc 13) |
 | B6b | WebMCP (P2) | Web | — | cut | — | — | Đưa lên slide lộ trình |
 | B7 | Video 3 phút | — | thành viên B | todo | — | P0 xong |  |
-| C1a | Tài khoản AWS, Budgets, IAM user deploy, Anthropic Console, khóa trong SSM | Hạ tầng | Thái | doing | — | — | 3 tham số SSM đã tạo ở `ap-southeast-2`; 2 secret `AWS_ACCESS_KEY_ID`, `AWS_SECRET_ACCESS_KEY` đã có trên GitHub. Tài khoản kiểu "project", gói Free: AWS gán Sydney và SCP chặn `iam:*Provider*`, nên không dùng OIDC (C1d) |
+| C1a | Tài khoản AWS, Budgets, IAM user deploy, Anthropic Console, khóa trong SSM | Hạ tầng | Thái | merged | — | — | Xong 30/11. Deploy lần 1 và 2 bằng workflow `deploy` (`ap-southeast-2`). Đã kiểm trên link thật: health `ok`; đăng ký tạo được shop; tra mã sai trên Wi-Fi bị khóa đúng ở lần 6, qua 4G vẫn tra được, tức `CloudFront-Viewer-Address` tới được Lambda |
 | C1b | Hạ tầng dạng mã: S3 + CloudFront, API Gateway + Lambda, DynamoDB | Hạ tầng | kiro | merged | vào `main` qua PR #4 | T00 | Kiro: 9,14 credit (2 vòng review) |
 | C1c | Workflow deploy build `apps/web`, đồng bộ lên web bucket, xóa cache CloudFront | Hạ tầng | kiro | merged | vào `main` qua PR #11 (`63e78ca`) | C1b | 3 vòng review. Vòng 2 trượt vì Kiro thêm BOM và làm hỏng dấu tiếng Việt. Máy của Thái không cần khóa AWS |
 | C1d | Chuyển sang `ap-southeast-2`; workflow dùng access key trong secret thay cho OIDC | Hạ tầng | sonnet-dev | merged | vào `main` qua PR #14 (`51b64c2`) | — | 3 vòng review (vòng 1 và 2 trượt vì policy IAM thiếu quyền). Policy ở `infra/iam/deploy-user-policy.json`, dùng wildcard theo dịch vụ, giới hạn theo ARN của stack. Giao `sonnet-dev` vì thẻ sửa nhiều tài liệu tiếng Việt. Khi gộp C2c sau C1d: đổi chuỗi region trong `tests/capture` |
