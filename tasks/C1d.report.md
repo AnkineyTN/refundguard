@@ -10,7 +10,7 @@
 
 ## File đã sửa
 
-Trong phạm vi thẻ, cộng `contracts/generated/bundle.schema.json` và `contracts/generated/index.ts` (xem "Cần điều phối quyết định"). `infra/template.yaml` chỉ đổi chú thích dòng 5.
+Chỉ các đường dẫn trong mục "Được sửa" của thẻ; `contracts/generated/*` không có trong commit (chúng không chứa URL mẫu, git chỉ báo đổi do cảnh báo CRLF của Windows). Vòng 1 thêm `infra/iam/deploy-user-policy.json`. `infra/template.yaml` chỉ đổi chú thích dòng 5.
 
 ## Lệnh kiểm thử đã chạy và kết quả
 
@@ -40,6 +40,15 @@ Trong phạm vi thẻ, cộng `contracts/generated/bundle.schema.json` và `cont
 
 ## Cần điều phối quyết định
 
-- `contracts/generated/*` không có trong mục "Được sửa" nhưng chứa bản sao ví dụ nên đổi theo; không commit thì `pnpm contracts:check` đỏ. Tôi đã commit file sinh ra bằng `pnpm contracts:gen`, không sửa tay.
+- Không có gì cần quyết định về `contracts/generated/*`: commit không đụng tới chúng.
 - `pnpm contracts:check` không chạy đúng trên Windows (cú pháp bash trong `package.json`); không sửa vì ngoài phạm vi.
 - `docs/contracts/infra.md` mục 7 nói "workflow deploy do C1b viết"; không đổi vì thẻ không yêu cầu.
+
+## Vòng 1 (review: danh sách quyền IAM)
+
+- Thêm `infra/iam/deploy-user-policy.json` (UTF-8 không BOM, LF, chỗ giữ chỗ `ACCOUNT_ID`): CloudFormation trên `thatkhong-*` và `aws-sam-cli-managed-default` (cùng transform `Serverless-2016-10-31` và `ValidateTemplate`), bucket của SAM, 2 bucket của stack, Lambda (kể cả `...EventInvokeConfig`), IAM chỉ cho `role/thatkhong-*` (`AttachRolePolicy` giới hạn ở `AWSLambdaBasicExecutionRole`, `PassRole` chỉ tới `lambda.amazonaws.com`), API Gateway, DynamoDB `table/tk-*`, CloudFront (distribution, function, OAC, response headers policy, 2 policy managed, invalidation), SSM `/thatkhong/*`, Logs. `Resource: "*"` chỉ ở `ValidateTemplate` và CloudFront (id chưa có trước khi tạo); lý do ghi trong README.
+- `infra/README.md` mục "GitHub Actions" viết lại: trỏ tới file này, liệt kê action rõ, bỏ câu "all in ap-southeast-2" (IAM, CloudFront, tên bucket S3 là toàn cầu). Sửa lại hướng dẫn: policy dài khoảng 6.000 ký tự, vượt giới hạn 2.048 của inline policy cho user, nên phải tạo thành customer managed policy (giới hạn 6.144) rồi gắn vào user. Test giữ file dưới 6.144 ký tự không tính khoảng trắng.
+- Test mới trong `infra/tests/test_template.py`: file hợp lệ, không có account ID thật; mỗi `Type:` của template có prefix dịch vụ trong policy (bảng ánh xạ trong test, loại mới mà chưa có hàng thì test đỏ); có stack `aws-sam-cli-managed-default` và transform Serverless; các action then chốt; phạm vi ARN; dung lượng. Bỏ assert gần như luôn đúng về `Lambda::Version`.
+- Sửa câu sai trong báo cáo về `contracts/generated`.
+- Kết quả: `pytest infra/tests -q` 37 passed; `cfn-lint infra/template.yaml` sạch; kiểm mã hóa (không BOM, không CR, không chuỗi hỏng dấu) sạch cho mọi file đổi.
+- Chưa kiểm: policy chưa được chạy với `sam deploy` thật (cấm chạy AWS). Nếu lần deploy đầu vẫn AccessDenied, đọc tên action trong thông báo lỗi và thêm vào file.

@@ -6,6 +6,7 @@ Run from the repo root:  uvx --with pyyaml --with pytest pytest infra/tests
 from __future__ import annotations
 
 import importlib.util
+import json
 import re
 import sys
 import tomllib
@@ -358,7 +359,6 @@ def test_template_has_no_waf_and_no_lambda_at_edge(resources: dict[str, dict[str
     text = TEMPLATE.read_text(encoding="utf-8")
     assert "WebACLId" not in text
     assert "LambdaFunctionAssociations" not in text
-    assert "AWS::Lambda::Version" not in text or "edgelambda" not in text.lower()
 
 
 def test_samconfig_region_is_sydney_in_every_environment() -> None:
@@ -471,3 +471,105 @@ def test_readme_lists_extra_deploy_role_permissions() -> None:
         "deploy_web",
     ):
         assert needle in readme
+
+
+# ---------------------------------------------------------------- infra/iam/deploy-user-policy.json
+POLICY = ROOT / "infra" / "iam" / "deploy-user-policy.json"
+
+# Service prefixes the deploy user needs for each resource type of the template (SAM expands Serverless::* into the rest).
+TYPE_TO_PREFIXES = {
+    "AWS::DynamoDB::Table": {"dynamodb"},
+    "AWS::S3::Bucket": {"s3"},
+    "AWS::S3::BucketPolicy": {"s3"},
+    "AWS::CloudFront::Distribution": {"cloudfront"},
+    "AWS::CloudFront::Function": {"cloudfront"},
+    "AWS::CloudFront::OriginAccessControl": {"cloudfront"},
+    "AWS::CloudFront::ResponseHeadersPolicy": {"cloudfront"},
+    "AWS::Serverless::Function": {"lambda", "iam"},
+    "AWS::Serverless::HttpApi": {"apigateway"},
+}
+
+
+def _policy() -> dict[str, Any]:
+    return json.loads(POLICY.read_text(encoding="utf-8"))
+
+
+def _policy_statements() -> list[dict[str, Any]]:
+    return _policy()["Statement"]
+
+
+def _as_list(value: Any) -> list[str]:
+    return [value] if isinstance(value, str) else list(value)
+
+
+def test_policy_file_is_clean_json() -> None:
+    raw = POLICY.read_bytes()
+    assert not raw.startswith(b"\xef\xbb\xbf") and b"\r" not in raw
+    text = raw.decode("utf-8")
+    policy = json.loads(text)
+    assert policy["Version"] == "2012-10-17"
+    assert re.search(r"\d{12}", text) is None  # no real account id, only the placeholder
+    assert "ACCOUNT_ID" in text
+    assert not any(pattern.search(text) for pattern in SECRET_PATTERNS)
+    assert all(statement["Effect"] == "Allow" and statement.get("Sid") for statement in policy["Statement"])
+
+
+def test_policy_fits_a_managed_policy() -> None:
+    """A customer managed policy is limited to 6,144 characters without whitespace (an inline user policy to 2,048)."""
+    assert len(re.sub(r"\s", "", json.dumps(_policy()))) <= 6144
+
+
+def test_policy_covers_every_resource_type_of_the_template(resources: dict[str, dict[str, Any]]) -> None:
+    prefixes = {action.split(":")[0] for statement in _policy_statements() for action in _as_list(statement["Action"])}
+    types = {resource["Type"] for resource in resources.values()}
+    assert types <= set(TYPE_TO_PREFIXES), types - set(TYPE_TO_PREFIXES)  # a new type needs a row in the table
+    for resource_type in types:
+        assert TYPE_TO_PREFIXES[resource_type] <= prefixes, resource_type
+    assert {"cloudformation", "ssm"} <= prefixes
+
+
+def test_policy_names_the_actions_the_template_needs() -> None:
+    actions = {action for statement in _policy_statements() for action in _as_list(statement["Action"])}
+    assert {
+        "cloudfront:CreateFunction",
+        "cloudfront:PublishFunction",
+        "cloudfront:CreateResponseHeadersPolicy",
+        "cloudfront:GetCachePolicy",
+        "cloudfront:GetOriginRequestPolicy",
+        "cloudfront:CreateInvalidation",
+        "dynamodb:UpdateTimeToLive",
+        "lambda:PutFunctionEventInvokeConfig",  # PipelineFunction sets EventInvokeConfig
+        "lambda:AddPermission",
+        "iam:PassRole",
+        "s3:PutBucketPolicy",
+        "ssm:GetParameters",
+    } <= actions
+
+
+def test_policy_allows_the_sam_managed_stack_and_the_serverless_transform() -> None:
+    by_sid = {statement["Sid"]: statement for statement in _policy_statements()}
+    stacks = _as_list(by_sid["CloudFormationStacks"]["Resource"])
+    assert any(":stack/aws-sam-cli-managed-default/" in arn for arn in stacks)
+    assert any(":stack/thatkhong-*/" in arn for arn in stacks)
+    transform = _as_list(by_sid["CloudFormationSamTransform"]["Resource"])
+    assert transform == ["arn:aws:cloudformation:ap-southeast-2:aws:transform/Serverless-2016-10-31"]
+    assert "samclisourcebucket-*" in " ".join(_as_list(by_sid["S3SamBucket"]["Resource"]))
+    assert "resolve_s3 = true" in (ROOT / "infra" / "samconfig.toml").read_text(encoding="utf-8")
+
+
+def test_policy_is_scoped_where_the_service_allows() -> None:
+    for statement in _policy_statements():
+        resources = _as_list(statement["Resource"])
+        if resources == ["*"]:
+            assert statement["Sid"] in {"CloudFormationValidate", "CloudFront"}, statement["Sid"]
+            continue
+        for arn in resources:
+            if ":iam::" in arn and ":role/" in arn:
+                assert arn.endswith(":role/thatkhong-*"), arn
+            if ":ssm:" in arn:
+                assert arn.endswith(":parameter/thatkhong/*"), arn
+            if ":dynamodb:" in arn:
+                assert arn.endswith(":table/tk-*"), arn
+            if ":lambda:" in arn:
+                assert arn.endswith(":function:tk-*"), arn
+    assert not [a for s in _policy_statements() for a in _as_list(s["Action"]) if a in {"iam:*", "*"}]

@@ -7,6 +7,7 @@ AWS SAM template for Thật Không?. Spec: `docs/contracts/infra.md`. Region `ap
 | `template.yaml` | 9 DynamoDB tables, 2 S3 buckets, 3 Lambda functions, HTTP API, CloudFront |
 | `samconfig.toml` | Region, stack name and defaults for `sam build` and `sam deploy` (`default`/`prod`, `dev`) |
 | `scripts/export-requirements.sh` | Writes `requirements.txt` for each service from its `uv.lock` (gitignored output) |
+| `iam/deploy-user-policy.json` | IAM policy for the deploy user (replace `ACCOUNT_ID`; see "GitHub Actions") |
 | `tests/test_template.py` | Offline checks of the template against `services/api/app/tables.py` and `infra.md` |
 
 Agents only write and check these files. A person deploys.
@@ -65,29 +66,50 @@ Set up, once, by a person:
 1. In IAM, create a user only for deploys (no console access).
 2. Create an access key for it and save it in the repository secrets `AWS_ACCESS_KEY_ID` and `AWS_SECRET_ACCESS_KEY`
    (Settings, Secrets and variables, Actions, Secrets).
-3. Give the user a policy with the permissions below. Scope each one to the stack where it can be scoped.
+3. Create the IAM policy from `infra/iam/deploy-user-policy.json`: replace every `ACCOUNT_ID` with the 12-digit account
+   number, create it as a **customer managed policy** (IAM, Policies, Create policy, JSON), and attach it to the user.
+   Do not paste it as an inline policy: a user's inline policies are limited to 2,048 characters, a managed policy to
+   6,144, and this file is about 6,000 (without whitespace). Keep it under that limit when you edit it.
 
-Permissions the user needs for `sam deploy`, the web upload and `seed.yml`, all in `ap-southeast-2`:
+The policy covers `sam deploy`, the web upload (C1c) and `seed.yml` (C5). Everything is in `ap-southeast-2` except IAM,
+CloudFront and S3 bucket names, which are global (their ARNs have no region). `infra/tests/test_template.py` checks that
+every resource type in `template.yaml` has at least one action in the policy. What it grants, by service:
 
-- CloudFormation: create, update and delete stacks and change sets, `cloudformation:DescribeStacks` (also used to read
-  the outputs in the web upload and the seed), `GetTemplateSummary`, on `thatkhong-*` and on the SAM transform (`arn:aws:cloudformation:ap-southeast-2:aws:transform/Serverless-2016-10-31`).
-- S3: the bucket that SAM creates for artifacts (`aws-sam-cli-managed-default`) and the 2 buckets of the stack (media and
-  web). Create the bucket, bucket policy, CORS and encryption settings; `s3:ListBucket` on the bucket ARN, and
-  `s3:GetObject`, `s3:PutObject` and `s3:DeleteObject` on `<bucket ARN>/*` (the web upload, run when `deploy_web` is
-  on, needs `ListBucket`, `PutObject` and `DeleteObject` on the web bucket).
-- Lambda: create, update and delete functions, `AddPermission`, event invoke config, tags, on `thatkhong-*` and
-  `tk-*` function names.
-- IAM, for the function roles only: `CreateRole`, `DeleteRole`, `GetRole`, `PassRole`, `AttachRolePolicy`,
-  `DetachRolePolicy`, `PutRolePolicy`, `DeleteRolePolicy`, `GetRolePolicy`, `TagRole` on `role/thatkhong-*`. Nothing on
-  users, providers or other roles.
-- API Gateway (HTTP API): create, update and delete APIs, stages, routes and integrations.
-- DynamoDB: create, update, describe and delete the tables `tk-<stage>-*`; for the seed, `GetItem`, `PutItem`,
-  `UpdateItem`, `Query`, `BatchGetItem`, `TransactWriteItems` on the same tables.
-- CloudFront: create and update distributions, origin access control, cache and origin request policies (read),
-  `cloudfront:CreateInvalidation` on the distribution, `GetDistribution`, tagging.
-- SSM: `ssm:GetParameters` and `ssm:GetParameter` on `arn:aws:ssm:ap-southeast-2:<account>:parameter/thatkhong/*`, so
-  CloudFormation can read `{{resolve:ssm:...}}` and the seed can read the signing key.
-- CloudWatch Logs: create, delete and describe the log groups of the functions, `PutRetentionPolicy`.
+- CloudFormation: `CreateStack`, `UpdateStack`, `DeleteStack`, `CreateChangeSet`, `ExecuteChangeSet`,
+  `DescribeChangeSet`, `DeleteChangeSet`, `cloudformation:DescribeStacks` (also how the web upload and the seed read the
+  stack outputs), `DescribeStackEvents`, `DescribeStackResource`, `DescribeStackResources`, `ListStackResources`,
+  `GetTemplate`, `GetTemplateSummary`, on the stacks `thatkhong-*` and `aws-sam-cli-managed-default`. `resolve_s3 = true`
+  in `samconfig.toml` makes `sam deploy` create and read that second stack, which holds the artifact bucket. The SAM
+  transform needs `CreateChangeSet` and `CreateStack` on
+  `arn:aws:cloudformation:ap-southeast-2:aws:transform/Serverless-2016-10-31`. `ValidateTemplate` has no resource-level
+  scope, so its `Resource` is `*`.
+- S3, SAM bucket (`aws-sam-cli-managed-default-samclisourcebucket-*`): what the managed stack needs to create it
+  (`CreateBucket`, `PutBucketPolicy`, `PutBucketVersioning`, `PutEncryptionConfiguration`, `PutBucketTagging`,
+  `PutBucketPublicAccessBlock`) plus `s3:GetObject`, `s3:PutObject` and `s3:ListBucket` for the uploads.
+- S3, stack buckets (`tk-*-media-<account>` and `tk-*-web-<account>`): create and configure them (CORS, lifecycle,
+  encryption, public access block, policy, tags). The web upload (`deploy_web`) needs `s3:ListBucket` on the web bucket
+  and `s3:PutObject` and `s3:DeleteObject` on `<web bucket>/*`. The seed needs `s3:PutObject` on `<media
+  bucket>/references/*` and `<media bucket>/samples/*`, and `s3:GetObject` on `<media bucket>/references/*`.
+- Lambda, on `function:tk-*`: `CreateFunction`, `UpdateFunctionCode`, `UpdateFunctionConfiguration`, `DeleteFunction`,
+  `GetFunction`, `GetFunctionConfiguration`, `AddPermission`, `RemovePermission`, `GetPolicy`, `ListTags`,
+  `TagResource`, `UntagResource`, and the four `...FunctionEventInvokeConfig` actions (`PipelineFunction` sets
+  `EventInvokeConfig`).
+- IAM, only for the function roles SAM generates (`role/thatkhong-*`): `CreateRole`, `DeleteRole`, `GetRole`,
+  `UpdateAssumeRolePolicy`, `TagRole`, `UntagRole`, `PutRolePolicy`, `DeleteRolePolicy`, `GetRolePolicy`,
+  `ListRolePolicies`, `ListAttachedRolePolicies`. `AttachRolePolicy` and `DetachRolePolicy` are allowed only for the
+  managed policy `AWSLambdaBasicExecutionRole`, and `iam:PassRole` only to `lambda.amazonaws.com`. Nothing on users,
+  providers or other roles.
+- API Gateway (HTTP API): `GET`, `POST`, `PUT`, `PATCH`, `DELETE` on `/apis`, `/apis/*` and `/tags/*`.
+- DynamoDB, on `table/tk-*`: create, update, describe and delete tables, TTL, tags; for the seed, `GetItem`, `PutItem`,
+  `UpdateItem`, `Query`, `BatchGetItem`, `TransactWriteItems`.
+- CloudFront: distribution, function (`CreateFunction`, `UpdateFunction`, `PublishFunction`, `DescribeFunction`,
+  `GetFunction`, `DeleteFunction`), origin access control, response headers policy, `cloudfront:CreateInvalidation`, tags,
+  and read access to the managed cache and origin request policies (`GetCachePolicy`, `GetOriginRequestPolicy`). These
+  actions use `"Resource": "*"`: the ids of these resources do not exist before they are created, so no ARN can be
+  written in advance.
+- SSM: `ssm:GetParameters` and `ssm:GetParameter` on `parameter/thatkhong/*`, so CloudFormation can read
+  `{{resolve:ssm:...}}` and the seed can read the signing key.
+- CloudWatch Logs: create, delete and describe the log groups `/aws/lambda/tk-*`, `PutRetentionPolicy`.
 
 C1a uses the default KMS key `aws/ssm`. With a customer-managed key, the functions also need `kms:Decrypt`.
 
