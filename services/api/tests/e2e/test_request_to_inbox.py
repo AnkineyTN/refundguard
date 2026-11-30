@@ -7,19 +7,56 @@ It is the test that catches a row C2c writes in one shape and C3a reads in anoth
 from __future__ import annotations
 
 from typing import Any
+from urllib.parse import unquote, urlparse
 
+import boto3
 import pytest
 
 from app import pipeline
 from app.ai_client import ASSESS, AiUnavailable, FakeAiClient
+from app.config import get_settings
 from app.pipeline_trigger import RecordingPipelineTrigger
 from app.schemas.generated import ComplaintGroup
-from tests.capture.helpers import make_shop, many_lines, play_all, start
+from tests.capture.helpers import Started, complete, make_shop, many_lines, next_beat, play_all, start, upload_urls
 from tests.contract_schema import assert_matches_schema
 from tests.events import json_body
 from tests.seller_helpers import call
 
 pytestmark = pytest.mark.usefixtures("_moto")
+
+
+def _key_of(url: str) -> str:
+    """The S3 key a presigned URL writes to (the path after the bucket host or the bucket segment)."""
+    path = unquote(urlparse(url).path)
+    return path[path.index("frames/") :]
+
+
+def play_through_endpoint_25(started: Started) -> tuple[list[dict[str, Any]], set[str]]:
+    """Like `play_all`, but the frames go to the keys that (25) hands out, not to keys the test builds itself."""
+    s3 = boto3.client("s3", region_name=get_settings().aws_region)
+    issued: set[str] = set()
+    results: list[dict[str, Any]] = []
+    while True:
+        shown = next_beat(started)
+        assert shown["statusCode"] == 200, shown["body"]
+        view = json_body(shown)
+        urls = upload_urls(started, view["index"])  # (25)
+        assert urls["statusCode"] == 200, urls["body"]
+        for frame in json_body(urls)["frames"]:
+            key = _key_of(frame["upload_url"])
+            issued.add(key)
+            s3.put_object(Bucket=get_settings().media_bucket, Key=key, Body=b"\xff" * 20, ContentType="image/jpeg")
+        response = complete(started, view["index"], view["attempt"])  # (26)
+        assert response["statusCode"] == 200, response["body"]
+        results.append(json_body(response))
+        if results[-1]["next"] == "done":
+            return results, issued
+
+
+def _frame_keys_of(request: Any) -> set[str]:
+    return {key for beat in request.input.beats for attempt in beat.attempts for key in attempt.frame_keys} | set(
+        request.input.sibling_closeup_keys
+    )
 
 
 def test_a_request_goes_from_the_buyer_to_the_seller_inbox(
@@ -28,7 +65,7 @@ def test_a_request_goes_from_the_buyer_to_the_seller_inbox(
     shop = make_shop(["Coc su", "Coc su", "Dia su"])
     fake_ai.groups["i3"] = ComplaintGroup.not_verifiable
     started = start(shop)  # (20)
-    steps = play_all(started)  # (24) to (26), until the last beat says `done`
+    steps, issued = play_through_endpoint_25(started)  # (24) to (26), until the last beat says `done`
     assert steps[-1]["next"] == "done"
 
     inbox_before = json_body(call("GET", "/api/seller/requests", cookie=shop.seller.cookie))
@@ -38,6 +75,8 @@ def test_a_request_goes_from_the_buyer_to_the_seller_inbox(
     result: Any = pipeline.handler(trigger.invocations[0], None)
     assert result == {"result": "ready"}
     assert fake_ai.calls[ASSESS] == 2  # the two photographed lines; the (c) line is not assessed
+    sent = [_frame_keys_of(request) for request in fake_ai.requests[ASSESS]]
+    assert all(keys and keys <= issued for keys in sent)  # every frame the AI is told about came from (25)
 
     inbox = json_body(call("GET", "/api/seller/requests", cookie=shop.seller.cookie))  # (13)
     assert len(inbox["items"]) == 1

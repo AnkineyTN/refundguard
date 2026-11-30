@@ -24,7 +24,7 @@ import logging
 import time
 from collections.abc import Mapping
 from concurrent.futures import FIRST_COMPLETED, Future, ThreadPoolExecutor, wait
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from typing import Any
 
 from botocore.exceptions import ClientError
@@ -53,6 +53,9 @@ MAX_SIBLINGS = 3
 MAX_REFERENCES = 3
 DEFAULT_BUDGET_S = 840.0  # PipelineFunction has 900 s (infra.md section 3); the rest is left to close the request
 RESERVE_S = 30.0
+# Read timeout of the pipeline's AI client. A strong `assess` may take 45 s per try and 3 tries (llm.md section 3), so
+# the 25 s the API keeps for API Gateway would cut a call that is still running. The run budget above bounds the run.
+PIPELINE_AI_TIMEOUT_S = 150
 
 ASSESSING = "assessing"
 READY = "ready"
@@ -309,7 +312,8 @@ def _run(shop_id: str, request_id: str, context: Any) -> str:
 
     tier = _tier(row, settings)
     found = products.get_many(shop_id, {item["product_id"] for item in items})
-    client = get_ai_client(settings)
+    long_timeout = max(settings.ai_invoke_timeout_s, PIPELINE_AI_TIMEOUT_S)
+    client = get_ai_client(replace(settings, ai_invoke_timeout_s=long_timeout))
     requests: dict[str, AiAssessRequest] = {}
     for unit in units:
         line = items[positions[unit["item_id"]]] if unit["item_id"] in positions else None

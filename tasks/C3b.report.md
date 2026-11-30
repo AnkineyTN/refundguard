@@ -49,3 +49,26 @@
 3. Khóa cache của `get_ai_client` dùng `AI_FUNCTION_NAME`, không dùng `AI_AGENT_RUNTIME_ARN`; đổi ARN giữa chừng trong một process sẽ không có hiệu lực. Trên Lambda, biến môi trường cố định suốt vòng đời container nên không ảnh hưởng.
 4. Lời gọi `assess` còn chạy khi hết ngân sách thời gian của Lambda không được tính chi phí (không có đường nào để biết kết quả). Ngân sách chờ là thời gian còn lại của Lambda trừ 30 giây.
 5. `InvokeAgentRuntime`: tôi dựa vào schema của botocore 1.44 (`agentRuntimeArn`, `runtimeSessionId`, `payload`, trả `response` dạng stream). Cần A5 xác nhận định dạng phản hồi thật của entrypoint (JSON thuần của `Verdict` hoặc `AiErrorResponse`) khi deploy AgentCore.
+
+## Vòng 1 (sửa theo review)
+
+### Đã sửa
+
+- **Timeout `assess` của pipeline** (`pipeline.py`): thêm hằng `PIPELINE_AI_TIMEOUT_S = 150`; `_run` dựng client bằng `dataclasses.replace(settings, ai_invoke_timeout_s=max(settings.ai_invoke_timeout_s, PIPELINE_AI_TIMEOUT_S))`. Khóa cache của `get_ai_client` có timeout nên pipeline có client riêng, client của API vẫn 25 giây. 150 giây nằm trong timeout 900 giây của `PipelineFunction` và ngân sách 840 giây. Mục 1 của "Cần điều phối quyết định" ở trên được thay bằng cách sửa này, template không cần đặt `AI_INVOKE_TIMEOUT_S` riêng.
+- **Test timeout** (`tests/pipeline/test_pipeline.py::test_the_pipeline_waits_longer_for_assess_than_the_api_does`): client pipeline dùng có `read_timeout` ≥ 150 và lớn hơn 45 giây của `assess` hạng strong (`llm.md` mục 3); client của API giữ 25.
+- **Test đi hết luồng qua endpoint 25** (`tests/e2e/test_request_to_inbox.py`): mỗi nhịp gọi `upload-urls` (25), lấy key từ URL ký sẵn, ghi khung hình lên đúng các key đó rồi mới gọi (26). Thêm assert: mọi key trong `frame_keys` và `sibling_closeup_keys` của các `AssessInput` mà `FakeAiClient` nhận đều thuộc tập key mà (25) đã phát.
+- **Khóa cache** (`ai_client.py`): thêm `ai_agent_runtime_arn` (mục 3 ở trên không còn đúng). Với `AI_RUNTIME=fake`, timeout không nằm trong khóa, để API và pipeline dùng chung một `FakeAiClient` trong test.
+
+### Ghi chú cho điều phối
+
+- Lời gọi `assess` còn chạy khi hết ngân sách thời gian của Lambda thì không được cộng chi phí (không có đường nào để biết kết quả). Cần ghi vào `api.md` mục 7.
+
+### File đã sửa trong vòng này
+
+`services/api/app/pipeline.py`, `services/api/app/ai_client.py`, `services/api/tests/pipeline/test_pipeline.py`, `services/api/tests/e2e/test_request_to_inbox.py`, `tasks/C3b.report.md`.
+
+### Lệnh đã chạy
+
+- `uv run pytest -q`: `1238 passed, 1 skipped in 683.93s`
+- `uv run ruff check .`: `All checks passed!`; `uv run ruff format --check .`: `103 files already formatted`
+- `uv run mypy app`: `Success: no issues found in 38 source files`

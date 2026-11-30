@@ -349,7 +349,7 @@ class LambdaAiClient:
 
 # --------------------------------------------------------------------------------------------- choosing
 
-_CACHE: dict[tuple[str, str, str, int], AiClient] = {}
+_CACHE: dict[tuple[str, str, str, str, int], AiClient] = {}
 _CACHE_LOCK = threading.Lock()
 
 
@@ -362,7 +362,15 @@ def reset_cache() -> None:
 def get_ai_client(settings: Settings | None = None) -> AiClient:
     """The client for `AI_RUNTIME`. One per Lambda container (and one shared `FakeAiClient` per process)."""
     settings = settings or get_settings()
-    key = (settings.ai_runtime, settings.ai_function_name, settings.aws_region, settings.ai_invoke_timeout_s)
+    # One `FakeAiClient` per process whatever the timeout, so the API and the pipeline share it in tests.
+    timeout_s = 0 if settings.ai_runtime == "fake" else settings.ai_invoke_timeout_s
+    key = (
+        settings.ai_runtime,
+        settings.ai_function_name,
+        settings.ai_agent_runtime_arn,
+        settings.aws_region,
+        timeout_s,
+    )
     with _CACHE_LOCK:
         cached = _CACHE.get(key)
         if cached is not None:

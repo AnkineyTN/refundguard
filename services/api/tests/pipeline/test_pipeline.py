@@ -14,8 +14,9 @@ from typing import Any
 
 import pytest
 
-from app import cost, db, inbox, pipeline
+from app import ai_client, cost, db, inbox, pipeline
 from app.ai_client import ASSESS, AiUnavailable, FakeAiClient
+from app.config import Settings, get_settings
 from app.pipeline_trigger import RecordingPipelineTrigger
 from app.schemas.contract_json import to_contract_json
 from app.schemas.generated import (
@@ -437,3 +438,30 @@ def test_the_status_check_is_in_every_write(fake_ai: FakeAiClient, monkeypatch: 
     row = request_row(started)
     assert row["status"] == "needs_human"
     assert [item["verdict"] for item in row["items"]] == [item["verdict"] for item in row_before["items"]]
+
+
+def test_the_pipeline_waits_longer_for_assess_than_the_api_does(
+    fake_ai: FakeAiClient, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """The API keeps 25 s for API Gateway; a strong `assess` may take 45 s per try (llm.md section 3)."""
+    monkeypatch.setenv("AI_RUNTIME", "lambda")
+    monkeypatch.setenv("AI_FUNCTION_NAME", "tk-test-ai")
+    api_client: Any = ai_client.get_ai_client(get_settings())
+    seen: list[Any] = []
+
+    def get_client(settings: Settings) -> FakeAiClient:
+        seen.append(ai_client.get_ai_client(settings))
+        return fake_ai
+
+    monkeypatch.setenv("AI_RUNTIME", "fake")
+    started = played(many_lines(1))
+    monkeypatch.setenv("AI_RUNTIME", "lambda")
+    monkeypatch.setattr(pipeline, "get_ai_client", get_client)
+    assert run(started) == "ready"
+    pipeline_client: Any = seen[0]
+    strong_assess_timeout_s = 45  # LLM_TIMEOUT_STRONG_S of services/ai (llm.md section 3)
+    assert pipeline_client is not api_client
+    assert pipeline.PIPELINE_AI_TIMEOUT_S == 150
+    assert pipeline_client._client.meta.config.read_timeout >= pipeline.PIPELINE_AI_TIMEOUT_S
+    assert pipeline_client._client.meta.config.read_timeout > strong_assess_timeout_s
+    assert api_client._client.meta.config.read_timeout == 25
