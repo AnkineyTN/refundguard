@@ -1,4 +1,4 @@
-"""Endpoints 22 and 23 and `409 session_moved` (api.md "Chuyen thiet bi", data.md `handoffs`)."""
+"""Endpoints 22 and 23 and `409 session_moved` (api.md "Chuyển thiết bị", data.md `handoffs`)."""
 
 from __future__ import annotations
 
@@ -138,6 +138,22 @@ def test_the_old_cookie_gets_session_moved_everywhere(desktop: Started) -> None:
         assert_matches_schema("api_error_response", json_body(response))
     assert get_session(phone)["statusCode"] == 200  # the new cookie is fine
     assert next_beat(phone)["statusCode"] == 200
+
+
+def test_a_reopened_request_beats_session_moved(desktop: Started) -> None:
+    phone = moved(desktop)
+    db.table("requests").update_item(
+        Key={"shop_id": desktop.shop.shop_id, "request_id": desktop.request_id},
+        UpdateExpression="SET #s = :s",
+        ExpressionAttributeNames={"#s": "status"},
+        ExpressionAttributeValues={":s": "reopened"},
+    )
+    for side in (desktop, phone, desktop):
+        response = get_session(side)
+        assert response["statusCode"] == 410, response["body"]
+        assert error_code(response) == "session_expired"
+    assert next_beat(desktop)["statusCode"] == 410
+    assert next_beat(phone)["statusCode"] == 410
 
 
 def test_the_phone_can_move_the_session_back(desktop: Started) -> None:

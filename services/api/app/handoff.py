@@ -13,7 +13,6 @@ The cookie of the old device carries the old `dev`, so `load_session` answers it
 from __future__ import annotations
 
 import hashlib
-import logging
 import math
 import secrets
 from datetime import datetime, timedelta
@@ -29,8 +28,6 @@ from app.gateway import session_cookie
 from app.schemas.generated import BuyerSession, HandoffCreated, LogAction, LogActor
 from app.session import issue
 from app.signing_key import get_signing_key
-
-logger = logging.getLogger(__name__)
 
 TOKEN_BYTES = 32
 HANDOFF_TTL_S = 10 * 60  # api.md section 2: 10 minutes

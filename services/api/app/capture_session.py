@@ -185,12 +185,12 @@ def load_session(request: Request) -> LoadedSession:
     if cookie_expired or _parse(row["expires_at"]) <= now:
         _mark_expired(row, now)
         raise session_expired()
-    if not hmac.compare_digest(str(row.get("device_nonce", "")).encode(), dev.encode()):
-        raise session_moved()  # the session moved to another device (C2d): this cookie is the old one
     request_row = db.get_item("requests", {"shop_id": shop_id, "request_id": request_id})
     if request_row is not None and request_row.get("status") == "reopened":
         _expire_session_only(row)  # the seller took the request back: this session is over
         raise session_expired()
+    if not hmac.compare_digest(str(row.get("device_nonce", "")).encode(), dev.encode()):
+        raise session_moved()  # the session moved to another device (C2d): this cookie is the old one
     return LoadedSession(row=row, shop_id=shop_id, request_id=request_id, dev=dev, now=now)
 
 
