@@ -82,8 +82,9 @@ Mọi khóa đều kiểu chuỗi (`S`).
 |---|---|
 | `request_id`, `shop_id` | Khóa và shop |
 | `challenge` | JSON `Challenge`: 3–15 nhịp, mỗi nhịp 2 biến thể. **Bí mật**: chỉ API đọc |
-| `beats` | **Nguồn** của dữ liệu chụp. Trạng thái từng nhịp (`status`, `attempt`, `issued_at`, `deadline_at`) và `attempts[]`; mỗi lần thử gồm `attempt`, `params`, `instruction_vi`, `outcome`, `hint_vi`, `frame_keys`, `best_frame_index`, `check`, `capture_meta`, `issued_at`, `deadline_at`, `completed_at` |
+| `beats` | **Nguồn** của dữ liệu chụp. Mỗi nhịp gồm `{index, status, attempts[]}`; lần thử đang mở và hạn giờ của nhịp lấy từ lần thử cuối. Mỗi lần thử gồm `attempt`, `params`, `instruction_vi`, `outcome`, `hint_vi`, `frame_keys`, `best_frame_index`, `check`, `capture_meta`, `issued_at`, `deadline_at`, `completed_at` |
 | `current_index` | Nhịp đang chụp |
+| `started` | Đã ghi `capture_started` vào nhật ký hay chưa, để dòng này chỉ ghi một lần |
 | `device_nonce` | Khớp với `dev` trong cookie `tk_buyer` |
 | `status` | `open` \| `complete` \| `expired` |
 | `rev` | Số phiên bản để khóa lạc quan |
