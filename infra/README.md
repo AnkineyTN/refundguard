@@ -80,6 +80,13 @@ do anything inside those services on those names (for example delete a bucket or
 acceptable here: the account is dedicated to this contest, the key is deleted after 11/12, and nothing outside the
 names below is reachable.
 
+**A leaked deploy key leaks more than the stack.** With this policy the key can read the Anthropic key
+(`ssm:GetParameter` on `/thatkhong/*`, decrypted with the default `aws/ssm` key), run any code as a function role
+(`lambda:UpdateFunctionCode` on `tk-*`), make the media bucket public (`s3:PutBucketPolicy`,
+`PutBucketPublicAccessBlock`) and dump every table (`dynamodb:Scan`). If the deploy key may have leaked, deactivate it,
+rotate the Anthropic key on the Console and update `/thatkhong/<stage>/anthropic-api-key`, then rotate the session
+signing key and the origin secret.
+
 - CloudFormation: `cloudformation:*` on the stacks `thatkhong-*` and `aws-sam-cli-managed-default`. `resolve_s3 = true` in
   `samconfig.toml` makes `sam deploy` create and read that second stack, which holds the artifact bucket. The SAM transform
   needs `CreateChangeSet` and `CreateStack` on `arn:aws:cloudformation:ap-southeast-2:aws:transform/Serverless-2016-10-31`.
