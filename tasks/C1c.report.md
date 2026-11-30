@@ -32,3 +32,11 @@ Phần người làm:
 3. Mở `CloudFrontUrl` trên điện thoại.
 
 Ghi chú: `check:bundle` dùng `run --if-present`, nên thiếu script thì bước bị bỏ qua thay vì lỗi. Nếu web không có script này, quy tắc 8 không được kiểm tự động.
+
+## Vòng 2 (sửa theo review)
+- Cache header: chỉ `assets/` nhận `public, max-age=31536000, immutable`; mọi file còn lại, kể cả `index.html`, nhận `no-cache`.
+- Thứ tự upload: sync `assets/` (không `--delete`), sync phần còn lại trừ `assets/` với `no-cache` (không `--delete`), rồi một lần `sync --delete` cuối, không đặt header. Có test kiểm thứ tự.
+- Bớt log: `--only-show-errors` cho mọi lệnh `aws s3`; `--query Invalidation.Id --output text` cho `create-invalidation`; `mask-aws-account-id: true` cho bước cấu hình credentials.
+- Thêm `--fail-if-no-match` cho `pnpm --filter web` (build và check:bundle); thêm bước kiểm `apps/web/dist/index.html` tồn tại trước khi upload, thiếu thì thoát 1.
+- Định dạng: thêm dòng trống trước `def _deploy_steps` (E302) và trước `## Notes` trong `infra/README.md`; README mô tả đúng ba lần sync.
+- Kiểm thử: `uvx --with pyyaml --with pytest pytest infra/tests -q`: 27 passed; actionlint: exit 0.

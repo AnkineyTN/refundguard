@@ -1,4 +1,4 @@
-"""Offline checks of infra/template.yaml against the code and docs/contracts/infra.md. Nothing touches AWS.
+﻿"""Offline checks of infra/template.yaml against the code and docs/contracts/infra.md. Nothing touches AWS.
 
 Run from the repo root:  uvx --with pyyaml --with pytest pytest infra/tests
 """
@@ -335,6 +335,7 @@ def test_deploy_workflow_is_manual_and_uses_oidc() -> None:
         assert lines, key
         assert all(line.startswith("if [ -n ") for line in lines), (key, lines)
 
+
 def _deploy_steps() -> list[dict[str, Any]]:
     workflow = yaml.safe_load(DEPLOY.read_text(encoding="utf-8"))
     return workflow["jobs"]["deploy"]["steps"]
@@ -369,9 +370,9 @@ def test_web_build_is_real_and_bundle_check_precedes_sync() -> None:
     steps = _deploy_steps()
     text = DEPLOY.read_text(encoding="utf-8")
     assert "build:mock" not in text
-    assert any(step.get("run") == "pnpm --filter web build" for step in steps)
+    assert any(step.get("run") == "pnpm --filter web --fail-if-no-match build" for step in steps)
     assert _step_index(steps, "check:bundle") < _step_index(steps, "aws s3 sync")
-    assert _step_index(steps, "pnpm --filter web build") < _step_index(steps, "check:bundle")
+    assert _step_index(steps, "--fail-if-no-match build") < _step_index(steps, "check:bundle")
     assert _step_index(steps, "aws s3 sync") < _step_index(steps, "create-invalidation")
     node = steps[_step_index(steps, "actions/setup-node")]
     assert node["with"]["node-version-file"] == ".nvmrc" and node["with"]["cache"] == "pnpm"
@@ -385,7 +386,23 @@ def test_web_targets_come_from_stack_outputs_and_cache_headers_are_set() -> None
     for key in ("WebBucketName", "DistributionId"):
         assert key in text
     sync = steps[_step_index(steps, "aws s3 sync")]["run"]
-    assert "--delete" in sync and "immutable" in sync and "no-cache" in sync
+    cmds = [c for c in re.split(r"\n(?=\s*aws s3 sync)", sync) if "aws s3 sync" in c]
+    assert len(cmds) == 3
+    assets, rest, cleanup = cmds
+    # Order: assets first, then everything else, then the --delete cleanup last.
+    assert "apps/web/dist/assets" in assets and "immutable" in assets and "--delete" not in assets
+    assert "--exclude" in rest and "no-cache" in rest and "--delete" not in rest and "immutable" not in rest
+    assert "--delete" in cleanup and "--cache-control" not in cleanup
+    assert all("--only-show-errors" in c for c in cmds)
+    assert "dist/index.html" in sync
+    assert sync.index("--delete") > sync.index("no-cache") > sync.index("immutable")
+    invalidate = steps[_step_index(steps, "create-invalidation")]["run"]
+    assert "--query Invalidation.Id --output text" in invalidate
+    creds = steps[_step_index(steps, "configure-aws-credentials")]
+    assert creds["with"]["mask-aws-account-id"] is True
+    for step in steps:
+        if "--filter web" in step.get("run", ""):
+            assert "--fail-if-no-match" in step["run"]
     assert not re.search(r"arn:aws|\b\d{12}\b|AKIA[0-9A-Z]{12}", text)
     assert not re.search(r"s3://(?!\$)", text)
 

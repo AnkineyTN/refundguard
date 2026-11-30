@@ -1,6 +1,6 @@
-# infra/
+﻿# infra/
 
-AWS SAM template for Thật Không?. Spec: `docs/contracts/infra.md`. Region `ap-southeast-1`, stack `thatkhong-{stage}`.
+AWS SAM template for Tháº­t KhÃ´ng?. Spec: `docs/contracts/infra.md`. Region `ap-southeast-1`, stack `thatkhong-{stage}`.
 
 | File | Purpose |
 |---|---|
@@ -76,16 +76,18 @@ The `deploy` workflow does this after `Deploy`. The web steps run only when the 
 and `apps/web/package.json` exists in the checkout. They:
 
 1. install with `pnpm install --frozen-lockfile` (Node version from `.nvmrc`);
-2. run `pnpm --filter web build` (the real API build, not `build:mock`);
+2. run `pnpm --filter web --fail-if-no-match build` (the real API build, not `build:mock`);
 3. run `pnpm --filter web check:bundle` if the script exists; a failure stops the workflow before the upload;
 4. read `WebBucketName` and `DistributionId` from the outputs of the stack `thatkhong-<stage>`;
-5. sync `apps/web/dist` to the web bucket with `--delete`: files under `assets/` get
-   `Cache-Control: public, max-age=31536000, immutable`, and `index.html` gets `no-cache`;
+5. upload `apps/web/dist` in three syncs: `assets/` first with `Cache-Control: public, max-age=31536000, immutable`;
+   then every other file, `index.html` included, with `no-cache`; then one `sync --delete` to remove old files,
+   which leaves the headers of the files just uploaded alone;
 6. create a CloudFront invalidation for `/*` without waiting for it.
 
 Turn the web part off by setting `deploy_web` to false when running the workflow. The final step writes `CloudFrontUrl`
 to the job summary, with or without the web part. After the first deploy, run the workflow again with `public_base_url`
 set to that URL.
+
 ## Notes
 
 - **Origin request policy.** `/api/*` uses the managed policy `Managed-AllViewerExceptHostHeader`
