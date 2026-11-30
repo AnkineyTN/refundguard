@@ -18,6 +18,18 @@ import { body, guard, latency } from "./common";
 
 export const blobStore = typeof indexedDB === "undefined" ? undefined : createStore("tk-mock", "blobs");
 
+/**
+ * Keeps the frame bytes so the seller page can show them. Best effort: the upload is already recorded, and the
+ * verdict page falls back to placeholder art, so a storage failure must never fail the buyer's PUT.
+ */
+export async function saveFrame(key: string, bytes: ArrayBuffer): Promise<void> {
+  try {
+    if (blobStore) await set(key, bytes, blobStore);
+  } catch (e) {
+    console.warn("[mock-s3] frame not stored", key, e);
+  }
+}
+
 function buyer(): BuyerCookie {
   const c = getBuyerCookie();
   if (!c) throw new MockError(401, "unauthenticated", "Phiên chụp không còn. Mở lại link của shop.");
@@ -128,18 +140,23 @@ export const buyerHandlers = [
   // Presigned GET stand-in: serves uploaded frames and reference photos back to the page.
   http.get("*/__mock-s3/:key", async ({ request }) => {
     const key = parseUploadUrl(`${request.url}${request.url.includes("?") ? "" : "?exp=0"}`)?.key;
-    const blob = key && blobStore ? await get<Blob>(key, blobStore) : undefined;
-    return blob ? new HttpResponse(blob, { headers: { "Content-Type": "image/jpeg" } }) : new HttpResponse(null, { status: 404 });
+    const stored = key && blobStore ? await get<ArrayBuffer | Blob>(key, blobStore).catch(() => undefined) : undefined;
+    if (!stored) return new HttpResponse(null, { status: 404 });
+    const blob = stored instanceof Blob ? stored : new Blob([stored], { type: "image/jpeg" });
+    return new HttpResponse(blob, { headers: { "Content-Type": "image/jpeg" } });
   }),
   // Presigned PUT stand-in (S3).
-  http.put("*/__mock-s3/:key", async ({ request }) => {
-    const parsed = parseUploadUrl(request.url);
-    if (!parsed) return new HttpResponse(null, { status: 400 });
-    if (request.headers.get("content-type") !== "image/jpeg") return new HttpResponse(null, { status: 403 });
-    const blob = await request.blob();
-    const ok = transact((s, ctx) => recordUpload(s, ctx, request.url, blob.size));
-    if (!ok) return new HttpResponse("Request has expired", { status: 403 });
-    if (blobStore) await set(parsed.key, blob, blobStore);
-    return new HttpResponse(null, { status: 200 });
-  }),
+  http.put("*/__mock-s3/:key", ({ request }) =>
+    guard(async () => {
+      const parsed = parseUploadUrl(request.url);
+      if (!parsed) return new HttpResponse(null, { status: 400 });
+      if (request.headers.get("content-type") !== "image/jpeg") return new HttpResponse(null, { status: 403 });
+      // ArrayBuffer, not Blob: WebKit's IndexedDB often fails to store Blobs ("Error preparing Blob/File data").
+      const bytes = await request.arrayBuffer();
+      const ok = transact((s, ctx) => recordUpload(s, ctx, request.url, bytes.byteLength));
+      if (!ok) return new HttpResponse("Request has expired", { status: 403 });
+      if (blobStore) await saveFrame(parsed.key, bytes);
+      return new HttpResponse(null, { status: 200 });
+    }),
+  ),
 ];

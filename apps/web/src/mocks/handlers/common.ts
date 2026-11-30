@@ -7,13 +7,18 @@ export function errorResponse(e: MockError): Response {
   return HttpResponse.json({ error: { code: e.code, message_vi: e.messageVi, details: e.details } }, { status: e.status });
 }
 
-/** Runs a handler body; a MockError becomes the api_error_response envelope. */
+/**
+ * Runs a handler body; a MockError becomes the api_error_response envelope. Any other exception is a bug of the
+ * mock, answered as 500 internal_error with its own message so it never reads like a network failure.
+ */
 export async function guard(fn: () => Response | Promise<Response>): Promise<Response> {
   try {
     return await fn();
   } catch (e) {
     if (e instanceof MockError) return errorResponse(e);
-    throw e;
+    console.error("[mock] unexpected error", e);
+    const name = e instanceof Error ? e.name : "Error";
+    return errorResponse(new MockError(500, "internal_error", `Bản mock gặp lỗi (${name}). Chụp lại nhịp này.`));
   }
 }
 

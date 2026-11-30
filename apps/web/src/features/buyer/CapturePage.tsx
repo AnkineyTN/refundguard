@@ -2,7 +2,7 @@ import { useCallback, useEffect, useReducer, useRef, useState } from "react";
 import { Link, Navigate, useNavigate } from "react-router";
 import { errorMessageVi, isApiError } from "@/api/errors";
 import { api } from "@/api/http";
-import { putFrame, UploadError } from "@/api/upload";
+import { putFrame, uploadFailedVi, UploadError } from "@/api/upload";
 import { captureBurst } from "@/camera/burst";
 import { captureReducer, initialCapture, type EndReason } from "@/camera/captureMachine";
 import { routeForError } from "@/camera/errorRoute";
@@ -182,8 +182,14 @@ function CaptureScreen() {
         dispatch({ type: "BEAT_EXPIRED", message: "Đã quá thời gian cho nhịp này." });
         return void loadBeat();
       }
-      const offline = e instanceof UploadError && e.kind === "network";
-      dispatch({ type: "FAILED", message: offline ? "Mất kết nối. Kiểm tra mạng rồi chụp lại nhịp này." : `${errorMessageVi(e)} Hãy chụp lại.` });
+      console.warn("[capture] beat failed", e);
+      const message =
+        e instanceof UploadError
+          ? e.kind === "network"
+            ? "Mất kết nối. Kiểm tra mạng rồi chụp lại nhịp này."
+            : uploadFailedVi(e)
+          : `${errorMessageVi(e)} Hãy chụp lại.`;
+      dispatch({ type: "FAILED", message });
     }
   };
 
