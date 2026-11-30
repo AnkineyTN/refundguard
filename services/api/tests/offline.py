@@ -21,8 +21,8 @@ FAKE_AWS_ENV = {
     "AWS_SECRET_ACCESS_KEY": "testing",
     "AWS_SESSION_TOKEN": "testing",
     "AWS_SECURITY_TOKEN": "testing",
-    "AWS_DEFAULT_REGION": "ap-southeast-1",
-    "AWS_REGION": "ap-southeast-1",
+    "AWS_DEFAULT_REGION": "ap-southeast-2",
+    "AWS_REGION": "ap-southeast-2",
     # Point the shared files at paths that do not exist, so no real profile is read.
     "AWS_SHARED_CREDENTIALS_FILE": str(_HERE / "no-such-aws-credentials"),
     "AWS_CONFIG_FILE": str(_HERE / "no-such-aws-config"),

@@ -7,10 +7,10 @@ Script `services/api/scripts/seed_demo.py` tạo cho mỗi giám khảo một t�
 1. Trên GitHub, mục Settings, Secrets and variables, Actions:
    - Variable `TRIAL_PHONES`: các số điện thoại dùng thử, cách nhau bằng dấu phẩy, mỗi số 10 chữ số bắt đầu bằng 0, ví dụ `0901000001,0901000002,0901000003,0901000004,0901000005`. Cần ít nhất bằng số tài khoản định nạp.
    - Secret `TRIAL_ACCOUNT_PASSWORD`: mật khẩu chung của các tài khoản dùng thử (8 đến 72 ký tự).
-   - Variable `AWS_DEPLOY_ROLE_ARN` đã có từ `deploy.yml`.
+   - Hai secret `AWS_ACCESS_KEY_ID` và `AWS_SECRET_ACCESS_KEY` đã có từ `deploy.yml` (`infra/README.md`, mục "GitHub Actions").
 2. Đặt 3 ảnh JPEG gốc vào `infra/seed/references/` (xem `references/README.md`: ảnh thật do nhóm chụp, cạnh dài khoảng 1024 px) và commit.
-3. Thêm quyền cho deploy role (chỉ `seed.yml` cần):
-   - `dynamodb:GetItem`, `PutItem`, `UpdateItem`, `Query`, `BatchGetItem`, `TransactWriteItems` (cần `PutItem` và `UpdateItem` trên từng bảng) trên `arn:aws:dynamodb:ap-southeast-1:<account>:table/tk-<stage>-*`;
+3. Thêm quyền cho IAM user deploy (chỉ `seed.yml` cần; đã có trong danh sách của `infra/README.md`):
+   - `dynamodb:GetItem`, `PutItem`, `UpdateItem`, `Query`, `BatchGetItem`, `TransactWriteItems` (cần `PutItem` và `UpdateItem` trên từng bảng) trên `arn:aws:dynamodb:ap-southeast-2:<account>:table/tk-<stage>-*`;
    - `s3:PutObject` trên `<MediaBucket>/references/*` và `<MediaBucket>/samples/*`, và `s3:GetObject` trên `<MediaBucket>/references/*` (kiểm ảnh trước khi lưu sản phẩm bằng `HeadObject`);
    - `ssm:GetParameter` trên `/thatkhong/<stage>/session-signing-key` (cùng quyền giải mã khóa KMS nếu dùng khóa riêng);
    - `cloudformation:DescribeStacks` trên stack `thatkhong-<stage>` (workflow đọc `MediaBucketName` và `CloudFrontUrl`).

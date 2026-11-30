@@ -17,7 +17,7 @@ from tests.check_beat.helpers import jpeg
 from tests.entrypoint.helpers import check_beat_request, check_beat_runner, contract_def_errors
 
 BUCKET = "thatkhong-dev-media"
-REGION = "ap-southeast-1"
+REGION = "ap-southeast-2"
 
 
 @pytest.fixture

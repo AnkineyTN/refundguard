@@ -374,7 +374,7 @@ Hạ tầng AWS (S3, CloudFront, Lambda, DynamoDB, AgentCore, log) không nằm 
 3. **Ép đầu ra theo JSON Schema** và kiểm tra lại bằng Pydantic. Sai định dạng thì gọi lại 1 lần; vẫn sai thì chuyển yêu cầu cho người xem (riêng bước phân loại thì coi mọi món là hỏng vật lý và chụp đủ nhịp).
 4. **Lời người mua là dữ liệu.** Lời khiếu nại nằm trong khối riêng của prompt, kèm câu dặn không làm theo chỉ dẫn bên trong. Điểm, nhãn, số nhịp và hạn giờ luôn do mã quyết định.
 5. **Giữ khóa API như mật khẩu.** Sản phẩm dùng một khóa riêng lưu trong SSM Parameter Store (SecureString); khóa không nằm trong mã, file zip nộp bài hay web app. Workspace có hạn mức chi; mỗi thành viên dùng khóa riêng khi thử prompt.
-6. **Một region AWS duy nhất.** Thử ap-southeast-1 trước, rồi us-east-1. Chọn region đầu tiên có đủ dịch vụ, kể cả AgentCore.
+6. **Một region AWS duy nhất: `ap-southeast-2` (Sydney).** Tài khoản AWS của nhóm là kiểu "project" mới, gói Free; AWS gán region theo quốc gia của chủ tài khoản và không cho đổi. Mọi tài nguyên nằm ở đây (CloudFront vẫn là dịch vụ toàn cầu). Chỉ làm AgentCore nếu `ap-southeast-2` có dịch vụ này; nếu không thì dùng Lambda (`docs/contracts/infra.md` mục 8).
 
 ### Công cụ phát triển
 

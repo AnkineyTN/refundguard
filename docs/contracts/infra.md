@@ -5,7 +5,9 @@ Cập nhật: 29/11/2026 (T00). Nguồn: `docs/plan.md` mục 4, 5 và việc C1
 ## 1. Công cụ và region
 
 - **Hạ tầng dạng mã:** AWS SAM. Template nằm ở `infra/template.yaml`, cấu hình ở `infra/samconfig.toml`.
-- **Region:** `ap-southeast-1` cho mọi tài nguyên; riêng CloudFront là dịch vụ toàn cầu.
+- **Region:** `ap-southeast-2` (Sydney) cho mọi tài nguyên; riêng CloudFront là dịch vụ toàn cầu. Tài khoản là kiểu "project", gói Free: AWS gán region theo quốc gia và không cho đổi.
+- **Không dùng Lambda@Edge và WAF:** hai dịch vụ này không có trong Free Tier của kiểu tài khoản này.
+- **Xác thực deploy:** workflow GitHub Actions dùng access key của một IAM user riêng, lưu trong secret `AWS_ACCESS_KEY_ID` và `AWS_SECRET_ACCESS_KEY` (SCP của tài khoản chặn `iam:*Provider*`, nên không tạo được identity provider cho GitHub). Quyền của user nằm ở `infra/README.md`.
 - **Stack:** `thatkhong-{stage}`, với `stage` là `prod` (có thể thêm `dev`). Tên tài nguyên có tiền tố `tk-{stage}-`.
 - **Tên miền:** dùng tên mặc định `*.cloudfront.net`, nên không cần chứng chỉ ACM hay Route 53.
 
@@ -94,7 +96,7 @@ C1a tạo bằng tay; các tham số này không nằm trong template.
 
 ## 8. AgentCore và phương án lùi
 
-- C1 kiểm AgentCore Runtime có dùng được ở `ap-southeast-1` trên tài khoản cá nhân không. A5 deploy bằng AgentCore CLI; người chạy lệnh deploy.
+- AgentCore chỉ làm sau cổng P0. P0 chạy hàm AI trong Lambda (`AI_RUNTIME=lambda`). Lúc bắt đầu làm AgentCore, kiểm AgentCore Runtime có ở `ap-southeast-2` hay không (tài khoản bị gán region này, không đổi được). A5 deploy bằng AgentCore CLI; người chạy lệnh deploy.
 - Nếu không có, hoặc tới tối 30/11 vẫn chưa deploy được: đặt `AI_RUNTIME=lambda` để dùng `AiFunction`, cùng mã và cùng payload (`ai.md` mục 1).
 
 ## 9. Ngân sách

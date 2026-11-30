@@ -45,7 +45,7 @@ def test_defaults_are_safe_for_a_local_run() -> None:
     assert settings.daily_cost_soft_usd == Decimal("0.9")
     assert settings.daily_cost_hard_usd == Decimal("1.2")
     assert settings.app_version == "0.1.0"
-    assert settings.aws_region == "ap-southeast-1"
+    assert settings.aws_region == "ap-southeast-2"
 
 
 def test_every_variable_is_read() -> None:
@@ -58,7 +58,7 @@ def test_every_variable_is_read() -> None:
         "ORIGIN_VERIFY_SECRET": "s3cret-value",
         "AI_RUNTIME": "lambda",
         "AI_FUNCTION_NAME": "tk-prod-ai",
-        "AI_AGENT_RUNTIME_ARN": "arn:aws:bedrock-agentcore:ap-southeast-1:123456789012:runtime/x",
+        "AI_AGENT_RUNTIME_ARN": "arn:aws:bedrock-agentcore:ap-southeast-2:123456789012:runtime/x",
         "PIPELINE_FUNCTION_NAME": "tk-prod-pipeline",
         "DAILY_COST_SOFT_USD": "0.5",
         "DAILY_COST_HARD_USD": "2",

@@ -2,7 +2,7 @@ AWSTemplateFormatVersion: "2010-09-09"
 Transform: AWS::Serverless-2016-10-31
 Description: >-
   Thật Không? (refundguard). CloudFront, S3, HTTP API, 3 Lambda functions and 9 DynamoDB tables.
-  Spec: docs/contracts/infra.md. Stack name: thatkhong-{Stage}. Region: ap-southeast-1.
+  Spec: docs/contracts/infra.md. Stack name: thatkhong-{Stage}. Region: ap-southeast-2.
 
 Parameters:
   Stage:

@@ -64,7 +64,7 @@ def test_reset_cache_builds_a_new_client() -> None:
 
 @pytest.mark.usefixtures("aws")
 def test_client_uses_the_configured_region(monkeypatch: pytest.MonkeyPatch) -> None:
-    assert db.dynamodb_client().meta.region_name == "ap-southeast-1"
+    assert db.dynamodb_client().meta.region_name == "ap-southeast-2"
     monkeypatch.setenv("AWS_REGION", "us-east-2")
     assert db.dynamodb_client().meta.region_name == "us-east-2"
 

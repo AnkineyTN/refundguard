@@ -8,6 +8,7 @@ from __future__ import annotations
 import importlib.util
 import re
 import sys
+import tomllib
 from pathlib import Path
 from types import ModuleType
 from typing import Any
@@ -318,15 +319,29 @@ def test_no_secrets_or_account_ids(path: Path) -> None:
         assert not pattern.search(text), (path.name, pattern.pattern)
 
 
-def test_deploy_workflow_is_manual_and_uses_oidc() -> None:
+def test_deploy_workflow_is_manual_and_uses_access_key_secrets() -> None:
     workflow = yaml.safe_load(DEPLOY.read_text(encoding="utf-8"))
     triggers = workflow.get(True, workflow.get("on"))  # PyYAML reads the key `on` as True
     assert set(triggers) == {"workflow_dispatch"}
-    assert workflow["permissions"]["id-token"] == "write"
+    assert workflow["permissions"] == {"contents": "read"}
     text = DEPLOY.read_text(encoding="utf-8")
-    assert "aws-actions/configure-aws-credentials" in text
-    assert "vars.AWS_DEPLOY_ROLE_ARN" in text
-    assert "secrets." not in text
+    configure = next(
+        step for step in workflow["jobs"]["deploy"]["steps"] if "configure-aws-credentials" in step.get("uses", "")
+    )
+    assert configure["uses"] == "aws-actions/configure-aws-credentials@v4"
+    assert configure["with"]["aws-access-key-id"] == "${{ secrets.AWS_ACCESS_KEY_ID }}"
+    assert configure["with"]["aws-secret-access-key"] == "${{ secrets.AWS_SECRET_ACCESS_KEY }}"
+    assert configure["with"]["aws-region"] == "ap-southeast-2"
+    assert configure["with"]["mask-aws-account-id"] is True
+    assert "role-to-assume" not in text and "AWS_DEPLOY_ROLE_ARN" not in text and "id-token" not in text
+    # a first step stops early when a secret is empty; the secrets go through `env:`, never inside `run:`
+    steps = workflow["jobs"]["deploy"]["steps"]
+    check = next(step for step in steps if step.get("name") == "Check the AWS secrets")
+    assert steps.index(check) < steps.index(configure)
+    assert check["env"]["AWS_ACCESS_KEY_ID"] == "${{ secrets.AWS_ACCESS_KEY_ID }}"
+    assert check["env"]["AWS_SECRET_ACCESS_KEY"] == "${{ secrets.AWS_SECRET_ACCESS_KEY }}"
+    assert "${{" not in check["run"] and "exit 1" in check["run"]
+    assert all("secrets." not in str(step.get("run", "")) for step in steps)
     assert "sam build --use-container" in text
     assert "sam deploy" in text and "--config-file infra/samconfig.toml" in text
     # SAM CLI rejects empty values: optional parameters are passed only when the input is filled in.
@@ -334,6 +349,25 @@ def test_deploy_workflow_is_manual_and_uses_oidc() -> None:
         lines = [line.strip() for line in text.splitlines() if f"{key}=" in line]
         assert lines, key
         assert all(line.startswith("if [ -n ") for line in lines), (key, lines)
+
+
+def test_template_has_no_waf_and_no_lambda_at_edge(resources: dict[str, dict[str, Any]]) -> None:
+    """Neither service is in the Free Tier of this account type (infra.md section 1)."""
+    assert not [name for name, resource in resources.items() if str(resource["Type"]).startswith("AWS::WAFv2::")]
+    assert not [name for name, resource in resources.items() if str(resource["Type"]).startswith("AWS::WAF::")]
+    text = TEMPLATE.read_text(encoding="utf-8")
+    assert "WebACLId" not in text
+    assert "LambdaFunctionAssociations" not in text
+    assert "AWS::Lambda::Version" not in text or "edgelambda" not in text.lower()
+
+
+def test_samconfig_region_is_sydney_in_every_environment() -> None:
+    config = tomllib.loads((ROOT / "infra" / "samconfig.toml").read_text(encoding="utf-8"))
+    assert {"default", "dev", "prod"} <= set(config)
+    for env, sections in config.items():
+        if env == "version":
+            continue
+        assert sections["global"]["parameters"]["region"] == "ap-southeast-2", env
 
 
 def _deploy_steps() -> list[dict[str, Any]]:
