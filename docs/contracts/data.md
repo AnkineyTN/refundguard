@@ -66,7 +66,7 @@ Mọi khóa đều kiểu chuỗi (`S`).
 | `classification_source`, `prompt_version` | Nguồn (`model` \| `fallback`) và phiên bản prompt của lần phân loại |
 | `status`, `label`, `trust_score` | Trạng thái; nhãn tệ nhất và điểm thấp nhất trong các món, dùng để xếp hộp yêu cầu |
 | `assess_tier`, `cost_estimate_micros` | Hạng thẩm định và ước tính chi phí, chốt lúc gửi yêu cầu (`api.md`, bước gửi yêu cầu) |
-| `capture` | Tóm tắt các nhịp (3–15) theo dạng `CaptureBeatView`, nhưng lưu S3 key thay cho URL |
+| `capture` | Bản tóm tắt các nhịp (3–15) cho trang kết luận (14), dạng `CaptureBeatView`, với khung hình `{frame_index, s3_key}` thay cho `{frame_index, url}`. Không phải nguồn: xem "Dữ liệu chụp" dưới bảng `capture_sessions` |
 | `frames_deleted`, `is_sample` | Cờ |
 | `created_at`, `updated_at`, `capture_expires_at`, `assessed_at` | Thời điểm |
 
@@ -82,7 +82,7 @@ Mọi khóa đều kiểu chuỗi (`S`).
 |---|---|
 | `request_id`, `shop_id` | Khóa và shop |
 | `challenge` | JSON `Challenge`: 3–15 nhịp, mỗi nhịp 2 biến thể. **Bí mật**: chỉ API đọc |
-| `beats` | Trạng thái từng nhịp: `status`, `attempt`, `issued_at`, `deadline_at`, các lần thử đã xong |
+| `beats` | **Nguồn** của dữ liệu chụp. Trạng thái từng nhịp (`status`, `attempt`, `issued_at`, `deadline_at`) và `attempts[]`; mỗi lần thử gồm `attempt`, `params`, `instruction_vi`, `outcome`, `hint_vi`, `frame_keys`, `best_frame_index`, `check`, `capture_meta`, `issued_at`, `deadline_at`, `completed_at` |
 | `current_index` | Nhịp đang chụp |
 | `device_nonce` | Khớp với `dev` trong cookie `tk_buyer` |
 | `status` | `open` \| `complete` \| `expired` |
@@ -91,6 +91,19 @@ Mọi khóa đều kiểu chuỗi (`S`).
 | `ttl` | `expires_at` + 1 ngày |
 
 - Mọi cập nhật kèm điều kiện `rev = :rev` rồi tăng `rev`. Nhờ vậy hai lần báo xong cùng lúc chỉ có một lần được ghi.
+
+#### Dữ liệu chụp: nguồn và bản tóm tắt
+
+Chốt ngày 30/11, sau review C3a và C2c.
+
+- **Nguồn:** `capture_sessions.beats[].attempts[]`. Chỉ luồng chụp (C2c, C2d) ghi, luôn có điều kiện `rev`.
+- **Bản tóm tắt:** `requests.capture[]`, mỗi nhịp là một `CaptureBeatView`, gồm `{index, role, template_id, item_ids, status, attempts}`. Mỗi lần thử **chỉ** gồm các trường của `AttemptView`: `{attempt, instruction_vi, outcome, hint_vi, frames, issued_at, completed_at}`.
+  - `frames` là danh sách `{frame_index, s3_key}`: 3 khung khi lần thử có ảnh, rỗng khi `late` hoặc sau khi đã xóa khung hình.
+  - Không có trường nào khác, vì `AttemptView` đặt `additionalProperties: false`.
+  - Luồng chụp ghi lại bản tóm tắt mỗi khi một lần thử xong.
+  - Trang kết luận (14) đọc bản này, rồi thay `s3_key` bằng URL ký sẵn hạn 15 phút.
+- **Pipeline (C3b)** đọc nguồn (`frame_keys`, `best_frame_index`, `check`, `capture_meta`, `params`) để dựng `AssessInput`. Pipeline không ghi vào `requests.capture`.
+- **Hạn của nguồn:** `capture_sessions` hết TTL lúc `expires_at` + 1 ngày; sau đó chỉ còn bản tóm tắt. Việc nào cần dữ liệu gốc của lần thử (ví dụ xuất `AssessInput` cho A6) phải chạy trong khoảng đó.
 
 ### `handoffs`
 
