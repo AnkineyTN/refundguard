@@ -133,7 +133,7 @@ def test_the_fake_reports_the_cost_it_is_told_to() -> None:
 
 
 def lambda_client() -> Any:
-    return boto3.client("lambda", region_name="ap-southeast-1")
+    return boto3.client("lambda", region_name="ap-southeast-2")
 
 
 def payload_of(request: Any) -> bytes:
@@ -204,7 +204,7 @@ def test_lambda_timeout_is_unavailable(monkeypatch: pytest.MonkeyPatch) -> None:
     client = lambda_client()
 
     def time_out(**_: Any) -> None:
-        raise ReadTimeoutError(endpoint_url="https://lambda.ap-southeast-1.amazonaws.com")
+        raise ReadTimeoutError(endpoint_url="https://lambda.ap-southeast-2.amazonaws.com")
 
     monkeypatch.setattr(client, "invoke", time_out)
     with pytest.raises(AiUnavailable):

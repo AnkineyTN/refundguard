@@ -24,7 +24,7 @@ REQUEST = "01KB2Y3J6Q8W4N5T7V9XAC0DEF"
 
 
 def client() -> Any:
-    return boto3.client("lambda", region_name="ap-southeast-1")
+    return boto3.client("lambda", region_name="ap-southeast-2")
 
 
 def test_the_recording_trigger_remembers_every_start_in_order() -> None:
@@ -76,7 +76,7 @@ def test_a_timeout_is_a_start_error(monkeypatch: pytest.MonkeyPatch) -> None:
     lambda_client = client()
 
     def time_out(**_: Any) -> None:
-        raise ReadTimeoutError(endpoint_url="https://lambda.ap-southeast-1.amazonaws.com")
+        raise ReadTimeoutError(endpoint_url="https://lambda.ap-southeast-2.amazonaws.com")
 
     monkeypatch.setattr(lambda_client, "invoke", time_out)
     with pytest.raises(PipelineStartError):
