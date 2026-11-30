@@ -77,6 +77,9 @@ SAMPLE_BUYER_EMAIL = "nguoi-mua-mau@example.com"
 # From the worst label to the best (api.md section 5, inbox): the label of a request is the worst of its items.
 LABEL_ORDER = ("suspected_fake", "need_more_evidence", "not_photo_verified", "trusted")
 NOT_PHOTO_VERIFIED = "not_photo_verified"
+# Same value as PROMPT_VERSION in services/ai/app/classify/prompt.py. services/api does not import services/ai, so it is
+# written here; tests/seed/test_seed_demo.py reads that file and fails when the two differ.
+CLASSIFY_PROMPT_VERSION = "classify-v2"
 
 
 class SeedError(Exception):
@@ -132,6 +135,11 @@ def parse_phones(raw: str, count: int) -> list[str]:
     if len(set(phones)) != len(phones):
         raise SeedError("TRIAL_PHONES lists the same number twice")
     return phones
+
+
+def mask_phone(phone: str) -> str:
+    """`0901000101` becomes `0******101`: AGENTS.md rule 9 keeps full numbers out of logs. Not a secret, but personal."""
+    return f"{phone[0]}{'*' * (len(phone) - 4)}{phone[-3:]}"
 
 
 def check_password(password: str) -> str:
@@ -264,25 +272,49 @@ def _ensure_account(phone: str, k: int, password: str, counts: Counts) -> str:
     if existing is not None:
         if accounts.find_shop(existing.shop_id) is None:
             raise SeedError(f"trial account {k} has no shop")
-        return existing.shop_id
-    shop_id = accounts.create_seller(
-        phone=phone,
-        full_name=f"Người dùng thử {k}",
-        email=f"trial-{k}@example.com",
-        shop_name=f"Shop dùng thử {k}",
-        password_hash=crypto.hash_password(password),
+        shop_id = existing.shop_id
+    else:
+        shop_id = accounts.create_seller(
+            phone=phone,
+            full_name=f"Người dùng thử {k}",
+            email=f"trial-{k}@example.com",
+            shop_name=f"Shop dùng thử {k}",
+            password_hash=crypto.hash_password(password),
+        )
+        counts.accounts += 1
+    # data.md `shops.is_demo`: create_seller writes false. Set on every run, so a run that died after create_seller is
+    # repaired by the next one.
+    db.table("shops").update_item(
+        Key={"shop_id": shop_id},
+        UpdateExpression="SET is_demo = :yes",
+        ConditionExpression="attribute_exists(shop_id)",
+        ExpressionAttributeValues={":yes": True},
     )
-    counts.accounts += 1
     return shop_id
+
+
+def _flag_sample(shop_id: str, product_id: str) -> None:
+    db.table("products").update_item(
+        Key={"shop_id": shop_id, "product_id": product_id},
+        UpdateExpression="SET is_sample = :yes",
+        ConditionExpression="attribute_exists(product_id)",
+        ExpressionAttributeValues={":yes": True},
+    )
 
 
 def _ensure_products(shop_id: str, references: Sequence[Path], counts: Counts) -> list[dict[str, Any]]:
     """The 3 sample products of the shop in `SAMPLE_PRODUCTS` order. A product with the same name is kept."""
-    have = {row["name"]: row for row in products.sample_products(shop_id)}
+    # Every product of the shop, not only the ones flagged: a run that died between create_product and the flag update
+    # leaves a product with the right name and `is_sample: false`. It is reused and flagged again, not duplicated.
+    have = {row["name"]: row for row in db.query_by_shop("products", shop_id)}
     rows: list[dict[str, Any]] = []
     for (name, price), image in zip(SAMPLE_PRODUCTS, references, strict=True):
         if name in have:
-            rows.append(have[name])
+            row = have[name]
+            if row.get("is_sample") is not True:
+                _flag_sample(shop_id, row["product_id"])
+                row = {**row, "is_sample": True}
+            rows.append(row)
             continue
         image_id = ids.new_ulid(int(clock.now().timestamp() * 1000))
         _put_jpeg(f"references/{shop_id}/{image_id}.jpg", image.read_bytes())
@@ -291,14 +323,10 @@ def _ensure_products(shop_id: str, references: Sequence[Path], counts: Counts) -
             shop_id, ProductCreateRequest(name=name, price_vnd=price, image_ids=[image_id])
         )
         # create_product writes `is_sample: false` and app/ has no way to ask for true; the endpoint 7 row is the same.
-        db.table("products").update_item(
-            Key={"shop_id": shop_id, "product_id": created.product_id},
-            UpdateExpression="SET is_sample = :yes",
-            ExpressionAttributeValues={":yes": True},
-        )
-        row = db.get_item("products", {"shop_id": shop_id, "product_id": created.product_id})
-        assert row is not None
-        rows.append(row)
+        _flag_sample(shop_id, created.product_id)
+        fresh = db.get_item("products", {"shop_id": shop_id, "product_id": created.product_id})
+        assert fresh is not None
+        rows.append(fresh)
         counts.products += 1
     return rows
 
@@ -422,7 +450,7 @@ def _load_request(
         "client_ip_hash": ip_hash,
         "items": entries,
         "classification_source": "model",
-        "prompt_version": "classify-v1",
+        "prompt_version": CLASSIFY_PROMPT_VERSION,
         "status": "ready",
         "label": _worst_label([entry["label"] for entry in entries]),
         "trust_score": min(scores) if scores else None,
@@ -503,7 +531,7 @@ def run(argv: Sequence[str] | None = None, env: Mapping[str, str] | None = None)
         for k, phone in enumerate(plan.phones, start=1):
             shop_id, counts = seed_account(phone, k, plan)
             print(
-                f"account {k}: phone={phone} shop_url={accounts.shop_url(shop_id)} created: "
+                f"account {k}: phone={mask_phone(phone)} shop_url={accounts.shop_url(shop_id)} created: "
                 f"accounts={counts.accounts} products={counts.products} orders={counts.orders} "
                 f"requests={counts.requests} files={counts.objects}"
             )

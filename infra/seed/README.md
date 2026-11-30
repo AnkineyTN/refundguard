@@ -25,7 +25,7 @@ Sau khi deploy xong stack, vào tab Actions, chọn workflow `seed`, bấm "Run 
 | `accounts` | Số tài khoản dùng thử, mặc định 5 |
 | `requests_manifest` | Đường dẫn trong repo của file JSONL yêu cầu mẫu; để trống thì bỏ qua |
 
-Kết quả (số điện thoại, `shop_url`, số bản ghi đã tạo) nằm ở phần Summary của lần chạy. Mật khẩu không bao giờ được in. Chạy lại không tạo trùng: tài khoản đã có thì dùng lại shop, sản phẩm mẫu trùng tên thì bỏ qua, shop đủ 20 đơn mẫu thì không thêm, yêu cầu mẫu đã nạp (cùng tài khoản và mã đơn) thì không nạp lại.
+Kết quả (số thứ tự tài khoản, 3 số cuối của số điện thoại dạng `0******101`, `shop_url`, số bản ghi đã tạo) nằm ở phần Summary của lần chạy. Số đầy đủ không bao giờ vào log; danh sách đầy đủ nằm trong biến `TRIAL_PHONES` do người đặt. Mật khẩu không bao giờ được in. Chạy lại không tạo trùng: tài khoản đã có thì dùng lại shop, sản phẩm mẫu trùng tên thì dùng lại và đặt lại `is_sample: true`, shop đủ 20 đơn mẫu thì không thêm, yêu cầu mẫu đã nạp (cùng tài khoản và mã đơn) thì không nạp lại.
 
 Chạy thử trên máy (chỉ khi có `moto` hoặc một stage dev của riêng bạn; không dùng khóa AWS của prod):
 

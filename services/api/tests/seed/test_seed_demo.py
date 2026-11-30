@@ -131,6 +131,44 @@ def test_a_product_with_the_same_name_is_skipped_and_a_missing_one_is_added(refe
     assert len(db.query_by_shop("orders", shop_id)) == ORDERS_PER_SHOP
 
 
+def test_the_trial_shops_are_demo_shops(references: Path) -> None:
+    from app import db
+
+    assert run_seed("--accounts", "2", "--references", str(references)) == 0
+    for k in (1, 2):
+        row = db.get_item("shops", {"shop_id": shop_of(k)})
+        assert row is not None and row["is_demo"] is True
+
+
+def test_a_second_run_puts_the_flags_back_and_adds_no_record(references: Path) -> None:
+    from app import db
+
+    assert run_seed("--accounts", "1", "--references", str(references)) == 0
+    shop_id = shop_of(1)
+    rows = db.query_by_shop("products", shop_id)
+    # as if the first run died after create_seller and after create_product, before the flags
+    db.table("shops").update_item(
+        Key={"shop_id": shop_id},
+        UpdateExpression="SET is_demo = :no",
+        ExpressionAttributeValues={":no": False},
+    )
+    for row in rows:
+        db.table("products").update_item(
+            Key={"shop_id": shop_id, "product_id": row["product_id"]},
+            UpdateExpression="SET is_sample = :no",
+            ExpressionAttributeValues={":no": False},
+        )
+    before = table_sizes()
+    objects = helpers.object_keys()
+    assert run_seed("--accounts", "1", "--references", str(references)) == 0
+    shop = db.get_item("shops", {"shop_id": shop_id})
+    assert shop is not None and shop["is_demo"] is True
+    after = db.query_by_shop("products", shop_id)
+    assert len(after) == 3 and all(row["is_sample"] is True for row in after)
+    assert table_sizes() == before
+    assert helpers.object_keys() == objects
+
+
 # ---------------------------------------------------------------------------------------------- requests
 
 
@@ -149,7 +187,7 @@ def test_sample_requests_are_marked_and_cover_the_three_labels_and_group_c(refer
     assert "not_verifiable" in groups
     by_code = {row["order_code"]: row for row in rows}
     assert by_code["MAU-03"]["label"] == "suspected_fake"
-    assert by_code["MAU-03"]["trust_score"] == 28
+    assert by_code["MAU-03"]["trust_score"] == 35
     assert by_code["MAU-02"]["label"] == "need_more_evidence"
     assert by_code["MAU-05"]["label"] == "not_photo_verified"
     assert by_code["MAU-05"]["trust_score"] is None
@@ -186,6 +224,7 @@ def test_a_sample_request_row_follows_data_md(references: Path, manifest: Path) 
     # the personal data of a sample is a placeholder, and the IP is a hash
     assert row["buyer_email"] == "nguoi-mua-mau@example.com"
     assert len(row["client_ip_hash"]) == 32
+    assert row["prompt_version"] == "classify-v2"
 
 
 def test_the_order_list_shows_the_locked_lines(references: Path, manifest: Path) -> None:
@@ -317,10 +356,30 @@ def test_the_output_has_phone_and_shop_url_and_never_the_password_or_the_key(
     lines = shown.out.strip().splitlines()
     assert len(lines) == 2
     for k, line in enumerate(lines, start=1):
-        assert f"phone={PHONES[k - 1]}" in line
+        assert f"phone=0******00{k} " in line and PHONES[k - 1] not in line
         assert f"shop_url=https://demo.example.net/s/{shop_of(k)}" in line
     for secret in (PASSWORD, TEST_SESSION_KEY, "scrypt$", "tk_seller"):
         assert secret not in text
+
+
+def test_no_full_phone_number_is_printed(
+    references: Path, capsys: pytest.CaptureFixture[str], caplog: pytest.LogCaptureFixture
+) -> None:
+    caplog.set_level(logging.INFO)
+    assert run_seed("--accounts", "5", "--references", str(references)) == 0
+    shown = capsys.readouterr()
+    text = shown.out + shown.err + caplog.text
+    for phone in PHONES:
+        assert phone not in text
+    lines = shown.out.strip().splitlines()
+    assert [line.split()[2] for line in lines] == [f"phone=0******{phone[-3:]}" for phone in PHONES]
+    assert [line.split()[1] for line in lines] == [f"{k}:" for k in range(1, 6)]
+
+
+def test_mask_phone_keeps_the_first_digit_and_the_last_three() -> None:
+    from scripts import seed_demo
+
+    assert seed_demo.mask_phone("0901000101") == "0******101"
 
 
 def test_the_script_never_calls_the_network(references: Path) -> None:

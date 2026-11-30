@@ -80,6 +80,29 @@ def test_the_stack_outputs_and_the_summary(workflow: dict[str, Any]) -> None:
     assert "scripts.seed_demo" in script
 
 
+def test_a_missing_stack_output_stops_before_the_script_runs(workflow: dict[str, Any]) -> None:
+    script = next(step for step in _steps(workflow) if step.get("name") == "Load the data")["run"]
+    # the outputs are assigned first: `export X="$(...)"` would hide a failure of the command
+    assert not re.search(r"export\s+\w+=\"\$\(output", script)
+    assert re.search(r'^\s*media_bucket="\$\(output MediaBucketName\)"', script, re.MULTILINE)
+    assert re.search(r'^\s*public_url="\$\(output CloudFrontUrl\)"', script, re.MULTILINE)
+    check = script.index('"$value" = "None"')
+    assert '-z "$value"' in script
+    assert "exit 1" in script[check : check + 300]
+    assert 'export MEDIA_BUCKET="$media_bucket"' in script
+    assert 'export PUBLIC_BASE_URL="$public_url"' in script
+    # the check comes before the summary file is touched and before the script that writes to DynamoDB
+    assert check < script.index("GITHUB_STEP_SUMMARY")
+    assert check < script.index("scripts.seed_demo")
+    assert script.index("set -euo pipefail") < script.index("media_bucket=")
+
+
+def test_the_summary_has_no_full_phone_number() -> None:
+    text = SEED.read_text(encoding="utf-8")
+    assert "never a full phone number" in text
+    assert "TRIAL_PHONES" in text
+
+
 def test_the_password_is_never_written_out(workflow: dict[str, Any]) -> None:
     for step in _steps(workflow):
         script = str(step.get("run", ""))

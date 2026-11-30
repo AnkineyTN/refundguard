@@ -82,8 +82,17 @@ jobs:
             aws cloudformation describe-stacks --stack-name "$stack" \
               --query "Stacks[0].Outputs[?OutputKey=='$1'].OutputValue" --output text
           }
-          export MEDIA_BUCKET="$(output MediaBucketName)"
-          export PUBLIC_BASE_URL="$(output CloudFrontUrl)"
+          media_bucket="$(output MediaBucketName)"
+          public_url="$(output CloudFrontUrl)"
+          # `--output text` prints None for a missing output. Stop here, before anything is written.
+          for value in "$media_bucket" "$public_url"; do
+            if [ -z "$value" ] || [ "$value" = "None" ]; then
+              echo "stack $stack has no MediaBucketName or CloudFrontUrl output" >&2
+              exit 1
+            fi
+          done
+          export MEDIA_BUCKET="$media_bucket"
+          export PUBLIC_BASE_URL="$public_url"
           export TABLE_PREFIX="tk-$STAGE-"
           export SESSION_KEY_PARAM="/thatkhong/$STAGE/session-signing-key"
           args=(--accounts "$ACCOUNTS")
@@ -95,6 +104,7 @@ jobs:
             echo
             echo '```'
           } >> "$GITHUB_STEP_SUMMARY"
-          # The script prints the phone number, shop_url and counts of each account, never a password or a key.
+          # The script prints the account number, the last 3 digits of the phone, shop_url and counts of each account:
+          # never a full phone number, a password or a key. The full list is in the TRIAL_PHONES variable.
           uv run python -m scripts.seed_demo "${args[@]}" | tee -a "$GITHUB_STEP_SUMMARY"
           echo '```' >> "$GITHUB_STEP_SUMMARY"
