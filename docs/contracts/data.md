@@ -90,10 +90,10 @@ Mọi khóa đều kiểu chuỗi (`S`).
 | `rev` | Số phiên bản để khóa lạc quan |
 | `expires_at` | 30 phút sau khi gửi yêu cầu |
 | `ttl` | `expires_at` + 1 ngày |
-| `frames_deleted` | Cờ do "Xóa ngay" (17, 27) đặt. Khi cờ bật, mọi lần ghi bản tóm tắt sau đó để `frames: []` cho các lần thử đã có trước lúc xóa |
+| `frames_deleted` | Cờ do "Xóa ngay" (17, 27) đặt. Khi cờ bật, mọi lần ghi bản tóm tắt sau đó để `frames: []` cho **mọi** lần thử, kể cả lần thử chụp sau lúc xóa; khung hình mới đó vẫn nằm trên S3 tới khi gọi xóa lại hoặc lifecycle 7 ngày xóa |
 
 - Mọi cập nhật kèm điều kiện `rev = :rev` rồi tăng `rev`. Nhờ vậy hai lần báo xong cùng lúc chỉ có một lần được ghi.
-- **Ngoại lệ duy nhất:** endpoint 17 và 27 đặt `frames_deleted` và tăng `rev` (`ADD rev :one`) **không** kèm điều kiện. Nhờ vậy mọi lần ghi của luồng chụp đã chuẩn bị trước lúc xóa đều thua điều kiện `rev`, và không lần ghi nào đưa `s3_key` đã xóa trở lại.
+- **Ngoại lệ duy nhất:** endpoint 17 và 27 đặt `frames_deleted` và tăng `rev` (`ADD rev :one`) **không** kèm điều kiện `rev`; điều kiện duy nhất là `attribute_exists(request_id)`, nên yêu cầu không có phiên chụp thì bỏ qua. Nhờ vậy mọi lần ghi của luồng chụp đã chuẩn bị trước lúc xóa đều thua điều kiện `rev`, và không lần ghi nào đưa `s3_key` đã xóa trở lại.
 
 #### Dữ liệu chụp: nguồn và bản tóm tắt
 
