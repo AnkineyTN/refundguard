@@ -2,7 +2,7 @@
 name: reviewer
 description: Kiểm tra độc lập một nhánh hoặc PR của dự án Thật Không? trước khi merge, không sửa mã. Dùng sau khi bất kỳ agent hay người nào báo xong một thẻ việc.
 model: opus
-effort: max
+effort: high
 tools: Read, Grep, Glob, Bash
 disallowedTools: Edit, Write, NotebookEdit, Agent
 color: red
