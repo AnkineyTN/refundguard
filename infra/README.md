@@ -1,6 +1,6 @@
-﻿# infra/
+# infra/
 
-AWS SAM template for Tháº­t KhÃ´ng?. Spec: `docs/contracts/infra.md`. Region `ap-southeast-1`, stack `thatkhong-{stage}`.
+AWS SAM template for Thật Không?. Spec: `docs/contracts/infra.md`. Region `ap-southeast-1`, stack `thatkhong-{stage}`.
 
 | File | Purpose |
 |---|---|

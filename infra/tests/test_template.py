@@ -1,4 +1,4 @@
-﻿"""Offline checks of infra/template.yaml against the code and docs/contracts/infra.md. Nothing touches AWS.
+"""Offline checks of infra/template.yaml against the code and docs/contracts/infra.md. Nothing touches AWS.
 
 Run from the repo root:  uvx --with pyyaml --with pytest pytest infra/tests
 """
@@ -395,7 +395,6 @@ def test_web_targets_come_from_stack_outputs_and_cache_headers_are_set() -> None
     assert "--delete" in cleanup and "--cache-control" not in cleanup
     assert all("--only-show-errors" in c for c in cmds)
     assert "dist/index.html" in sync
-    assert sync.index("--delete") > sync.index("no-cache") > sync.index("immutable")
     invalidate = steps[_step_index(steps, "create-invalidation")]["run"]
     assert "--query Invalidation.Id --output text" in invalidate
     creds = steps[_step_index(steps, "configure-aws-credentials")]
@@ -405,6 +404,19 @@ def test_web_targets_come_from_stack_outputs_and_cache_headers_are_set() -> None
             assert "--fail-if-no-match" in step["run"]
     assert not re.search(r"arn:aws|\b\d{12}\b|AKIA[0-9A-Z]{12}", text)
     assert not re.search(r"s3://(?!\$)", text)
+
+
+def test_deploy_files_have_no_bom_and_readme_keeps_vietnamese_title() -> None:
+    root = Path(__file__).resolve().parents[2]
+    for rel in (".github/workflows/deploy.yml", "infra/README.md"):
+        assert not (root / rel).read_bytes().startswith(b"\xef\xbb\xbf"), rel
+    assert "Thật Không?" in (root / "infra/README.md").read_text(encoding="utf-8")
+
+
+def test_upload_step_rejects_empty_bucket_name() -> None:
+    steps = _deploy_steps()
+    sync = steps[_step_index(steps, "aws s3 sync")]["run"]
+    assert sync.index('[ -n "$WEB_BUCKET" ]') < sync.index("aws s3 sync")
 
 
 def test_summary_prints_cloudfront_url_and_is_not_web_gated() -> None:

@@ -1,4 +1,4 @@
-﻿# C1c report
+# C1c report
 
 ## Đã làm gì
 - Thêm input `deploy_web` (boolean, mặc định true) vào `.github/workflows/deploy.yml`; 4 input cũ và cách truyền tham số SAM giữ nguyên.
@@ -40,3 +40,10 @@ Ghi chú: `check:bundle` dùng `run --if-present`, nên thiếu script thì bư�
 - Thêm `--fail-if-no-match` cho `pnpm --filter web` (build và check:bundle); thêm bước kiểm `apps/web/dist/index.html` tồn tại trước khi upload, thiếu thì thoát 1.
 - Định dạng: thêm dòng trống trước `def _deploy_steps` (E302) và trước `## Notes` trong `infra/README.md`; README mô tả đúng ba lần sync.
 - Kiểm thử: `uvx --with pyyaml --with pytest pytest infra/tests -q`: 27 passed; actionlint: exit 0.
+
+## Vòng 3 (sửa mã hóa theo review)
+- `infra/README.md` dòng 3: khôi phục "Thật Không?" từ `main`; không còn chuỗi `Ã`, `áº`, `Ä`.
+- Bỏ BOM UTF-8 và đổi CRLF thành LF ở `deploy.yml`, `infra/README.md`, `infra/tests/test_template.py`, `tasks/C1c.report.md` (ghi bằng Python, không dùng PowerShell).
+- Thêm test `test_deploy_files_have_no_bom_and_readme_keeps_vietnamese_title` và `test_upload_step_rejects_empty_bucket_name`.
+- `deploy.yml`: thêm lại dòng trống giữa "Upload web" và "Invalidate CloudFront"; thêm kiểm `WEB_BUCKET` không rỗng trước `aws s3` đầu tiên.
+- Test: bỏ assert so vị trí chữ "immutable" trên cả khối (dính vào comment).
