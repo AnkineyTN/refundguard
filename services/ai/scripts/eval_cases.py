@@ -20,7 +20,11 @@ Run it from ``services/ai``. EVERY RUN COSTS REAL MONEY (one call to the model o
 ``--yes`` it only prints the number of calls and stops. pytest and CI never run this script against the real API: the
 tests call ``load_cases`` and ``run_eval`` with a fake runner.
 
-Exit codes: 0 the evaluation (or the dry run) ran; 2 bad manifest, bad arguments, missing configuration or no ``--yes``.
+Exit codes: 0 every class that ran reaches its threshold (a dry run also gives 0); 1 at least one class misses its
+threshold; 2 bad manifest, bad arguments, missing configuration, no ``--yes`` or an unexpected error. The threshold is
+checked on the "all" row of each class, over the cases that ran (so ``--split`` is respected), with failed cases
+(``AssessError``) left out of the denominator. A class whose cases all failed has a denominator of 0 and does not pass.
+A class with no case left by ``--class`` or ``--limit`` is skipped.
 The API key is never printed, and the ``--out`` file holds no photo and no complaint text.
 """
 
@@ -355,6 +359,19 @@ def meets_threshold(klass: str, hits: int, total: int) -> bool:
     return hits * 100 >= threshold.percent * total
 
 
+def failing_classes(results: Sequence[CaseResult]) -> list[str]:
+    """Classes that ran and miss their threshold. A class with no result is skipped; one with only failures fails."""
+    failing: list[str] = []
+    for klass in CLASSES:
+        class_results = [result for result in results if result.klass == klass]
+        if not class_results:
+            continue
+        hits, total = metric_hits(klass, class_results)
+        if total == 0 or not meets_threshold(klass, hits, total):
+            failing.append(klass)
+    return failing
+
+
 def _fraction(hits: int, total: int) -> str:
     return f"{hits}/{total} ({100 * hits / total:.0f}%)"
 
@@ -502,10 +519,17 @@ def main(
             message = message.replace(key, "***")
         print(f"error: {message}", file=stderr)
         return 2
+    except Exception as error:  # noqa: BLE001 - any other failure is exit 2, never the traceback exit 1
+        print(f"error: unexpected {type(error).__name__}", file=stderr)
+        return 2
     finally:
         if out_handle is not None:
             out_handle.close()
     print(format_table(results), file=stdout)
+    failing = failing_classes(results)
+    if failing:
+        print(f"below threshold: {', '.join(failing)}", file=stderr)
+        return 1
     return 0
 
 

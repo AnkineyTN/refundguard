@@ -79,3 +79,9 @@ Tùy chọn: `--split all|holdout|tune`, `--class A,C`, `--limit N`, `--out <fil
 **Chi phí:** mỗi hồ sơ có khung hình là một lời gọi mô hình theo `input.tier`, tính vào ngân sách 17 USD của nhóm, chưa kể lần gọi lại khi mô hình trả sai. Không có `--yes` thì script chỉ in số lời gọi rồi dừng (mã thoát 2). Hãy thử trước với `--limit 3`.
 
 Manifest có lỗi thì script báo mọi dòng lỗi và thoát mã 2, trước khi gọi mô hình. File `--out` mỗi dòng ghi `case_id`, `class`, `holdout`, `label`, `trust_score`, `hard_rules`, trạng thái 6 tín hiệu, độ trễ và chi phí; không có ảnh hay lời khiếu nại.
+
+**Mã thoát:** `0` khi mọi lớp đã chạy đạt ngưỡng (`--dry-run` cũng trả 0); `1` khi có ít nhất một lớp chưa đạt; `2` khi manifest lỗi, tham số sai, thiếu cấu hình, thiếu `--yes` hoặc có lỗi không lường trước. Bảng luôn được in đủ trước khi thoát 0 hoặc 1. Ba tình huống biên:
+
+- Lớp có hồ sơ nhưng toàn lỗi `AssessError` (mẫu số 0) thì chưa đạt.
+- Lớp không có hồ sơ nào vì `--class` hoặc `--limit` lọc hết thì bỏ qua, không tính đạt hay chưa.
+- `--split holdout` hoặc `--split tune`: so ngưỡng trên đúng tập đã chạy, ở hàng "tất cả" của lớp đó.

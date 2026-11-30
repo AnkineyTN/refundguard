@@ -227,7 +227,7 @@ def test_main_runs_only_the_selected_cases(script: ModuleType, tmp_path: Path) -
         out=out,
         err=io.StringIO(),
     )
-    assert code == 0
+    assert code == 1  # the fake observations leave class C "trusted", so a class misses its threshold
     assert len(client.calls) == 3
     assert "(3 cases)" in out.getvalue()
 
@@ -254,7 +254,7 @@ def test_out_file_has_no_complaint_name_or_image(script: ModuleType, tmp_path: P
         out=io.StringIO(),
         err=io.StringIO(),
     )
-    assert code == 0
+    assert code == 0  # class A only: no suspected_fake, within its 10% ceiling
     text = target.read_text(encoding="utf-8")
     rows = [json.loads(line) for line in text.splitlines()]
     assert len(rows) == 3
@@ -273,6 +273,138 @@ def test_out_file_has_no_complaint_name_or_image(script: ModuleType, tmp_path: P
     assert len(rows[0]["signals"]) == 6
     for forbidden in (COMPLAINT, PERSON, "frames/", "references/", "summary", "base64"):
         assert forbidden not in text
+
+
+# --- exit codes 0, 1 and 2 --------------------------------------------------------------------------------------
+
+
+def rows_with_counts(counts: Mapping[str, int]) -> list[dict[str, Any]]:
+    return [
+        make_row(f"{klass}-{number:02d}", klass, number == count, synthetic=klass == "C")
+        for klass, count in counts.items()
+        for number in range(1, count + 1)
+    ]
+
+
+def run_main_with_labels(
+    script: ModuleType,
+    monkeypatch: pytest.MonkeyPatch,
+    tmp_path: Path,
+    counts: Mapping[str, int],
+    labels: Mapping[str, int],
+    extra: Sequence[str] = (),
+) -> tuple[int, str, str]:
+    """Run ``main`` where the first ``labels[klass]`` cases of a class count for its metric; the rest do not.
+
+    ``labels[klass] = -1`` makes every case of the class fail with an ``AssessError``.
+    """
+    path = write_manifest(tmp_path, rows_with_counts(counts))
+
+    def fake_run_eval(_runner: LLMRunner, cases: Sequence[Any], **_kwargs: Any) -> list[Any]:
+        results = []
+        for case in cases:
+            counted = labels[case.klass]
+            number = int(case.case_id.split("-")[1])
+            if counted == -1:
+                label = None
+            elif case.klass == "A":
+                label = VerdictLabel.suspected_fake if number <= counted else VerdictLabel.trusted
+            else:
+                label = VerdictLabel.need_more_evidence if number <= counted else VerdictLabel.trusted
+            results.append(result(script, case.klass, label, holdout=case.holdout, n=number))
+        return results
+
+    monkeypatch.setattr(script, "run_eval", fake_run_eval)
+    out, err = io.StringIO(), io.StringIO()
+    runner, _client = runner_with_client()
+    code = script.main([str(path), "--yes", *extra], build_runner=lambda _env: runner, env={}, out=out, err=err)
+    return code, out.getvalue(), err.getvalue()
+
+
+def test_exit_0_when_every_class_passes_including_one_exactly_at_its_threshold(
+    script: ModuleType, monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+) -> None:
+    # A: 1/10 suspected is exactly 10%; C: 7/10 not trusted is exactly 70%.
+    code, out, _err = run_main_with_labels(
+        script, monkeypatch, tmp_path, {"A": 10, "B": 2, "C": 10, "D": 2}, {"A": 1, "B": 2, "C": 7, "D": 2}
+    )
+    assert code == 0
+    for klass in "ABCD":
+        assert f"Lớp {klass}," in out
+
+
+def test_exit_1_when_a_class_misses_its_threshold_and_the_table_is_still_printed(
+    script: ModuleType, monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+) -> None:
+    code, out, err = run_main_with_labels(
+        script, monkeypatch, tmp_path, {"A": 2, "B": 2, "C": 10, "D": 2}, {"A": 0, "B": 2, "C": 6, "D": 2}
+    )
+    assert code == 1
+    for klass in "ABCD":
+        assert f"Lớp {klass}," in out
+    assert "latency: median" in out
+    assert "below threshold: C" in err
+
+
+def test_exit_1_for_a_class_whose_cases_all_failed(
+    script: ModuleType, monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+) -> None:
+    code, out, _err = run_main_with_labels(script, monkeypatch, tmp_path, {"A": 2, "B": 2}, {"A": -1, "B": 2})
+    assert code == 1
+    assert "Lớp A," in out
+
+
+def test_a_class_filtered_out_does_not_change_the_exit_code(
+    script: ModuleType, monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+) -> None:
+    # C would miss its threshold, but --class B leaves it out, so only B counts.
+    code, _out, _err = run_main_with_labels(
+        script, monkeypatch, tmp_path, {"B": 2, "C": 10}, {"B": 2, "C": 0}, extra=["--class", "B"]
+    )
+    assert code == 0
+
+
+def test_threshold_is_checked_on_the_split_that_ran(
+    script: ModuleType, monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+) -> None:
+    # Class B: cases 1..4, the 4th is holdout. Only case 4 is not counted, so tune passes and holdout fails.
+    counts, labels = {"B": 4}, {"B": 3}
+    assert run_main_with_labels(script, monkeypatch, tmp_path, counts, labels, ["--split", "tune"])[0] == 0
+    other = tmp_path / "holdout"
+    other.mkdir()
+    assert run_main_with_labels(script, monkeypatch, other, counts, labels, ["--split", "holdout"])[0] == 1
+
+
+def test_exit_2_on_an_unexpected_runner_error_without_a_traceback_or_the_key(
+    script: ModuleType, monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+) -> None:
+    path = write_manifest(tmp_path, good_rows())
+    secret = "sk-secret-value"
+
+    def boom(*_args: Any, **_kwargs: Any) -> list[Any]:
+        raise RuntimeError(f"broken with {secret}")
+
+    monkeypatch.setattr(script, "run_eval", boom)
+    runner, _client = runner_with_client()
+    err = io.StringIO()
+    env = {"TK_ANTHROPIC_API_KEY": secret}
+    code = script.main([str(path), "--yes"], build_runner=lambda _env: runner, env=env, out=io.StringIO(), err=err)
+    assert code == 2
+    assert err.getvalue().strip() == "error: unexpected RuntimeError"
+
+
+def test_dry_run_on_a_bad_manifest_exits_2_and_never_builds_a_runner(script: ModuleType, tmp_path: Path) -> None:
+    path = write_manifest(tmp_path, bad_rows())
+    err = io.StringIO()
+    code = script.main([str(path), "--dry-run"], build_runner=no_runner, env={}, out=io.StringIO(), err=err)
+    assert code == 2
+    assert "no model was called" in err.getvalue()
+
+
+def test_dry_run_on_a_good_manifest_is_0_even_if_it_would_fail(script: ModuleType, tmp_path: Path) -> None:
+    path = write_manifest(tmp_path, good_rows())
+    code = script.main([str(path), "--dry-run"], build_runner=no_runner, env={}, out=io.StringIO(), err=io.StringIO())
+    assert code == 0
 
 
 # --- the table --------------------------------------------------------------------------------------------------
