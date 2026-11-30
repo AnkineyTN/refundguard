@@ -280,9 +280,6 @@ def test_sample_requests_copy_the_quantity_and_the_line_value_and_lock_the_order
     assert sum(1 for order in listed.values() if not order["has_requests"]) == ORDERS_PER_SHOP
 
 
-@pytest.mark.xfail(
-    reason="app/inbox.py (C2f, not merged on this branch) does not read quantity and line_value_vnd yet", strict=False
-)
 def test_the_inbox_shows_the_quantity_and_the_line_value_of_a_sample_request(references: Path, manifest: Path) -> None:
     assert run_seed("--accounts", "5", "--references", str(references), "--requests", str(manifest)) == 0
     cookie = cookie_of(2)

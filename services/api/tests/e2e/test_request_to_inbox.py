@@ -18,7 +18,6 @@ from app.config import get_settings
 from app.pipeline_trigger import RecordingPipelineTrigger
 from app.schemas.generated import ComplaintGroup
 from tests.capture.helpers import (
-    AWAITS_C3C,
     Started,
     complete,
     make_shop,
@@ -100,7 +99,6 @@ def test_a_line_with_a_quantity_goes_through_capture_and_assessment(
     assert {request.input.item_label for request in fake_ai.requests[ASSESS]} == {"Bánh", "Đĩa sứ"}
 
 
-@AWAITS_C3C
 def test_a_request_goes_from_the_buyer_to_the_seller_inbox(
     fake_ai: FakeAiClient, trigger: RecordingPipelineTrigger
 ) -> None:
@@ -130,7 +128,6 @@ def test_a_request_goes_from_the_buyer_to_the_seller_inbox(
     assert [entry["action"] for entry in detail["log"]][-1] == "assessment_ready"
 
 
-@AWAITS_C3C
 def test_a_failed_unit_shows_as_needs_human_and_the_other_verdicts_stay(
     fake_ai: FakeAiClient, trigger: RecordingPipelineTrigger, monkeypatch: pytest.MonkeyPatch
 ) -> None:

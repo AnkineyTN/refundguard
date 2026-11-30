@@ -14,7 +14,6 @@ from app.capture_session import frame_key
 from app.pipeline_trigger import RecordingPipelineTrigger
 from app.schemas.generated import AiErrorResponse, BeatCheckOutcome, CaptureBeatView
 from tests.capture.helpers import (
-    AWAITS_C3C,
     CAPTURE_META,
     Started,
     buyer_call,
@@ -699,7 +698,6 @@ def test_the_stored_capture_has_the_shape_of_capture_beat_view(fake_ai: FakeAiCl
     assert [attempt["outcome"] for attempt in capture[0]["attempts"]] == ["fail", "pass"]
 
 
-@AWAITS_C3C
 def test_the_conclusion_page_reads_a_request_that_was_just_captured(one_line: Started) -> None:
     play_all(one_line)
     detail = inbox.detail(one_line.shop.shop_id, one_line.request_id)
@@ -733,7 +731,6 @@ def test_a_request_the_seller_reopened_cannot_be_finished(one_line: Started, tri
     assert [beat["status"] for beat in request_row(one_line)["capture"]][:2] == ["passed", "passed"]  # kept
 
 
-@AWAITS_C3C
 def test_the_summary_is_written_after_every_attempt_while_capturing(one_line: Started) -> None:
     play(one_line)  # beat 1 passes
     request = request_row(one_line)

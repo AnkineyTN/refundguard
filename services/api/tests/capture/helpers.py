@@ -7,7 +7,6 @@ from dataclasses import dataclass
 from typing import Any
 
 import boto3
-import pytest
 
 from app import db
 from app.config import get_settings
@@ -17,11 +16,6 @@ from tests.events import api_event, json_body
 from tests.seller_helpers import Seller, make_seller
 
 VIEWER = "203.0.113.9:4711"
-# `app/inbox.py` is C3c's: until it fills `quantity` and `line_value_vnd` in `RequestItemView`, every read of a request
-# through the seller inbox fails. Remove the marker where C3c lands (strict=True makes the marker itself fail then).
-AWAITS_C3C = pytest.mark.xfail(
-    reason="C3c: inbox.py does not yet fill quantity and line_value_vnd of RequestItemView", strict=True
-)
 BUYER_COOKIE = "tk_buyer"
 NAMES = ("Cốc gốm men lam", "Bát sứ trắng", "Đĩa gốm", "Bình hoa")
 CODE = "DH-7K2Q9M"
