@@ -17,6 +17,13 @@ from tests.events import api_event, error_code, json_body
 from tests.fake_clock import FakeClock
 from tests.seller_helpers import OTHER_PASSWORD, OTHER_PHONE, Seller, keyed_hash, make_seller
 
+
+def lookup_counters() -> list[dict[str, Any]]:
+    """The `lookup_fail#` counters only: creating a product also takes a place in the daily `images#` counter (C4)."""
+    items = db.table("counters").scan()["Items"]
+    return [item for item in items if str(item["counter_key"]).startswith("lookup_fail#")]
+
+
 pytestmark = pytest.mark.usefixtures("tables", "session_key", "media_bucket")
 
 VIEWER = "203.0.113.9:4711"
@@ -216,14 +223,14 @@ def test_a_malformed_shop_id_is_order_not_found_and_counts_one_failure(monkeypat
     assert response["statusCode"] == 404
     assert error_code(response) == "order_not_found"  # `shop_not_found` belongs to endpoint 18
     assert_matches_schema("api_error_response", json_body(response))
-    assert [item["count"] for item in db.table("counters").scan()["Items"]] == [1]
+    assert [item["count"] for item in lookup_counters()] == [1]
 
 
 @pytest.mark.parametrize("body", [{}, {"order_code": ""}, {"order_code": "x" * 41}, {"order_code": 5}, {"code": "A"}])
 def test_a_bad_body_is_400_and_counts_nothing(seller: Seller, body: dict[str, Any]) -> None:
     path = f"/api/buyer/shops/{seller.shop_id}/order-lookup"
     assert handler(api_event("POST", path, body=body, viewer_address=VIEWER), None)["statusCode"] == 400
-    assert db.table("counters").scan()["Items"] == []
+    assert lookup_counters() == []
 
 
 # ------------------------------------------------------------------------------------------ the lock
@@ -277,7 +284,7 @@ def test_the_counter_item_has_the_key_and_ttl_of_data_md(
     seller: Seller, session_key: bytes, fake_clock: FakeClock
 ) -> None:
     wrong(seller.shop_id, 2)
-    items = db.table("counters").scan()["Items"]
+    items = lookup_counters()
     assert len(items) == 1
     window = fake_clock.epoch_s // 600
     assert items[0]["counter_key"] == f"lookup_fail#{keyed_hash(session_key, '203.0.113.9')}#{window}"
@@ -288,7 +295,7 @@ def test_the_counter_item_has_the_key_and_ttl_of_data_md(
 def test_the_counter_never_holds_the_ip(seller: Seller) -> None:
     wrong(seller.shop_id, 2, viewer="203.0.113.9:4711")
     wrong(seller.shop_id, 1, viewer="[2001:db8:1:2:3:4:5:6]:4711")
-    text = str(db.table("counters").scan()["Items"])
+    text = str(lookup_counters())
     assert "203.0.113" not in text and "2001:db8" not in text
 
 
@@ -305,7 +312,7 @@ def test_two_ipv6_addresses_in_one_64_share_a_counter(seller: Seller, order: dic
     wrong(seller.shop_id, 2, viewer="2001:db8:aaaa:bbbb:ffff:eeee:dddd:cccc:443")  # bare form, port last
     locked = lookup(seller.shop_id, "DH-7K2Q9M", viewer_address="[2001:db8:aaaa:bbbb:1:2:3:4]:9999")
     assert locked["statusCode"] == 429
-    assert len(db.table("counters").scan()["Items"]) == 1
+    assert len(lookup_counters()) == 1
 
 
 def test_an_ipv6_in_another_64_is_a_different_client(seller: Seller, order: dict[str, Any]) -> None:
@@ -370,12 +377,12 @@ def test_ten_lookups_at_once_get_five_404_and_five_429(
     assert sorted(codes) == [404] * 5 + [429] * 5
     assert answers[7]["statusCode"] == 429  # the right code sat in the burst, and was not found
     assert "DH-7K2Q9M" not in answers[7]["body"]
-    assert [item["count"] for item in db.table("counters").scan()["Items"]] == [5]
+    assert [item["count"] for item in lookup_counters()] == [5]
 
 
 def test_a_right_code_gives_its_place_back(seller: Seller, order: dict[str, Any]) -> None:
     assert lookup(seller.shop_id, "DH-7K2Q9M", viewer_address=VIEWER)["statusCode"] == 200
-    assert [item["count"] for item in db.table("counters").scan()["Items"]] == [0]
+    assert [item["count"] for item in lookup_counters()] == [0]
 
 
 # -------------------------------------------------------------------------------------- privacy in logs
