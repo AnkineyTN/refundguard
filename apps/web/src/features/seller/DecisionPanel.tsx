@@ -1,0 +1,82 @@
+import type { RequestItemView, RequestStatus, SellerDecision } from "@refundguard/contracts/types";
+import { CopyButton } from "@/components/CopyButton";
+import { Alert } from "@/components/ui/alert";
+import { Button } from "@/components/ui/button";
+import { Label, Textarea } from "@/components/ui/form";
+import { DECISION_VI } from "@/lib/sellerLabels";
+
+const DECISIONS: SellerDecision[] = ["refund", "reject", "request_more_evidence"];
+
+/** A decision the seller picked for one item and has not sent yet. */
+export interface DecisionDraft {
+  decision: SellerDecision;
+  note: string;
+}
+
+/**
+ * The seller's choice for one item, with the 3 reply drafts of its verdict ready to copy. It only picks: the verdict
+ * page sends every picked item in one call of endpoint 15.
+ */
+export function DecisionPanel({
+  item,
+  status,
+  value,
+  onChange,
+}: {
+  item: RequestItemView;
+  status: RequestStatus;
+  value: DecisionDraft | null;
+  onChange: (next: DecisionDraft | null) => void;
+}) {
+  if (status === "assessing" || status === "awaiting_extra") return <Alert tone="info">Đang thẩm định… trang tự cập nhật.</Alert>;
+  if (status === "capturing") return <Alert tone="info">Người mua đang chụp.</Alert>;
+  if (status !== "ready" && status !== "needs_human") return null;
+  const drafts = item.verdict?.reply_drafts;
+  return (
+    <div className="flex flex-col gap-3" data-testid={`decision-panel-${item.item_id}`}>
+      {status === "needs_human" && <Alert tone="warning">Thẩm định tự động không xong. Bạn xem ảnh và tự quyết định.</Alert>}
+      {drafts && (
+        <div className="flex flex-col gap-2">
+          <p className="text-sm font-medium">Tin nhắn soạn sẵn</p>
+          {DECISIONS.map((d) => (
+            <div key={d} className="flex flex-col gap-1 rounded border border-slate-100 p-2 text-sm">
+              <span className="text-xs font-medium text-slate-500">{DECISION_VI[d]}</span>
+              <p>{drafts[d]}</p>
+              <CopyButton text={drafts[d]} className="self-start">
+                Sao chép
+              </CopyButton>
+            </div>
+          ))}
+        </div>
+      )}
+      {item.decision && (
+        <p className="text-sm text-slate-600" data-testid="decided">
+          Đã quyết định: <strong>{DECISION_VI[item.decision.decision]}</strong> lúc {new Date(item.decision.decided_at).toLocaleString("vi-VN")}
+        </p>
+      )}
+      <div className="flex flex-wrap gap-2" role="group" aria-label="Quyết định cho món này">
+        {DECISIONS.map((d) => (
+          <Button
+            key={d}
+            variant={value?.decision === d ? "default" : "outline"}
+            aria-pressed={value?.decision === d}
+            onClick={() => onChange(value?.decision === d ? null : { decision: d, note: value?.note ?? "" })}
+          >
+            {DECISION_VI[d]}
+          </Button>
+        ))}
+      </div>
+      {value && (
+        <div className="flex flex-col gap-1">
+          <Label htmlFor={`decision-note-${item.item_id}`}>Ghi chú nội bộ</Label>
+          <Textarea
+            id={`decision-note-${item.item_id}`}
+            maxLength={1000}
+            value={value.note}
+            onChange={(e) => onChange({ ...value, note: e.target.value })}
+          />
+        </div>
+      )}
+    </div>
+  );
+}

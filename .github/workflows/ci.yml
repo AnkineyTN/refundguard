@@ -52,3 +52,21 @@ jobs:
       - run: uv run ruff check .
       - run: uv run mypy app
       - run: uv run pytest -q
+
+  web:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: pnpm/action-setup@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm --filter web lint
+      - run: pnpm --filter web typecheck
+      - run: pnpm --filter web test
+      - name: Real-API build (VITE_API_REAL=public,buyer,seller)
+        run: pnpm --filter web build
+      - name: No file picker outside the seller ProductsPage (AGENTS.md rule 8)
+        run: pnpm --filter web check:bundle
