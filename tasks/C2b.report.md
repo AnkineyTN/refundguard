@@ -34,11 +34,11 @@ Nhánh: `feat/C2b-kiro`.
 
 ## Cần điều phối quyết định
 
-1. **`rate_limited` ở endpoint 6.** `api.md` liệt kê lỗi này cho (6), nhưng `data.md` mục `counters` không có khóa đếm cho nó và thẻ không mô tả ngưỡng, nên tôi chưa làm. Cần chốt khóa đếm và ngưỡng (ví dụ `product_images#<shop_id>#<ngày>`) trong một thẻ hợp đồng.
+1. **`rate_limited` ở endpoint 6.** `api.md` liệt kê lỗi này cho (6), nhưng `data.md` mục `counters` không có khóa đếm cho nó và thẻ không mô tả ngưỡng, nên tôi chưa làm. Cần chốt khóa đếm và ngưỡng (ví dụ `product_images#<shop_id>#<ngày>`) trong một thẻ hợp đồng. *Điều phối: chuyển sang C4 (`images#<shop_id>#<ngày>`).*
 2. **Định dạng thời gian.** `Response.json` dùng `model_dump(mode="json")` của Pydantic, nên `created_at` ra dạng `2026-11-29T08:00:00Z`, không có mili giây như ví dụ trong `api.md` mục 1. Cả hai đều hợp lệ với `format: date-time`; nếu web cần đúng `.000Z` thì sửa ở `app/schemas/contract_json.py` (ngoài phạm vi thẻ này).
-3. **Giới hạn danh sách đơn.** Endpoint 12 chưa có giới hạn trong hợp đồng; tôi trả tối đa 500 đơn mới nhất, giống hộp yêu cầu. Cần ghi vào `api.md` nếu giữ.
-4. **Khóa tra mã khi nhiều request chạy song song.** Bộ đếm chỉ cộng khi mã sai, và khóa được kiểm trước khi tra, nên một loạt request đồng thời có thể vượt 5 lần sai một chút trước khi bị khóa. Không có lời gọi mô hình nào ở đây, nên tôi chấp nhận; lần tra sau đó bị khóa.
-5. **Shop không tồn tại ở endpoint 19.** Id đúng định dạng nhưng không có shop trả `404 order_not_found` (tính một lần sai), còn id sai định dạng trả `404 shop_not_found` không chạm DynamoDB. Làm vậy để không thêm một lần đọc `shops` và không cho dò shop bằng endpoint này.
+3. **Giới hạn danh sách đơn.** Endpoint 12 chưa có giới hạn trong hợp đồng; tôi trả tối đa 500 đơn mới nhất, giống hộp yêu cầu. Cần ghi vào `api.md` nếu giữ. *Điều phối: giữ; đã ghi vào `api.md` mục 5 trong cùng PR.*
+4. ~~**Khóa tra mã khi nhiều request chạy song song.**~~ *Đã thay ở vòng 2, mục 1: giữ chỗ trước khi tra, không còn vượt 5 lần sai.*
+5. ~~**Shop không tồn tại ở endpoint 19.**~~ *Đã thay ở vòng 2, mục 5: id sai định dạng cũng trả `404 order_not_found` và tính một lần sai.*
 6. **Danh sách đơn và yêu cầu chưa có.** Bảng `requests` do C2c ghi. Khi một dòng bị khóa mà không có hàng `requests` tương ứng (hoặc yêu cầu đã `reopened`), dòng đó không xuất hiện trong `active_requests` của đơn (schema đòi `status`). Test dùng hàng `requests` tối thiểu `{request_id, status, items[].item_id/label}`; C2c cần ghi đúng các thuộc tính này như `data.md`.
 
 
