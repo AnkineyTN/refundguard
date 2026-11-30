@@ -334,3 +334,77 @@ def test_deploy_workflow_is_manual_and_uses_oidc() -> None:
         lines = [line.strip() for line in text.splitlines() if f"{key}=" in line]
         assert lines, key
         assert all(line.startswith("if [ -n ") for line in lines), (key, lines)
+
+def _deploy_steps() -> list[dict[str, Any]]:
+    workflow = yaml.safe_load(DEPLOY.read_text(encoding="utf-8"))
+    return workflow["jobs"]["deploy"]["steps"]
+
+
+def _step_index(steps: list[dict[str, Any]], needle: str) -> int:
+    for i, step in enumerate(steps):
+        if needle in str(step.get("run", "")) or needle in str(step.get("uses", "")):
+            return i
+    raise AssertionError(f"no step contains {needle!r}")
+
+
+def test_deploy_web_input_defaults_to_true() -> None:
+    workflow = yaml.safe_load(DEPLOY.read_text(encoding="utf-8"))
+    inputs = (workflow.get("on") or workflow[True])["workflow_dispatch"]["inputs"]
+    assert inputs["deploy_web"]["type"] == "boolean" and inputs["deploy_web"]["default"] is True
+    assert {"stage", "public_base_url", "ai_runtime", "ai_agent_runtime_arn"} <= set(inputs)
+
+
+def test_web_steps_are_guarded_and_after_deploy() -> None:
+    steps = _deploy_steps()
+    deploy = _step_index(steps, "sam deploy")
+    web = steps[_step_index(steps, "pnpm/action-setup") : _step_index(steps, "create-invalidation") + 1]
+    assert len(web) >= 7
+    for step in web:
+        condition = step.get("if", "")
+        assert "inputs.deploy_web" in condition and "hashFiles('apps/web/package.json') != ''" in condition
+    assert steps.index(web[0]) > deploy
+
+
+def test_web_build_is_real_and_bundle_check_precedes_sync() -> None:
+    steps = _deploy_steps()
+    text = DEPLOY.read_text(encoding="utf-8")
+    assert "build:mock" not in text
+    assert any(step.get("run") == "pnpm --filter web build" for step in steps)
+    assert _step_index(steps, "check:bundle") < _step_index(steps, "aws s3 sync")
+    assert _step_index(steps, "pnpm --filter web build") < _step_index(steps, "check:bundle")
+    assert _step_index(steps, "aws s3 sync") < _step_index(steps, "create-invalidation")
+    node = steps[_step_index(steps, "actions/setup-node")]
+    assert node["with"]["node-version-file"] == ".nvmrc" and node["with"]["cache"] == "pnpm"
+
+
+def test_web_targets_come_from_stack_outputs_and_cache_headers_are_set() -> None:
+    steps = _deploy_steps()
+    text = DEPLOY.read_text(encoding="utf-8")
+    assert "describe-stacks --stack-name \"$STACK_NAME\"" in text
+    assert "thatkhong-${{ inputs.stage }}" in text
+    for key in ("WebBucketName", "DistributionId"):
+        assert key in text
+    sync = steps[_step_index(steps, "aws s3 sync")]["run"]
+    assert "--delete" in sync and "immutable" in sync and "no-cache" in sync
+    assert not re.search(r"arn:aws|\b\d{12}\b|AKIA[0-9A-Z]{12}", text)
+    assert not re.search(r"s3://(?!\$)", text)
+
+
+def test_summary_prints_cloudfront_url_and_is_not_web_gated() -> None:
+    steps = _deploy_steps()
+    summary = steps[_step_index(steps, "GITHUB_STEP_SUMMARY")]
+    assert "CloudFrontUrl" in summary["run"] and "public_base_url" in summary["run"]
+    assert "deploy_web" not in summary.get("if", "")
+
+
+def test_readme_lists_extra_deploy_role_permissions() -> None:
+    readme = (ROOT / "infra" / "README.md").read_text(encoding="utf-8")
+    for needle in (
+        "cloudformation:DescribeStacks",
+        "s3:ListBucket",
+        "s3:PutObject",
+        "s3:DeleteObject",
+        "cloudfront:CreateInvalidation",
+        "deploy_web",
+    ):
+        assert needle in readme

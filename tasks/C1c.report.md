@@ -1,0 +1,34 @@
+﻿# C1c report
+
+## Đã làm gì
+- Thêm input `deploy_web` (boolean, mặc định true) vào `.github/workflows/deploy.yml`; 4 input cũ và cách truyền tham số SAM giữ nguyên.
+- Thêm các bước sau `Deploy`, chỉ chạy khi `inputs.deploy_web` bật và `hashFiles('apps/web/package.json') != ''`: pnpm + Node (từ `.nvmrc`, cache pnpm), `pnpm install --frozen-lockfile`, `pnpm --filter web build`, `check:bundle` (`--if-present`, chạy trước khi upload), đọc `WebBucketName` và `DistributionId` từ stack `thatkhong-<stage>`, `s3 sync` hai lần (assets immutable, `index.html` no-cache), tạo invalidation `/*` không chờ.
+- Bước `Summary` cuối job ghi `CloudFrontUrl` và lời nhắc chạy lại với `public_base_url`; chạy cả khi bỏ qua web.
+- `infra/README.md`: viết lại mục "Upload the web app", thêm quyền cho deploy role vào mục "GitHub Actions".
+- Thêm 6 test cấu trúc workflow và README vào `infra/tests/test_template.py`.
+
+## File đã sửa
+- `.github/workflows/deploy.yml`
+- `infra/README.md`
+- `infra/tests/test_template.py`
+- `tasks/C1c.report.md`
+
+## Lệnh kiểm thử đã chạy
+- `uvx --with pyyaml --with pytest pytest infra/tests -q`: 27 passed
+- `uvx cfn-lint infra/template.yaml`: không có lỗi
+- `uvx --from actionlint-py actionlint.exe .github/workflows/deploy.yml`: exit 0, không có lỗi
+
+## Tiêu chí nghiệm thu
+- Cú pháp workflow hợp lệ (actionlint qua uvx): đạt
+- Test kiểm điều kiện, build không mock, thứ tự check:bundle trước sync, output stack, tóm tắt CloudFrontUrl: đạt
+- Không có khóa, ARN hay tên bucket ghi cứng (có test): đạt
+- README khớp workflow và liệt kê đủ quyền: đạt
+- Báo cáo ghi phần người làm: đạt (bên dưới)
+
+## Cần điều phối quyết định
+Phần người làm:
+1. Thêm quyền cho deploy role: `cloudformation:DescribeStacks` (stack), `s3:ListBucket`, `s3:PutObject`, `s3:DeleteObject` (web bucket), `cloudfront:CreateInvalidation` (distribution).
+2. Chạy workflow lần đầu khi `apps/web` đã có trên `main`; sau lần deploy đầu, chạy lại với `public_base_url` = `CloudFrontUrl`.
+3. Mở `CloudFrontUrl` trên điện thoại.
+
+Ghi chú: `check:bundle` dùng `run --if-present`, nên thiếu script thì bước bị bỏ qua thay vì lỗi. Nếu web không có script này, quy tắc 8 không được kiểm tự động.
