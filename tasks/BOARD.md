@@ -27,9 +27,10 @@ Trạng thái: `todo`, `doing`, `review`, `changes`, `merged`, `cut`.
 | B6a | Khung chat trợ lý (P1) | Web | — | todo | — | cổng P0 | Hoãn tới cổng P0 12:00 ngày 01/12 (quy tắc 13) |
 | B6b | WebMCP (P2) | Web | — | cut | — | — | Đưa lên slide lộ trình |
 | B7 | Video 3 phút | — | thành viên B | todo | — | P0 xong |  |
-| C1a | Tài khoản AWS, Budgets, IAM, role deploy OIDC, Anthropic Console, khóa trong SSM | Hạ tầng | Thái | todo | — | — | Chặn deploy lần 1 lúc 12:00 ngày 30/11 |
+| C1a | Tài khoản AWS, Budgets, IAM user deploy, Anthropic Console, khóa trong SSM | Hạ tầng | Thái | doing | — | — | 3 tham số SSM đã tạo ở `ap-southeast-2`; 2 secret `AWS_ACCESS_KEY_ID`, `AWS_SECRET_ACCESS_KEY` đã có trên GitHub. Tài khoản kiểu "project", gói Free: AWS gán Sydney và SCP chặn `iam:*Provider*`, nên không dùng OIDC (C1d) |
 | C1b | Hạ tầng dạng mã: S3 + CloudFront, API Gateway + Lambda, DynamoDB | Hạ tầng | kiro | merged | vào `main` qua PR #4 | T00 | Kiro: 9,14 credit (2 vòng review) |
 | C1c | Workflow deploy build `apps/web`, đồng bộ lên web bucket, xóa cache CloudFront | Hạ tầng | kiro | merged | vào `main` qua PR #11 (`63e78ca`) | C1b | 3 vòng review. Vòng 2 trượt vì Kiro thêm BOM và làm hỏng dấu tiếng Việt. Máy của Thái không cần khóa AWS |
+| C1d | Chuyển sang `ap-southeast-2`; workflow dùng access key trong secret thay cho OIDC | Hạ tầng | sonnet-dev | doing | thẻ `tasks/C1d.md` | — | Ưu tiên trên mọi thẻ: chặn deploy lần 1. Giao `sonnet-dev` vì thẻ sửa nhiều tài liệu tiếng Việt. Khi gộp C2c sau C1d: đổi chuỗi region trong `tests/capture` |
 | C2a | Bảng DynamoDB, đăng ký và đăng nhập, cookie phiên | API | sonnet-dev | merged | vào `main` qua PR #7 (`3b5f9a6`) | T00 | C5 phải ghi `email` vào `accounts` (dùng `accounts.create_seller`) |
 | C2b | Sản phẩm, đơn, link shop, tra mã đơn + khóa tạm theo IP | API | kiro | merged | vào `main` qua PR #10 (`3dd50df`) | C2a | Review vòng 2: APPROVE. Giới hạn 500 đơn của (12) đã ghi vào `api.md` trong cùng PR |
 | C2c | Gửi yêu cầu nhiều món, phiên chụp 3–15 nhịp (20, 21, 24–26), `AiClient` fake và lambda, gọi `PipelineFunction` | API | kiro | review | `feat/C2c-kiro` (`f8d5b95`), từ `main` (`3dd50df`) | C2b | Đợt 2. Phiên Kiro đầu bị ngắt (server shut down) trước khi commit; phiên thứ hai làm nốt trên cùng worktree. Vòng 1: REQUEST_CHANGES (`requests.capture` lệch với `inbox.py` nên trang kết luận trả 500; gọi pipeline lỗi thì kẹt ở `assessing`; yêu cầu đã mở lại vẫn chụp tiếp được). Đã giao lại Kiro. Điều phối chốt: `requests.capture` theo `CaptureBeatView`, khung hình `{frame_index, s3_key}`; dữ liệu cho pipeline ở `capture_sessions.beats[].attempts[]` |
@@ -61,7 +62,7 @@ Mốc lát cắt đầu-cuối hết ngày 29/11 đã trễ. Các mốc kiểm d
 - Tối đa 3 việc chạy cùng lúc trên máy.
 - **Đợt 1:** review C2b, A5, A6, cùng các vòng sửa; C1c. **Đợt 2:** C2c, C3a, C5. **Đợt 3:** C3b, C4, C2d.
 - **Tách làn API:** mỗi thẻ có file riêng, ghi trong mục "Được sửa" của thẻ. File dùng chung (`routes/__init__.py`, `errors.py`, `config.py`) chỉ được thêm vào; điều phối gỡ xung đột khi gộp.
-- **Deploy:** lần 1 lúc 12:00 ngày 30/11, bằng workflow `deploy` trên GitHub Actions từ `main`, `ai_runtime=lambda`. Không build trên máy cá nhân.
+- **Deploy:** lần 1 bằng workflow `deploy` trên GitHub Actions từ `main`, `ai_runtime=lambda`, ngay khi C1d merge (dự kiến 12:00 bị lùi vì region và OIDC). Không build trên máy cá nhân.
 - **Credit Kiro:** sau mỗi đợt, Thái đọc số credit rồi ghi vào đây. Còn dưới 450 thì báo trước khi giao đợt 2; còn dưới 200 thì dừng giao thêm cho Kiro.
   - Đã dùng tới 18:55 ngày 29/11: C1b 9,14; A2 + A4 (kể cả vòng sửa 1) 71,30. Tổng 80,44/1.000.
   - 10:55 ngày 30/11, trước đợt 2: đã dùng 161,61/1.000, còn 838,39 (gồm A3 2 lần, A4 theo T02, C2b 2 lần, A5 2 lần, A6 2 lần, C1c 2 lần).
