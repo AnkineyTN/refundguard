@@ -76,7 +76,7 @@ curl -s -X POST localhost:8080/invocations -H 'content-type: application/json' \
 Deploy bằng AgentCore CLI (người deploy chạy; tên lệnh và cờ cần đối chiếu với bản CLI đang cài):
 
 ```bash
-agentcore configure --entrypoint app/agentcore_app.py --region ap-southeast-1
+agentcore configure --entrypoint app/agentcore_app.py --region ap-southeast-2
 agentcore launch --env LLM_PROVIDER=anthropic --env LLM_FAST_MODEL=... --env LLM_STRONG_MODEL=... \
   --env ANTHROPIC_KEY_PARAM=/thatkhong/<stage>/anthropic-api-key --env MEDIA_BUCKET=<bucket> \
   --env HIGH_VALUE_ORDER_VND=1000000
@@ -92,4 +92,4 @@ Sau khi deploy, đặt `AI_RUNTIME=agentcore` và `AI_AGENT_RUNTIME_ARN` cho `Ap
 
 ### Lùi về Lambda
 
-Nếu AgentCore không dùng được ở `ap-southeast-1` hoặc chưa deploy được tới 30/11 (`infra.md` mục 8): đặt `AI_RUNTIME=lambda` (và `AI_FUNCTION_NAME`) cho `ApiFunction` và `PipelineFunction`. Cùng mã, cùng payload; không đổi gì ở `services/api`.
+Nếu AgentCore không dùng được ở `ap-southeast-2` hoặc chưa deploy được tới 30/11 (`infra.md` mục 8): đặt `AI_RUNTIME=lambda` (và `AI_FUNCTION_NAME`) cho `ApiFunction` và `PipelineFunction`. Cùng mã, cùng payload; không đổi gì ở `services/api`.

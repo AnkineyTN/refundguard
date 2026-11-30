@@ -82,7 +82,7 @@ def test_a_spec_is_immutable() -> None:
 
 @pytest.mark.usefixtures("aws")
 def test_create_tables_creates_all_nine_in_moto() -> None:
-    client: DynamoDBClient = boto3.client("dynamodb", region_name="ap-southeast-1")
+    client: DynamoDBClient = boto3.client("dynamodb", region_name="ap-southeast-2")
     created = create_tables(client, "tk-demo-")
     assert sorted(created) == sorted(f"tk-demo-{name}" for name in EXPECTED)
     assert sorted(client.list_tables()["TableNames"]) == sorted(created)
@@ -90,7 +90,7 @@ def test_create_tables_creates_all_nine_in_moto() -> None:
 
 @pytest.mark.usefixtures("aws")
 def test_created_tables_have_the_documented_keys_ttl_and_billing() -> None:
-    client: DynamoDBClient = boto3.client("dynamodb", region_name="ap-southeast-1")
+    client: DynamoDBClient = boto3.client("dynamodb", region_name="ap-southeast-2")
     create_tables(client, "tk-demo-")
     for name, (pk, sk, ttl) in EXPECTED.items():
         table = client.describe_table(TableName=f"tk-demo-{name}")["Table"]
@@ -113,7 +113,7 @@ def test_created_tables_have_the_documented_keys_ttl_and_billing() -> None:
 
 @pytest.mark.usefixtures("aws")
 def test_create_tables_uses_the_prefix_it_is_given() -> None:
-    client: DynamoDBClient = boto3.client("dynamodb", region_name="ap-southeast-1")
+    client: DynamoDBClient = boto3.client("dynamodb", region_name="ap-southeast-2")
     create_tables(client, "tk-a-")
     create_tables(client, "tk-b-")
     assert len(client.list_tables()["TableNames"]) == 18

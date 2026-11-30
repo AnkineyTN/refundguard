@@ -157,7 +157,7 @@ def test_an_aws_error_fails_closed_and_names_only_the_code(code: str, monkeypatc
 def test_a_network_failure_fails_closed(monkeypatch: pytest.MonkeyPatch) -> None:
     class Unreachable:
         def get_parameter(self, **_kwargs: Any) -> Any:
-            raise EndpointConnectionError(endpoint_url="https://ssm.ap-southeast-1.amazonaws.com")
+            raise EndpointConnectionError(endpoint_url="https://ssm.ap-southeast-2.amazonaws.com")
 
     monkeypatch.setattr(boto3, "client", lambda *_a, **_k: Unreachable())
     with pytest.raises(signing_key.SigningKeyError, match="EndpointConnectionError"):

@@ -4,7 +4,7 @@ version = 0.1
 # The person who deploys runs it; agents do not (docs/09-agent-workflow.md).
 
 [default.global.parameters]
-region = "ap-southeast-1"
+region = "ap-southeast-2"
 
 [default.build.parameters]
 use_container = true
@@ -18,7 +18,7 @@ fail_on_empty_changeset = false
 parameter_overrides = "Stage=prod"
 
 [dev.global.parameters]
-region = "ap-southeast-1"
+region = "ap-southeast-2"
 
 [dev.build.parameters]
 use_container = true
@@ -33,7 +33,7 @@ parameter_overrides = "Stage=dev"
 
 # Same as default; lets the deploy workflow pass --config-env prod.
 [prod.global.parameters]
-region = "ap-southeast-1"
+region = "ap-southeast-2"
 
 [prod.build.parameters]
 use_container = true

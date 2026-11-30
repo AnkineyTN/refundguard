@@ -19,7 +19,7 @@ from tests.entrypoint.helpers import check_beat_request, classify_request
 API_KEY = "sk-ant-test-0123456789-SECRET"
 KEY_PARAM = "/thatkhong/dev/anthropic-api-key"
 BUCKET = "thatkhong-dev-media"
-REGION = "ap-southeast-1"
+REGION = "ap-southeast-2"
 
 ANTHROPIC_ENV = {
     "LLM_PROVIDER": "anthropic",

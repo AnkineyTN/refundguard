@@ -5,9 +5,12 @@ Run from the repo root:  uvx --with pyyaml --with pytest pytest infra/tests
 
 from __future__ import annotations
 
+import fnmatch
 import importlib.util
+import json
 import re
 import sys
+import tomllib
 from pathlib import Path
 from types import ModuleType
 from typing import Any
@@ -318,15 +321,29 @@ def test_no_secrets_or_account_ids(path: Path) -> None:
         assert not pattern.search(text), (path.name, pattern.pattern)
 
 
-def test_deploy_workflow_is_manual_and_uses_oidc() -> None:
+def test_deploy_workflow_is_manual_and_uses_access_key_secrets() -> None:
     workflow = yaml.safe_load(DEPLOY.read_text(encoding="utf-8"))
     triggers = workflow.get(True, workflow.get("on"))  # PyYAML reads the key `on` as True
     assert set(triggers) == {"workflow_dispatch"}
-    assert workflow["permissions"]["id-token"] == "write"
+    assert workflow["permissions"] == {"contents": "read"}
     text = DEPLOY.read_text(encoding="utf-8")
-    assert "aws-actions/configure-aws-credentials" in text
-    assert "vars.AWS_DEPLOY_ROLE_ARN" in text
-    assert "secrets." not in text
+    configure = next(
+        step for step in workflow["jobs"]["deploy"]["steps"] if "configure-aws-credentials" in step.get("uses", "")
+    )
+    assert configure["uses"] == "aws-actions/configure-aws-credentials@v4"
+    assert configure["with"]["aws-access-key-id"] == "${{ secrets.AWS_ACCESS_KEY_ID }}"
+    assert configure["with"]["aws-secret-access-key"] == "${{ secrets.AWS_SECRET_ACCESS_KEY }}"
+    assert configure["with"]["aws-region"] == "ap-southeast-2"
+    assert configure["with"]["mask-aws-account-id"] is True
+    assert "role-to-assume" not in text and "AWS_DEPLOY_ROLE_ARN" not in text and "id-token" not in text
+    # a first step stops early when a secret is empty; the secrets go through `env:`, never inside `run:`
+    steps = workflow["jobs"]["deploy"]["steps"]
+    check = next(step for step in steps if step.get("name") == "Check the AWS secrets")
+    assert steps.index(check) < steps.index(configure)
+    assert check["env"]["AWS_ACCESS_KEY_ID"] == "${{ secrets.AWS_ACCESS_KEY_ID }}"
+    assert check["env"]["AWS_SECRET_ACCESS_KEY"] == "${{ secrets.AWS_SECRET_ACCESS_KEY }}"
+    assert "${{" not in check["run"] and "exit 1" in check["run"]
+    assert all("secrets." not in str(step.get("run", "")) for step in steps)
     assert "sam build --use-container" in text
     assert "sam deploy" in text and "--config-file infra/samconfig.toml" in text
     # SAM CLI rejects empty values: optional parameters are passed only when the input is filled in.
@@ -334,6 +351,24 @@ def test_deploy_workflow_is_manual_and_uses_oidc() -> None:
         lines = [line.strip() for line in text.splitlines() if f"{key}=" in line]
         assert lines, key
         assert all(line.startswith("if [ -n ") for line in lines), (key, lines)
+
+
+def test_template_has_no_waf_and_no_lambda_at_edge(resources: dict[str, dict[str, Any]]) -> None:
+    """Neither service is in the Free Tier of this account type (infra.md section 1)."""
+    assert not [name for name, resource in resources.items() if str(resource["Type"]).startswith("AWS::WAFv2::")]
+    assert not [name for name, resource in resources.items() if str(resource["Type"]).startswith("AWS::WAF::")]
+    text = TEMPLATE.read_text(encoding="utf-8")
+    assert "WebACLId" not in text
+    assert "LambdaFunctionAssociations" not in text
+
+
+def test_samconfig_region_is_sydney_in_every_environment() -> None:
+    config = tomllib.loads((ROOT / "infra" / "samconfig.toml").read_text(encoding="utf-8"))
+    assert {"default", "dev", "prod"} <= set(config)
+    for env, sections in config.items():
+        if env == "version":
+            continue
+        assert sections["global"]["parameters"]["region"] == "ap-southeast-2", env
 
 
 def _deploy_steps() -> list[dict[str, Any]]:
@@ -437,3 +472,170 @@ def test_readme_lists_extra_deploy_role_permissions() -> None:
         "deploy_web",
     ):
         assert needle in readme
+
+
+# ---------------------------------------------------------------- infra/iam/deploy-user-policy.json
+POLICY = ROOT / "infra" / "iam" / "deploy-user-policy.json"
+
+# Service prefixes the deploy user needs for each resource type of the template (SAM expands Serverless::* into the rest).
+TYPE_TO_PREFIXES = {
+    "AWS::DynamoDB::Table": {"dynamodb"},
+    "AWS::S3::Bucket": {"s3"},
+    "AWS::S3::BucketPolicy": {"s3"},
+    "AWS::CloudFront::Distribution": {"cloudfront"},
+    "AWS::CloudFront::Function": {"cloudfront"},
+    "AWS::CloudFront::OriginAccessControl": {"cloudfront"},
+    "AWS::CloudFront::ResponseHeadersPolicy": {"cloudfront"},
+    "AWS::Serverless::Function": {"lambda", "iam"},
+    "AWS::Serverless::HttpApi": {"apigateway"},
+}
+
+
+def _policy() -> dict[str, Any]:
+    return json.loads(POLICY.read_text(encoding="utf-8"))
+
+
+def _policy_statements() -> list[dict[str, Any]]:
+    return _policy()["Statement"]
+
+
+def _as_list(value: Any) -> list[str]:
+    return [value] if isinstance(value, str) else list(value)
+
+
+def test_policy_file_is_clean_json() -> None:
+    raw = POLICY.read_bytes()
+    assert not raw.startswith(b"\xef\xbb\xbf") and b"\r" not in raw
+    text = raw.decode("utf-8")
+    policy = json.loads(text)
+    assert policy["Version"] == "2012-10-17"
+    assert re.search(r"\d{12}", text) is None  # no real account id, only the placeholder
+    assert "ACCOUNT_ID" in text
+    assert not any(pattern.search(text) for pattern in SECRET_PATTERNS)
+    assert all(statement["Effect"] == "Allow" and statement.get("Sid") for statement in policy["Statement"])
+
+
+def _concrete_policy_text() -> str:
+    return POLICY.read_text(encoding="utf-8").replace("ACCOUNT_ID", "0" * 12)
+
+
+def test_policy_fits_a_managed_policy() -> None:
+    """A customer managed policy is limited to 6,144 characters without whitespace (an inline user policy to 2,048)."""
+    assert len(re.sub(r"\s", "", _concrete_policy_text())) <= 6144
+
+
+def test_policy_covers_every_resource_type_of_the_template(resources: dict[str, dict[str, Any]]) -> None:
+    prefixes = {action.split(":")[0] for statement in _policy_statements() for action in _as_list(statement["Action"])}
+    types = {resource["Type"] for resource in resources.values()}
+    assert types <= set(TYPE_TO_PREFIXES), types - set(TYPE_TO_PREFIXES)  # a new type needs a row in the table
+    for resource_type in types:
+        assert TYPE_TO_PREFIXES[resource_type] <= prefixes, resource_type
+    assert {"cloudformation", "ssm", "logs"} <= prefixes
+
+
+def test_policy_allows_the_actions_the_workflows_need() -> None:
+    patterns = [action for statement in _policy_statements() for action in _as_list(statement["Action"])]
+    needed = [
+        "cloudformation:DescribeStacks",
+        "cloudformation:CreateChangeSet",
+        "cloudfront:CreateFunction",
+        "cloudfront:CreateDistributionWithTags",
+        "cloudfront:CreateInvalidation",
+        "dynamodb:UpdateTimeToLive",
+        "dynamodb:TransactWriteItems",
+        "lambda:PutFunctionEventInvokeConfig",  # PipelineFunction sets EventInvokeConfig
+        "lambda:AddPermission",
+        "iam:PassRole",
+        "iam:UpdateRole",
+        "s3:PutBucketPolicy",
+        "s3:PutBucketOwnershipControls",
+        "s3:PutObject",
+        "ssm:GetParameters",
+    ]
+    for action in needed:
+        assert any(fnmatch.fnmatchcase(action, pattern) for pattern in patterns), action
+
+
+def test_policy_allows_the_sam_managed_stack_and_the_serverless_transform() -> None:
+    by_sid = {statement["Sid"]: statement for statement in _policy_statements()}
+    stacks = _as_list(by_sid["CloudFormationStacks"]["Resource"])
+    assert any(":stack/aws-sam-cli-managed-default/" in arn for arn in stacks)
+    assert any(":stack/thatkhong-*/" in arn for arn in stacks)
+    transform = _as_list(by_sid["CloudFormationSamTransform"]["Resource"])
+    assert transform == ["arn:aws:cloudformation:ap-southeast-2:aws:transform/Serverless-2016-10-31"]
+    assert "samclisourcebucket-*" in " ".join(_as_list(by_sid["S3Buckets"]["Resource"]))
+    assert "resolve_s3 = true" in (ROOT / "infra" / "samconfig.toml").read_text(encoding="utf-8")
+
+
+def _name(value: Any, stage: str) -> str:
+    text = value["Fn::Sub"] if isinstance(value, dict) else value
+    return text.replace("${Stage}", stage).replace("${AWS::AccountId}", "0" * 12)
+
+
+@pytest.mark.parametrize("stage", ["prod", "dev"])
+def test_every_resource_name_of_the_template_matches_a_policy_arn(
+    resources: dict[str, dict[str, Any]], stage: str
+) -> None:
+    region, account = "ap-southeast-2", "0" * 12
+    concrete = json.loads(_concrete_policy_text())
+    arns = [arn for statement in concrete["Statement"] for arn in _as_list(statement["Resource"])]
+    expected: list[str] = []
+    for logical, resource in resources.items():
+        props = resource.get("Properties", {})
+        kind = resource["Type"]
+        if kind == "AWS::S3::Bucket":
+            name = _name(props["BucketName"], stage)
+            expected += [f"arn:aws:s3:::{name}", f"arn:aws:s3:::{name}/frames/x.jpg"]
+        elif kind == "AWS::DynamoDB::Table":
+            name = _name(props["TableName"], stage)
+            expected += [f"arn:aws:dynamodb:{region}:{account}:table/{name}"]
+        elif kind == "AWS::Serverless::Function":
+            name = _name(props["FunctionName"], stage)
+            expected += [
+                f"arn:aws:lambda:{region}:{account}:function:{name}",
+                f"arn:aws:logs:{region}:{account}:log-group:/aws/lambda/{name}",
+                f"arn:aws:logs:{region}:{account}:log-group:/aws/lambda/{name}:log-stream:x",
+                # SAM names the role <stack>-<LogicalId>Role-<suffix>
+                f"arn:aws:iam::{account}:role/thatkhong-{stage}-{logical}Role-ABC123",
+            ]
+    expected += [
+        f"arn:aws:cloudformation:{region}:{account}:stack/thatkhong-{stage}/0b4f1c2e",
+        f"arn:aws:apigateway:{region}::/apis/abc123",
+        f"arn:aws:ssm:{region}:{account}:parameter/thatkhong/{stage}/session-signing-key",
+    ]
+    assert len(expected) >= 9 + 2 + 3 * 4
+    for arn in expected:
+        assert any(fnmatch.fnmatchcase(arn, pattern) for pattern in arns), arn
+
+
+def test_policy_wildcards_are_limited_to_the_stack_resources() -> None:
+    wildcard_services = {"cloudformation", "s3", "lambda", "dynamodb", "apigateway", "cloudfront", "logs"}
+    for statement in _policy_statements():
+        actions = _as_list(statement["Action"])
+        resources = _as_list(statement["Resource"])
+        assert "*" not in actions and "iam:*" not in actions and "ssm:*" not in actions, statement["Sid"]
+        for action in actions:
+            service = action.split(":")[0]
+            if action.endswith("*"):
+                assert service in wildcard_services, action
+            if service == "iam":
+                assert not action.endswith("*"), action
+        if "*" in resources:
+            # only CloudFront (no ARN can be written before create) and two CloudFormation actions without resource scope
+            assert statement["Sid"] in {"CloudFront", "CloudFormationNoResourceScope"}, statement["Sid"]
+            assert {a.split(":")[0] for a in actions} <= {"cloudfront", "cloudformation"}
+        else:
+            for arn in resources:
+                assert arn.startswith("arn:aws:"), arn
+                assert not arn.endswith(":*") or "log-group" in arn, arn
+        for arn in resources:
+            if ":iam::" in arn and ":role/" in arn:
+                assert arn.endswith(":role/thatkhong-*"), arn
+            if ":ssm:" in arn:
+                assert arn.endswith(":parameter/thatkhong/*"), arn
+            if ":dynamodb:" in arn:
+                assert ":table/tk-*" in arn, arn
+            if ":lambda:" in arn:
+                assert arn.endswith(":function:tk-*"), arn
+            if ":s3:::" in arn:
+                assert arn.startswith(("arn:aws:s3:::tk-*-", "arn:aws:s3:::aws-sam-cli-managed-default-")), arn

@@ -22,7 +22,7 @@ def test_sockets_are_blocked() -> None:
 
 def test_host_names_are_not_resolved() -> None:
     with pytest.raises(NetworkBlockedError):
-        socket.getaddrinfo("dynamodb.ap-southeast-1.amazonaws.com", 443)
+        socket.getaddrinfo("dynamodb.ap-southeast-2.amazonaws.com", 443)
 
 
 def test_aws_credentials_are_fake() -> None:

@@ -1,12 +1,13 @@
 # infra/
 
-AWS SAM template for Thật Không?. Spec: `docs/contracts/infra.md`. Region `ap-southeast-1`, stack `thatkhong-{stage}`.
+AWS SAM template for Thật Không?. Spec: `docs/contracts/infra.md`. Region `ap-southeast-2`, stack `thatkhong-{stage}`.
 
 | File | Purpose |
 |---|---|
 | `template.yaml` | 9 DynamoDB tables, 2 S3 buckets, 3 Lambda functions, HTTP API, CloudFront |
 | `samconfig.toml` | Region, stack name and defaults for `sam build` and `sam deploy` (`default`/`prod`, `dev`) |
 | `scripts/export-requirements.sh` | Writes `requirements.txt` for each service from its `uv.lock` (gitignored output) |
+| `iam/deploy-user-policy.json` | IAM policy for the deploy user (replace `ACCOUNT_ID`; see "GitHub Actions") |
 | `tests/test_template.py` | Offline checks of the template against `services/api/app/tables.py` and `infra.md` |
 
 Agents only write and check these files. A person deploys.
@@ -24,7 +25,7 @@ The CloudFront URL is only known after the first deploy, and the media bucket CO
 The template takes it as the parameter `PublicBaseUrl` instead of reading the distribution, which avoids a
 dependency cycle (CloudFront needs the HTTP API, the HTTP API needs `ApiFunction`).
 
-1. Create the three SSM parameters by hand (C1a), in `ap-southeast-1`. The template reads them and never creates them:
+1. Create the three SSM parameters by hand (C1a), in `ap-southeast-2`. The template reads them and never creates them:
    - `/thatkhong/{stage}/anthropic-api-key` (SecureString)
    - `/thatkhong/{stage}/session-signing-key` (SecureString, 32 random bytes, base64)
    - `/thatkhong/{stage}/origin-verify-secret` (String)
@@ -55,17 +56,77 @@ is harmless; dev dependencies are not installed.
 
 ### GitHub Actions
 
-`.github/workflows/deploy.yml` runs by hand (`workflow_dispatch`) on `ubuntu-latest`. It assumes an IAM role through
-OIDC. Set the repository variable `AWS_DEPLOY_ROLE_ARN` (Settings, Secrets and variables, Actions, Variables) to the
-ARN of a role that trusts this repository's GitHub OIDC provider. The file holds no keys. For whoever creates the role:
+`.github/workflows/deploy.yml` runs by hand (`workflow_dispatch`) on `ubuntu-latest`. It signs in to AWS with the access
+key of a dedicated IAM user, stored in two repository secrets. (The account's service control policy blocks
+`iam:*Provider*`, so an identity provider for GitHub cannot be created.) `seed.yml` uses the same two secrets. Both
+workflows stop in their first step if either secret is empty, without printing a value.
 
-- Limit the trust policy condition `token.actions.githubusercontent.com:sub` to
-  `repo:<owner>/<repo>:ref:refs/heads/main`.
-- The deploy role needs `ssm:GetParameters`, so CloudFormation can read `{{resolve:ssm:...}}`.
-- For the web upload, add: `cloudformation:DescribeStacks` on the stack `thatkhong-<stage>`; `s3:ListBucket`,
-  `s3:PutObject` and `s3:DeleteObject` on the web bucket (`ListBucket` on the bucket ARN, the other two on `<bucket ARN>/*`);
-  `cloudfront:CreateInvalidation` on the distribution.
-- C1a uses the default KMS key `aws/ssm`. With a customer-managed key, the functions also need `kms:Decrypt`.
+Set up, once, by a person:
+
+1. In IAM, create a user only for deploys (no console access).
+2. Create an access key for it and save it in the repository secrets `AWS_ACCESS_KEY_ID` and `AWS_SECRET_ACCESS_KEY`
+   (Settings, Secrets and variables, Actions, Secrets).
+3. Create the IAM policy from `infra/iam/deploy-user-policy.json`: replace every `ACCOUNT_ID` with the 12-digit account
+   number, create it as a **customer managed policy** (IAM, Policies, Create policy, JSON), and attach it to the user.
+   A managed policy is limited to 6,144 characters without whitespace. The file is about 3,000, and a test keeps it under
+   the limit. (An inline policy on a user is limited to 2,048, so do not paste it there.)
+
+The policy covers `sam deploy`, the web upload (C1c) and `seed.yml` (C5). It grants whole services (`s3:*`, `lambda:*`,
+`dynamodb:*`, ...) but only on the resources of this project, for two reasons: CloudFormation calls many extra actions
+behind the scenes (`Get...Configuration`, `PutBucketOwnershipControls`, `GetFunctionCodeSigningConfig`,
+`DescribeContributorInsights`, `CreateDistributionWithTags`, ...) and the list changes with every new template
+property, and an explicit list near the size limit breaks on the first missing action. What this costs: the user can
+do anything inside those services on those names (for example delete a bucket or a table named `tk-*`). That is
+acceptable here: the account is dedicated to this contest, the key is deleted after 11/12, and nothing outside the
+names below is reachable.
+
+**A leaked deploy key leaks more than the stack.** With this policy the key can read the Anthropic key
+(`ssm:GetParameter` on `/thatkhong/*`, decrypted with the default `aws/ssm` key), run any code as a function role
+(`lambda:UpdateFunctionCode` on `tk-*`), make the media bucket public (`s3:PutBucketPolicy`,
+`PutBucketPublicAccessBlock`) and dump every table (`dynamodb:Scan`). If the deploy key may have leaked, deactivate it,
+rotate the Anthropic key on the Console and update `/thatkhong/<stage>/anthropic-api-key`, then rotate the session
+signing key and the origin secret.
+
+- CloudFormation: `cloudformation:*` on the stacks `thatkhong-*` and `aws-sam-cli-managed-default`. `resolve_s3 = true` in
+  `samconfig.toml` makes `sam deploy` create and read that second stack, which holds the artifact bucket. The SAM transform
+  needs `CreateChangeSet` and `CreateStack` on `arn:aws:cloudformation:ap-southeast-2:aws:transform/Serverless-2016-10-31`.
+  `ValidateTemplate` and `GetTemplateSummary` have no resource-level scope, so their `Resource` is `*`.
+- S3: `s3:*` on `tk-*-media-<account>`, `tk-*-web-<account>` and `aws-sam-cli-managed-default-samclisourcebucket-*`, each as
+  bucket and as `/*`. This covers creating and configuring the buckets, the web upload (`deploy_web`: `s3:ListBucket`,
+  `s3:PutObject` and `s3:DeleteObject` on the web bucket, `cloudformation:DescribeStacks` to read its name) and the seed.
+- Lambda: `lambda:*` on `function:tk-*` (the functions are `tk-<stage>-api`, `-pipeline` and `-ai`).
+- IAM, written out and not a wildcard: only the function roles SAM generates (`role/thatkhong-*`): `CreateRole`,
+  `DeleteRole`, `GetRole`, `UpdateRole`, `UpdateRoleDescription`, `UpdateAssumeRolePolicy`, `TagRole`, `UntagRole`,
+  `PutRolePolicy`, `DeleteRolePolicy`, `GetRolePolicy`, `ListRolePolicies`, `ListAttachedRolePolicies`.
+  `AttachRolePolicy` and `DetachRolePolicy` are allowed only for the managed policy `AWSLambdaBasicExecutionRole`, and
+  `iam:PassRole` only to `lambda.amazonaws.com`. Nothing on users, providers or other roles.
+- API Gateway: `apigateway:*` on `/apis*` and `/tags/*` (HTTP API).
+- DynamoDB: `dynamodb:*` on `table/tk-*` and `table/tk-*/index/*`.
+- CloudFront: `cloudfront:*` on `*`. CloudFront cannot scope most actions by resource (the ids do not exist before the
+  resource is created), so there is no ARN to write. The web upload needs `cloudfront:CreateInvalidation`.
+- SSM: only `GetParameter`, `GetParameters` and `DescribeParameters` on `parameter/thatkhong/*`, so CloudFormation can read
+  `{{resolve:ssm:...}}` and the seed can read the signing key.
+- CloudWatch Logs: `logs:*` on the log groups `/aws/lambda/tk-*` and `/aws/lambda/thatkhong-*`.
+
+`infra/tests/test_template.py` checks that every resource name in `template.yaml` (buckets, functions, tables, log groups,
+function roles) matches one of these ARNs for the stages `prod` and `dev`, and that the wildcards stay on this list of
+services.
+
+If a deploy still stops with AccessDenied, open the failed event of the stack (CloudFormation console, or the step
+output) and read the action in the "Resource handler returned message" text, for example
+`... is not authorized to perform: s3:PutBucketWebsite on resource ...`. Add the action to the matching statement in
+`infra/iam/deploy-user-policy.json` (or the missing resource ARN, if the message names a resource the file does not
+cover), update the managed policy in IAM, and run the workflow again.
+
+C1a uses the default KMS key `aws/ssm`. With a customer-managed key, the functions also need `kms:Decrypt`.
+
+Safety:
+
+- The key is long-lived. It lives only in the GitHub secrets, never in the repo, an issue or a chat.
+- If you suspect it leaked, deactivate it in IAM, create a new one and update the two secrets.
+- Delete the access key (and the user) after 11/12, when the deploys are done.
+
+The stack uses no Lambda@Edge and no WAF: neither is in the Free Tier of this account type.
 
 The optional inputs `public_base_url` and `ai_agent_runtime_arn` are passed to SAM only when filled in. Left empty,
 the parameter keeps its default on a new stack and its previous value on an update.

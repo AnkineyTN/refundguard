@@ -1,4 +1,4 @@
-"""`.github/workflows/seed.yml`: manual run, OIDC like deploy.yml, inputs, and no secret in the output."""
+"""`.github/workflows/seed.yml`: manual run, access key secrets like deploy.yml, inputs, and no secret in the output."""
 
 from __future__ import annotations
 
@@ -49,18 +49,32 @@ def test_the_inputs(workflow: dict[str, Any]) -> None:
     assert inputs["requests_manifest"]["default"] == ""
 
 
-def test_the_role_comes_from_oidc_like_deploy_yml(workflow: dict[str, Any]) -> None:
-    assert workflow["permissions"]["id-token"] == "write"
-    assert workflow["permissions"]["contents"] == "read"
+def test_credentials_are_the_access_key_secrets_like_deploy_yml(workflow: dict[str, Any]) -> None:
+    assert workflow["permissions"] == {"contents": "read"}
     configure = next(step for step in _steps(workflow) if "configure-aws-credentials" in step.get("uses", ""))
-    assert configure["with"]["role-to-assume"] == "${{ vars.AWS_DEPLOY_ROLE_ARN }}"
-    assert configure["with"]["aws-region"] == "ap-southeast-1"
+    assert configure["with"]["aws-access-key-id"] == "${{ secrets.AWS_ACCESS_KEY_ID }}"
+    assert configure["with"]["aws-secret-access-key"] == "${{ secrets.AWS_SECRET_ACCESS_KEY }}"
+    assert configure["with"]["aws-region"] == "ap-southeast-2"
+    text = SEED.read_text(encoding="utf-8")
+    assert "role-to-assume" not in text and "AWS_DEPLOY_ROLE_ARN" not in text and "id-token" not in text
     deploy = yaml.safe_load((WORKFLOWS / "deploy.yml").read_text(encoding="utf-8"))
     deploy_configure = next(
         step for step in deploy["jobs"]["deploy"]["steps"] if "configure-aws" in step.get("uses", "")
     )
-    assert deploy_configure["with"]["role-to-assume"] == configure["with"]["role-to-assume"]
-    assert "AWS_ACCESS_KEY_ID" not in SEED.read_text(encoding="utf-8")
+    assert deploy_configure["with"] == configure["with"]
+    assert deploy["permissions"] == workflow["permissions"]
+
+
+def test_a_missing_aws_secret_stops_the_run_first(workflow: dict[str, Any]) -> None:
+    steps = _steps(workflow)
+    check = next(step for step in steps if step.get("name") == "Check the AWS secrets")
+    configure = next(step for step in steps if "configure-aws-credentials" in step.get("uses", ""))
+    assert steps.index(check) < steps.index(configure)
+    assert check["env"]["AWS_ACCESS_KEY_ID"] == "${{ secrets.AWS_ACCESS_KEY_ID }}"
+    assert check["env"]["AWS_SECRET_ACCESS_KEY"] == "${{ secrets.AWS_SECRET_ACCESS_KEY }}"
+    assert "${{" not in check["run"] and "exit 1" in check["run"]
+    # the message names the secrets, never their values
+    assert "echo" in check["run"] and '"$AWS_' not in check["run"].split("echo", 1)[1]
 
 
 def test_phones_are_a_variable_and_the_password_is_a_secret(workflow: dict[str, Any]) -> None:

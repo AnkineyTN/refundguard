@@ -41,7 +41,7 @@
 ├─ services/
 │  ├─ api/                    # Lambda Python 3.12 sau API Gateway HTTP API (C): app/main.py (handler + router), app/tables.py (9 bảng), app/schemas/generated.py (sinh ra)
 │  └─ ai/                     # Gói Python của hàm AI (A): app/llm/ (lớp gọi LLM), app/schemas/generated.py (sinh ra), scripts/llm_smoke.py; chạy trên AgentCore hoặc Lambda
-├─ infra/                     # AWS SAM, region ap-southeast-1: template.yaml, samconfig.toml (C1b)
+├─ infra/                     # AWS SAM, region ap-southeast-2: template.yaml, samconfig.toml (C1b)
 ├─ eval/                      # Bộ kiểm thử 4 lớp + script đánh giá (A6)
 ├─ tasks/                     # Thẻ việc, báo cáo, BOARD.md
 ├─ scripts/dispatch.sh        # Giao thẻ việc cho Kiro/Copilot/Codex trong worktree riêng
@@ -52,7 +52,7 @@
 
 Quản lý gói: **pnpm workspaces** cho `apps/*` và `contracts/`; **uv** cho `services/*` và `eval/`. `services/api` không import `services/ai`: hai bên trao đổi JSON qua hàm AI (`docs/contracts/ai.md`), và mỗi bên có một bản model sinh ra riêng.
 
-Hạ tầng dạng mã là **AWS SAM**, region **`ap-southeast-1`** (`docs/contracts/infra.md`).
+Hạ tầng dạng mã là **AWS SAM**, region **`ap-southeast-2`** (`docs/contracts/infra.md`).
 
 ## Quy tắc bất biến (không được vi phạm)
 

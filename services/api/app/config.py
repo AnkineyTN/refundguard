@@ -39,7 +39,7 @@ ENV_VARS: tuple[str, ...] = (
 )
 
 DEFAULT_TABLE_PREFIX = "tk-local-"
-DEFAULT_REGION = "ap-southeast-1"
+DEFAULT_REGION = "ap-southeast-2"
 DEFAULT_APP_VERSION = "0.1.0"
 MAX_APP_VERSION_LENGTH = 40  # contracts/api-common.schema.json#/$defs/health
 # Defaults of the optional variables of infra.md section 3 (A1 tunes the cost estimates from real measurements).
