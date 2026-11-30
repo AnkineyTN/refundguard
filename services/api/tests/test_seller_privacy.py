@@ -225,7 +225,7 @@ def test_a_key_in_ssm_that_is_not_32_bytes_of_base64_is_a_500_and_nothing_is_sig
 ) -> None:
     """Blank, a passphrase, base64 of 16 or 33 bytes: each one fails closed. Nothing is signed, nothing is written,
     and the value does not reach the log."""
-    ssm = boto3.client("ssm", region_name="ap-southeast-1")
+    ssm = boto3.client("ssm", region_name="ap-southeast-2")
     bad = ["   ", "too-short", "a passphrase that is long enough to look like a key", b64(bytes(16)), b64(bytes(33))]
     with caplog.at_level(logging.DEBUG, logger="app"), caplog.at_level(logging.WARNING):
         for value in bad:
@@ -269,7 +269,7 @@ def test_access_denied_on_the_parameter_is_a_500(
 @pytest.mark.usefixtures("tables", "session_key")
 def test_a_key_that_appears_later_is_picked_up_after_a_failed_read() -> None:
     """A failed read is not remembered: the next request tries SSM again."""
-    ssm = boto3.client("ssm", region_name="ap-southeast-1")
+    ssm = boto3.client("ssm", region_name="ap-southeast-2")
     ssm.delete_parameter(Name="/thatkhong/local/session-signing-key")
     assert register()["statusCode"] == 500
     ssm.put_parameter(Name="/thatkhong/local/session-signing-key", Value=TEST_SESSION_KEY, Type="SecureString")

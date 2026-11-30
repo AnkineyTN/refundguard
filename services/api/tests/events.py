@@ -26,7 +26,7 @@ def api_event(
     A dict or list `body` is sent as JSON with a JSON content type; a str is sent as is.
     """
     all_headers: dict[str, str] = {
-        "host": "abc123.execute-api.ap-southeast-1.amazonaws.com",
+        "host": "abc123.execute-api.ap-southeast-2.amazonaws.com",
         "user-agent": "pytest",
     }
     raw_body: str | None = None
@@ -53,7 +53,7 @@ def api_event(
         "requestContext": {
             "accountId": "123456789012",
             "apiId": "abc123",
-            "domainName": "abc123.execute-api.ap-southeast-1.amazonaws.com",
+            "domainName": "abc123.execute-api.ap-southeast-2.amazonaws.com",
             "http": {
                 "method": method,
                 "path": path,
