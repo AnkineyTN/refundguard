@@ -129,6 +129,7 @@ Một bảng cho mọi bộ đếm, cộng dồn bằng `ADD` nguyên tử.
 | `login_fail#<phone_hash>` | `count`, `locked_until` (epoch giây, số nguyên: lúc hết cửa sổ 15 phút; chỉ là khóa khi `count` đã tới 5) | 15 phút kể từ lần sai cuối |
 | `sessions#<shop_id>#<YYYY-MM-DD>` | `count`: số phiên chụp của shop trong ngày (C4) | 2 ngày |
 | `requests#<ip_hash>#<YYYY-MM-DD>` | `count`: số yêu cầu của một IP trong ngày (C4) | 2 ngày |
+| `images#<shop_id>#<YYYY-MM-DD>` | `count`: số URL tải ảnh sản phẩm shop đã xin trong ngày (endpoint 6, C4) | 2 ngày |
 
 - `ip_hash` và `phone_hash` là HMAC-SHA256 rút gọn 32 ký tự hex, ký bằng khóa phiên.
 - Trần chi phí (C4) đọc `cost#<hôm nay>`:
