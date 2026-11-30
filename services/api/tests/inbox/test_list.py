@@ -175,3 +175,37 @@ def test_the_inbox_needs_a_session() -> None:
     response = call("GET", "/api/seller/requests")
     assert response["statusCode"] == 401
     assert error_code(response) == "unauthenticated"
+
+
+def test_an_empty_label_or_status_is_the_same_as_none(seller: Seller) -> None:
+    mine = build_request(seller, lines=[done("trusted", 90)])
+    build_request(seller, lines=[Line(group="not_verifiable")])
+    assert ids_of(inbox(seller, label="", status="")) == [mine.request_id]
+    assert ids_of(inbox(seller, label="", status="ready")) == [mine.request_id]
+
+
+def test_a_group_c_item_listed_with_a_wrong_stored_label_is_not_photo_verified(seller: Seller) -> None:
+    from app import db
+
+    built = build_request(seller, lines=[Line(group="not_verifiable")])
+    db.table("requests").update_item(
+        Key={"shop_id": built.shop_id, "request_id": built.request_id},
+        UpdateExpression="SET #it[0].#l = :l",
+        ExpressionAttributeNames={"#it": "items", "#l": "label"},
+        ExpressionAttributeValues={":l": "trusted"},
+    )
+    assert ids_of(inbox(seller, label="trusted")) == []
+    (entry,) = inbox(seller, label="not_photo_verified")["items"]
+    assert entry["items"][0]["label"] == "not_photo_verified"
+    assert entry["label"] == "not_photo_verified"
+
+
+def test_a_ready_request_without_a_label_sorts_with_needs_human(seller: Seller, fake_clock: FakeClock) -> None:
+    trusted = build_request(seller, lines=[done("trusted", 90)])
+    fake_clock.advance(60)
+    unlabelled = build_request(seller, lines=[open_item()], status="ready")
+    fake_clock.advance(60)
+    assessing = build_request(seller, lines=[open_item()], status="assessing")
+    fake_clock.advance(60)
+    fake = build_request(seller, lines=[done("suspected_fake", 10)])
+    assert ids_of(inbox(seller)) == [unlabelled.request_id, fake.request_id, trusted.request_id, assessing.request_id]

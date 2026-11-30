@@ -37,9 +37,21 @@
 
 ## Cần điều phối quyết định
 
-- **Dạng lưu khung hình trong `requests.capture`:** `data.md` chỉ nói "S3 key thay cho URL". Tôi đọc `capture[].attempts[].frames[]` là `{"frame_index", "s3_key"}`. C2c/C4 cần ghi đúng dạng này, hoặc chốt lại trong `data.md`.
 - **Khi `frames_deleted: true`:** trang kết luận bỏ ảnh `frames/...` (trong `capture` và `evidence_images`), giữ ảnh gốc `references/...`.
 - **Khóa lạ:** S3 key trong verdict hoặc capture không thuộc `references/{shop_id}/`, `frames/{shop_id}/{request_id}/` hay `samples/` thì không được ký URL.
 - **Mở lại chỉ chạy được khi mọi khóa của yêu cầu còn trỏ tới nó** (đúng thẻ). Nếu C2c/C4 giải phóng khóa khi phiên hết hạn (`capture_expired`), yêu cầu đó sẽ nhận `409` khi mở lại. Cần chốt hành vi này.
 - **Nhãn món nhóm (c):** nếu hàng `requests` chưa có `label`, code coi là `not_photo_verified` (quy tắc 3).
 - **Hộp yêu cầu** đọc toàn bộ hàng của shop rồi lọc, lấy 500 yêu cầu mới nhất khớp bộ lọc. Chấp nhận được với MVP, không phân trang.
+
+## Vòng 1 (review: REQUEST_CHANGES)
+
+- Hàng `requests` mẫu có đủ `label`, `trust_score` (tính bằng `request_label_and_score`), `assessed_at` (khi `ready` hoặc `needs_human`) và `capture_expires_at` (= `created_at` + 30 phút, khi có món nhóm (a) hoặc (b)).
+- Hàng `capture_sessions` mẫu đủ theo `data.md`: `challenge` lấy từ `classify_result.physical-damage.json`, `beats`, `current_index`, `device_nonce`, `expires_at`, `ttl` = `expires_at` + 1 ngày. Hàng được ghi mỗi khi yêu cầu có món nhóm (a) hoặc (b); đã bỏ cờ `with_capture`.
+- Dạng khung hình `capture[].attempts[].frames[]` = `{frame_index, s3_key}` đã được điều phối chốt; giữ nguyên mã.
+- `test_every_call_signs_again`: spy thay `app.inbox.media.presign_get`, lần gọi (14) thứ hai ký đủ số ảnh.
+- Quyết định (15) là một `UpdateItem` duy nhất (`SET #it[0].#d = :d0, ...`, điều kiện `#s IN (:ready, :human)` và `item_id` đúng vị trí); test: điều kiện trượt thì không món nào bị ghi và không có dòng nhật ký.
+- Món nhóm (c) luôn là `not_photo_verified` và không có điểm, bất kể giá trị đã lưu; test ở (13) và (14).
+- `label=` hoặc `status=` rỗng coi như không truyền; có test.
+- Yêu cầu `ready` mà `label` null xếp cùng hạng `needs_human`; có test.
+- Test `caplog` cho 13–16: log của code không chứa họ tên, email hay lời khiếu nại (bỏ qua log DEBUG của botocore và moto, vốn in thân yêu cầu).
+- File sửa thêm: `app/inbox.py`, `tests/inbox/conftest.py`, `test_detail.py`, `test_list.py`, `test_decision.py`.

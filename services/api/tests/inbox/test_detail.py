@@ -32,7 +32,6 @@ def test_the_page_matches_request_detail_and_has_a_verdict_per_item(seller: Sell
             Line(label="need_more_evidence", score=64, verdict=True),
             Line(group="not_verifiable"),
         ],
-        with_capture=True,
     )
     detail = get_detail(seller, built.request_id)
     assert_matches_schema("request_detail", detail)
@@ -60,7 +59,7 @@ def test_an_item_that_is_not_assessed_yet_has_a_null_verdict(seller: Seller) -> 
 
 
 def test_image_urls_are_presigned_gets_of_fifteen_minutes_made_fresh_each_time(seller: Seller) -> None:
-    built = build_request(seller, lines=[Line(label="trusted", score=93, verdict=True)], with_capture=True)
+    built = build_request(seller, lines=[Line(label="trusted", score=93, verdict=True)])
     first = get_detail(seller, built.request_id)
     urls: list[str] = [image["url"] for image in first["items"][0]["evidence_images"]]
     urls += [image["url"] for image in first["items"][0]["reference_images"]]
@@ -78,20 +77,30 @@ def test_image_urls_are_presigned_gets_of_fifteen_minutes_made_fresh_each_time(s
     assert [image["slot"] for image in first["items"][0]["evidence_images"]] == ["overview", "closeup", "reference_1"]
 
 
-def test_every_call_signs_again(seller: Seller, fake_clock: Any) -> None:
+def test_every_call_signs_again(seller: Seller, monkeypatch: pytest.MonkeyPatch) -> None:
+    from app import media
+
     built = build_request(seller, lines=[Line(label="trusted", score=93, verdict=True)])
-    first = get_detail(seller, built.request_id)["items"][0]["evidence_images"][0]["url"]
-    fake_clock.advance(120)
-    # moto signs with the real clock, so the date may match; what matters is that a URL is produced on each call
-    second = get_detail(seller, built.request_id)["items"][0]["evidence_images"][0]["url"]
-    assert re.search(r"X-Amz-Date=\d{8}T\d{6}Z", first)
-    assert re.search(r"X-Amz-Date=\d{8}T\d{6}Z", second)
+    real = media.presign_get
+    signed: list[str] = []
+
+    def spy(key: str, *args: Any, **kwargs: Any) -> str:
+        signed.append(key)
+        return real(key, *args, **kwargs)
+
+    monkeypatch.setattr("app.inbox.media.presign_get", spy)
+    first = get_detail(seller, built.request_id)
+    per_call = len(signed)
+    assert per_call == 3 + 1 + 4  # evidence, reference and capture frames
+    assert len(first["items"][0]["evidence_images"]) == 3
+    second = get_detail(seller, built.request_id)
+    assert len(signed) == 2 * per_call
+    assert signed[per_call:] == signed[:per_call]
+    assert len(second["items"][0]["evidence_images"]) == 3
 
 
 def test_deleted_frames_have_no_urls_but_reference_images_stay(seller: Seller) -> None:
-    built = build_request(
-        seller, lines=[Line(label="trusted", score=93, verdict=True)], with_capture=True, frames_deleted=True
-    )
+    built = build_request(seller, lines=[Line(label="trusted", score=93, verdict=True)], frames_deleted=True)
     detail = get_detail(seller, built.request_id)
     assert_matches_schema("request_detail", detail)
     assert detail["frames_deleted"] is True
@@ -155,3 +164,36 @@ def test_the_request_of_another_shop_is_404_like_one_that_does_not_exist(seller:
 def test_the_page_needs_a_session() -> None:
     response = call("GET", f"/api/seller/requests/{MISSING}")
     assert response["statusCode"] == 401
+
+
+def test_a_group_c_item_is_not_photo_verified_whatever_the_row_says(seller: Seller) -> None:
+    from app import db
+
+    built = build_request(seller, lines=[Line(group="not_verifiable"), Line(label="trusted", score=90, verdict=True)])
+    db.table("requests").update_item(
+        Key={"shop_id": built.shop_id, "request_id": built.request_id},
+        UpdateExpression="SET #it[0].#l = :l, #it[0].trust_score = :t",
+        ExpressionAttributeNames={"#it": "items", "#l": "label"},
+        ExpressionAttributeValues={":l": "trusted", ":t": 5},
+    )
+    detail = get_detail(seller, built.request_id)
+    assert (detail["items"][0]["label"], detail["items"][0]["trust_score"]) == ("not_photo_verified", None)
+    assert (detail["label"], detail["trust_score"]) == ("not_photo_verified", 90)
+
+
+def test_no_log_line_holds_a_name_an_email_or_a_complaint(seller: Seller, caplog: pytest.LogCaptureFixture) -> None:
+    from tests.inbox.conftest import COMPLAINT
+
+    caplog.set_level(0)
+    built = build_request(seller, lines=[Line(label="trusted", score=93, verdict=True)])
+    base = f"/api/seller/requests/{built.request_id}"
+    body = {"items": [{"item_id": "i1", "decision": "refund", "note": None}]}
+    call("GET", "/api/seller/requests", cookie=seller.cookie)
+    call("GET", base, cookie=seller.cookie)
+    call("POST", f"{base}/decision", body=body, cookie=seller.cookie)
+    call("POST", f"{base}/reopen", cookie=seller.cookie)
+    call("POST", f"{base}/reopen", cookie=seller.cookie)
+    # Only our own loggers: botocore and moto log request and response bodies at DEBUG, which Lambda does not enable.
+    ours = [r.getMessage() for r in caplog.records if not r.name.startswith(("boto", "urllib3", "moto", "s3transfer"))]
+    for secret in (BUYER_NAME, BUYER_EMAIL, COMPLAINT):
+        assert not any(secret in message for message in ours)

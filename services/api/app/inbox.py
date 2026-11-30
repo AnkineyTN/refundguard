@@ -96,11 +96,17 @@ def invalid_state(message_vi: str) -> HttpError:
 
 def item_label(item: Mapping[str, Any]) -> str | None:
     """The label of one item. A group (c) item is always `not_photo_verified` (AGENTS.md rule 3)."""
+    if _group(item) == _GROUP_C:
+        return RequestLabel.not_photo_verified.value
     label = item.get("label")
-    if label:
-        return str(label)
-    group = (item.get("classification") or {}).get("group")
-    return RequestLabel.not_photo_verified.value if group == _GROUP_C else None
+    return str(label) if label else None
+
+
+def item_score(item: Mapping[str, Any]) -> int | None:
+    """The score of one item. A group (c) item has none, whatever the row holds."""
+    if _group(item) == _GROUP_C or item.get("trust_score") is None:
+        return None
+    return int(item["trust_score"])
 
 
 def request_label_and_score(items: Sequence[Mapping[str, Any]]) -> tuple[str | None, int | None]:
@@ -112,7 +118,7 @@ def request_label_and_score(items: Sequence[Mapping[str, Any]]) -> tuple[str | N
     if not labels or any(label is None for label in labels):
         return None, None
     worst = min((str(label) for label in labels), key=lambda label: _LABEL_RANK[label])
-    scores = [int(item["trust_score"]) for item in items if item.get("trust_score") is not None]
+    scores = [score for score in (item_score(item) for item in items) if score is not None]
     return worst, (min(scores) if scores else None)
 
 
@@ -145,8 +151,9 @@ def _matches(row: Mapping[str, Any], label: str | None, status: str | None) -> b
 def _sort_rank(status: str, label: str | None) -> int:
     if status == RequestStatus.needs_human.value:
         return _SORT_NEEDS_HUMAN
-    if status == RequestStatus.ready.value and label is not None:
-        return _SORT_LABEL_BASE + _LABEL_RANK[label]
+    if status == RequestStatus.ready.value:
+        # `ready` without a label cannot be placed by risk: it needs a person to look at it.
+        return _SORT_NEEDS_HUMAN if label is None else _SORT_LABEL_BASE + _LABEL_RANK[label]
     return _SORT_OTHER_STATUS.get(status, _SORT_LABEL_BASE + len(_LABEL_RANK))
 
 
@@ -169,7 +176,7 @@ def _summary(row: dict[str, Any], label: str | None, score: int | None) -> Reque
                 price_vnd=item["price_vnd"],
                 group=item["classification"]["group"],
                 label=item_label(item),
-                trust_score=item.get("trust_score"),
+                trust_score=item_score(item),
                 decision=_decision_value(item),
             )
             for item in items
@@ -183,7 +190,12 @@ def _summary(row: dict[str, Any], label: str | None, score: int | None) -> Reque
 
 
 def list_requests(shop_id: str, *, label: str | None = None, status: str | None = None) -> RequestList:
-    """Endpoint 13: the newest 500 matching requests of the shop, riskiest first."""
+    """Endpoint 13: the newest 500 matching requests of the shop, riskiest first.
+
+    An empty `label` or `status` (`?label=&status=`) is the same as not passing it.
+    """
+    label = label or None
+    status = status or None
     _validated_filters(label, status)
     rows = db.query_by_shop("requests", shop_id, newest_first=True)
     matching = [row for row in rows if _matches(row, label, status)][:MAX_LISTED_REQUESTS]
@@ -302,7 +314,7 @@ def _detail_of(shop_id: str, row: dict[str, Any]) -> RequestDetail:
                 classification=item["classification"],
                 verdict=verdict,
                 label=item_label(item),
-                trust_score=item.get("trust_score"),
+                trust_score=item_score(item),
                 evidence_images=_evidence_images(verdict, shop_id, request_id, frames_deleted=frames_deleted),
                 decision=DecisionView.model_validate(decision) if decision else None,
             )
@@ -362,9 +374,9 @@ def decide(shop_id: str, request_id: str, body: DecisionRequest) -> RequestDetai
     """Endpoint 15: record the seller's decision for each item in the body.
 
     `400 validation_failed` for an `item_id` that repeats or is not in the request; `409 invalid_state` unless the
-    request is `ready` or `needs_human`. Each decision is its own `SET items[n].decision`, conditional on the status
-    and on the position still holding that `item_id`, so decisions on different items never overwrite each other and
-    a request that was reopened a moment ago is not changed.
+    request is `ready` or `needs_human`. All decisions are one `SET items[n].decision, ...` in a single UpdateItem,
+    conditional on the status and on each position still holding its `item_id`: they are written together or not at
+    all, items left out of the body keep their decision, and a request that was reopened a moment ago is not changed.
     """
     if not ids.is_ulid(request_id):
         raise request_not_found()
@@ -385,26 +397,30 @@ def decide(shop_id: str, request_id: str, body: DecisionRequest) -> RequestDetai
         raise invalid_state("Yêu cầu này chưa có kết luận để quyết định. Bạn quay lại khi kết luận đã sẵn sàng.")
 
     decided_at = clock.iso_utc(clock.now())
+    # One UpdateItem for every decision: either all of them are written or none (the request was reopened meanwhile).
+    sets = ["updated_at = :now"]
+    values: dict[str, Any] = {":now": decided_at, ":ready": _DECIDABLE[0], ":human": _DECIDABLE[1]}
+    conditions = ["#s IN (:ready, :human)"]
+    for number, entry in enumerate(body.items):
+        index = position[entry.item_id]
+        sets.append(f"#it[{index}].#d = :d{number}")
+        conditions.append(f"#it[{index}].item_id = :iid{number}")
+        values[f":d{number}"] = {"decision": entry.decision.value, "note": entry.note, "decided_at": decided_at}
+        values[f":iid{number}"] = entry.item_id
+    try:
+        db.table("requests").update_item(
+            Key={"shop_id": shop_id, "request_id": request_id},
+            UpdateExpression="SET " + ", ".join(sets),
+            ConditionExpression=" AND ".join(conditions),
+            ExpressionAttributeNames={"#d": "decision", "#s": "status", "#it": "items"},
+            ExpressionAttributeValues=values,
+        )
+    except ClientError as error:
+        if _conditional_failed(error):
+            raise invalid_state("Yêu cầu này vừa thay đổi trạng thái. Bạn tải lại trang rồi thử lại.") from None
+        raise
     for entry in body.items:
         index = position[entry.item_id]
-        try:
-            db.table("requests").update_item(
-                Key={"shop_id": shop_id, "request_id": request_id},
-                UpdateExpression=f"SET #it[{index}].#d = :d, updated_at = :now",
-                ConditionExpression=f"#s IN (:ready, :human) AND #it[{index}].item_id = :iid",
-                ExpressionAttributeNames={"#d": "decision", "#s": "status", "#it": "items"},
-                ExpressionAttributeValues={
-                    ":d": {"decision": entry.decision.value, "note": entry.note, "decided_at": decided_at},
-                    ":now": decided_at,
-                    ":ready": _DECIDABLE[0],
-                    ":human": _DECIDABLE[1],
-                    ":iid": entry.item_id,
-                },
-            )
-        except ClientError as error:
-            if _conditional_failed(error):
-                raise invalid_state("Yêu cầu này vừa thay đổi trạng thái. Bạn tải lại trang rồi thử lại.") from None
-            raise
         name = stored_items[index]["product_name"]
         _record_audit(
             shop_id,

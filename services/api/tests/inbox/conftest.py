@@ -9,11 +9,13 @@ from __future__ import annotations
 import copy
 import json
 from dataclasses import dataclass, field
+from datetime import timedelta
 from typing import Any
 
 import pytest
 
 from app import clock, db
+from app.inbox import request_label_and_score
 from tests import contract_schema
 from tests.catalog_helpers import add_order, add_product, lock_line, new_request_id
 from tests.events import json_body
@@ -26,6 +28,13 @@ COMPLAINT = "Bình bị mẻ một miếng ở miệng bình."
 _VERDICT_EXAMPLE: dict[str, Any] = json.loads(
     (contract_schema.EXAMPLES / "valid" / "verdict.trusted.json").read_text(encoding="utf-8")
 )
+
+# A valid `Challenge` of the contract examples: the secret of a capture session (data.md `capture_sessions`).
+_CHALLENGE_EXAMPLE: dict[str, Any] = json.loads(
+    (contract_schema.EXAMPLES / "valid" / "classify_result.physical-damage.json").read_text(encoding="utf-8")
+)["challenge"]
+_CAPTURE_WINDOW = timedelta(minutes=30)
+_ONE_DAY = timedelta(days=1)
 
 
 @pytest.fixture
@@ -85,12 +94,12 @@ def build_request(
     order_code: str | None = None,
     request_id: str | None = None,
     lock: bool = True,
-    with_capture: bool = False,
     frames_deleted: bool = False,
     is_sample: bool = False,
 ) -> Built:
     """A product, an order of `len(lines)` lines, and a `requests` row for it. With `lock=True` the order's
-    `active_requests` holds every line (what C2c does when it creates the request)."""
+    `active_requests` holds every line (what C2c does when it creates the request). A request with an item of
+    group (a) or (b) also has a capture summary, `capture_expires_at` and a `capture_sessions` row."""
     lines = lines if lines is not None else [Line()]
     shop_id = seller.shop_id
     request_id = request_id or new_request_id()
@@ -131,6 +140,9 @@ def build_request(
         items.append(item)
         if lock:
             lock_line(shop_id, code, item_id, request_id)
+    has_capture = any(_group_of(item) != "not_verifiable" for item in items)
+    created = clock.now()
+    request_label, request_score = request_label_and_score(items)
     row: dict[str, Any] = {
         "shop_id": shop_id,
         "request_id": request_id,
@@ -142,20 +154,57 @@ def build_request(
         "classification_source": "model",
         "prompt_version": "classify-v3",
         "status": status,
+        "label": request_label,
+        "trust_score": request_score,
         "assess_tier": "strong",
         "cost_estimate_micros": 30_000,
-        "capture": capture_summary(shop_id, request_id, [i["item_id"] for i in items]) if with_capture else [],
+        "capture": capture_summary(shop_id, request_id, [i["item_id"] for i in items]) if has_capture else [],
         "frames_deleted": frames_deleted,
         "is_sample": is_sample,
-        "created_at": clock.iso_utc(clock.now()),
-        "updated_at": clock.iso_utc(clock.now()),
+        "created_at": clock.iso_utc(created),
+        "updated_at": clock.iso_utc(created),
     }
+    if status in ("ready", "needs_human"):
+        row["assessed_at"] = clock.iso_utc(created)
+    if has_capture:
+        expires = created + _CAPTURE_WINDOW
+        row["capture_expires_at"] = clock.iso_utc(expires)
+        db.table("capture_sessions").put_item(Item=capture_session_row(shop_id, request_id, expires))
     db.table("requests").put_item(Item=row)
-    if with_capture:
-        db.table("capture_sessions").put_item(
-            Item={"request_id": request_id, "shop_id": shop_id, "status": "complete", "rev": 3, "ttl": 4_000_000_000}
-        )
     return Built(shop_id, request_id, code, [i["item_id"] for i in items])
+
+
+def _group_of(item: dict[str, Any]) -> str:
+    return str(item["classification"]["group"])
+
+
+def capture_session_row(shop_id: str, request_id: str, expires_at: Any) -> dict[str, Any]:
+    """A complete `capture_sessions` row as data.md lists it: the secret challenge, the state of each beat, the
+    current beat, the device nonce, `expires_at` and `ttl` (one day after `expires_at`)."""
+    challenge = copy.deepcopy(_CHALLENGE_EXAMPLE)
+    beats = [
+        {
+            "index": beat["index"],
+            "status": "passed",
+            "attempt": 1,
+            "issued_at": "2026-11-29T08:41:10.000Z",
+            "deadline_at": "2026-11-29T08:41:30.000Z",
+            "attempts": [{"attempt": 1, "outcome": "pass", "completed_at": "2026-11-29T08:41:26.300Z"}],
+        }
+        for beat in challenge["beats"]
+    ]
+    return {
+        "request_id": request_id,
+        "shop_id": shop_id,
+        "challenge": challenge,
+        "beats": beats,
+        "current_index": len(beats),
+        "device_nonce": "dev-" + "a" * 28,
+        "status": "complete",
+        "rev": 3,
+        "expires_at": clock.iso_utc(expires_at),
+        "ttl": int((expires_at + _ONE_DAY).timestamp()),
+    }
 
 
 def capture_summary(shop_id: str, request_id: str, item_ids: list[str]) -> list[dict[str, Any]]:

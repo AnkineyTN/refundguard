@@ -166,3 +166,30 @@ def test_a_shop_cannot_decide_on_the_request_of_another_shop(seller: Seller, oth
 def test_deciding_needs_a_session() -> None:
     response = call("POST", f"/api/seller/requests/{MISSING}/decision", body={"items": [entry("i1")]})
     assert response["statusCode"] == 401
+
+
+def test_decisions_are_one_write_so_a_failed_condition_writes_none(
+    seller: Seller, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    from app import inbox
+
+    built = three_items(seller)
+    real_load = inbox._load
+
+    def load_then_reopen(shop_id: str, request_id: str) -> dict[str, Any]:
+        row = real_load(shop_id, request_id)
+        # The request is reopened after it was read and before the decisions are written.
+        db.table("requests").update_item(
+            Key={"shop_id": shop_id, "request_id": request_id},
+            UpdateExpression="SET #s = :s",
+            ExpressionAttributeNames={"#s": "status"},
+            ExpressionAttributeValues={":s": "reopened"},
+        )
+        return row
+
+    monkeypatch.setattr(inbox, "_load", load_then_reopen)
+    response = decide(seller, built.request_id, [entry("i1"), entry("i2", "reject"), entry("i3")])
+    assert response["statusCode"] == 409
+    assert error_code(response) == "invalid_state"
+    assert all(item["decision"] is None for item in request_row(built.shop_id, built.request_id)["items"])
+    assert audit_rows(built.request_id) == []
