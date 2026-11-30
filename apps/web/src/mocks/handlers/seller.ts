@@ -6,6 +6,8 @@ import {
   createOrder,
   createProduct,
   createTrialOrder,
+  deleteOrder,
+  deleteProduct,
   listOrders,
   listProducts,
   login,
@@ -14,10 +16,12 @@ import {
   register,
   shopLink,
   suggestOrderCode,
+  updateOrder,
+  updateProduct,
 } from "../store/seller";
 import { decide, deleteFrames, listRequests, reopen, requestDetail } from "../store/inbox";
 import { MockError } from "../store/state";
-import { body, guard, latency } from "./common";
+import { body, guard, latency, rawBody } from "./common";
 
 export function sellerShop(): string {
   const c = getSellerCookie();
@@ -27,7 +31,7 @@ export function sellerShop(): string {
 
 const json = (data: unknown, status = 200) => HttpResponse.json(data as object, { status });
 
-/** Seller endpoints 1–12 (docs/contracts/api.md §5). Inbox endpoints 13–17 come with B4. */
+/** Seller endpoints 1–12 and 28–31 (docs/contracts/api.md §5). The inbox endpoints 13–17 follow. */
 export const sellerAccountHandlers = [
   http.post("*/api/seller/register", ({ request }) =>
     guard(async () => {
@@ -74,6 +78,35 @@ export const sellerAccountHandlers = [
     }),
   ),
   http.get("*/api/seller/orders", () => guard(() => json(transact((s, c) => listOrders(s, c, sellerShop()))))),
+  // Endpoints 28–31. The body of 28 and 30 is checked after the 404 and 409 conditions, so the store validates it.
+  http.patch("*/api/seller/products/:id", ({ params, request }) =>
+    guard(async () => {
+      const shop = sellerShop();
+      const raw = await rawBody(request);
+      await latency("api");
+      return json(transact((s, c) => updateProduct(s, c, shop, String(params.id), raw)));
+    }),
+  ),
+  http.delete("*/api/seller/products/:id", ({ params }) =>
+    guard(() => {
+      transact((s, c) => deleteProduct(s, c, sellerShop(), String(params.id)));
+      return new HttpResponse(null, { status: 204 });
+    }),
+  ),
+  http.put("*/api/seller/orders/:code", ({ params, request }) =>
+    guard(async () => {
+      const shop = sellerShop();
+      const raw = await rawBody(request);
+      await latency("api");
+      return json(transact((s, c) => updateOrder(s, c, shop, String(params.code), raw)));
+    }),
+  ),
+  http.delete("*/api/seller/orders/:code", ({ params }) =>
+    guard(() => {
+      transact((s, c) => deleteOrder(s, c, sellerShop(), String(params.code)));
+      return new HttpResponse(null, { status: 204 });
+    }),
+  ),
 ];
 
 /** Endpoints 13–17: the request inbox and the verdict page. */
@@ -83,7 +116,8 @@ export const sellerInboxHandlers = [
       const q = new URL(request.url).searchParams;
       const label = (q.get("label") || undefined) as RequestLabel | undefined;
       const status = (q.get("status") || undefined) as RequestStatus | undefined;
-      return json(transact((s, c) => listRequests(s, c, sellerShop(), { label, status })));
+      const order_code = q.get("order_code") || undefined;
+      return json(transact((s, c) => listRequests(s, c, sellerShop(), { label, status, order_code })));
     }),
   ),
   http.get("*/api/seller/requests/:id", ({ params }) => guard(() => json(transact((s, c) => requestDetail(s, c, sellerShop(), String(params.id)))))),

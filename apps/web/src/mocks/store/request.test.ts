@@ -39,7 +39,7 @@ describe("createRequest", () => {
     expect(beats[7]!.item_ids).toHaveLength(1);
   });
 
-  it("labels duplicate lines and only photographs groups (a) and (b)", () => {
+  it("item_label is the product name, the line keeps quantity and line_value_vnd, only groups (a) and (b) are photographed", () => {
     const { state, ctx } = fixture();
     const out = createRequest(
       state,
@@ -48,15 +48,30 @@ describe("createRequest", () => {
       body({
         order_code: "DH-CUP2X2",
         items: [
-          { item_id: "i2", complaint_text: "Cốc bị nứt ở quai." },
-          { item_id: "i3", complaint_text: "Shop giao thiếu tai nghe." },
+          { item_id: "i1", complaint_text: "Cốc bị nứt ở quai." },
+          { item_id: "i2", complaint_text: "Shop giao thiếu tai nghe." },
         ],
       }),
     );
     const req = state.requests[out.requestId]!;
-    expect(req.items.map((i) => i.item_label)).toEqual(["Cốc gốm men lam (món 2/2)", "Tai nghe không dây"]);
+    expect(req.items.map((i) => i.item_label)).toEqual(["Cốc gốm men lam", "Tai nghe không dây"]);
+    expect(req.items.map((i) => [i.quantity, i.line_value_vnd])).toEqual([
+      [2, 240_000],
+      [1, 650_000],
+    ]);
     expect(req.items.map((i) => i.label)).toEqual([null, "not_photo_verified"]);
-    expect(state.sessions[out.requestId]!.beats.every((b) => b.item_ids.every((id) => id === "i2"))).toBe(true);
+    expect(state.sessions[out.requestId]!.beats.every((b) => b.item_ids.every((id) => id === "i1"))).toBe(true);
+  });
+
+  it("sending a request sets has_requests on the order, and it stays set after the seller reopens", () => {
+    const { state, ctx } = fixture();
+    const order = state.orders.find((o) => o.order_code === "DH-7K2Q9M")!;
+    expect(order.has_requests).toBe(false);
+    const out = createRequest(state, ctx, SHOP, body());
+    expect(order.has_requests).toBe(true);
+    for (const i of Object.keys(order.active_requests)) delete order.active_requests[i];
+    state.requests[out.requestId]!.status = "reopened";
+    expect(order.has_requests).toBe(true);
   });
 
   it("item not in order → 422 item_not_in_order, nothing locked, no miss", () => {

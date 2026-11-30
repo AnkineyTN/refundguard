@@ -2,7 +2,7 @@ import type * as C from "@refundguard/contracts/types";
 
 /** Every HTTP endpoint of docs/contracts/api.md (numbers in comments), with its contract types. */
 export type ApiGroup = "system" | "seller" | "buyer";
-type Method = "GET" | "POST" | "DELETE";
+type Method = "GET" | "POST" | "PUT" | "PATCH" | "DELETE";
 
 interface Spec<M extends Method, Req, Res, Q = never> {
   method: M;
@@ -32,7 +32,7 @@ export const ENDPOINTS = {
   "seller.createOrder": ep<C.OrderCreateRequest, C.Order>("POST", "/api/seller/orders", "order"), // 10
   "seller.createTrialOrder": ep<never, C.Order>("POST", "/api/seller/orders/trial", "order"), // 11
   "seller.orders": ep<never, C.OrderList>("GET", "/api/seller/orders", "order_list"), // 12
-  "seller.requests": ep<never, C.RequestList, { label?: C.RequestLabel; status?: C.RequestStatus }>(
+  "seller.requests": ep<never, C.RequestList, { label?: C.RequestLabel; status?: C.RequestStatus; order_code?: C.OrderCode }>(
     "GET",
     "/api/seller/requests",
     "request_list",
@@ -41,6 +41,10 @@ export const ENDPOINTS = {
   "seller.decide": ep<C.DecisionRequest, C.RequestDetail>("POST", "/api/seller/requests/{request_id}/decision", "request_detail"), // 15
   "seller.reopen": ep<never, C.RequestDetail>("POST", "/api/seller/requests/{request_id}/reopen", "request_detail"), // 16
   "seller.deleteFrames": ep<never, C.RequestDetail>("DELETE", "/api/seller/requests/{request_id}/frames", "request_detail"), // 17
+  "seller.updateProduct": ep<C.ProductUpdateRequest, C.Product>("PATCH", "/api/seller/products/{product_id}", "product"), // 28
+  "seller.deleteProduct": ep("DELETE", "/api/seller/products/{product_id}", null), // 29
+  "seller.updateOrder": ep<C.OrderUpdateRequest, C.Order>("PUT", "/api/seller/orders/{order_code}", "order"), // 30
+  "seller.deleteOrder": ep("DELETE", "/api/seller/orders/{order_code}", null), // 31
   "buyer.shop": ep<never, C.ShopPublic>("GET", "/api/buyer/shops/{shop_id}", "shop_public"), // 18
   "buyer.orderLookup": ep<C.OrderLookupRequest, C.OrderLookupResult>("POST", "/api/buyer/shops/{shop_id}/order-lookup", "order_lookup_result"), // 19
   "buyer.createRequest": ep<C.BuyerRequestCreate, C.BuyerRequestCreated>("POST", "/api/buyer/shops/{shop_id}/requests", "buyer_request_created"), // 20

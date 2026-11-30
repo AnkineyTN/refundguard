@@ -39,6 +39,7 @@ export function lookupOrder(state: MockState, ctx: Ctx, shopId: string, rawCode:
       product_id: item.product_id,
       product_name: item.product_name,
       price_vnd: item.price_vnd,
+      quantity: item.quantity,
       images: (p?.images ?? []).map((img) => ({ url: absUrl(ctx, img.path) })),
       has_active_request: item.item_id in order.active_requests,
     };

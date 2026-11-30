@@ -5,7 +5,7 @@ const JPEG = Buffer.from(
   "base64",
 );
 
-test("B3 seller: demo login → product with price and photo → order with a repeated product → buyer sees every line", async ({ page }) => {
+test("B3 seller: demo login → product with price and photo → order with three different products → buyer sees every line", async ({ page }) => {
   await page.goto("/seller/login?reset=1&latency=fast");
   await page.getByRole("button", { name: "Dùng tài khoản dùng thử" }).click();
   await expect(page).toHaveURL(/\/seller\/requests$/);
@@ -23,10 +23,10 @@ test("B3 seller: demo login → product with price and photo → order with a re
   expect(code).toMatch(/^DH-[A-Z0-9]{6}$/);
   await page.getByLabel("Sản phẩm dòng 1").selectOption({ label: "Lọ hoa men xanh" });
   await page.getByRole("button", { name: "Thêm món" }).click();
-  await page.getByLabel("Sản phẩm dòng 2").selectOption({ label: "Lọ hoa men xanh" });
+  await page.getByLabel("Sản phẩm dòng 2").selectOption({ label: "Cốc gốm men lam" });
   await page.getByRole("button", { name: "Thêm món" }).click();
   await page.getByLabel("Sản phẩm dòng 3").selectOption({ label: "Bình gốm men lam" });
-  await expect(page.getByTestId("order-total")).toHaveText("1.490.000 ₫");
+  await expect(page.getByTestId("order-total")).toHaveText("1.290.000 ₫");
   await page.getByRole("button", { name: "Tạo đơn", exact: true }).click();
   await expect(page.getByText(code)).toBeVisible();
 
@@ -39,6 +39,6 @@ test("B3 seller: demo login → product with price and photo → order with a re
   await page.goto("/s/k7m4q2xa");
   await page.getByLabel("Mã đơn hàng").fill(code);
   await page.getByRole("button", { name: "Xác nhận" }).click();
-  await expect(page.getByRole("checkbox", { name: /Lọ hoa men xanh|Bình gốm men lam/ })).toHaveCount(3);
-  await expect(page.getByRole("checkbox", { name: "Lọ hoa men xanh (2/2)" })).toBeEnabled();
+  await expect(page.getByRole("checkbox", { name: /Lọ hoa men xanh|Cốc gốm men lam|Bình gốm men lam/ })).toHaveCount(3);
+  await expect(page.getByRole("checkbox", { name: "Lọ hoa men xanh" })).toBeEnabled();
 });

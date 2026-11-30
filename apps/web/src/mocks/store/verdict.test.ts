@@ -54,17 +54,19 @@ describe("verdicts by scenario", () => {
     expect(v.hard_rules.map((h) => h.code)).toContain("virtual_camera");
   });
 
-  it("duplicate_unit flags the second unit and shows the first as a sibling", () => {
-    const req = finished("duplicate_unit", "DH-CUP2X2", [
+  it("a line with quantity 2 gets one verdict for the whole line and no sibling image", () => {
+    const req = finished("all_pass", "DH-CUP2X2", [
       { item_id: "i1", complaint_text: "Cốc bị nứt ở quai." },
-      { item_id: "i2", complaint_text: "Cốc bị nứt ở quai." },
+      { item_id: "i2", complaint_text: "Tai nghe bị mất tiếng bên trái." },
     ]);
-    const [first, second] = req.items;
-    expect(first!.verdict!.hard_rules).toEqual([]);
-    expect(second!.verdict).toMatchObject({ label: "suspected_fake" });
-    expect(second!.verdict!.hard_rules.map((h) => h.code)).toEqual(["duplicate_unit"]);
-    expect(second!.verdict!.evidence_images.map((e) => e.slot)).toContain("sibling_1");
-    expect(contractErrors("verdict", second!.verdict)).toEqual([]);
+    expect(req.items.map((i) => [i.item_label, i.quantity, i.line_value_vnd])).toEqual([
+      ["Cốc gốm men lam", 2, 240_000],
+      ["Tai nghe không dây", 1, 650_000],
+    ]);
+    for (const item of req.items) {
+      expect(contractErrors("verdict", item.verdict)).toEqual([]);
+      expect(item.verdict!.evidence_images.map((e) => e.slot).some((s) => s.startsWith("sibling_"))).toBe(false);
+    }
   });
 
   it("assess_failed goes to needs_human without a verdict", () => {

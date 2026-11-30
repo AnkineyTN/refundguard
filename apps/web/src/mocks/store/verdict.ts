@@ -18,7 +18,7 @@ interface Variant {
   signals: Partial<Record<Signal["key"], Pick<Signal, "status" | "explanation_vi">>>;
 }
 
-const VARIANTS: Record<Exclude<Scenario, "not_verifiable" | "assess_failed" | "duplicate_unit">, Variant | null> = {
+const VARIANTS: Record<Exclude<Scenario, "not_verifiable" | "assess_failed">, Variant | null> = {
   all_pass: null,
   service_busy_once: null,
   late_frame: {
@@ -55,23 +55,16 @@ const VARIANTS: Record<Exclude<Scenario, "not_verifiable" | "assess_failed" | "d
   },
 };
 
-/** duplicate_unit: the closeup of this unit shows the same object as the closeup of an earlier unit of that product. */
-const DUPLICATE: Variant = {
-  label: "suspected_fake",
-  trust_score: 22,
-  suggested_action: "human_review",
-  summary_vi: "Cận cảnh món này trùng với cận cảnh của một đơn vị cùng sản phẩm: có thể cùng một chiếc được chụp hai lần.",
-  hard_rules: [{ code: "duplicate_unit", message_vi: "Cận cảnh trùng với một đơn vị khác cùng sản phẩm trong yêu cầu." }],
-  signals: { same_object: { status: "fail", explanation_vi: "Vết hỏng, hoa văn và nền giống hệt cận cảnh của đơn vị kia." } },
-};
-
 /** Best frame of a beat for this item: the middle frame of the passing (else last) attempt. */
 function beatFrame(req: MockRequest, beat: MockBeat): string {
   const a = beat.attempts.find((x) => x.outcome === "pass") ?? beat.attempts[beat.attempts.length - 1];
   return a?.frame_keys[1] ?? frameKey(req.shop_id, req.request_id, beat.index, a?.attempt ?? 1, 1);
 }
 
-/** Image slots of one item (api.md §5, endpoint 14): overview, closeup, rotate, reference_1..3, sibling_1..3. */
+/**
+ * Image slots of one item (api.md §5, endpoint 14): overview, closeup, rotate, reference_1..3. The sibling_1..3 slots
+ * stay in the contract but are never produced: an order has no two lines of the same product (T03).
+ */
 function evidenceFor(req: MockRequest, item: MockRequestItem, session: MockSession | undefined, products: MockProduct[]): EvidenceImage[] {
   const out: EvidenceImage[] = [];
   const beats = session?.beats ?? [];
@@ -82,21 +75,11 @@ function evidenceFor(req: MockRequest, item: MockRequestItem, session: MockSessi
   }
   const product = products.find((p) => p.product_id === item.product_id);
   product?.images.slice(0, 3).forEach((img, n) => out.push({ slot: `reference_${n + 1}` as ImageSlot, s3_key: `references/${req.shop_id}/${img.image_id}.jpg` }));
-  const siblings = photoItems(req).filter((i) => i.product_id === item.product_id && i.item_id !== item.item_id);
-  siblings.slice(0, 3).forEach((sib, n) => {
-    const beat = find("closeup", sib.item_id);
-    if (beat) out.push({ slot: `sibling_${n + 1}` as ImageSlot, s3_key: beatFrame(req, beat) });
-  });
   return out;
 }
 
-/** The variant of one item: duplicate_unit applies to the later units of a product, the other scenarios to every item. */
-function variantFor(req: MockRequest, item: MockRequestItem, scenario: Scenario): Variant | null {
-  if (scenario === "duplicate_unit") {
-    const units = photoItems(req);
-    const n = units.findIndex((i) => i.item_id === item.item_id);
-    return units.slice(0, n).some((i) => i.product_id === item.product_id) ? DUPLICATE : null;
-  }
+/** The variant of every item for a scenario; null keeps the base (trusted) verdict. */
+function variantFor(scenario: Scenario): Variant | null {
   return scenario in VARIANTS ? VARIANTS[scenario as keyof typeof VARIANTS] : null;
 }
 
@@ -110,7 +93,7 @@ export function buildVerdict(req: MockRequest, item: MockRequestItem, session: M
   v.evidence_images = evidenceFor(req, item, session, products);
   const slots = new Set(v.evidence_images.map((e) => e.slot));
   v.signals = v.signals.map((s) => ({ ...s, grid_refs: s.grid_refs.filter((g) => slots.has(g.image)) }));
-  const variant = variantFor(req, item, scenario);
+  const variant = variantFor(scenario);
   if (variant) {
     v.label = variant.label;
     v.trust_score = variant.trust_score;

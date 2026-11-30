@@ -56,7 +56,7 @@ describe("seller handlers follow the main contracts", () => {
     noContractWarnings();
   });
 
-  it("item not in order → 422 item_not_in_order; the same product on 2 lines is allowed", async () => {
+  it("item not in order → 422 item_not_in_order; the same product on 2 lines is 400", async () => {
     const me = await api("seller.login", { body: { phone: "0912345678", password: "demo1234" } });
     const trial = await api("seller.createTrialOrder", {});
     const err = await api("buyer.createRequest", {
@@ -73,9 +73,115 @@ describe("seller handlers follow the main contracts", () => {
     expect((err as { status: number }).status).toBe(422);
 
     const p = trial.items[0]!.product_id;
-    const dup = await api("seller.createOrder", { body: { order_code: "DH-DUP001", items: [{ product_id: p }, { product_id: p, price_vnd: 1000 }] } });
-    expect(contractErrors("order", dup)).toEqual([]);
-    expect(dup.items.map((i) => i.item_id)).toEqual(["i1", "i2"]);
+    const dup = await api("seller.createOrder", { body: { order_code: "DH-DUP001", items: [{ product_id: p }, { product_id: p, price_vnd: 1000 }] } }).catch((e: unknown) => e);
+    expect(dup).toMatchObject({ status: 400, code: "validation_failed", details: { fields: [{ field: "items.1.product_id" }] } });
+    noContractWarnings();
+  });
+});
+
+const P_VASE = "01KB2X9R4M7P3Q5S8T2V6W0YZA";
+const P_BOWLS = "01KB2X9T6N8Q4R6S9V3W7X1YZB";
+const P_FREE = "01KB2XD5E7F9G1H3J5K7M9N1PQ";
+
+const login = () => api("seller.login", { body: { phone: "0912345678", password: "demo1234" } });
+
+describe("quantity, in_use and has_requests (T03)", () => {
+  it("create order with quantities → every response, list and lookup on contract", async () => {
+    const me = await login();
+    const order = await api("seller.createOrder", { body: { order_code: "DH-QTY003", items: [{ product_id: P_VASE, quantity: 3 }, { product_id: P_BOWLS }] } });
+    expect(contractErrors("order", order)).toEqual([]);
+    expect(order.items.map((i) => [i.quantity, i.line_value_vnd])).toEqual([
+      [3, 2_550_000],
+      [1, 500_000],
+    ]);
+    expect(order).toMatchObject({ order_value_vnd: 3_050_000, has_requests: false });
+    expect(contractErrors("order_list", await api("seller.orders", {}))).toEqual([]);
+    const lookup = await api("buyer.orderLookup", { params: { shop_id: me.shop_id }, body: { order_code: "DH-QTY003" } });
+    expect(contractErrors("order_lookup_result", lookup)).toEqual([]);
+    expect(lookup.items.map((i) => i.quantity)).toEqual([3, 1]);
+    noContractWarnings();
+  });
+
+  it("quantity 0 and 100, a repeated product and a stray order_code in PUT are 400 with fields", async () => {
+    await login();
+    for (const quantity of [0, 100]) {
+      await expect(api("seller.createOrder", { body: { order_code: "DH-QTY004", items: [{ product_id: P_VASE, quantity }] } })).rejects.toMatchObject({
+        status: 400,
+        code: "validation_failed",
+        details: { fields: expect.arrayContaining([expect.objectContaining({ field: "items.0.quantity" })]) },
+      });
+    }
+    await expect(
+      api("seller.createOrder", { body: { order_code: "DH-QTY004", items: [{ product_id: P_VASE }, { product_id: P_BOWLS }, { product_id: P_VASE }] } }),
+    ).rejects.toMatchObject({ status: 400, code: "validation_failed", details: { fields: [{ field: "items.2.product_id" }] } });
+    await expect(
+      api("seller.updateOrder", { params: { order_code: "DH-7K2Q9M" }, body: { order_code: "DH-OTHER1", items: [{ product_id: P_VASE }] } as never }),
+    ).rejects.toMatchObject({ status: 400, code: "validation_failed" });
+  });
+
+  it("products carry in_use; edit and delete of a free product work (28, 29), a used one is 409 product_in_use", async () => {
+    await login();
+    const list = await api("seller.products", {});
+    expect(contractErrors("product_list", list)).toEqual([]);
+    expect(Object.fromEntries(list.items.map((p) => [p.product_id, p.in_use]))).toMatchObject({ [P_VASE]: true, [P_FREE]: false });
+
+    const edited = await api("seller.updateProduct", { params: { product_id: P_FREE }, body: { name: "Đĩa gốm men xanh", price_vnd: 300_000 } });
+    expect(contractErrors("product", edited)).toEqual([]);
+    expect(edited).toMatchObject({ name: "Đĩa gốm men xanh", price_vnd: 300_000, in_use: false });
+
+    const used = await api("seller.updateProduct", { params: { product_id: P_VASE }, body: { name: "Bình khác" } }).catch((e: unknown) => e);
+    expect(used).toMatchObject({ status: 409, code: "product_in_use", messageVi: "Sản phẩm đã có trong đơn hàng nên không sửa hay xóa được" });
+    await expect(api("seller.deleteProduct", { params: { product_id: P_VASE } })).rejects.toMatchObject({ status: 409, code: "product_in_use" });
+
+    await expect(api("seller.updateProduct", { params: { product_id: P_FREE }, body: {} })).rejects.toMatchObject({ status: 400, code: "validation_failed" });
+    await expect(api("seller.deleteProduct", { params: { product_id: "01KB2XZZZZZZZZZZZZZZZZZZZZ" } })).rejects.toMatchObject({ status: 404, code: "product_not_found" });
+    await expect(api("seller.deleteProduct", { params: { product_id: P_FREE } })).resolves.toBeUndefined();
+    expect((await api("seller.products", {})).items.map((p) => p.product_id)).not.toContain(P_FREE);
+    noContractWarnings();
+  });
+
+  it("edit (30) and delete (31) an order; has_requests makes both 409 order_has_requests, also after the buyer sent a request", async () => {
+    const me = await login();
+    const created = await api("seller.createOrder", { body: { order_code: "DH-EDIT02", items: [{ product_id: P_VASE }] } });
+    const edited = await api("seller.updateOrder", { params: { order_code: "DH-EDIT02" }, body: { items: [{ product_id: P_BOWLS, quantity: 2 }, { product_id: P_VASE, quantity: 5 }] } });
+    expect(contractErrors("order", edited)).toEqual([]);
+    expect(edited).toMatchObject({ order_code: "DH-EDIT02", created_at: created.created_at, order_value_vnd: 5_250_000 });
+    expect(edited.items.map((i) => [i.item_id, i.product_id, i.quantity])).toEqual([
+      ["i1", P_BOWLS, 2],
+      ["i2", P_VASE, 5],
+    ]);
+
+    await api("buyer.createRequest", {
+      params: { shop_id: me.shop_id },
+      body: { order_code: "DH-EDIT02", buyer_name: "Lê Thị Hoa", buyer_email: "hoa@example.com", consent: true, items: [{ item_id: "i2", complaint_text: "Bình bị mẻ ở miệng." }] },
+    });
+    const row = (await api("seller.orders", {})).items.find((o) => o.order_code === "DH-EDIT02")!;
+    expect(row.has_requests).toBe(true);
+    const err = await api("seller.updateOrder", { params: { order_code: "DH-EDIT02" }, body: { items: [{ product_id: P_VASE }] } }).catch((e: unknown) => e);
+    expect(err).toMatchObject({ status: 409, code: "order_has_requests", messageVi: "Đơn đã có yêu cầu hoàn hàng nên không sửa hay xóa được" });
+    await expect(api("seller.deleteOrder", { params: { order_code: "DH-EDIT02" } })).rejects.toMatchObject({ status: 409, code: "order_has_requests" });
+
+    await expect(api("seller.deleteOrder", { params: { order_code: "dh-3p8xwa" } })).resolves.toBeUndefined();
+    await expect(api("seller.deleteOrder", { params: { order_code: "DH-3P8XWA" } })).rejects.toMatchObject({ status: 404, code: "order_not_found" });
+    expect((await api("seller.orders", {})).items.map((o) => o.order_code)).not.toContain("DH-3P8XWA");
+    noContractWarnings();
+  });
+
+  it("requests?order_code= keeps one order's requests and validates against request_list", async () => {
+    const me = await login();
+    const send = (code: string, item_id: string) =>
+      api("buyer.createRequest", {
+        params: { shop_id: me.shop_id },
+        body: { order_code: code, buyer_name: "Lê Thị Hoa", buyer_email: "hoa@example.com", consent: true, items: [{ item_id, complaint_text: "Món bị nứt ở quai." }] },
+      });
+    await send("DH-7K2Q9M", "i1");
+    await send("DH-CUP2X2", "i1");
+    const mine = await api("seller.requests", { query: { order_code: "DH-CUP2X2" } });
+    expect(contractErrors("request_list", mine)).toEqual([]);
+    expect(mine.items.map((r) => r.order_code)).toEqual(["DH-CUP2X2"]);
+    expect(mine.items[0]!.items[0]).toMatchObject({ quantity: 2, line_value_vnd: 240_000 });
+    const all = await api("seller.requests", {});
+    expect(new Set(all.items.map((r) => r.order_code))).toEqual(new Set(["DH-7K2Q9M", "DH-CUP2X2", "DH-TRIAL2"]));
     noContractWarnings();
   });
 });

@@ -1,4 +1,3 @@
-import { itemLabels } from "@/lib/items";
 import { buildBeats } from "./catalog";
 import type { Rng } from "./rng";
 import { iso, type MockOrder, type MockProduct, type MockRequest, type MockSession, type MockShop, type MockState } from "./state";
@@ -13,6 +12,8 @@ const P = {
   shirt: "01KB2XA1B2C3D4E5F6G7H8J9KM",
   earbuds: "01KB2XB3C5D7E9F1G3H5J7K9MN",
   cup: "01KB2XC4D6E8F0G2H4J6K8M0NP",
+  /** In no order, so the seller can still edit and delete it. */
+  plate: "01KB2XD5E7F9G1H3J5K7M9N1PQ",
 } as const;
 
 const imgs = (prefix: string, ids: string[]) => ids.map((image_id, i) => ({ image_id, path: `/mock-assets/${prefix}-${i + 1}.svg` }));
@@ -21,8 +22,9 @@ const imgs = (prefix: string, ids: string[]) => ids.map((image_id, i) => ({ imag
 const seedRng: Rng = { next: () => 0.25 };
 
 /**
- * Demo data: one shop, 5 products, 4 orders. DH-CUP2X2 holds two lines of the same cup (CR-3); DH-TRIAL2 has one
- * line already claimed by a sample request.
+ * Demo data: one shop, 6 products, 4 orders. Every order has different products on its lines (T03); DH-CUP2X2 sells
+ * 2 cups on its first line; DH-TRIAL2 has one line already claimed by a sample request, so it has_requests. Five
+ * products are in use; "Đĩa gốm men ngọc" is in no order (in_use: false).
  */
 export function seedState(now: number): MockState {
   const at = (minAgo: number) => iso(now - minAgo * 60_000);
@@ -51,25 +53,31 @@ export function seedState(now: number): MockState {
     product(P.shirt, "Áo thun cotton xanh", 189_000, imgs("tshirt-03", ["01KB2X8P3E5F7H9K1M4N6P8R0S", "01KB2X8P3E5F7H9K1M4N6P8R0T"])),
     product(P.earbuds, "Tai nghe không dây", 650_000, imgs("earbud-04", ["01KB2X8Q4F6G8J0M2N5P7Q9S1T"])),
     product(P.cup, "Cốc gốm men lam", 120_000, imgs("mug-01", ["01KB2X8R5G7H9K1M3P6Q8R0T2V"])),
+    product(P.plate, "Đĩa gốm men ngọc", 280_000, imgs("giftbox-05", ["01KB2X8S6H8J0K2M4Q7R9S1V3W"])),
   ];
   const byId = (id: string) => products.find((p) => p.product_id === id)!;
-  const order = (order_code: string, ids: string[], minAgo: number): MockOrder => {
-    const items = ids.map((product_id, i) => ({ item_id: `i${i + 1}`, product_id, product_name: byId(product_id).name, price_vnd: byId(product_id).price_vnd }));
+  /** Lines are [product_id, quantity]; a product appears once per order. */
+  const order = (order_code: string, lines: [string, number][], minAgo: number): MockOrder => {
+    const items = lines.map(([product_id, quantity], i) => {
+      const p = byId(product_id);
+      return { item_id: `i${i + 1}`, product_id, product_name: p.name, price_vnd: p.price_vnd, quantity, line_value_vnd: p.price_vnd * quantity };
+    });
     return {
       shop_id: DEMO_SHOP_ID,
       order_code,
       items,
-      order_value_vnd: items.reduce((sum, i) => sum + i.price_vnd, 0),
+      order_value_vnd: items.reduce((sum, i) => sum + i.line_value_vnd, 0),
       created_at: at(minAgo),
       is_trial: false,
+      has_requests: false,
       active_requests: {},
     };
   };
   const orders = [
-    order("DH-7K2Q9M", [P.vase, P.bowls], 300),
-    order("DH-3P8XWA", [P.shirt], 240),
-    order("DH-CUP2X2", [P.cup, P.cup, P.earbuds], 220),
-    order("DH-TRIAL2", [P.vase, P.shirt, P.earbuds], 200),
+    order("DH-7K2Q9M", [[P.vase, 1], [P.bowls, 1]], 300),
+    order("DH-3P8XWA", [[P.shirt, 1]], 240),
+    order("DH-CUP2X2", [[P.cup, 2], [P.earbuds, 1]], 220),
+    order("DH-TRIAL2", [[P.vase, 1], [P.shirt, 1], [P.earbuds, 1]], 200),
   ];
 
   // Sample request on line i1 of DH-TRIAL2, already assessed (all beats passed).
@@ -85,7 +93,7 @@ export function seedState(now: number): MockState {
     items: [
       {
         ...line,
-        item_label: itemLabels(trial.items)[0]!,
+        item_label: line.product_name,
         complaint_text: "Bình bị mẻ ở miệng khi mở hộp.",
         group: "physical_damage",
         wrong_item_kind: null,
@@ -111,9 +119,10 @@ export function seedState(now: number): MockState {
   item.label = item.verdict.label;
   item.trust_score = item.verdict.trust_score;
   trial.active_requests[line.item_id] = sampleId;
+  trial.has_requests = true;
 
   return {
-    version: 3,
+    version: 4,
     shops: [shop],
     products,
     orders,
