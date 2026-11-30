@@ -90,14 +90,16 @@ Mọi khóa đều kiểu chuỗi (`S`).
 | `rev` | Số phiên bản để khóa lạc quan |
 | `expires_at` | 30 phút sau khi gửi yêu cầu |
 | `ttl` | `expires_at` + 1 ngày |
+| `frames_deleted` | Cờ do "Xóa ngay" (17, 27) đặt. Khi cờ bật, mọi lần ghi bản tóm tắt sau đó để `frames: []` cho **mọi** lần thử, kể cả lần thử chụp sau lúc xóa; khung hình mới đó vẫn nằm trên S3 tới khi gọi xóa lại hoặc lifecycle 7 ngày xóa |
 
 - Mọi cập nhật kèm điều kiện `rev = :rev` rồi tăng `rev`. Nhờ vậy hai lần báo xong cùng lúc chỉ có một lần được ghi.
+- **Ngoại lệ duy nhất:** endpoint 17 và 27 đặt `frames_deleted` và tăng `rev` (`ADD rev :one`) **không** kèm điều kiện `rev`; điều kiện duy nhất là `attribute_exists(request_id)`, nên yêu cầu không có phiên chụp thì bỏ qua. Nhờ vậy mọi lần ghi của luồng chụp đã chuẩn bị trước lúc xóa đều thua điều kiện `rev`, và không lần ghi nào đưa `s3_key` đã xóa trở lại.
 
 #### Dữ liệu chụp: nguồn và bản tóm tắt
 
 Chốt ngày 30/11, sau review C3a và C2c.
 
-- **Nguồn:** `capture_sessions.beats[].attempts[]`. Chỉ luồng chụp (C2c, C2d) ghi, luôn có điều kiện `rev`.
+- **Nguồn:** `capture_sessions.beats[].attempts[]`. Chỉ luồng chụp (C2c, C2d) ghi, luôn có điều kiện `rev`. "Xóa ngay" (C4) chỉ đặt cờ `frames_deleted` và tăng `rev`, xem ngoại lệ ở trên.
 - **Bản tóm tắt:** `requests.capture[]`, mỗi nhịp là một `CaptureBeatView`, gồm `{index, role, template_id, item_ids, status, attempts}`. Mỗi lần thử **chỉ** gồm các trường của `AttemptView`: `{attempt, instruction_vi, outcome, hint_vi, frames, issued_at, completed_at}`.
   - `frames` là danh sách `{frame_index, s3_key}`: 3 khung khi lần thử có ảnh, rỗng khi `late` hoặc sau khi đã xóa khung hình.
   - Không có trường nào khác, vì `AttemptView` đặt `additionalProperties: false`.
@@ -129,6 +131,7 @@ Một bảng cho mọi bộ đếm, cộng dồn bằng `ADD` nguyên tử.
 | `login_fail#<phone_hash>` | `count`, `locked_until` (epoch giây, số nguyên: lúc hết cửa sổ 15 phút; chỉ là khóa khi `count` đã tới 5) | 15 phút kể từ lần sai cuối |
 | `sessions#<shop_id>#<YYYY-MM-DD>` | `count`: số phiên chụp của shop trong ngày (C4) | 2 ngày |
 | `requests#<ip_hash>#<YYYY-MM-DD>` | `count`: số yêu cầu của một IP trong ngày (C4) | 2 ngày |
+| `images#<shop_id>#<YYYY-MM-DD>` | `count`: số URL tải ảnh sản phẩm shop đã xin trong ngày (endpoint 6, C4) | 2 ngày |
 
 - `ip_hash` và `phone_hash` là HMAC-SHA256 rút gọn 32 ký tự hex, ký bằng khóa phiên.
 - Trần chi phí (C4) đọc `cost#<hôm nay>`:

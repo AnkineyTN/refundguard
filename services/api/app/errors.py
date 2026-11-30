@@ -245,3 +245,16 @@ def daily_cap_reached() -> HttpError:
     return HttpError(
         503, ApiErrorCode.daily_cap_reached, "Hệ thống đã đạt giới hạn trong ngày. Bạn quay lại vào ngày mai nhé."
     )
+
+
+# ------------------------------------------------------------------------------------ daily rate limits (C4)
+
+
+def rate_limited(retry_after_s: int) -> HttpError:
+    """429 when a daily limit (per IP, or per shop) is used up. `retry_after_s` runs to 00:00 UTC of the next day."""
+    return HttpError(
+        429,
+        ApiErrorCode.rate_limited,
+        "Bạn đã gửi quá nhiều lần trong ngày. Vui lòng thử lại vào ngày mai.",
+        {"retry_after_s": retry_after_s},
+    )

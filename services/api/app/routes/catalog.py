@@ -6,7 +6,8 @@ cookie. None reads a shop id from the body, the query or the URL (docs/contracts
 
 from __future__ import annotations
 
-from app import orders, products
+from app import orders, products, rate_limit
+from app.config import get_settings
 from app.gateway import Request, Response
 from app.router import Router
 from app.schemas.generated import OrderCreateRequest, ProductCreateRequest
@@ -18,7 +19,9 @@ router = Router()
 @router.post("/api/seller/product-images")
 def create_product_image(request: Request) -> Response:
     """Endpoint 6: an image id and a presigned `PUT` URL for one JPEG reference image."""
-    return Response.json(products.new_image_upload(require_seller(request)), 201)
+    shop_id = require_seller(request)
+    rate_limit.Holds().reserve(rate_limit.IMAGES, shop_id, get_settings().rate_images_per_shop_day)
+    return Response.json(products.new_image_upload(shop_id), 201)
 
 
 @router.post("/api/seller/products")
