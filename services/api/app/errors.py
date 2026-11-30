@@ -188,3 +188,60 @@ def fields_from_validation_error(error: ValidationError) -> list[ApiFieldError]:
         path = ".".join(str(part) for part in item["loc"]) or "body"
         fields.append(ApiFieldError(field=path[:_MAX_FIELD_NAME], message_vi=_message_vi(item["type"])))
     return fields
+
+
+# -------------------------------------------------------------- errors of the request and capture endpoints (C2c)
+
+
+def item_not_in_order() -> HttpError:
+    """422: an `item_id` that is not a line of the order. Not counted as a wrong order code."""
+    return HttpError(
+        422, ApiErrorCode.item_not_in_order, "Có món không thuộc đơn hàng này. Bạn tải lại trang rồi chọn lại."
+    )
+
+
+def request_exists() -> HttpError:
+    """409 at the submit: a chosen line is already in an open request."""
+    return HttpError(409, ApiErrorCode.request_exists, "Món này đã gửi yêu cầu.")
+
+
+def beat_not_ready() -> HttpError:
+    return HttpError(409, ApiErrorCode.beat_not_ready, "Nhịp này chưa được mở. Bạn quay lại nhịp hiện tại nhé.")
+
+
+def session_complete() -> HttpError:
+    return HttpError(409, ApiErrorCode.session_complete, "Bạn đã chụp xong tất cả các nhịp.")
+
+
+def invalid_state() -> HttpError:
+    return HttpError(
+        409,
+        ApiErrorCode.invalid_state,
+        "Thao tác này không còn phù hợp với trạng thái hiện tại. Bạn tải lại trang nhé.",
+    )
+
+
+def session_expired() -> HttpError:
+    return HttpError(410, ApiErrorCode.session_expired, "Phiên chụp đã hết hạn. Bạn gửi lại yêu cầu để chụp lại.")
+
+
+def beat_closed() -> HttpError:
+    return HttpError(410, ApiErrorCode.beat_closed, "Nhịp này đã hết giờ.")
+
+
+def frame_too_large() -> HttpError:
+    return HttpError(413, ApiErrorCode.frame_too_large, "Ảnh quá lớn. Bạn chụp lại nhé.")
+
+
+def frames_missing() -> HttpError:
+    return HttpError(422, ApiErrorCode.frames_missing, "Chưa tải đủ ảnh lên. Bạn chụp lại nhé.")
+
+
+def ai_unavailable() -> HttpError:
+    return HttpError(502, ApiErrorCode.ai_unavailable, "Hệ thống đang bận. Bạn thử gửi lại sau ít phút.")
+
+
+def daily_cap_reached() -> HttpError:
+    return HttpError(
+        503, ApiErrorCode.daily_cap_reached, "Hệ thống đã đạt giới hạn trong ngày. Bạn quay lại vào ngày mai nhé."
+    )

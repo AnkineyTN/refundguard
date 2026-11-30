@@ -1,0 +1,643 @@
+"""The buyer's capture session (docs/contracts/api.md endpoints 21, 24 to 26, data.md `capture_sessions`).
+
+A session belongs to one request and holds its secret challenge: 3 to 15 beats, each with two variants (the first try
+and the one retake). The server hands out one beat at a time and keeps the clock:
+
+- a beat is shown only when the camera runs (`camera_ready`), and the next one only when the previous one is done
+  (passed, or failed on its second try). A beat has 20 seconds; the upload URLs and the "done" call are accepted
+  for 5 seconds more. The times are the server's (`app.clock`), never the browser's;
+- which unit the rotate beat is about stays in the stored challenge until that beat is shown (`BeatView`);
+- one beat attempt is a record in `beats[i].attempts` with what the pipeline will need: the parameters, the S3 keys of
+  the 3 frames, the check result, the capture meta and the times. An attempt that failed because the AI function could
+  not be reached is removed again (it does not count), so the next call to `next_beat` shows the same attempt;
+- every write of the session is conditional on `rev` and raises it by one, so two calls at once cannot both win.
+
+`load_session` is the one place that turns the `tk_buyer` cookie into a session. It checks the signature, the expiry and
+the `request_id`; C2d adds the check of the device there.
+"""
+
+from __future__ import annotations
+
+import logging
+import math
+from copy import deepcopy
+from dataclasses import dataclass
+from datetime import datetime, timedelta
+from typing import Any
+
+from botocore.exceptions import ClientError
+
+from app import audit, clock, cost, db, media
+from app.ai_client import AiUnavailable, get_ai_client
+from app.config import get_settings
+from app.errors import (
+    beat_closed,
+    beat_not_ready,
+    frame_too_large,
+    frames_missing,
+    invalid_state,
+    not_found,
+    session_complete,
+    session_expired,
+    unauthenticated,
+)
+from app.gateway import Request
+from app.ids import is_shop_id, is_ulid
+from app.pipeline_trigger import get_pipeline_trigger
+from app.schemas.contract_json import to_contract_json
+from app.schemas.generated import (
+    AiCheckBeatRequest,
+    AiErrorResponse,
+    BeatCheckInput,
+    BeatCheckItem,
+    BeatCheckResult,
+    BeatCompleteRequest,
+    BeatCompleteResult,
+    BeatNextStep,
+    BeatParams,
+    BeatUploadUrls,
+    BeatView,
+    BuyerSession,
+    LogAction,
+    LogActor,
+)
+from app.session import read
+from app.signing_key import get_signing_key
+
+logger = logging.getLogger(__name__)
+
+BUYER_COOKIE = "tk_buyer"
+BUYER_COOKIE_PATH = "/api/buyer"
+SESSION_TTL_S = 30 * 60  # api.md section 2: 30 minutes from the moment the request is sent
+ROW_TTL_AFTER_EXPIRY_S = 24 * 60 * 60  # data.md: `ttl` = `expires_at` + 1 day
+BEAT_LIMIT_S = 20
+GRACE_S = 5  # upload URLs and "done" are accepted this long after the deadline
+MAX_ATTEMPTS = 2
+FRAMES_PER_ATTEMPT = 3
+MAX_FRAME_BYTES = 1_572_864  # 1.5 MB
+
+LATE_HINT_VI = "Đã quá thời gian của nhịp này."  # the fixed sentence of hint_code `late` (ai.md section 5)
+BUSY_HINT_VI = "Hệ thống đang bận. Hãy thử lại sau ít giây."  # `service_busy`
+_FALLBACK_HINT_VI = "Chưa đạt yêu cầu. Bạn chụp lại theo hướng dẫn nhé."
+
+SCHEMA_VERSION = "1.0"
+
+# Beat and session states as stored (the same words as the contract's `BeatStatus` and `CaptureSessionStatus`).
+PENDING, ISSUED, PASSED, FAILED = "pending", "issued", "passed", "failed"
+OPEN, COMPLETE, EXPIRED = "open", "complete", "expired"
+
+Event = tuple[LogActor, LogAction, str]
+
+
+# ---------------------------------------------------------------------------------------------- helpers
+
+
+def _parse(stamp: str) -> datetime:
+    return datetime.fromisoformat(stamp)
+
+
+def _iso(moment: datetime) -> str:
+    return clock.iso_utc(moment)
+
+
+def frame_key(shop_id: str, request_id: str, index: int, attempt: int, frame: int) -> str:
+    """`frames/{shop_id}/{request_id}/b{index}-a{attempt}-f{frame}.jpg` (data.md section 3)."""
+    return f"frames/{shop_id}/{request_id}/b{index}-a{attempt}-f{frame}.jpg"
+
+
+def _open_attempt(beat: dict[str, Any]) -> dict[str, Any] | None:
+    attempts = beat["attempts"]
+    return attempts[-1] if attempts and attempts[-1]["completed_at"] is None else None
+
+
+def new_session_row(
+    shop_id: str,
+    request_id: str,
+    challenge: dict[str, Any],
+    units: list[dict[str, Any]],
+    dev: str,
+    created: datetime,
+) -> dict[str, Any]:
+    """The `capture_sessions` row of a new request.
+
+    `units` are the photographed lines, each `{item_id, product_name, item_label, group, wrong_item_kind,
+    damage_location_vi}`: the names the beat views show and what the beat checker is told about each line.
+    """
+    expires = created + timedelta(seconds=SESSION_TTL_S)
+    return {
+        "request_id": request_id,
+        "shop_id": shop_id,
+        "challenge": challenge,
+        "units": units,
+        "beats": [{"index": beat["index"], "status": PENDING, "attempts": []} for beat in challenge["beats"]],
+        "current_index": 1,
+        "device_nonce": dev,
+        "status": OPEN,
+        "rev": 0,
+        "created_at": _iso(created),
+        "expires_at": _iso(expires),
+        "ttl": int(expires.timestamp()) + ROW_TTL_AFTER_EXPIRY_S,
+    }
+
+
+# -------------------------------------------------------------------------------------------- loading
+
+
+@dataclass(frozen=True, slots=True)
+class LoadedSession:
+    row: dict[str, Any]
+    shop_id: str
+    request_id: str
+    dev: str
+    now: datetime
+
+
+def load_session(request: Request) -> LoadedSession:
+    """The session of the `tk_buyer` cookie.
+
+    - No cookie, a bad signature, claims that are not ours, or no such session: `401 unauthenticated`.
+    - A genuine cookie that is past its expiry, or a session past its `expires_at`: `410 session_expired`. The
+      cookie's `exp` is read here instead of in `session.read`, so that an old cookie says "expired" and not "no
+      session". An open session that has run out is marked `expired` (and its request `capture_expired`).
+
+    C2d adds the check of `dev` (`409 session_moved`) here, and only here.
+    """
+    value = request.cookies.get(BUYER_COOKIE)
+    if not value:
+        raise unauthenticated()
+    now = clock.now()
+    payload = read(value, typ="buyer", key=get_signing_key(), now_s=0)  # signature, `typ` and `v`; `exp` just below
+    shop_id, request_id, dev = payload.get("shop_id"), payload.get("request_id"), payload.get("dev")
+    if not (isinstance(shop_id, str) and is_shop_id(shop_id) and isinstance(request_id, str) and is_ulid(request_id)):
+        raise unauthenticated()
+    if not isinstance(dev, str) or not dev:
+        raise unauthenticated()
+    row = db.get_item("capture_sessions", {"request_id": request_id})
+    cookie_expired = int(payload["exp"]) <= int(now.timestamp())
+    if row is None or row.get("shop_id") != shop_id:
+        if cookie_expired:
+            raise session_expired()
+        raise unauthenticated()
+    if cookie_expired or _parse(row["expires_at"]) <= now:
+        _mark_expired(row, now)
+        raise session_expired()
+    return LoadedSession(row=row, shop_id=shop_id, request_id=request_id, dev=dev, now=now)
+
+
+def _mark_expired(row: dict[str, Any], now: datetime) -> None:
+    """Best effort: an open session that ran out becomes `expired`, and its request `capture_expired`."""
+    if row.get("status") != OPEN:
+        return
+    stamp = _iso(now)
+    try:
+        db.dynamodb_client().transact_write_items(
+            TransactItems=[
+                {
+                    "Update": {
+                        "TableName": db.table_name("capture_sessions"),
+                        "Key": {"request_id": row["request_id"]},
+                        "UpdateExpression": "SET #s = :expired, rev = :new",
+                        "ConditionExpression": "rev = :rev AND #s = :open",
+                        "ExpressionAttributeNames": {"#s": "status"},
+                        "ExpressionAttributeValues": {
+                            ":expired": EXPIRED,
+                            ":open": OPEN,
+                            ":rev": row["rev"],
+                            ":new": row["rev"] + 1,
+                        },
+                    }
+                },
+                {
+                    "Update": {
+                        "TableName": db.table_name("requests"),
+                        "Key": {"shop_id": row["shop_id"], "request_id": row["request_id"]},
+                        "UpdateExpression": "SET #s = :expired, updated_at = :now",
+                        "ConditionExpression": "#s = :capturing",
+                        "ExpressionAttributeNames": {"#s": "status"},
+                        "ExpressionAttributeValues": {
+                            ":expired": "capture_expired",
+                            ":capturing": "capturing",
+                            ":now": stamp,
+                        },
+                    }
+                },
+            ]
+        )
+    except ClientError:
+        return  # someone else moved the request first (a reopen, a late write): nothing to do
+    audit.record_best_effort(
+        row["shop_id"], row["request_id"], LogActor.system, LogAction.capture_expired, "Phiên chụp đã hết hạn."
+    )
+
+
+# -------------------------------------------------------------------------------------------- views
+
+
+def _beat_view(state: dict[str, Any], beat: dict[str, Any], attempt: dict[str, Any], now: datetime) -> BeatView:
+    """The `BeatView` of an issued attempt. This is the only place the units of a beat are named for the buyer."""
+    challenge_beat = state["challenge"]["beats"][beat["index"] - 1]
+    units = {unit["item_id"]: unit for unit in state["units"]}
+    members = [units[item_id] for item_id in challenge_beat["item_ids"]]
+    variant = challenge_beat["variants"][attempt["attempt"] - 1]
+    return BeatView.model_validate(
+        {
+            "index": beat["index"],
+            "role": challenge_beat["role"],
+            "attempt": attempt["attempt"],
+            "max_attempts": MAX_ATTEMPTS,
+            "template_id": challenge_beat["template_id"],
+            "product_names": [member["product_name"] for member in members],
+            "item_labels": [member["item_label"] for member in members],
+            "instruction_vi": variant["instruction_vi"],
+            "time_limit_s": BEAT_LIMIT_S,
+            "issued_at": attempt["issued_at"],
+            "deadline_at": attempt["deadline_at"],
+            "server_now": _iso(now),
+        }
+    )
+
+
+def session_view(loaded: LoadedSession) -> BuyerSession:
+    """Endpoint 21. The beats are only an index and a status, so a beat that was not shown yet reveals nothing."""
+    state = loaded.row
+    current: BeatView | None = None
+    if state["status"] == OPEN:
+        beat = state["beats"][state["current_index"] - 1]
+        attempt = _open_attempt(beat)
+        if attempt is not None:
+            current = _beat_view(state, beat, attempt, loaded.now)
+    return BuyerSession.model_validate(
+        {
+            "status": state["status"],
+            "capture_expires_at": state["expires_at"],
+            "beats": [{"index": beat["index"], "status": beat["status"]} for beat in state["beats"]],
+            "current_beat": current,
+        }
+    )
+
+
+# ----------------------------------------------------------------------------------------- state changes
+
+
+def _beat_at(state: dict[str, Any], index: int) -> dict[str, Any]:
+    if not 1 <= index <= len(state["beats"]):
+        raise not_found()
+    beat: dict[str, Any] = state["beats"][index - 1]
+    return beat
+
+
+def _issue(state: dict[str, Any], beat: dict[str, Any], now: datetime) -> dict[str, Any]:
+    """Start the next attempt of `beat`: attempt number = attempts so far + 1, with its own variant and a new clock."""
+    number = len(beat["attempts"]) + 1
+    if number > MAX_ATTEMPTS:
+        raise invalid_state()
+    challenge_beat = state["challenge"]["beats"][beat["index"] - 1]
+    variant = challenge_beat["variants"][number - 1]
+    record: dict[str, Any] = {
+        "attempt": number,
+        "params": variant["params"],
+        "instruction_vi": variant["instruction_vi"],
+        "outcome": None,
+        "hint_vi": None,
+        "frame_keys": [],
+        "best_frame_index": None,
+        "check": None,
+        "capture_meta": None,
+        "issued_at": _iso(now),
+        "deadline_at": _iso(now + timedelta(seconds=BEAT_LIMIT_S)),
+        "completed_at": None,
+    }
+    beat["attempts"].append(record)
+    beat["status"] = ISSUED
+    return record
+
+
+def _close(
+    state: dict[str, Any],
+    beat: dict[str, Any],
+    attempt: dict[str, Any],
+    *,
+    outcome: str,
+    hint_vi: str | None,
+    now: datetime,
+    events: list[Event],
+) -> BeatNextStep:
+    """Record how an attempt ended and move the session on: a retake, the next beat, or the end."""
+    attempt["outcome"] = outcome
+    attempt["hint_vi"] = hint_vi
+    attempt["completed_at"] = _iso(now)
+    if outcome == "pass":
+        beat["status"] = PASSED
+    elif attempt["attempt"] >= MAX_ATTEMPTS:
+        beat["status"] = FAILED
+    else:
+        return BeatNextStep.retry  # the beat stays `issued`; the buyer asks for the retake with next_beat
+    verdict_vi = "đạt" if beat["status"] == PASSED else "không đạt"
+    events.append((LogActor.buyer, LogAction.beat_completed, f"Nhịp {beat['index']} đã xong: {verdict_vi}."))
+    if beat["index"] >= len(state["beats"]):
+        state["status"] = COMPLETE
+        events.append((LogActor.buyer, LogAction.capture_completed, "Người mua đã chụp xong mọi nhịp."))
+        return BeatNextStep.done
+    state["current_index"] = beat["index"] + 1
+    return BeatNextStep.next_beat
+
+
+def _capture_summary(state: dict[str, Any]) -> list[dict[str, Any]]:
+    """`requests.capture` (data.md): the beats as `CaptureBeatView` with S3 keys, plus what the pipeline needs of an
+    attempt (`params`, `check`, `capture_meta`, `best_frame_index`)."""
+    summary: list[dict[str, Any]] = []
+    for challenge_beat, beat in zip(state["challenge"]["beats"], state["beats"], strict=True):
+        summary.append(
+            {
+                "index": beat["index"],
+                "role": challenge_beat["role"],
+                "template_id": challenge_beat["template_id"],
+                "item_ids": challenge_beat["item_ids"],
+                "status": beat["status"],
+                "attempts": beat["attempts"],
+            }
+        )
+    return summary
+
+
+def _save(loaded: LoadedSession, state: dict[str, Any], *, finish_request: bool) -> None:
+    """Write the session, conditional on `rev`. With `finish_request` the request moves to `assessing` and gets its
+    `capture` in the same transaction. A lost race (or a request that is no longer `capturing`) is `409 invalid_state`."""
+    row = loaded.row
+    items: list[dict[str, Any]] = [
+        {
+            "Update": {
+                "TableName": db.table_name("capture_sessions"),
+                "Key": {"request_id": loaded.request_id},
+                "UpdateExpression": "SET beats = :beats, current_index = :ci, #s = :status, rev = :new",
+                "ConditionExpression": "rev = :rev",
+                "ExpressionAttributeNames": {"#s": "status"},
+                "ExpressionAttributeValues": {
+                    ":beats": state["beats"],
+                    ":ci": state["current_index"],
+                    ":status": state["status"],
+                    ":rev": row["rev"],
+                    ":new": row["rev"] + 1,
+                },
+            }
+        }
+    ]
+    if finish_request:
+        items.append(
+            {
+                "Update": {
+                    "TableName": db.table_name("requests"),
+                    "Key": {"shop_id": loaded.shop_id, "request_id": loaded.request_id},
+                    "UpdateExpression": "SET #s = :assessing, capture = :capture, updated_at = :now",
+                    "ConditionExpression": "#s = :capturing",
+                    "ExpressionAttributeNames": {"#s": "status"},
+                    "ExpressionAttributeValues": {
+                        ":assessing": "assessing",
+                        ":capturing": "capturing",
+                        ":capture": _capture_summary(state),
+                        ":now": _iso(loaded.now),
+                    },
+                }
+            }
+        )
+    try:
+        db.dynamodb_client().transact_write_items(TransactItems=items)  # type: ignore[arg-type]
+    except ClientError as error:
+        if error.response.get("Error", {}).get("Code") == "TransactionCanceledException":
+            raise invalid_state() from None
+        raise
+
+
+def _after_save(loaded: LoadedSession, events: list[Event], *, finished: bool) -> None:
+    """Audit lines, and the start of the pipeline when the last beat is done. Both come after the write."""
+    for actor, action, detail in events:
+        audit.record_best_effort(loaded.shop_id, loaded.request_id, actor, action, detail)
+    if finished:
+        try:
+            get_pipeline_trigger().start(loaded.shop_id, loaded.request_id)
+        except Exception as error:  # noqa: BLE001  the capture is saved; a lost start is logged for a person to see
+            logger.error("pipeline_start_failed request_id=%s type=%s", loaded.request_id, type(error).__name__)
+
+
+# ------------------------------------------------------------------------------------------- endpoint 24
+
+
+def next_beat(loaded: LoadedSession) -> BeatView:
+    """Endpoint 24: show the next beat (or retake) and start its clock.
+
+    A beat that is still running is shown again as it is. One that ran past its deadline plus the 5 seconds is
+    recorded as `late` first, and then the call goes on to what comes next. When that was the last beat the session
+    is complete, and the answer is `409 session_complete`.
+    """
+    state = deepcopy(loaded.row)
+    now = loaded.now
+    if state["status"] != OPEN:
+        raise session_complete() if state["status"] == COMPLETE else session_expired()
+    events: list[Event] = []
+    beat = state["beats"][state["current_index"] - 1]
+    running = _open_attempt(beat)
+    if running is not None:
+        if now <= _parse(running["deadline_at"]) + timedelta(seconds=GRACE_S):
+            return _beat_view(state, beat, running, now)
+        _close(state, beat, running, outcome="late", hint_vi=LATE_HINT_VI, now=now, events=events)
+        if state["status"] == COMPLETE:
+            _save(loaded, state, finish_request=True)
+            _after_save(loaded, events, finished=True)
+            raise session_complete()
+        beat = state["beats"][state["current_index"] - 1]
+    first_beat_ever = not any(each["attempts"] for each in state["beats"])
+    attempt = _issue(state, beat, now)
+    if first_beat_ever:
+        events.append((LogActor.buyer, LogAction.capture_started, "Người mua mở camera và bắt đầu chụp."))
+    _save(loaded, state, finish_request=False)
+    _after_save(loaded, events, finished=False)
+    return _beat_view(state, beat, attempt, now)
+
+
+# ------------------------------------------------------------------------------------------- endpoint 25
+
+
+def upload_urls(loaded: LoadedSession, index: int) -> BeatUploadUrls:
+    """Endpoint 25: three presigned `PUT` URLs for the running attempt, good until its deadline plus 5 seconds."""
+    state, now = loaded.row, loaded.now
+    if state["status"] != OPEN:
+        raise beat_closed()
+    beat = _beat_at(state, index)
+    if index > state["current_index"]:
+        raise beat_not_ready()
+    if index < state["current_index"]:
+        raise beat_closed()
+    attempt = _open_attempt(beat)
+    if attempt is None:
+        raise beat_not_ready()  # between a failed try and the retake: next_beat has not shown it yet
+    closes = _parse(attempt["deadline_at"]) + timedelta(seconds=GRACE_S)
+    if now > closes:
+        raise beat_closed()
+    lifetime_s = max(1, math.ceil((closes - now).total_seconds()))
+    settings = get_settings()
+    client = media._client(settings.aws_region)  # the shared S3 client of app.media
+    frames = []
+    for frame in range(FRAMES_PER_ATTEMPT):
+        key = frame_key(loaded.shop_id, loaded.request_id, index, attempt["attempt"], frame)
+        url = client.generate_presigned_url(
+            "put_object",
+            Params={"Bucket": settings.media_bucket, "Key": key, "ContentType": media.JPEG},
+            ExpiresIn=lifetime_s,
+        )
+        frames.append({"frame_index": frame, "upload_url": url})
+    return BeatUploadUrls.model_validate(
+        {
+            "index": index,
+            "attempt": attempt["attempt"],
+            "content_type": media.JPEG,
+            "expires_at": _iso(closes),
+            "frames": frames,
+        }
+    )
+
+
+# ------------------------------------------------------------------------------------------- endpoint 26
+
+
+def _best_key(beat: dict[str, Any]) -> str | None:
+    """The best frame a beat produced: the one `check_beat` chose in the attempt that passed, else in the last
+    attempt that had frames."""
+    found: str | None = None
+    for attempt in beat["attempts"]:
+        keys = attempt["frame_keys"]
+        if not keys or attempt["outcome"] is None:
+            continue
+        chosen = keys[attempt["best_frame_index"] or 0]
+        if attempt["outcome"] == "pass":
+            return str(chosen)
+        found = str(chosen)
+    return found
+
+
+def _compare_key(state: dict[str, Any], beat: dict[str, Any]) -> str | None:
+    """`compare_frame_key` of ai.md section 5: the overview of the group for a closeup, the item's closeup for the
+    rotate beat, nothing for an overview."""
+    challenge_beats = state["challenge"]["beats"]
+    mine = challenge_beats[beat["index"] - 1]
+    earlier = range(beat["index"] - 2, -1, -1)
+    if mine["role"] == "closeup":
+        for position in earlier:
+            if challenge_beats[position]["role"] == "overview":
+                return _best_key(state["beats"][position])
+    elif mine["role"] == "rotate":
+        for position in earlier:
+            if (
+                challenge_beats[position]["role"] == "closeup"
+                and challenge_beats[position]["item_ids"] == mine["item_ids"]
+            ):
+                return _best_key(state["beats"][position])
+    return None
+
+
+def _check_frames(keys: list[str]) -> None:
+    """`HeadObject` on each frame: it exists, is at most 1.5 MB, and is `image/jpeg` (data.md section 3)."""
+    found = [media.head(key) for key in keys]
+    if any(info is None for info in found):
+        raise frames_missing()
+    infos = [info for info in found if info is not None]
+    if any(info.size > MAX_FRAME_BYTES for info in infos):
+        raise frame_too_large()
+    if any(info.content_type != media.JPEG for info in infos):
+        raise frames_missing()
+
+
+def _run_check(
+    loaded: LoadedSession, state: dict[str, Any], beat: dict[str, Any], attempt: dict[str, Any], keys: list[str]
+) -> BeatCheckResult | None:
+    """`check_beat`, or None when the AI function could not give an answer (the attempt then does not count)."""
+    challenge_beat = state["challenge"]["beats"][beat["index"] - 1]
+    units = {unit["item_id"]: unit for unit in state["units"]}
+    request = AiCheckBeatRequest(
+        schema_version=SCHEMA_VERSION,
+        mode="check_beat",
+        input=BeatCheckInput(
+            request_id=loaded.request_id,
+            beat_index=beat["index"],
+            role=challenge_beat["role"],
+            attempt=attempt["attempt"],
+            template_id=challenge_beat["template_id"],
+            params=BeatParams.model_validate(attempt["params"]),
+            instruction_vi=attempt["instruction_vi"],
+            items=[
+                BeatCheckItem.model_validate({k: units[item_id][k] for k in BeatCheckItem.model_fields})
+                for item_id in challenge_beat["item_ids"]
+            ],
+            frame_keys=keys,
+            compare_frame_key=_compare_key(state, beat),
+        ),
+    )
+    try:
+        answer = get_ai_client().check_beat(request)
+    except AiUnavailable:
+        return None
+    if isinstance(answer, AiErrorResponse):
+        cost.add_usage(answer.error.llm_usage)
+        return None
+    cost.add_usage(answer.llm_usage)
+    return answer
+
+
+def _result(index: int, attempt: int, outcome: str, hint_vi: str | None, step: BeatNextStep) -> BeatCompleteResult:
+    return BeatCompleteResult.model_validate(
+        {
+            "index": index,
+            "attempt": attempt,
+            "outcome": outcome,
+            "hint_vi": hint_vi,
+            "next": step,
+            "attempts_left": MAX_ATTEMPTS - attempt,
+        }
+    )
+
+
+def complete_beat(loaded: LoadedSession, index: int, body: BeatCompleteRequest) -> BeatCompleteResult:
+    """Endpoint 26: the buyer says the 3 frames of the running attempt are uploaded.
+
+    Late (past the deadline plus 5 seconds): the attempt counts as `late` and no model is called. Otherwise the
+    frames are checked on S3 (a problem there is an error and does not count), then `check_beat` decides `pass`,
+    `fail` or `unclear`. If the AI function cannot answer, the answer is `unclear` with a "busy" hint, the attempt is
+    not counted, and `next_beat` will show it again with a new clock.
+    """
+    state = deepcopy(loaded.row)
+    now = loaded.now
+    if state["status"] != OPEN:
+        raise invalid_state()
+    beat = _beat_at(state, index)
+    attempt = _open_attempt(beat)
+    if index != state["current_index"] or attempt is None or attempt["attempt"] != body.attempt:
+        raise invalid_state()
+    number = attempt["attempt"]
+    meta = to_contract_json(body.capture_meta)
+    events: list[Event] = []
+    hint_vi: str | None
+
+    if now > _parse(attempt["deadline_at"]) + timedelta(seconds=GRACE_S):
+        attempt["capture_meta"] = meta
+        outcome, hint_vi = "late", LATE_HINT_VI
+    else:
+        keys = [
+            frame_key(loaded.shop_id, loaded.request_id, index, number, frame) for frame in range(FRAMES_PER_ATTEMPT)
+        ]
+        _check_frames(keys)
+        check = _run_check(loaded, state, beat, attempt, keys)
+        if check is None:
+            beat["attempts"].pop()  # not counted: next_beat shows this attempt again
+            _save(loaded, state, finish_request=False)
+            return _result(index, number, "unclear", BUSY_HINT_VI, BeatNextStep.retry)
+        outcome = check.outcome.value
+        hint_vi = None if outcome == "pass" else (check.hint_vi or _FALLBACK_HINT_VI)
+        attempt["frame_keys"] = keys
+        attempt["best_frame_index"] = check.best_frame_index
+        attempt["check"] = to_contract_json(check)
+        attempt["capture_meta"] = meta
+
+    step = _close(state, beat, attempt, outcome=outcome, hint_vi=hint_vi, now=now, events=events)
+    finished = step is BeatNextStep.done
+    _save(loaded, state, finish_request=finished)
+    _after_save(loaded, events, finished=finished)
+    return _result(index, number, outcome, hint_vi, step)

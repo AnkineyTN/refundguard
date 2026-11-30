@@ -32,12 +32,21 @@ ENV_VARS: tuple[str, ...] = (
     "DAILY_COST_SOFT_USD",
     "DAILY_COST_HARD_USD",
     "APP_VERSION",
+    "COST_EST_CHECK_BEAT_MICROS",
+    "COST_EST_ASSESS_STRONG_MICROS",
+    "COST_EST_ASSESS_FAST_MICROS",
+    "AI_INVOKE_TIMEOUT_S",
 )
 
 DEFAULT_TABLE_PREFIX = "tk-local-"
 DEFAULT_REGION = "ap-southeast-1"
 DEFAULT_APP_VERSION = "0.1.0"
 MAX_APP_VERSION_LENGTH = 40  # contracts/api-common.schema.json#/$defs/health
+# Defaults of the optional variables of infra.md section 3 (A1 tunes the cost estimates from real measurements).
+DEFAULT_COST_EST_CHECK_BEAT_MICROS = 500
+DEFAULT_COST_EST_ASSESS_STRONG_MICROS = 25_000
+DEFAULT_COST_EST_ASSESS_FAST_MICROS = 1_500
+DEFAULT_AI_INVOKE_TIMEOUT_S = 25  # inside the 29 s of API Gateway
 
 
 class ConfigError(ValueError):
@@ -60,6 +69,11 @@ class Settings:
     daily_cost_hard_usd: Decimal
     app_version: str
     aws_region: str
+    # C2c: estimates of the cost of one model call, in micro-USD, and how long the API waits for the AI function.
+    cost_est_check_beat_micros: int = DEFAULT_COST_EST_CHECK_BEAT_MICROS
+    cost_est_assess_strong_micros: int = DEFAULT_COST_EST_ASSESS_STRONG_MICROS
+    cost_est_assess_fast_micros: int = DEFAULT_COST_EST_ASSESS_FAST_MICROS
+    ai_invoke_timeout_s: int = DEFAULT_AI_INVOKE_TIMEOUT_S
 
     @classmethod
     def from_env(cls, env: Mapping[str, str]) -> Settings:
@@ -86,6 +100,12 @@ class Settings:
             # The health contract caps the version at 40 characters; a longer label is cut, not an outage.
             app_version=text("APP_VERSION", DEFAULT_APP_VERSION)[:MAX_APP_VERSION_LENGTH],
             aws_region=text("AWS_REGION") or text("AWS_DEFAULT_REGION", DEFAULT_REGION),
+            cost_est_check_beat_micros=_count(env, "COST_EST_CHECK_BEAT_MICROS", DEFAULT_COST_EST_CHECK_BEAT_MICROS),
+            cost_est_assess_strong_micros=_count(
+                env, "COST_EST_ASSESS_STRONG_MICROS", DEFAULT_COST_EST_ASSESS_STRONG_MICROS
+            ),
+            cost_est_assess_fast_micros=_count(env, "COST_EST_ASSESS_FAST_MICROS", DEFAULT_COST_EST_ASSESS_FAST_MICROS),
+            ai_invoke_timeout_s=_count(env, "AI_INVOKE_TIMEOUT_S", DEFAULT_AI_INVOKE_TIMEOUT_S, minimum=1),
         )
 
 
@@ -98,6 +118,15 @@ def _usd(env: Mapping[str, str], name: str, default: str) -> Decimal:
     if not value.is_finite() or value < 0:
         raise ConfigError(f"{name} must be a non-negative decimal number")
     return value
+
+
+def _count(env: Mapping[str, str], name: str, default: int, *, minimum: int = 0) -> int:
+    raw = env.get(name, "").strip()
+    if not raw:
+        return default
+    if not raw.isascii() or not raw.isdigit() or int(raw) < minimum:
+        raise ConfigError(f"{name} must be a whole number of at least {minimum}")
+    return int(raw)
 
 
 def get_settings() -> Settings:
