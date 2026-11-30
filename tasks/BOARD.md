@@ -14,8 +14,8 @@ Trạng thái: `todo`, `doing`, `review`, `changes`, `merged`, `cut`.
 | A2 | Phân loại mọi món một lần + bộ dựng thử thách 3–15 nhịp | AI | kiro | merged | vào `main` qua PR #4 (`3ce588c`) | hợp đồng nhiều món | Kiro: A2 + A4 dùng chung 71,30 credit (kể cả vòng sửa 1) |
 | A3 | Kiểm tra từng nhịp (mã + prompt; đo 60 khung do người) | AI | kiro | merged | vào `main` qua PR #7 (`969c14d`) | A2 | Cần người đo: ≥90% trên 60 khung, trung vị < 3 giây. Việc nhỏ còn lại: thêm `types-jsonschema` cho `mypy tests` |
 | A4 | Thẩm định từng món + công thức điểm | AI | kiro | merged | vào `main` qua PR #7 (`ab0b10d`, `9a81462`) | hợp đồng nhiều món |  |
-| A5 | Entrypoint AgentCore, chạy được trong Lambda (deploy do người) | Hạ tầng | kiro | changes | `feat/A5-kiro` | A3, A4, C1b | Review vòng 1: REQUEST_CHANGES (MEDIA_BUCKET, ghim log botocore, test 429, mức log `app`, `serve` không ném). Đã giao lại Kiro (`.agent-logs/A5.feedback.md`). Điều phối chốt: không thêm `kms:Decrypt` (C1a dùng `aws/ssm`); `botocore`, `boto3`, `urllib3` luôn ở WARNING; `MEDIA_BUCKET` chỉ bắt buộc khi `LLM_PROVIDER=anthropic` |
-| A6 | Script đánh giá 4 lớp (chụp bộ kiểm thử: cả nhóm) | AI | kiro (script) | review | `feat/A6-kiro` (`3946c3a`) | A4 | Script chạy tay nên review bằng `reviewer` model sonnet. Vòng 1: REQUEST_CHANGES (mã thoát). Điều phối chốt mã thoát 0 khi mọi lớp đạt, 1 khi có lớp chưa đạt, 2 khi lỗi chạy. Còn mở: cách xuất `AssessInput` từ bản deploy (chốt sau C3b) |
+| A5 | Entrypoint AgentCore, chạy được trong Lambda (deploy do người) | Hạ tầng | kiro | merged | vào `main` qua PR #9 (`4017900`) | A3, A4, C1b | Review vòng 2: APPROVE. Điều phối chốt: không thêm `kms:Decrypt` (C1a dùng `aws/ssm`); `botocore`, `boto3`, `urllib3` luôn ở WARNING; `MEDIA_BUCKET` chỉ bắt buộc khi `LLM_PROVIDER=anthropic` |
+| A6 | Script đánh giá 4 lớp (chụp bộ kiểm thử: cả nhóm) | AI | kiro (script) | merged | vào `main` qua PR #8 (`fe98953`) | A4 | Script chạy tay nên review bằng `reviewer` model sonnet. Review vòng 2: APPROVE. Điều phối chốt mã thoát 0 khi mọi lớp đạt, 1 khi có lớp chưa đạt, 2 khi lỗi chạy. Còn mở: cách xuất `AssessInput` từ bản deploy (chốt sau C3b) |
 | A7a | Nhịp bổ sung (P1) | AI | — | todo | — | cổng P0 | Hoãn tới cổng P0 12:00 ngày 01/12 (quy tắc 13). Hợp đồng giữ `extra_pending`, `awaiting_extra`. Bỏ P1 thì yêu cầu "Cần thêm bằng chứng" vào thẳng hộp người bán |
 | A7b | Trợ lý hỏi đáp (P2) | AI | — | cut | — | — | Đưa lên slide lộ trình |
 | A8 | Số liệu và 3 slide kỹ thuật | — | Thái | todo | — | A6 |  |
@@ -29,15 +29,15 @@ Trạng thái: `todo`, `doing`, `review`, `changes`, `merged`, `cut`.
 | B7 | Video 3 phút | — | thành viên B | todo | — | P0 xong |  |
 | C1a | Tài khoản AWS, Budgets, IAM, role deploy OIDC, Anthropic Console, khóa trong SSM | Hạ tầng | Thái | todo | — | — | Chặn deploy lần 1 lúc 12:00 ngày 30/11 |
 | C1b | Hạ tầng dạng mã: S3 + CloudFront, API Gateway + Lambda, DynamoDB | Hạ tầng | kiro | merged | vào `main` qua PR #4 | T00 | Kiro: 9,14 credit (2 vòng review) |
-| C1c | Workflow deploy build `apps/web`, đồng bộ lên web bucket, xóa cache CloudFront | Hạ tầng | kiro | todo | thẻ `tasks/C1c.md` | C1b | Đợt 1, giao khi có chỗ trống. Máy của Thái không cần khóa AWS |
+| C1c | Workflow deploy build `apps/web`, đồng bộ lên web bucket, xóa cache CloudFront | Hạ tầng | kiro | review | `feat/C1c-kiro` (`bc9ba7b`) | C1b | Vòng 1: APPROVE, nhưng điều phối yêu cầu sửa trước khi merge (cache header, thứ tự upload, bớt log, lỗi khi không khớp package). Vòng 2 đang review. Máy của Thái không cần khóa AWS |
 | C2a | Bảng DynamoDB, đăng ký và đăng nhập, cookie phiên | API | sonnet-dev | merged | vào `main` qua PR #7 (`3b5f9a6`) | T00 | C5 phải ghi `email` vào `accounts` (dùng `accounts.create_seller`) |
-| C2b | Sản phẩm, đơn, link shop, tra mã đơn + khóa tạm theo IP | API | kiro | review | `feat/C2b-kiro` (`e644dd9`) | C2a | Vòng 2 (vòng cuối của Kiro) đang review. Khi gộp: ghi giới hạn 500 đơn của (12) vào `api.md` trong cùng PR |
-| C2c | Gửi yêu cầu nhiều món, phiên chụp 3–15 nhịp (20, 21, 24–26), `AiClient` fake và lambda, gọi `PipelineFunction` | API | kiro | todo | thẻ `tasks/C2c.md` | C2b | Đợt 2 |
+| C2b | Sản phẩm, đơn, link shop, tra mã đơn + khóa tạm theo IP | API | kiro | merged | vào `main` qua PR #10 (`3dd50df`) | C2a | Review vòng 2: APPROVE. Giới hạn 500 đơn của (12) đã ghi vào `api.md` trong cùng PR |
+| C2c | Gửi yêu cầu nhiều món, phiên chụp 3–15 nhịp (20, 21, 24–26), `AiClient` fake và lambda, gọi `PipelineFunction` | API | kiro | doing | `feat/C2c-kiro`, từ `main` (`3dd50df`) | C2b | Đợt 2, giao lúc 10:55 |
 | C2d | Chuyển thiết bị (22, 23) và `session_moved` | API | kiro | todo | thẻ `tasks/C2d.md` | C2c | Đợt 3. Tới 22:00 ngày 30/11 chưa qua review thì cắt F10 |
-| C3a | Hộp yêu cầu, trang kết luận, quyết định, mở lại (13–16) | API | kiro | todo | thẻ `tasks/C3a.md` | C2b | Đợt 2, song song với C2c |
+| C3a | Hộp yêu cầu, trang kết luận, quyết định, mở lại (13–16) | API | kiro | doing | `feat/C3a-kiro`, từ `main` (`3dd50df`) | C2b | Đợt 2, giao lúc 10:55, song song với C2c |
 | C3b | `PipelineFunction`, `AiClient` agentcore, test đi hết luồng | API | kiro | todo | thẻ `tasks/C3b.md` | C2c, C3a | Đợt 3 |
 | C4 | Giới hạn tần suất, xóa khung hình (17, 27), chụp tiếp khi chạm trần cứng | API | kiro | todo | thẻ `tasks/C4.md` | C2c, C3a | Đợt 3 |
-| C5 | Tài khoản dùng thử (≥ 5), sản phẩm và đơn mẫu, yêu cầu mẫu, workflow nạp dữ liệu | Hạ tầng | kiro | todo | thẻ `tasks/C5.md` | C2b | Đợt 2 |
+| C5 | Tài khoản dùng thử (≥ 5), sản phẩm và đơn mẫu, yêu cầu mẫu, workflow nạp dữ liệu | Hạ tầng | kiro | doing | `feat/C5-kiro`, từ `main` (`3dd50df`) | C2b | Đợt 2, giao lúc 10:55 |
 | C6 | MCP tool (P1) | API | — | todo | — | cổng P0 | Hoãn tới cổng P0 12:00 ngày 01/12 (quy tắc 13) |
 | C7 | README, hướng dẫn 1 trang, nộp bài | — | Thái | todo | — | P0 xong |  |
 | C8 | Trực sản phẩm tới 11/12 | — | Thái | todo | — | C7 |  |
@@ -64,4 +64,4 @@ Mốc lát cắt đầu-cuối hết ngày 29/11 đã trễ. Các mốc kiểm d
 - **Deploy:** lần 1 lúc 12:00 ngày 30/11, bằng workflow `deploy` trên GitHub Actions từ `main`, `ai_runtime=lambda`. Không build trên máy cá nhân.
 - **Credit Kiro:** sau mỗi đợt, Thái đọc số credit rồi ghi vào đây. Còn dưới 450 thì báo trước khi giao đợt 2; còn dưới 200 thì dừng giao thêm cho Kiro.
   - Đã dùng tới 18:55 ngày 29/11: C1b 9,14; A2 + A4 (kể cả vòng sửa 1) 71,30. Tổng 80,44/1.000.
-  - Chưa đọc số sau các lần chạy: A3 (2 lần), A4 theo T02, C2b (2 lần), A5 (2 lần), A6 (2 lần).
+  - 10:55 ngày 30/11, trước đợt 2: đã dùng 161,61/1.000, còn 838,39 (gồm A3 2 lần, A4 theo T02, C2b 2 lần, A5 2 lần, A6 2 lần, C1c 2 lần).
