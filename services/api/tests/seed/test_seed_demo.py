@@ -47,13 +47,23 @@ def test_default_is_five_accounts(references: Path) -> None:
     assert len(scan("accounts")) == 5
 
 
-def test_orders_have_one_to_three_lines_and_two_hold_the_same_product_twice(references: Path) -> None:
-    assert run_seed("--accounts", "1", "--references", str(references)) == 0
-    orders = get_json("/api/seller/orders", cookie_of(1))["items"]
-    assert {len(order["items"]) for order in orders} == {1, 2, 3}
-    doubled = [order for order in orders if len({line["product_id"] for line in order["items"]}) < len(order["items"])]
-    assert len(doubled) >= 2
-    assert all(order["order_code"].startswith("DH-") and not order["is_trial"] for order in orders)
+def test_orders_have_one_to_three_different_products_and_some_have_a_quantity(references: Path) -> None:
+    assert run_seed("--accounts", "2", "--references", str(references)) == 0
+    for k in (1, 2):
+        orders = get_json("/api/seller/orders", cookie_of(k))["items"]
+        assert len(orders) == ORDERS_PER_SHOP
+        assert {len(order["items"]) for order in orders} == {1, 2, 3}
+        for order in orders:
+            product_ids = [line["product_id"] for line in order["items"]]
+            assert len(set(product_ids)) == len(product_ids), order["order_code"]
+            assert order["order_code"].startswith("DH-") and not order["is_trial"]
+            assert order["has_requests"] is False
+            for line in order["items"]:
+                assert 1 <= line["quantity"] <= 99
+                assert line["line_value_vnd"] == line["price_vnd"] * line["quantity"]
+            assert order["order_value_vnd"] == sum(line["line_value_vnd"] for line in order["items"])
+        with_quantity = [order for order in orders if any(line["quantity"] >= 2 for line in order["items"])]
+        assert len(with_quantity) >= 4
 
 
 def test_five_wrong_passwords_on_account_1_do_not_lock_account_2(references: Path) -> None:
@@ -239,6 +249,50 @@ def test_the_order_list_shows_the_locked_lines(references: Path, manifest: Path)
     assert [ref["label"] for ref in orders["MAU-02"]["active_requests"]] == ["need_more_evidence"]
 
 
+def test_sample_requests_copy_the_quantity_and_the_line_value_and_lock_the_order(
+    references: Path, manifest: Path
+) -> None:
+    from app import db
+
+    assert run_seed("--accounts", "5", "--references", str(references), "--requests", str(manifest)) == 0
+    by_code = {row["order_code"]: row for row in _requests()}
+    for row in by_code.values():
+        for item in row["items"]:
+            assert item["quantity"] >= 1
+            assert item["line_value_vnd"] == item["price_vnd"] * item["quantity"]
+    assert [item["quantity"] for item in by_code["MAU-03"]["items"]] == [2]
+    assert by_code["MAU-03"]["items"][0]["line_value_vnd"] == 2 * 250_000
+    assert [item["quantity"] for item in by_code["MAU-04"]["items"]] == [1, 2]
+    assert by_code["MAU-04"]["items"][1]["line_value_vnd"] == 2 * 480_000
+    # the lines of the request are the lines of its order
+    for code, k in (("MAU-01", 1), ("MAU-02", 2), ("MAU-03", 1), ("MAU-04", 2), ("MAU-05", 1)):
+        order = db.get_item("orders", {"shop_id": shop_of(k), "order_code": code})
+        assert order is not None and order["has_requests"] is True
+        stored = by_code[code]["items"]
+        assert [(line["item_id"], line["quantity"], line["line_value_vnd"]) for line in order["items"]] == [
+            (item["item_id"], item["quantity"], item["line_value_vnd"]) for item in stored
+        ]
+    listed = {order["order_code"]: order for order in get_json("/api/seller/orders", cookie_of(1))["items"]}
+    assert listed["MAU-03"]["has_requests"] is True
+    assert [line["quantity"] for line in listed["MAU-03"]["items"]] == [2]
+    assert listed["MAU-03"]["order_value_vnd"] == 500_000
+    # sample orders that have no request keep has_requests false
+    assert sum(1 for order in listed.values() if not order["has_requests"]) == ORDERS_PER_SHOP
+
+
+@pytest.mark.xfail(
+    reason="app/inbox.py (C2f, not merged on this branch) does not read quantity and line_value_vnd yet", strict=False
+)
+def test_the_inbox_shows_the_quantity_and_the_line_value_of_a_sample_request(references: Path, manifest: Path) -> None:
+    assert run_seed("--accounts", "5", "--references", str(references), "--requests", str(manifest)) == 0
+    cookie = cookie_of(2)
+    summaries = {entry["order_code"]: entry for entry in get_json("/api/seller/requests", cookie)["items"]}
+    summary = summaries["MAU-04"]
+    detail = get_json(f"/api/seller/requests/{summary['request_id']}", cookie)
+    for view in (summary["items"], detail["items"]):
+        assert [(line["quantity"], line["line_value_vnd"]) for line in view] == [(1, 250_000), (2, 960_000)]
+
+
 def test_the_order_of_a_sample_request_holds_the_lock_of_its_line(references: Path, manifest: Path) -> None:
     from app import db
 
@@ -319,6 +373,24 @@ def test_a_manifest_line_for_an_account_that_is_not_loaded_is_an_error(reference
 def test_a_verdict_is_needed_for_a_damage_item(references: Path, manifest: Path, tmp_path: Path) -> None:
     line = json.loads(manifest.read_text(encoding="utf-8").splitlines()[0])
     del line["items"][0]["verdict"]
+    manifest.write_text(json.dumps(line, ensure_ascii=False) + "\n", encoding="utf-8")
+    assert run_seed("--accounts", "5", "--references", str(references), "--requests", str(manifest)) != 0
+    assert table_sizes()["accounts"] == 0
+
+
+def test_two_items_of_one_request_cannot_name_the_same_product(references: Path, manifest: Path) -> None:
+    lines = [json.loads(line) for line in manifest.read_text(encoding="utf-8").splitlines()]
+    mixed = next(line for line in lines if line["order_code"] == "MAU-04")
+    mixed["items"][1]["product"] = mixed["items"][0]["product"]
+    manifest.write_text(json.dumps(mixed, ensure_ascii=False) + "\n", encoding="utf-8")
+    assert run_seed("--accounts", "5", "--references", str(references), "--requests", str(manifest)) != 0
+    assert table_sizes()["accounts"] == 0
+
+
+@pytest.mark.parametrize("quantity", [0, 100, -1, 1.5, "2", True])
+def test_a_bad_quantity_in_the_manifest_is_an_error(references: Path, manifest: Path, quantity: object) -> None:
+    line = json.loads(manifest.read_text(encoding="utf-8").splitlines()[0])
+    line["items"][0]["quantity"] = quantity
     manifest.write_text(json.dumps(line, ensure_ascii=False) + "\n", encoding="utf-8")
     assert run_seed("--accounts", "5", "--references", str(references), "--requests", str(manifest)) != 0
     assert table_sizes()["accounts"] == 0

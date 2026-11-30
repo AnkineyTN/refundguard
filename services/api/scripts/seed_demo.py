@@ -21,11 +21,12 @@ loaded twice. The password, the signing key and cookies are never printed.
 Manifest of sample requests (`--requests`, JSON Lines, one request per line):
 
     {"account": 1, "order_code": "MAU-01", "items": [
-        {"product": 1, "complaint_text": "...", "classification": {<ClassificationItem without item_id>},
+        {"product": 1, "quantity": 2, "complaint_text": "...", "classification": {<ClassificationItem without item_id>},
          "verdict": {<Verdict>}, "frames": {"overview": "frames/a.jpg", "closeup": "frames/b.jpg"}}]}
 
-`account` is the trial account number (1 to N). `product` is 1 to 3, the sample product of the line. The order
-`order_code` is created for the request, one line per entry of `items` (`i1`, `i2`, ...). A `verdict` is required for
+`account` is the trial account number (1 to N). `product` is 1 to 3, the sample product of the line, and `quantity`
+(1 to 99, default 1) is how many units the line holds. The order `order_code` is created for the request, one line per
+entry of `items` (`i1`, `i2`, ...); two entries of one request cannot name the same product, as in an order. A `verdict` is required for
 groups `physical_damage` and `wrong_item` and not allowed for `not_verifiable`. Frame paths are relative to the manifest
 and must be JPEG files of at most 1.5 MB; they are uploaded under `samples/{shop_id}/{request_id}/`.
 """
@@ -67,6 +68,7 @@ SAMPLE_PRODUCTS: tuple[tuple[str, int], ...] = (
     ("Đĩa gốm men lam", 320_000),
 )
 SAMPLE_ORDERS_PER_SHOP = 20
+MAX_QUANTITY = 99  # data.md `orders.items[].quantity`
 MAX_FRAME_BYTES = 1_500_000  # data.md section 3: a frame is at most 1.5 MB
 FRAME_SLOTS = (ImageSlot.overview, ImageSlot.closeup, ImageSlot.rotate)
 JPEG_MAGIC = b"\xff\xd8"
@@ -92,6 +94,7 @@ class SeedError(Exception):
 @dataclass(frozen=True, slots=True)
 class ManifestItem:
     product: int
+    quantity: int
     complaint_text: str
     classification: ClassificationItem
     verdict: Verdict | None
@@ -183,12 +186,15 @@ def _item(raw: Any, number: int, base: Path, where: str) -> ManifestItem:
     here = f"{where} item {number}"
     if not isinstance(raw, dict):
         raise SeedError(f"{here}: must be an object")
-    unknown = set(raw) - {"product", "complaint_text", "classification", "verdict", "frames"}
+    unknown = set(raw) - {"product", "quantity", "complaint_text", "classification", "verdict", "frames"}
     if unknown:
         raise SeedError(f"{here}: unknown field {min(unknown)!r}")
     product = raw.get("product")
     if not isinstance(product, int) or isinstance(product, bool) or not 1 <= product <= len(SAMPLE_PRODUCTS):
         raise SeedError(f"{here}: product must be 1 to {len(SAMPLE_PRODUCTS)}")
+    quantity = raw.get("quantity", 1)
+    if not isinstance(quantity, int) or isinstance(quantity, bool) or not 1 <= quantity <= MAX_QUANTITY:
+        raise SeedError(f"{here}: quantity must be 1 to {MAX_QUANTITY}")
     text = raw.get("complaint_text")
     if not isinstance(text, str) or not 5 <= len(text) <= 1000:
         raise SeedError(f"{here}: complaint_text must be 5 to 1000 characters")
@@ -218,7 +224,7 @@ def _item(raw: Any, number: int, base: Path, where: str) -> ManifestItem:
         if slot not in FRAME_SLOTS:
             raise SeedError(f"{here}: frame slot {slot_name!r} must be overview, closeup or rotate")
         frames[slot] = _frame(base, relative, here)
-    return ManifestItem(product, text, classification, verdict, frames)
+    return ManifestItem(product, quantity, text, classification, verdict, frames)
 
 
 def load_manifest(path: Path, accounts_count: int) -> list[ManifestRequest]:
@@ -251,6 +257,9 @@ def load_manifest(path: Path, accounts_count: int) -> list[ManifestRequest]:
             raise SeedError(f"{where}: the order code is used twice for account {account}")
         seen.add((account, code))
         items = [_item(entry, index, base, where) for index, entry in enumerate(items_raw, start=1)]
+        used = [item.product for item in items]
+        if len(set(used)) != len(used):
+            raise SeedError(f"{where}: two items name the same product; an order has one line per product")
         found.append(ManifestRequest(account, code, items))
     return found
 
@@ -331,14 +340,12 @@ def _ensure_products(shop_id: str, references: Sequence[Path], counts: Counts) -
     return rows
 
 
-def _order_plan(index: int) -> list[int]:
-    """Product numbers (0 to 2) of the lines of sample order `index`: 1 to 3 lines; orders 0 and 1 hold the same
-    product twice."""
-    if index == 0:
-        return [0, 0]
-    if index == 1:
-        return [1, 1, 2]
-    return [(index + step) % len(SAMPLE_PRODUCTS) for step in range(1 + index % 3)]
+def _order_plan(index: int) -> list[tuple[int, int]]:
+    """(product number 0 to 2, quantity) of the lines of sample order `index`: 1 to 3 lines, each a different product.
+    Every 4th order (0, 4, 8, ...) has a first line of 2 or 3 units, so 5 of the 20 orders have a quantity above 1."""
+    numbers = [(index + step) % len(SAMPLE_PRODUCTS) for step in range(1 + index % 3)]
+    first = 2 + (index // 4) % 2 if index % 4 == 0 else 1
+    return [(number, first if position == 0 else 1) for position, number in enumerate(numbers)]
 
 
 def _ensure_sample_orders(
@@ -348,7 +355,10 @@ def _ensure_sample_orders(
     rows = db.query_by_shop("orders", shop_id, attributes=["order_code", "is_trial"])
     have = sum(1 for row in rows if not row.get("is_trial") and row["order_code"] not in reserved_codes)
     for index in range(have, SAMPLE_ORDERS_PER_SHOP):
-        lines = [orders.Line(product_rows[number]["product_id"]) for number in _order_plan(index)]
+        lines = [
+            orders.Line(product_rows[number]["product_id"], quantity=quantity)
+            for number, quantity in _order_plan(index)
+        ]
         for _ in range(5):
             try:
                 orders.create_order(shop_id, orders.suggest_code(shop_id).order_code, lines)
@@ -378,7 +388,9 @@ def _request_exists(shop_id: str, order_code: str) -> bool:
 def _ensure_manifest_order(
     shop_id: str, request: ManifestRequest, product_rows: Sequence[dict[str, Any]], counts: Counts
 ) -> dict[str, Any]:
-    lines = [orders.Line(product_rows[item.product - 1]["product_id"]) for item in request.items]
+    lines = [
+        orders.Line(product_rows[item.product - 1]["product_id"], quantity=item.quantity) for item in request.items
+    ]
     try:
         orders.create_order(shop_id, request.order_code, lines)
         counts.orders += 1
@@ -387,7 +399,8 @@ def _ensure_manifest_order(
             raise
     row = orders.find_order(shop_id, request.order_code)
     assert row is not None
-    if [item["product_id"] for item in row["items"]] != [line.product_id for line in lines]:
+    stored = [(item["product_id"], item.get("quantity", 1)) for item in row["items"]]
+    if stored != [(line.product_id, line.quantity) for line in lines]:
         raise SeedError(f"order {request.order_code} of account exists with other lines than the manifest")
     return row
 
@@ -414,6 +427,8 @@ def _load_request(
             "product_id": line["product_id"],
             "product_name": line["product_name"],
             "price_vnd": line["price_vnd"],
+            "quantity": line["quantity"],
+            "line_value_vnd": line["line_value_vnd"],
             "complaint_text": item.complaint_text,
             "classification": item.classification.model_dump(mode="json"),
         }
@@ -469,11 +484,12 @@ def _load_request(
         "Update": {
             "TableName": db.table_name("orders"),
             "Key": {"shop_id": shop_id, "order_code": request.order_code},
-            "UpdateExpression": "SET " + ", ".join(f"active_requests.{name} = :rid" for name in names),
+            "UpdateExpression": "SET has_requests = :yes, "
+            + ", ".join(f"active_requests.{name} = :rid" for name in names),
             "ConditionExpression": "attribute_exists(order_code) AND "
             + " AND ".join(f"attribute_not_exists(active_requests.{name})" for name in names),
             "ExpressionAttributeNames": names,
-            "ExpressionAttributeValues": {":rid": request_id},
+            "ExpressionAttributeValues": {":rid": request_id, ":yes": True},
         }
     }
     put = {

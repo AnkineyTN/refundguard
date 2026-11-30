@@ -5,7 +5,6 @@ from __future__ import annotations
 import json
 import re
 from collections.abc import Iterator, Mapping
-from pathlib import Path
 from typing import Any
 
 import pytest
@@ -152,8 +151,30 @@ def test_the_classify_prompt_version_of_the_row_is_the_one_of_services_ai() -> N
     assert seed_demo.CLASSIFY_PROMPT_VERSION == found.group(1) == "classify-v2"
 
 
+def test_the_reply_drafts_of_every_line_name_the_order_code_of_that_line() -> None:
+    drafts = 0
+    for line in _lines():
+        for item in line["items"]:
+            for kind, text in item.get("verdict", {}).get("reply_drafts", {}).items():
+                drafts += 1
+                assert line["order_code"] in text, f"{line['order_code']} {kind}"
+                others = {other["order_code"] for other in _lines()} - {line["order_code"]}
+                assert not any(code in text for code in others), f"{line['order_code']} {kind}"
+                assert "DH-" not in text, f"{line['order_code']} {kind}"
+    assert drafts == 12
+
+
+def test_a_line_with_a_quantity_above_one_has_a_request() -> None:
+    quantities = [item["quantity"] for line in _lines() for item in line["items"]]
+    assert max(quantities) >= 2
+    assert all(1 <= quantity <= 99 for quantity in quantities)
+    assert any(item["quantity"] >= 2 and "verdict" in item for line in _lines() for item in line["items"])
+
+
 def test_the_encoding_check_of_the_task_card_passes() -> None:
-    path: Path = EXAMPLE_MANIFEST
-    raw = path.read_bytes()
-    assert not raw.startswith(b"\xef\xbb\xbf")
-    assert not re.search(r"\w\?\w", raw.decode("utf-8"))
+    for path in (EXAMPLE_MANIFEST, EXAMPLE_MANIFEST.with_name("README.md")):
+        raw = path.read_bytes()
+        assert not raw.startswith(b"\xef\xbb\xbf")
+        text = raw.decode("utf-8")
+        assert not re.search(r"\w\?\w", text), path.name
+        assert not re.search(r"Ã|áº|Ä‘|\ufffd", text), path.name
