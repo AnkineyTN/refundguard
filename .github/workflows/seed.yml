@@ -1,0 +1,110 @@
+name: seed
+
+# Manual only: a person presses "Run workflow" after a deploy. It loads trial accounts, sample products and orders
+# (and, if given, sample requests) into the stage. Nothing here runs on push or pull request, and nobody needs AWS keys
+# on a personal machine: the role comes from OIDC like in deploy.yml.
+on:
+  workflow_dispatch:
+    inputs:
+      stage:
+        description: Stage to load
+        type: choice
+        options: [prod, dev]
+        default: prod
+      accounts:
+        description: Number of trial accounts (1 to 20)
+        type: string
+        default: "5"
+      requests_manifest:
+        description: "Path in the repo of a JSON Lines file of sample requests (empty: skip)"
+        type: string
+        default: ""
+
+permissions:
+  id-token: write # OIDC token for aws-actions/configure-aws-credentials
+  contents: read
+
+concurrency:
+  group: seed-${{ inputs.stage }}
+  cancel-in-progress: false
+
+jobs:
+  seed:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: astral-sh/setup-uv@v6
+
+      # Repository variable (Settings > Secrets and variables > Actions > Variables), not a secret.
+      - uses: aws-actions/configure-aws-credentials@v4
+        with:
+          role-to-assume: ${{ vars.AWS_DEPLOY_ROLE_ARN }}
+          aws-region: ap-southeast-1
+
+      - name: Check the inputs
+        env:
+          ACCOUNTS: ${{ inputs.accounts }}
+          MANIFEST: ${{ inputs.requests_manifest }}
+        run: |
+          if ! [[ "$ACCOUNTS" =~ ^[0-9]+$ ]] || [ "$ACCOUNTS" -lt 1 ] || [ "$ACCOUNTS" -gt 20 ]; then
+            echo "accounts must be a number from 1 to 20" >&2
+            exit 1
+          fi
+          if [ -n "$MANIFEST" ]; then
+            case "$MANIFEST" in
+              /* | *..*) echo "requests_manifest must be a path inside the repo" >&2; exit 1 ;;
+            esac
+            if [ ! -f "$MANIFEST" ]; then
+              echo "requests_manifest does not exist in the repo" >&2
+              exit 1
+            fi
+          fi
+
+      - name: Install the API dependencies
+        working-directory: services/api
+        run: uv sync --frozen
+
+      - name: Load the data
+        working-directory: services/api
+        env:
+          STAGE: ${{ inputs.stage }}
+          ACCOUNTS: ${{ inputs.accounts }}
+          MANIFEST: ${{ inputs.requests_manifest }}
+          TRIAL_PHONES: ${{ vars.TRIAL_PHONES }}
+          TRIAL_ACCOUNT_PASSWORD: ${{ secrets.TRIAL_ACCOUNT_PASSWORD }}
+          AWS_REGION: ap-southeast-1
+        run: |
+          set -euo pipefail
+          stack="thatkhong-$STAGE"
+          output() {
+            aws cloudformation describe-stacks --stack-name "$stack" \
+              --query "Stacks[0].Outputs[?OutputKey=='$1'].OutputValue" --output text
+          }
+          media_bucket="$(output MediaBucketName)"
+          public_url="$(output CloudFrontUrl)"
+          # `--output text` prints None for a missing output. Stop here, before anything is written.
+          for value in "$media_bucket" "$public_url"; do
+            if [ -z "$value" ] || [ "$value" = "None" ]; then
+              echo "stack $stack has no MediaBucketName or CloudFrontUrl output" >&2
+              exit 1
+            fi
+          done
+          export MEDIA_BUCKET="$media_bucket"
+          export PUBLIC_BASE_URL="$public_url"
+          export TABLE_PREFIX="tk-$STAGE-"
+          export SESSION_KEY_PARAM="/thatkhong/$STAGE/session-signing-key"
+          args=(--accounts "$ACCOUNTS")
+          if [ -n "$MANIFEST" ]; then
+            args+=(--requests "$GITHUB_WORKSPACE/$MANIFEST")
+          fi
+          {
+            echo "## Seed $STAGE"
+            echo
+            echo '```'
+          } >> "$GITHUB_STEP_SUMMARY"
+          # The script prints the account number, the last 3 digits of the phone, shop_url and counts of each account:
+          # never a full phone number, a password or a key. The full list is in the TRIAL_PHONES variable.
+          uv run python -m scripts.seed_demo "${args[@]}" | tee -a "$GITHUB_STEP_SUMMARY"
+          echo '```' >> "$GITHUB_STEP_SUMMARY"
