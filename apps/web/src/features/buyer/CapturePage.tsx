@@ -21,9 +21,10 @@ import { CaptureIntro } from "./CaptureIntro";
 import { HandoffQr } from "./HandoffQr";
 import { ResultPanel } from "./ResultPanel";
 
-const BEAT_COUNT = 3;
 const FRAMES_PER_BEAT = 3;
 const FRAME_GAP_MS = 400;
+
+const ROLE_VI = { overview: "Toàn cảnh", closeup: "Cận cảnh", rotate: "Đổi góc", extra: "Chụp bổ sung" } as const;
 
 const END_VI: Record<EndReason, string> = {
   moved: "Phiên chụp đã chuyển sang điện thoại khác.",
@@ -37,7 +38,10 @@ function endReasonOf(e: unknown): EndReason | null {
   return r === "done" ? "complete" : r;
 }
 
-/** W-13 → W-14: 3 beats, 3 frames each, straight from the live camera (no file input: AGENTS rule). */
+/**
+ * W-13 → W-14: the server's beats (ceil(n/4) + n + 1 for n items), 3 frames each, straight from the live camera
+ * (no file input: AGENTS rule). The web app never computes the beat list itself.
+ */
 function CaptureScreen() {
   const navigate = useNavigate();
   const session = useBuyerSession();
@@ -215,18 +219,25 @@ function CaptureScreen() {
   const beat = state.beat;
   const active = state.phase !== "idle";
   const resuming = session.data.beats.some((b) => b.status !== "pending");
+  const beatCount = session.data.beats.length;
   return (
     <>
-      {!active && <CaptureIntro onStart={onStart} pending={false} error={state.error} resuming={resuming} />}
+      {!active && <CaptureIntro beats={beatCount} onStart={onStart} pending={false} error={state.error} resuming={resuming} />}
       <section className={cn("mx-auto flex max-w-lg flex-col gap-3", !active && "hidden")} aria-label="Màn hình chụp">
         {beat && (
           <div className="flex flex-col gap-1">
             <div className="flex items-center justify-between text-sm text-slate-600">
               <span>
-                Nhịp {beat.index}/{BEAT_COUNT} · Lần {beat.attempt}/{beat.max_attempts}
+                Nhịp {beat.index}/{beatCount} · Lần {beat.attempt}/{beat.max_attempts}
               </span>
               {clock && state.phase === "live" && <Countdown deadlineAt={beat.deadline_at} clock={clock} />}
             </div>
+            <div className="h-1.5 overflow-hidden rounded bg-slate-200" aria-hidden>
+              <div className="h-full bg-slate-900" style={{ width: `${((beat.index - 1) / beatCount) * 100}%` }} />
+            </div>
+            <p className="text-sm text-slate-700" data-testid="beat-items">
+              <span className="font-medium">{ROLE_VI[beat.role]}:</span> {beat.item_labels.join(", ")}
+            </p>
             <p className="text-lg font-semibold leading-snug" data-testid="beat-instruction">
               {beat.instruction_vi}
             </p>

@@ -1,21 +1,24 @@
 import { expect, test, type Page } from "@playwright/test";
 import { buyerClaims, shootAllBeats } from "./helpers";
 
+/** Label of the first item card on the verdict page (the inbox row also has badges). */
+const itemBadge = (page: Page) => page.getByTestId(/^item-card-/).first().getByTestId("label-badge");
+
 async function sellerOpensLatest(page: Page, tab: "photo" | "c" = "photo") {
   await page.goto("/seller/login");
   await page.getByRole("button", { name: "Dùng tài khoản dùng thử" }).click();
-  if (tab === "c") await page.getByRole("button", { name: "Chưa xác thực bằng ảnh" }).click();
+  if (tab === "c") await page.getByRole("tab", { name: "Chưa xác thực bằng ảnh" }).click();
   const row = page.getByRole("link", { name: /Bộ 6 chén men rạn/ });
   await expect(row).toBeVisible();
   await row.click();
 }
 
-test("E-01 multi-product: buyer claims product 2, seller refunds", async ({ page }) => {
+test("E-01 multi-line order: buyer claims line 2, seller refunds that item", async ({ page }) => {
   await buyerClaims(page, "all_pass");
   await shootAllBeats(page);
   await expect(page.getByText("Đã gửi, người bán sẽ phản hồi")).toBeVisible();
   await sellerOpensLatest(page);
-  await expect(page.getByTestId("label-badge")).toContainText("Đáng tin", { timeout: 15_000 });
+  await expect(itemBadge(page)).toContainText("Đáng tin", { timeout: 15_000 });
   await page.getByRole("button", { name: "Hoàn tiền" }).click();
   await page.getByRole("button", { name: "Xác nhận: Hoàn tiền" }).click();
   await expect(page.getByText(/Đã quyết định:/)).toContainText("Hoàn tiền");
@@ -25,7 +28,7 @@ test("E-02 wrong gesture twice → never Đáng tin", async ({ page }) => {
   await buyerClaims(page, "wrong_gesture_twice");
   await shootAllBeats(page);
   await sellerOpensLatest(page);
-  await expect(page.getByTestId("label-badge")).toContainText("Cần thêm bằng chứng", { timeout: 15_000 });
+  await expect(itemBadge(page)).toContainText("Cần thêm bằng chứng", { timeout: 15_000 });
   await expect(page.getByText("Nhịp 1 không đạt sau 2 lần chụp.").first()).toBeVisible();
 });
 
@@ -44,5 +47,5 @@ test("E-12 not verifiable → no camera, Chưa xác thực bằng ảnh tab", as
   await expect(page.getByText("Đã gửi, người bán sẽ phản hồi")).toBeVisible();
   await expect(page.locator("video")).toHaveCount(0);
   await sellerOpensLatest(page, "c");
-  await expect(page.getByTestId("label-badge")).toHaveText("Chưa xác thực bằng ảnh");
+  await expect(itemBadge(page)).toHaveText("Chưa xác thực bằng ảnh");
 });

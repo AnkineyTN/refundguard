@@ -7,35 +7,35 @@ import { fixture } from "./testkit";
 
 const SHOP = "k7m4q2xa";
 const SAMPLE = "01KB30B4C6D8E0F2G4H6J8K0M2";
-const body = (complaint = "Bình bị mẻ miệng.", product_id = "01KB2X9R4M7P3Q5S8T2V6W0YZA") => ({
+const body = (complaint = "Bình bị mẻ miệng.", item_id = "i1") => ({
   order_code: "DH-7K2Q9M",
-  product_id,
   buyer_name: "Minh",
-  buyer_phone: "0987654321",
-  complaint_text: complaint,
+  buyer_email: "minh@example.com",
   consent: true as const,
+  items: [{ item_id, complaint_text: complaint }],
 });
 
 describe("request inbox", () => {
   it("lists photo requests by risk and keeps not_photo_verified in its own tab", () => {
     const { state, ctx } = fixture();
     createRequest(state, ctx, SHOP, body());
-    createRequest(state, ctx, SHOP, body("Shop giao thiếu một món.", "01KB2X9T6N8Q4R6S9V3W7X1YZB"));
+    createRequest(state, ctx, SHOP, body("Shop giao thiếu một món.", "i2"));
     const main = listRequests(state, ctx, SHOP, {});
     expect(contractErrors("request_list", main)).toEqual([]);
     expect(main.items.map((r) => r.status)).toEqual(["ready", "capturing"]);
     expect(main.items.some((r) => r.label === "not_photo_verified")).toBe(false);
     const c = listRequests(state, ctx, SHOP, { label: "not_photo_verified" });
     expect(c.items).toHaveLength(1);
-    expect(c.items[0]).toMatchObject({ group: "not_verifiable", trust_score: null });
+    expect(c.items[0]).toMatchObject({ label: "not_photo_verified", trust_score: null, items: [{ group: "not_verifiable" }] });
     expect(listRequests(state, ctx, SHOP, { status: "capturing" }).items).toHaveLength(1);
   });
 
   it("sorts needs_human, suspected_fake, need_more_evidence, trusted, then lower score first", () => {
     const { state, ctx } = fixture();
     const mk = (status: string, label: string | null, score: number | null) => {
-      const id = createRequest(state, ctx, SHOP, body("Bình bị mẻ miệng.", "01KB2X9T6N8Q4R6S9V3W7X1YZB")).requestId;
-      Object.assign(state.requests[id]!, { status, label, trust_score: score });
+      const id = createRequest(state, ctx, SHOP, body("Bình bị mẻ miệng.", "i2")).requestId;
+      Object.assign(state.requests[id]!, { status });
+      Object.assign(state.requests[id]!.items[0]!, { label, trust_score: score });
       state.orders[0]!.active_requests = {};
       ctx.now += 1000;
       return id;
@@ -52,8 +52,10 @@ describe("request inbox", () => {
     const { state, ctx } = fixture();
     const d = requestDetail(state, ctx, SHOP, SAMPLE);
     expect(contractErrors("request_detail", d)).toEqual([]);
-    expect(d.buyer.full_name).toBe("Lê Thị Hoa");
-    expect(d.evidence_images.length).toBeGreaterThan(0);
+    expect(d.buyer).toEqual({ full_name: "Lê Thị Hoa", email: "hoa.le@example.com" });
+    expect(d.items).toHaveLength(1);
+    expect(d.items[0]!.evidence_images.length).toBeGreaterThan(0);
+    expect(d.capture.map((b) => b.role)).toEqual(["overview", "closeup", "rotate"]);
   });
 
   it("another shop's request is not_found", () => {
@@ -68,12 +70,40 @@ describe("decisions", () => {
   it("decision disabled until verdict or needs_human", () => {
     const { state, ctx } = fixture();
     const id = createRequest(state, ctx, SHOP, body()).requestId;
-    expect(() => decide(state, ctx, SHOP, id, { decision: "refund", note: null })).toThrow(expect.objectContaining({ status: 409, code: "invalid_state" }));
-    const d = decide(state, ctx, SHOP, SAMPLE, { decision: "refund", note: "Đã chuyển khoản" });
-    expect(d.decision).toMatchObject({ decision: "refund", note: "Đã chuyển khoản" });
-    const again = decide(state, ctx, SHOP, SAMPLE, { decision: "reject", note: null });
-    expect(again.decision!.decision).toBe("reject");
+    const one = (decision: "refund" | "reject", note: string | null) => ({ items: [{ item_id: "i1", decision, note }] });
+    expect(() => decide(state, ctx, SHOP, id, one("refund", null))).toThrow(expect.objectContaining({ status: 409, code: "invalid_state" }));
+    const d = decide(state, ctx, SHOP, SAMPLE, one("refund", "Đã chuyển khoản"));
+    expect(contractErrors("request_detail", d)).toEqual([]);
+    expect(d.items[0]!.decision).toMatchObject({ decision: "refund", note: "Đã chuyển khoản" });
+    const again = decide(state, ctx, SHOP, SAMPLE, one("reject", null));
+    expect(again.items[0]!.decision!.decision).toBe("reject");
     expect(again.log.filter((l) => l.action === "decision_recorded")).toHaveLength(2);
+  });
+
+  it("a repeated or unknown item_id is 400 validation_failed", () => {
+    const { state, ctx } = fixture();
+    const dup = { items: [{ item_id: "i1", decision: "refund" as const, note: null }, { item_id: "i1", decision: "reject" as const, note: null }] };
+    expect(() => decide(state, ctx, SHOP, SAMPLE, dup)).toThrow(expect.objectContaining({ status: 400, code: "validation_failed" }));
+    expect(() => decide(state, ctx, SHOP, SAMPLE, { items: [{ item_id: "i7", decision: "refund", note: null }] })).toThrow(
+      expect.objectContaining({ status: 400, code: "validation_failed" }),
+    );
+  });
+
+  it("request label is the worst item label, score the lowest item score", () => {
+    const { state, ctx } = fixture();
+    const id = createRequest(state, ctx, SHOP, {
+      ...body(),
+      items: [
+        { item_id: "i1", complaint_text: "Bình bị mẻ miệng." },
+        { item_id: "i2", complaint_text: "Shop giao thiếu một món." },
+      ],
+    }).requestId;
+    const r = state.requests[id]!;
+    expect(listRequests(state, ctx, SHOP, {}).items.find((x) => x.request_id === id)).toMatchObject({ label: null, trust_score: null });
+    Object.assign(r, { status: "ready" });
+    Object.assign(r.items[0]!, { label: "trusted", trust_score: 88 });
+    expect(listRequests(state, ctx, SHOP, {}).items.find((x) => x.request_id === id)).toMatchObject({ label: "not_photo_verified", trust_score: 88 });
+    expect(listRequests(state, ctx, SHOP, { label: "trusted" }).items.map((x) => x.request_id)).toContain(id);
   });
 
   it("reopen frees the product for a new buyer request", () => {
@@ -91,6 +121,6 @@ describe("decisions", () => {
     const d = deleteFrames(state, ctx, SHOP, SAMPLE);
     expect(d.frames_deleted).toBe(true);
     expect(d.capture.flatMap((b) => b.attempts.flatMap((a) => a.frames))).toEqual([]);
-    expect(d.evidence_images.every((e) => e.slot.startsWith("reference"))).toBe(true);
+    expect(d.items[0]!.evidence_images.every((e) => e.slot.startsWith("reference"))).toBe(true);
   });
 });

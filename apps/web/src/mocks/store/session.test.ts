@@ -25,11 +25,10 @@ function start(scenario: Scenario = "all_pass") {
   f.state.settings.scenario = scenario;
   const { requestId, dev } = createRequest(f.state, f.ctx, SHOP, {
     order_code: "DH-7K2Q9M",
-    product_id: "01KB2X9R4M7P3Q5S8T2V6W0YZA",
     buyer_name: "Minh",
-    buyer_phone: "0987654321",
-    complaint_text: "Bình bị mẻ miệng.",
+    buyer_email: "minh@example.com",
     consent: true,
+    items: [{ item_id: "i1", complaint_text: "Bình bị mẻ ở miệng bình." }],
   });
   return { ...f, rid: requestId, dev };
 }
@@ -177,5 +176,38 @@ describe("busy retry (review fix)", () => {
     expect(() => completeBeat(f.state, f.ctx, f.rid, f.dev, 1, { attempt: 1, capture_meta: meta(new Date(f.ctx.now).toISOString()) })).toThrow(
       expect.objectContaining({ code: "frames_missing" }),
     );
+  });
+});
+
+describe("multi-item session", () => {
+  it("each beat names its units; the last one is the rotate beat", () => {
+    const f = fixture();
+    const { requestId: rid, dev } = createRequest(f.state, f.ctx, SHOP, {
+      order_code: "DH-CUP2X2",
+      buyer_name: "Minh",
+      buyer_email: "minh@example.com",
+      consent: true,
+      items: [
+        { item_id: "i1", complaint_text: "Cốc bị nứt ở quai." },
+        { item_id: "i2", complaint_text: "Cốc bị mẻ ở miệng cốc." },
+      ],
+    });
+    const g = { ...f, rid, dev };
+    expect(getSession(f.state, f.ctx, rid, dev).beats).toHaveLength(4);
+    const seen: { role: string; labels: string[] }[] = [];
+    for (let i = 1; i <= 4; i++) {
+      const v = nextBeat(f.state, f.ctx, rid, dev, { camera_ready: true });
+      expect(contractErrors("beat_view", v)).toEqual([]);
+      seen.push({ role: v.role, labels: v.item_labels });
+      expect(v.instruction_vi).toContain(v.item_labels[0]!);
+      shoot(g, i);
+    }
+    expect(seen.slice(0, 3)).toEqual([
+      { role: "overview", labels: ["Cốc gốm men lam (món 1/2)", "Cốc gốm men lam (món 2/2)"] },
+      { role: "closeup", labels: ["Cốc gốm men lam (món 1/2)"] },
+      { role: "closeup", labels: ["Cốc gốm men lam (món 2/2)"] },
+    ]);
+    expect(seen[3]!.role).toBe("rotate");
+    expect(getSession(f.state, f.ctx, rid, dev).status).toBe("complete");
   });
 });

@@ -21,8 +21,6 @@ export function createRouter(mocking: boolean) {
         { path: "/", element: page(() => import("@/features/common/HomePage")) },
         { path: "/demo", element: page(() => import("@/features/common/DemoPage")) },
         { path: "/s/:shopId", element: page(() => import("@/features/buyer/ShopPage")) },
-        { path: "/s/:shopId/o/:orderCode", element: page(() => import("@/features/buyer/ProductPickPage")) },
-        { path: "/s/:shopId/o/:orderCode/p/:productId", element: page(() => import("@/features/buyer/ClaimFormPage")) },
         { path: "/capture", element: page(() => import("@/features/buyer/CapturePage")) },
         { path: "/h", element: page(() => import("@/features/buyer/HandoffRedeemPage")) },
         { path: "/done", element: page(() => import("@/features/buyer/SubmittedPage")) },

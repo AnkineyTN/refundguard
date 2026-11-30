@@ -35,14 +35,16 @@ export function lookupOrder(state: MockState, ctx: Ctx, shopId: string, rawCode:
   const items = order.items.map((item) => {
     const p = state.products.find((x) => x.product_id === item.product_id);
     return {
+      item_id: item.item_id,
       product_id: item.product_id,
       product_name: item.product_name,
+      price_vnd: item.price_vnd,
       images: (p?.images ?? []).map((img) => ({ url: absUrl(ctx, img.path) })),
-      has_active_request: item.product_id in order.active_requests,
+      has_active_request: item.item_id in order.active_requests,
     };
   });
   if (items.every((i) => i.has_active_request)) {
-    throw new MockError(409, "request_exists", "Đơn này đã gửi yêu cầu.");
+    throw new MockError(409, "request_exists", "Mọi món trong đơn này đã được gửi yêu cầu hoàn hàng.");
   }
   return { order_code: order.order_code, items };
 }

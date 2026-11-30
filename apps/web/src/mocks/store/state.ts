@@ -8,6 +8,7 @@ import type {
   ComplaintGroup,
   DecisionView,
   LogEntry,
+  ItemId,
   RequestLabel,
   RequestStatus,
   Verdict,
@@ -25,6 +26,7 @@ export const SCENARIOS = [
   "wrong_item",
   "virtual_camera",
   "assess_failed",
+  "duplicate_unit",
 ] as const;
 export type Scenario = (typeof SCENARIOS)[number];
 
@@ -37,6 +39,7 @@ export const SCENARIO_VI: Record<Scenario, string> = {
   wrong_item: "Sai mẫu, sai màu",
   virtual_camera: "Camera ảo → Nghi giả",
   assess_failed: "Thẩm định lỗi → Chờ người xem",
+  duplicate_unit: "Chụp một chiếc 2 lần cho 2 món trùng → Nghi giả",
 };
 
 /** Per-call context: the mock server clock, randomness and the origin used for absolute URLs. */
@@ -63,6 +66,7 @@ export interface MockShop {
   shop_name: string;
   full_name: string;
   phone: string;
+  email: string;
   password: string;
   is_demo: boolean;
   failed_logins: number[];
@@ -72,6 +76,7 @@ export interface MockProduct {
   product_id: string;
   shop_id: string;
   name: string;
+  price_vnd: number;
   /** Paths under the web origin (mock assets) or blob keys of uploaded images. */
   images: { image_id: string; path: string }[];
   created_at: string;
@@ -81,12 +86,20 @@ export interface MockProduct {
 export interface MockOrder {
   shop_id: string;
   order_code: string;
-  items: { product_id: string; product_name: string }[];
-  order_value_vnd: number | null;
+  /** Order lines i1..i10; the same product may sit on several lines. */
+  items: MockOrderItem[];
+  order_value_vnd: number;
   created_at: string;
   is_trial: boolean;
-  /** product_id → active request_id (docs/contracts/data.md, table `orders`). */
-  active_requests: Record<string, string>;
+  /** item_id → active request_id (docs/contracts/data.md, table `orders`). */
+  active_requests: Record<ItemId, string>;
+}
+
+export interface MockOrderItem {
+  item_id: ItemId;
+  product_id: string;
+  product_name: string;
+  price_vnd: number;
 }
 
 export interface MockAttempt {
@@ -104,7 +117,10 @@ export interface MockAttempt {
 
 export interface MockBeat {
   index: number;
+  role: "overview" | "closeup" | "rotate";
   template_id: string;
+  /** Units this beat shows: up to 4 for an overview, one otherwise. */
+  item_ids: ItemId[];
   status: BeatStatus;
   attempts: MockAttempt[];
   /** What the next beats/next must do after a closed attempt. */
@@ -119,23 +135,29 @@ export interface MockSession {
   beats: MockBeat[];
 }
 
-export interface MockRequest {
-  request_id: string;
-  shop_id: string;
-  order_code: string;
-  product_id: string;
-  product_name: string;
-  buyer: { full_name: string; phone: string };
+/** One order line of a request, with its own group, verdict, label and decision. */
+export interface MockRequestItem extends MockOrderItem {
+  /** Product name plus " (món k/m)" for duplicate lines. */
+  item_label: string;
   complaint_text: string;
-  created_at: string;
   group: ComplaintGroup;
   wrong_item_kind: WrongItemKind | null;
   damage_location_vi: string | null;
-  status: RequestStatus;
+  product_mismatch: boolean;
   label: RequestLabel | null;
   trust_score: number | null;
   verdict: Verdict | null;
   decision: DecisionView | null;
+}
+
+export interface MockRequest {
+  request_id: string;
+  shop_id: string;
+  order_code: string;
+  buyer: { full_name: string; email: string };
+  created_at: string;
+  items: MockRequestItem[];
+  status: RequestStatus;
   frames_deleted: boolean;
   is_sample: boolean;
   scenario: Scenario;
@@ -144,7 +166,7 @@ export interface MockRequest {
 }
 
 export interface MockState {
-  version: 2;
+  version: 3;
   shops: MockShop[];
   products: MockProduct[];
   orders: MockOrder[];
@@ -207,3 +229,22 @@ export function findShop(state: MockState, shopId: string): MockShop {
 export function addLog(req: MockRequest, ctx: Ctx, actor: LogEntry["actor"], action: LogEntry["action"], detail_vi: string): void {
   req.log.push({ at: iso(ctx.now), actor, action, detail_vi });
 }
+
+/** Worst first (docs/contracts/api.md §5, endpoint 13). */
+const LABEL_ORDER: RequestLabel[] = ["suspected_fake", "need_more_evidence", "not_photo_verified", "trusted"];
+
+/** The request label is the worst item label; null until every item has one. */
+export function requestLabel(req: MockRequest): RequestLabel | null {
+  if (req.items.some((i) => i.label === null)) return null;
+  return LABEL_ORDER.find((l) => req.items.some((i) => i.label === l)) ?? null;
+}
+
+/** The request score is the lowest item score; null until every item has a label. */
+export function requestScore(req: MockRequest): number | null {
+  if (requestLabel(req) === null) return null;
+  const scores = req.items.flatMap((i) => (i.trust_score === null ? [] : [i.trust_score]));
+  return scores.length ? Math.min(...scores) : null;
+}
+
+/** Items that need photos: groups (a) and (b). */
+export const photoItems = (req: MockRequest): MockRequestItem[] => req.items.filter((i) => i.group !== "not_verifiable");

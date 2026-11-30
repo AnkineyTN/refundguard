@@ -21,7 +21,15 @@ const LOGIN_MAX_FAILS = 5;
 const IMAGE_UPLOAD_TTL_MS = 15 * 60_000;
 
 function profile(ctx: Ctx, s: MockShop): SellerProfile {
-  return { shop_id: s.shop_id, shop_name: s.shop_name, full_name: s.full_name, phone: s.phone, shop_url: absUrl(ctx, `/s/${s.shop_id}`), is_demo: s.is_demo };
+  return {
+    shop_id: s.shop_id,
+    shop_name: s.shop_name,
+    full_name: s.full_name,
+    phone: s.phone,
+    email: s.email,
+    shop_url: absUrl(ctx, `/s/${s.shop_id}`),
+    is_demo: s.is_demo,
+  };
 }
 
 /** Endpoint 1. */
@@ -29,7 +37,16 @@ export function register(state: MockState, ctx: Ctx, body: SellerRegisterRequest
   if (state.shops.some((s) => s.phone === body.phone)) throw new MockError(409, "phone_taken", "Số điện thoại này đã đăng ký.");
   let shopId = randomToken(ctx, 8, SHOP_ID_ALPHABET);
   while (state.shops.some((s) => s.shop_id === shopId)) shopId = randomToken(ctx, 8, SHOP_ID_ALPHABET);
-  const shop: MockShop = { shop_id: shopId, shop_name: body.shop_name, full_name: body.full_name, phone: body.phone, password: body.password, is_demo: false, failed_logins: [] };
+  const shop: MockShop = {
+    shop_id: shopId,
+    shop_name: body.shop_name,
+    full_name: body.full_name,
+    phone: body.phone,
+    email: body.email.toLowerCase(),
+    password: body.password,
+    is_demo: false,
+    failed_logins: [],
+  };
   state.shops.push(shop);
   return profile(ctx, shop);
 }
@@ -78,6 +95,7 @@ function productView(ctx: Ctx, p: MockProduct): Product {
   return {
     product_id: p.product_id,
     name: p.name,
+    price_vnd: p.price_vnd,
     images: p.images.map((i) => ({ image_id: i.image_id, url: absUrl(ctx, i.path) })),
     created_at: p.created_at,
     is_sample: p.is_sample,
@@ -95,6 +113,7 @@ export function createProduct(state: MockState, ctx: Ctx, shopId: string, body: 
     product_id: newUlid(ctx),
     shop_id: shopId,
     name: body.name,
+    price_vnd: body.price_vnd,
     images: body.image_ids.map((image_id) => ({ image_id, path: mediaPath(referenceKey(shopId, image_id)) })),
     created_at: iso(ctx.now),
     is_sample: false,
@@ -120,13 +139,14 @@ export function suggestOrderCode(state: MockState, ctx: Ctx, shopId: string): Or
 
 function orderView(state: MockState, o: MockOrder): Order {
   const active_requests = o.items.flatMap((i) => {
-    const rid = o.active_requests[i.product_id];
+    const rid = o.active_requests[i.item_id];
     const r = rid ? state.requests[rid] : undefined;
-    return r ? [{ request_id: r.request_id, product_id: i.product_id, status: r.status, label: r.label }] : [];
+    const line = r?.items.find((x) => x.item_id === i.item_id);
+    return r ? [{ request_id: r.request_id, item_id: i.item_id, status: r.status, label: line?.label ?? null }] : [];
   });
   return {
     order_code: o.order_code,
-    items: o.items.map((i) => ({ product_id: i.product_id, product_name: i.product_name })),
+    items: o.items.map((i) => ({ ...i })),
     order_value_vnd: o.order_value_vnd,
     created_at: o.created_at,
     is_trial: o.is_trial,
@@ -134,23 +154,29 @@ function orderView(state: MockState, o: MockOrder): Order {
   };
 }
 
-/** Endpoint 10 (api.md §5 "Tạo đơn"): 1–10 distinct products of this shop, in display order. */
+/**
+ * Endpoint 10 (api.md §5 "Tạo đơn"): 1–10 lines in display order, the same product allowed on several lines. A line
+ * without price_vnd takes the product's price; item_id is i1..i10; the server sums order_value_vnd.
+ */
 export function createOrder(state: MockState, ctx: Ctx, shopId: string, body: OrderCreateRequest, isTrial = false): Order {
   findShop(state, shopId);
-  if (new Set(body.product_ids).size !== body.product_ids.length) {
-    throw new MockError(400, "validation_failed", "Mỗi sản phẩm chỉ chọn một lần trong một đơn.", {
-      fields: [{ field: "product_ids", message_vi: "Có sản phẩm bị chọn trùng." }],
-    });
-  }
   if (state.orders.some((o) => o.shop_id === shopId && o.order_code === body.order_code)) {
     throw new MockError(409, "order_code_taken", "Mã đơn này đã có trong shop.");
   }
-  const items = body.product_ids.map((id) => {
-    const p = state.products.find((x) => x.shop_id === shopId && x.product_id === id);
+  const items = body.items.map((line, n) => {
+    const p = state.products.find((x) => x.shop_id === shopId && x.product_id === line.product_id);
     if (!p) throw new MockError(404, "product_not_found", "Không tìm thấy sản phẩm.");
-    return { product_id: p.product_id, product_name: p.name };
+    return { item_id: `i${n + 1}`, product_id: p.product_id, product_name: p.name, price_vnd: line.price_vnd ?? p.price_vnd };
   });
-  const o: MockOrder = { shop_id: shopId, order_code: body.order_code, items, order_value_vnd: body.order_value_vnd, created_at: iso(ctx.now), is_trial: isTrial, active_requests: {} };
+  const o: MockOrder = {
+    shop_id: shopId,
+    order_code: body.order_code,
+    items,
+    order_value_vnd: items.reduce((sum, i) => sum + i.price_vnd, 0),
+    created_at: iso(ctx.now),
+    is_trial: isTrial,
+    active_requests: {},
+  };
   state.orders.push(o);
   return orderView(state, o);
 }
@@ -161,11 +187,9 @@ export function createTrialOrder(state: MockState, ctx: Ctx, shopId: string): Or
   if (pool.length === 0) throw new MockError(404, "product_not_found", "Shop chưa có sản phẩm mẫu nào.");
   const want = Math.min(pool.length, 1 + Math.floor(ctx.rng.next() * 2));
   const picked: string[] = [];
-  while (picked.length < want) {
-    const id = pool.splice(Math.floor(ctx.rng.next() * pool.length), 1)[0]!;
-    picked.push(id);
-  }
-  return createOrder(state, ctx, shopId, { order_code: suggestOrderCode(state, ctx, shopId).order_code, product_ids: picked, order_value_vnd: null }, true);
+  while (picked.length < want) picked.push(pool.splice(Math.floor(ctx.rng.next() * pool.length), 1)[0]!);
+  const code = suggestOrderCode(state, ctx, shopId).order_code;
+  return createOrder(state, ctx, shopId, { order_code: code, items: picked.map((product_id) => ({ product_id })) }, true);
 }
 
 /** Endpoint 12, newest first. */

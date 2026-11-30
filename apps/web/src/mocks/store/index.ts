@@ -3,8 +3,8 @@ import { seedState } from "./seed";
 import { SCENARIOS, type Ctx, type MockState, type Scenario } from "./state";
 import { settle } from "./verdict";
 
-/** Browser singleton of the mock backend, persisted in localStorage (key tk-mock-v2). */
-const KEY = "tk-mock-v2";
+/** Browser singleton of the mock backend, persisted in localStorage (key tk-mock-v3). */
+const KEY = "tk-mock-v3";
 let state: MockState | null = null;
 const rng: Rng = createRng();
 const listeners = new Set<() => void>();
@@ -14,7 +14,7 @@ function load(): MockState {
     const raw = globalThis.localStorage?.getItem(KEY);
     if (raw) {
       const parsed = JSON.parse(raw) as MockState;
-      if (parsed.version === 2) return parsed;
+      if (parsed.version === 3) return parsed;
     }
   } catch {
     /* private mode or corrupt data: start fresh */

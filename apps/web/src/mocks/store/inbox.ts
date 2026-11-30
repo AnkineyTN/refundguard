@@ -3,12 +3,26 @@ import type {
   DecisionRequest,
   EvidenceImageView,
   RequestDetail,
+  RequestItemView,
   RequestLabel,
   RequestList,
   RequestStatus,
   RequestSummary,
 } from "@refundguard/contracts/types";
-import { absUrl, addLog, findShop, iso, MockError, type Ctx, type MockRequest, type MockState } from "./state";
+import { DECISION_VI } from "@/lib/sellerLabels";
+import {
+  absUrl,
+  addLog,
+  findShop,
+  iso,
+  MockError,
+  requestLabel,
+  requestScore,
+  type Ctx,
+  type MockRequest,
+  type MockRequestItem,
+  type MockState,
+} from "./state";
 
 const mediaUrl = (ctx: Ctx, key: string) => absUrl(ctx, `/__mock-s3/${encodeURIComponent(key)}`);
 
@@ -17,22 +31,24 @@ function frameUrl(state: MockState, ctx: Ctx, key: string, i: number): string {
   return key in state.uploads ? mediaUrl(ctx, key) : absUrl(ctx, `/mock-assets/frame-${i % 4}.svg`);
 }
 
-/** docs/contracts/api.md §5 (13): rank by status/label, then lower trust_score, then newer. */
+/** docs/contracts/api.md §5 (13): rank by status or label, then lower trust_score, then newer. */
 const RANK: Record<string, number> = {
   needs_human: 0,
   suspected_fake: 1,
   need_more_evidence: 2,
-  trusted: 3,
-  assessing: 4,
-  capturing: 5,
-  capture_expired: 6,
-  reopened: 7,
+  not_photo_verified: 3,
+  trusted: 4,
+  assessing: 5,
+  awaiting_extra: 6,
+  capturing: 7,
+  capture_expired: 8,
+  reopened: 9,
 };
 
 function rankOf(r: MockRequest): number {
-  if (r.status === "ready" && r.label && r.label in RANK) return RANK[r.label]!;
-  if (r.status === "ready") return 3;
-  return RANK[r.status] ?? 8;
+  const label = requestLabel(r);
+  if (r.status === "ready" && label) return RANK[label]!;
+  return RANK[r.status] ?? 10;
 }
 
 function summary(r: MockRequest): RequestSummary {
@@ -40,25 +56,35 @@ function summary(r: MockRequest): RequestSummary {
     request_id: r.request_id,
     created_at: r.created_at,
     order_code: r.order_code,
-    product_name: r.product_name,
-    group: r.group,
+    items: r.items.map((i) => ({
+      item_id: i.item_id,
+      product_id: i.product_id,
+      product_name: i.product_name,
+      price_vnd: i.price_vnd,
+      group: i.group,
+      label: i.label,
+      trust_score: i.trust_score,
+      decision: i.decision?.decision ?? null,
+    })),
     status: r.status,
-    label: r.label,
-    trust_score: r.trust_score,
-    product_mismatch: false,
-    decision: r.decision?.decision ?? null,
+    label: requestLabel(r),
+    trust_score: requestScore(r),
+    product_mismatch: r.items.some((i) => i.product_mismatch),
     is_sample: r.is_sample,
   };
 }
 
-/** Endpoint 13. Without `label`, the not_photo_verified group (c) is left out (its own tab). */
+/**
+ * Endpoint 13. Without `label`: every request with at least one item of group (a) or (b). With `label`: requests
+ * with at least one item of that label (not_photo_verified is the "Chưa xác thực bằng ảnh" tab).
+ */
 export function listRequests(state: MockState, _ctx: Ctx, shopId: string, q: { label?: RequestLabel; status?: RequestStatus }): RequestList {
   findShop(state, shopId);
   const items = Object.values(state.requests)
     .filter((r) => r.shop_id === shopId)
-    .filter((r) => (q.label ? r.label === q.label : r.label !== "not_photo_verified"))
+    .filter((r) => (q.label ? r.items.some((i) => i.label === q.label) : r.items.some((i) => i.group !== "not_verifiable")))
     .filter((r) => !q.status || r.status === q.status)
-    .sort((a, b) => rankOf(a) - rankOf(b) || (a.trust_score ?? 101) - (b.trust_score ?? 101) || b.created_at.localeCompare(a.created_at))
+    .sort((a, b) => rankOf(a) - rankOf(b) || (requestScore(a) ?? 101) - (requestScore(b) ?? 101) || b.created_at.localeCompare(a.created_at))
     .slice(0, 500);
   return { items: items.map(summary) };
 }
@@ -70,15 +96,51 @@ function own(state: MockState, shopId: string, requestId: string): MockRequest {
   return r;
 }
 
+function itemView(state: MockState, ctx: Ctx, r: MockRequest, i: MockRequestItem): RequestItemView {
+  const product = state.products.find((p) => p.product_id === i.product_id);
+  const images = product?.images ?? [];
+  const evidence: EvidenceImageView[] = (i.verdict?.evidence_images ?? [])
+    .filter((e) => !(r.frames_deleted && !e.slot.startsWith("reference")))
+    .map((e, n) => {
+      if (e.slot.startsWith("reference")) {
+        const img = images[Number(e.slot.slice(-1)) - 1];
+        return { slot: e.slot, url: absUrl(ctx, img?.path ?? "/mock-assets/frame-missing.svg") };
+      }
+      return { slot: e.slot, url: frameUrl(state, ctx, e.s3_key, n) };
+    });
+  return {
+    item_id: i.item_id,
+    product_id: i.product_id,
+    product_name: i.product_name,
+    price_vnd: i.price_vnd,
+    reference_images: images.map((img) => ({ image_id: img.image_id, url: absUrl(ctx, img.path) })),
+    complaint_text: i.complaint_text,
+    classification: {
+      item_id: i.item_id,
+      group: i.group,
+      wrong_item_kind: i.wrong_item_kind,
+      damage_location_vi: i.damage_location_vi,
+      product_mismatch: i.product_mismatch,
+      product_mismatch_note_vi: null,
+    },
+    verdict: i.verdict,
+    label: i.label,
+    trust_score: i.trust_score,
+    evidence_images: evidence,
+    decision: i.decision,
+  };
+}
+
 /** Endpoint 14. Image URLs are regenerated on every call, like presigned GETs. */
 export function requestDetail(state: MockState, ctx: Ctx, shopId: string, requestId: string): RequestDetail {
   const r = own(state, shopId, requestId);
   const order = state.orders.find((o) => o.shop_id === shopId && o.order_code === r.order_code);
-  const product = state.products.find((p) => p.product_id === r.product_id);
   const session = state.sessions[requestId];
   const capture: CaptureBeatView[] = (session?.beats ?? []).map((b) => ({
     index: b.index,
+    role: b.role,
     template_id: b.template_id,
+    item_ids: b.item_ids,
     status: b.status,
     attempts: b.attempts.map((a) => ({
       attempt: a.attempt,
@@ -90,64 +152,53 @@ export function requestDetail(state: MockState, ctx: Ctx, shopId: string, reques
       completed_at: a.completed_at === null ? null : iso(a.completed_at),
     })),
   }));
-  const evidence: EvidenceImageView[] = (r.verdict?.evidence_images ?? [])
-    .filter((e) => !(r.frames_deleted && e.slot.startsWith("beat")))
-    .map((e, i) => {
-      if (e.slot.startsWith("reference")) {
-        const img = product?.images[Number(e.slot.slice(-1)) - 1];
-        return { slot: e.slot, url: absUrl(ctx, img?.path ?? `/mock-assets/frame-missing.svg`) };
-      }
-      return { slot: e.slot, url: frameUrl(state, ctx, e.s3_key, i) };
-    });
   return {
     request_id: r.request_id,
     created_at: r.created_at,
     status: r.status,
-    label: r.label,
-    trust_score: r.trust_score,
+    label: requestLabel(r),
+    trust_score: requestScore(r),
     is_sample: r.is_sample,
-    order: { order_code: r.order_code, order_value_vnd: order?.order_value_vnd ?? null },
-    product: {
-      product_id: r.product_id,
-      name: r.product_name,
-      images: (product?.images ?? []).map((i) => ({ image_id: i.image_id, url: absUrl(ctx, i.path) })),
-    },
-    buyer: { full_name: r.buyer.full_name, phone: r.buyer.phone },
-    complaint_text: r.complaint_text,
-    classification: {
-      group: r.group,
-      wrong_item_kind: r.wrong_item_kind,
-      damage_location_vi: r.damage_location_vi,
-      product_mismatch: false,
-      product_mismatch_note_vi: null,
-      source: "model",
-    },
+    order: { order_code: r.order_code, order_value_vnd: order?.order_value_vnd ?? r.items.reduce((s, i) => s + i.price_vnd, 0) },
+    buyer: { full_name: r.buyer.full_name, email: r.buyer.email },
+    classification_source: "model",
+    items: r.items.map((i) => itemView(state, ctx, r, i)),
     capture,
-    verdict: r.verdict,
-    evidence_images: evidence,
-    decision: r.decision,
     frames_deleted: r.frames_deleted,
     log: r.log,
   };
 }
 
-/** Endpoint 15: needs a verdict (ready) or needs_human; overwrites and logs every time. */
+/**
+ * Endpoint 15: decisions for one or more items; items not listed keep theirs. Needs a verdict (ready) or
+ * needs_human. A repeated or unknown item_id is 400 validation_failed.
+ */
 export function decide(state: MockState, ctx: Ctx, shopId: string, requestId: string, body: DecisionRequest): RequestDetail {
   const r = own(state, shopId, requestId);
   if (r.status !== "ready" && r.status !== "needs_human") throw new MockError(409, "invalid_state", "Yêu cầu chưa có kết luận để quyết định.");
-  r.decision = { decision: body.decision, note: body.note, decided_at: iso(ctx.now) };
-  addLog(r, ctx, "seller", "decision_recorded", `Người bán quyết định: ${body.decision}.`);
+  const ids = body.items.map((d) => d.item_id);
+  const bad = body.items.findIndex((d, n) => ids.indexOf(d.item_id) !== n || !r.items.some((i) => i.item_id === d.item_id));
+  if (bad >= 0) {
+    throw new MockError(400, "validation_failed", "Quyết định có món trùng hoặc không thuộc yêu cầu.", {
+      fields: [{ field: `items.${bad}.item_id`, message_vi: "Món này trùng hoặc không thuộc yêu cầu." }],
+    });
+  }
+  for (const d of body.items) {
+    const item = r.items.find((i) => i.item_id === d.item_id)!;
+    item.decision = { decision: d.decision, note: d.note, decided_at: iso(ctx.now) };
+    addLog(r, ctx, "seller", "decision_recorded", `${item.item_label}: người bán chọn ${DECISION_VI[d.decision].toLowerCase()}.`);
+  }
   return requestDetail(state, ctx, shopId, requestId);
 }
 
-/** Endpoint 16: frees that product of the order so the buyer can send a new request. */
+/** Endpoint 16: frees every line of the request so the buyer can send a new request for them. */
 export function reopen(state: MockState, ctx: Ctx, shopId: string, requestId: string): RequestDetail {
   const r = own(state, shopId, requestId);
   if (r.status === "reopened") throw new MockError(409, "invalid_state", "Yêu cầu này đã được mở lại.");
   r.status = "reopened";
   const order = state.orders.find((o) => o.shop_id === shopId && o.order_code === r.order_code);
-  if (order && order.active_requests[r.product_id] === requestId) delete order.active_requests[r.product_id];
-  addLog(r, ctx, "seller", "request_reopened", "Người bán mở lại yêu cầu; người mua gửi lại được cho món này.");
+  for (const i of r.items) if (order && order.active_requests[i.item_id] === requestId) delete order.active_requests[i.item_id];
+  addLog(r, ctx, "seller", "request_reopened", "Người bán mở lại yêu cầu; người mua gửi lại được các món này.");
   return requestDetail(state, ctx, shopId, requestId);
 }
 

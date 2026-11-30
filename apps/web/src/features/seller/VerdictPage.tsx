@@ -1,132 +1,195 @@
-import type { ImageSlot } from "@refundguard/contracts/types";
+import type { DecisionItem, RequestDetail, RequestItemView } from "@refundguard/contracts/types";
 import { useState } from "react";
 import { Link, useParams } from "react-router";
 import { errorMessageVi } from "@/api/errors";
 import { GridImage } from "@/components/GridImage";
 import { Alert } from "@/components/ui/alert";
+import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
-import { REQUEST_STATUS_VI } from "@/lib/sellerLabels";
+import { formatVnd, shortItemLabels } from "@/lib/items";
+import { BEAT_ROLE_VI, REQUEST_STATUS_VI, slotVi } from "@/lib/sellerLabels";
 import { useDecide, useDeleteFrames, useReopen, useRequestDetail } from "@/queries/seller";
 import { DecisionPanel } from "./DecisionPanel";
 import { VerdictSummary } from "./VerdictSummary";
 
-const SLOT_VI = (s: string) => s.replace("beat_", "Nhịp ").replace("reference_", "Ảnh gốc ");
 const OUTCOME_VI = { pass: "Đạt", fail: "Không đạt", unclear: "Chưa rõ", late: "Quá hạn" } as const;
 
-/** Verdict page: evidence with a 4×4 grid next to reference photos, 6 signals, decision, reopen, delete frames, log. */
+/** One card per item: reference photos, complaint, verdict with the 4×4 grid on its evidence, decision. */
+function ItemCard({
+  item,
+  title,
+  status,
+  onDecide,
+  pending,
+  error,
+}: {
+  item: RequestItemView;
+  title: string;
+  status: RequestDetail["status"];
+  onDecide: (d: DecisionItem) => void;
+  pending: boolean;
+  error: unknown;
+}) {
+  const [focus, setFocus] = useState<{ image: string; cell: string } | null>(null);
+  const cellsFor = (slot: string) =>
+    focus ? (focus.image === slot ? [focus.cell] : []) : (item.verdict?.signals.flatMap((s) => s.grid_refs.filter((g) => g.image === slot).map((g) => g.cell)) ?? []);
+  return (
+    <Card data-testid={`item-card-${item.item_id}`}>
+      <CardHeader>
+        <CardTitle className="flex flex-wrap items-center gap-2 text-base">
+          {title}
+          <span className="text-sm font-normal text-slate-500">{formatVnd(item.price_vnd)}</span>
+        </CardTitle>
+      </CardHeader>
+      <CardContent className="grid gap-4 lg:grid-cols-[1fr_360px]">
+        <div className="flex flex-col gap-3 text-sm">
+          <p>
+            <span className="text-slate-500">Lời khiếu nại:</span> {item.complaint_text}
+          </p>
+          {item.evidence_images.length > 0 ? (
+            <div className="grid grid-cols-2 gap-2 sm:grid-cols-3">
+              {item.evidence_images.map((e) => (
+                <figure key={e.slot} className="flex flex-col gap-1">
+                  <GridImage url={e.url} alt={slotVi(e.slot)} highlightedCells={cellsFor(e.slot)} className="aspect-[3/4]" />
+                  <figcaption className="text-xs text-slate-600">{slotVi(e.slot)}</figcaption>
+                </figure>
+              ))}
+            </div>
+          ) : (
+            item.reference_images.length > 0 && (
+              <div className="flex flex-wrap gap-2">
+                {item.reference_images.map((img, n) => (
+                  <figure key={img.image_id} className="flex flex-col gap-1">
+                    <img src={img.url} alt={`Ảnh gốc ${n + 1}`} className="size-24 rounded object-cover" />
+                    <figcaption className="text-xs text-slate-600">Ảnh gốc {n + 1}</figcaption>
+                  </figure>
+                ))}
+              </div>
+            )
+          )}
+        </div>
+        <div className="flex flex-col gap-4">
+          <VerdictSummary item={item} onRef={(image, cell) => setFocus(focus?.image === image && focus.cell === cell ? null : { image, cell })} />
+          <DecisionPanel key={item.decision?.decided_at ?? "none"} item={item} status={status} onDecide={onDecide} pending={pending} error={error} />
+        </div>
+      </CardContent>
+    </Card>
+  );
+}
+
+/** Verdict page (docs/10-web-guide.md §4.4): header, one card per item, beats, reopen, delete frames, log. */
 export default function VerdictPage() {
   const { id = "" } = useParams();
   const q = useRequestDetail(id);
   const decide = useDecide(id);
   const reopen = useReopen(id);
   const del = useDeleteFrames(id);
-  const [focus, setFocus] = useState<{ image: string; cell: string } | null>(null);
   if (q.isPending) return <p className="p-6 text-center text-sm text-slate-500">Đang tải…</p>;
   if (q.isError) return <Alert tone="error">{errorMessageVi(q.error)}</Alert>;
   const d = q.data;
-  const cellsFor = (slot: ImageSlot) =>
-    focus ? (focus.image === slot ? [focus.cell] : []) : (d.verdict?.signals.flatMap((s) => s.grid_refs.filter((g) => g.image === slot).map((g) => g.cell)) ?? []);
+  const titles = shortItemLabels(d.items);
+  const labelOf = (itemId: string) => titles[d.items.findIndex((i) => i.item_id === itemId)] ?? itemId;
   return (
-    <div className="grid gap-4 lg:grid-cols-[1fr_380px]">
-      <div className="flex flex-col gap-4">
-        <Link to="/seller/requests" className="text-sm underline">
-          ← Hộp yêu cầu
-        </Link>
+    <div className="flex flex-col gap-4">
+      <Link to="/seller/requests" className="text-sm underline">
+        ← Hộp yêu cầu
+      </Link>
+      <Card>
+        <CardHeader>
+          <CardTitle className="flex flex-wrap items-center gap-2 text-base">
+            Đơn {d.order.order_code}
+            <span className="text-sm font-normal text-slate-500">{formatVnd(d.order.order_value_vnd)}</span>
+            {d.is_sample && <Badge variant="outline">Mẫu</Badge>}
+          </CardTitle>
+        </CardHeader>
+        <CardContent className="flex flex-col gap-2 text-sm">
+          <p>
+            <span className="text-slate-500">Người mua:</span> {d.buyer.full_name} · {d.buyer.email}
+          </p>
+          <p className="text-slate-500">
+            Trạng thái: {REQUEST_STATUS_VI[d.status]} · {d.items.length} món · gửi lúc {new Date(d.created_at).toLocaleString("vi-VN")}
+          </p>
+          {(d.status === "assessing" || d.status === "awaiting_extra") && <Alert tone="info">Đang thẩm định… trang tự cập nhật.</Alert>}
+          {d.status === "needs_human" && <Alert tone="warning">Cần người xem: thẩm định tự động không xong, bạn xem ảnh và tự quyết định.</Alert>}
+        </CardContent>
+      </Card>
+      {d.items.map((item, n) => (
+        <ItemCard
+          key={item.item_id}
+          item={item}
+          title={titles[n]!}
+          status={d.status}
+          onDecide={(dec) => decide.mutate({ items: [dec] })}
+          pending={decide.isPending && decide.variables?.items[0]?.item_id === item.item_id}
+          error={decide.variables?.items[0]?.item_id === item.item_id ? decide.error : null}
+        />
+      ))}
+      {d.capture.length > 0 && (
         <Card>
           <CardHeader>
-            <CardTitle className="text-base">
-              Đơn {d.order.order_code} · {d.product.name}
-            </CardTitle>
+            <CardTitle className="text-base">Các nhịp đã chụp</CardTitle>
           </CardHeader>
-          <CardContent className="flex flex-col gap-2 text-sm">
-            <p>
-              <span className="text-slate-500">Người mua:</span> {d.buyer.full_name} · {d.buyer.phone}
-            </p>
-            <p>
-              <span className="text-slate-500">Lời khiếu nại:</span> {d.complaint_text}
-            </p>
-            <p className="text-slate-500">Trạng thái: {REQUEST_STATUS_VI[d.status]}</p>
-          </CardContent>
-        </Card>
-        {d.evidence_images.length > 0 && (
-          <Card>
-            <CardHeader>
-              <CardTitle className="text-base">Ảnh căn cứ</CardTitle>
-            </CardHeader>
-            <CardContent className="grid grid-cols-2 gap-2 sm:grid-cols-3">
-              {d.evidence_images.map((e) => (
-                <figure key={e.slot} className="flex flex-col gap-1">
-                  <GridImage url={e.url} alt={SLOT_VI(e.slot)} highlightedCells={cellsFor(e.slot)} className="aspect-[3/4]" />
-                  <figcaption className="text-xs text-slate-600">{SLOT_VI(e.slot)}</figcaption>
-                </figure>
-              ))}
-            </CardContent>
-          </Card>
-        )}
-        {d.capture.length > 0 && (
-          <Card>
-            <CardHeader>
-              <CardTitle className="text-base">Các nhịp đã chụp</CardTitle>
-            </CardHeader>
-            <CardContent className="flex flex-col gap-3 text-sm">
-              {d.frames_deleted && <Alert tone="info">Khung hình đã được xoá.</Alert>}
-              {d.capture.map((b) => (
-                <div key={b.index} className="flex flex-col gap-1">
-                  <p className="font-medium">Nhịp {b.index}</p>
-                  {b.attempts.map((a) => (
-                    <div key={a.attempt} className="flex flex-col gap-1 rounded border border-slate-100 p-2">
-                      <p>
-                        Lần {a.attempt}: {a.instruction_vi} <strong>{a.outcome ? OUTCOME_VI[a.outcome] : "Đang chụp"}</strong>
-                      </p>
-                      {a.hint_vi && <p className="text-xs text-slate-500">{a.hint_vi}</p>}
-                      <div className="flex gap-1">
-                        {a.frames.map((f) => (
-                          <img key={f.frame_index} src={f.url} alt={`Nhịp ${b.index} lần ${a.attempt} khung ${f.frame_index + 1}`} className="size-20 rounded object-cover" />
-                        ))}
-                      </div>
+          <CardContent className="flex flex-col gap-3 text-sm">
+            {d.frames_deleted && <Alert tone="info">Khung hình đã được xoá.</Alert>}
+            {d.capture.map((b) => (
+              <div key={b.index} className="flex flex-col gap-1">
+                <p className="font-medium">
+                  Nhịp {b.index} · {BEAT_ROLE_VI[b.role]} · {b.item_ids.map(labelOf).join(", ")}
+                </p>
+                {b.attempts.map((a) => (
+                  <div key={a.attempt} className="flex flex-col gap-1 rounded border border-slate-100 p-2">
+                    <p>
+                      Lần {a.attempt}: {a.instruction_vi} <strong>{a.outcome ? OUTCOME_VI[a.outcome] : "Đang chụp"}</strong>
+                    </p>
+                    {a.hint_vi && <p className="text-xs text-slate-500">{a.hint_vi}</p>}
+                    <div className="flex gap-1">
+                      {a.frames.map((f) => (
+                        <img key={f.frame_index} src={f.url} alt={`Nhịp ${b.index} lần ${a.attempt} khung ${f.frame_index + 1}`} className="size-20 rounded object-cover" />
+                      ))}
                     </div>
-                  ))}
-                </div>
-              ))}
-            </CardContent>
-          </Card>
-        )}
-      </div>
-      <div className="flex flex-col gap-4">
-        <Card>
-          <CardHeader>
-            <CardTitle className="text-base">Kết luận của AI (gợi ý)</CardTitle>
-          </CardHeader>
-          <CardContent className="flex flex-col gap-4">
-            <VerdictSummary detail={d} onRef={(image, cell) => setFocus(focus?.image === image && focus.cell === cell ? null : { image, cell })} />
-            <DecisionPanel key={d.decision?.decided_at ?? "none"} detail={d} onDecide={(b) => decide.mutate(b)} pending={decide.isPending} error={decide.error} />
+                  </div>
+                ))}
+              </div>
+            ))}
           </CardContent>
         </Card>
-        <div className="flex flex-wrap gap-2">
-          <Button variant="outline" disabled={d.status === "reopened" || reopen.isPending} onClick={() => reopen.mutate()}>
-            Mở lại yêu cầu
-          </Button>
-          <Button variant="outline" disabled={d.frames_deleted || del.isPending} onClick={() => del.mutate()}>
-            Xoá khung hình
-          </Button>
-        </div>
-        {(reopen.isError || del.isError) && <Alert tone="error">{errorMessageVi(reopen.error ?? del.error)}</Alert>}
-        <Card>
-          <CardHeader>
-            <CardTitle className="text-base">Nhật ký</CardTitle>
-          </CardHeader>
-          <CardContent>
-            <ol className="flex flex-col gap-1 text-xs text-slate-600">
-              {d.log.map((l, i) => (
-                <li key={i}>
-                  <span className="tabular-nums">{new Date(l.at).toLocaleTimeString("vi-VN")}</span> · {l.detail_vi}
-                </li>
-              ))}
-            </ol>
-          </CardContent>
-        </Card>
+      )}
+      <div className="flex flex-wrap gap-2">
+        <Button
+          variant="outline"
+          disabled={d.status === "reopened" || reopen.isPending}
+          onClick={() => {
+            if (window.confirm("Mở lại yêu cầu? Người mua sẽ gửi lại được các món này bằng cùng mã đơn.")) reopen.mutate();
+          }}
+        >
+          Mở lại yêu cầu
+        </Button>
+        <Button
+          variant="outline"
+          disabled={d.frames_deleted || del.isPending}
+          onClick={() => {
+            if (window.confirm("Xoá ngay mọi khung hình người mua đã chụp? Không khôi phục được.")) del.mutate();
+          }}
+        >
+          Xoá ảnh ngay
+        </Button>
       </div>
+      {(reopen.isError || del.isError) && <Alert tone="error">{errorMessageVi(reopen.error ?? del.error)}</Alert>}
+      <Card>
+        <CardHeader>
+          <CardTitle className="text-base">Nhật ký</CardTitle>
+        </CardHeader>
+        <CardContent>
+          <ol className="flex flex-col gap-1 text-xs text-slate-600">
+            {d.log.map((l, i) => (
+              <li key={i}>
+                <span className="tabular-nums">{new Date(l.at).toLocaleString("vi-VN")}</span> · {l.detail_vi}
+              </li>
+            ))}
+          </ol>
+        </CardContent>
+      </Card>
     </div>
   );
 }

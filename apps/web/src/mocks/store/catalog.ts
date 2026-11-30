@@ -1,57 +1,74 @@
-import type { BeatCatalog, BeatParams } from "@refundguard/contracts/types";
+import type { BeatCatalog, BeatParams, BeatTemplate, ItemId, WrongItemKind } from "@refundguard/contracts/types";
 import type { Rng } from "./rng";
+import type { MockBeat } from "./state";
 
 /**
- * TEMPORARY (G18): the repo has no beat catalog data yet (A1/A2 own it). These three templates follow
- * docs/plan.md §3.4 so the mock can run; replace with the real catalog when A2 lands.
+ * Copy of services/ai/app/challenge/catalog.json (catalog-2026-11-30) so the mock shows the same sentences as the
+ * real challenge builder. The web app never imports services/ai; update this copy when the catalog changes.
  */
 export const MOCK_CATALOG: BeatCatalog = {
-  catalog_version: "mock-1",
-  default_template_ids: ["overview_fingers", "closeup_point", "side_rotate"],
-  code_instruction_vi: "Viết số {code} lên giấy, đặt cạnh sản phẩm.",
+  catalog_version: "catalog-2026-11-30",
+  code_instruction_vi: "Viết số {code} lên một tờ giấy và đặt tờ giấy trong khung.",
   templates: [
     {
       id: "overview_fingers",
-      positions: [1],
-      groups: ["physical_damage", "wrong_item"],
+      role: "overview",
+      wrong_item_kind: null,
       random_params: ["fingers", "hand_side"],
-      instruction_vi: "Giơ {fingers} ngón tay bên {hand_side_vi} sản phẩm, để thấy toàn bộ sản phẩm.",
-      must_see_en: "Whole product visible; a hand showing exactly {fingers} fingers on the {hand_side} side of the product.",
+      instruction_vi: "Đặt {product_names} trong khung, giơ {fingers} ngón tay ở bên {hand_side_vi}.",
+      must_see_en: "Overview shot. Every requested item is inside the frame at the same time, and a hand next to them shows exactly the requested number of fingers, on the requested side of the items: left or right of the items as seen from the camera (the left of the image is left). Two units of one product count as two separate objects, so all of them must be in the frame.",
       measured_accuracy_pct: null,
     },
     {
       id: "closeup_point",
-      positions: [2],
-      groups: ["physical_damage", "wrong_item"],
+      role: "closeup",
+      wrong_item_kind: null,
       random_params: ["point_from"],
-      instruction_vi: "Đưa máy lại gần, dùng ngón trỏ chỉ vào chỗ hỏng từ phía {point_from_vi}.",
-      must_see_en: "Close-up of the damaged area with an index finger pointing at it from the {point_from}.",
+      instruction_vi: "Đưa máy lại gần {product_name}, dùng ngón trỏ chỉ vào {damage_location_vi} từ {point_from_vi}.",
+      must_see_en: "Close-up of one item. One index finger points at the spot the buyer complains about (the damage, or the part that differs from the order), coming from the requested direction, and that spot is sharp and clearly visible.",
       measured_accuracy_pct: null,
     },
     {
-      id: "side_rotate",
-      positions: [3],
-      groups: ["physical_damage", "wrong_item"],
+      id: "size_label",
+      role: "closeup",
+      wrong_item_kind: "size",
+      random_params: ["point_from"],
+      instruction_vi: "Đưa máy lại gần nhãn cỡ của {product_name}, dùng ngón trỏ chỉ vào nhãn từ {point_from_vi}, để đọc rõ chữ trên nhãn.",
+      must_see_en: "Close-up of the size label (tag, sticker or printed size mark) of one item. Its text is sharp enough to read, so the checker can report it in label_text, and an index finger points at the label from the requested direction.",
+      measured_accuracy_pct: null,
+    },
+    {
+      id: "rotate_view",
+      role: "rotate",
+      wrong_item_kind: null,
       random_params: ["rotate"],
-      instruction_vi: "Xoay sản phẩm sang {rotate_vi} để thấy mặt bên, vẫn giữ chỗ hỏng trong khung.",
-      must_see_en: "Same object seen from the side after rotating it to the {rotate}; the damage still in frame.",
+      instruction_vi: "Xoay {product_name} sang {rotate_vi} để thấy mặt bên, vẫn giữ {damage_location_vi} trong khung.",
+      must_see_en: "Change of angle. The item is turned toward the requested side so the view differs clearly from the closeup, it is still the same object, and the spot the buyer complains about stays in the frame.",
       measured_accuracy_pct: null,
     },
   ],
 };
 
-const SIDE_VI = { left: "trái", right: "phải" } as const;
-const POINT_VI = { top: "trên", left: "trái", right: "phải" } as const;
+const HAND_SIDE_VI = { left: "trái", right: "phải" } as const;
+const POINT_FROM_VI = { top: "phía trên", left: "bên trái", right: "bên phải" } as const;
+const ROTATE_VI = { left: "trái", right: "phải" } as const;
+const DEFAULT_LOCATION_VI = "chỗ bạn khiếu nại";
 
 const pick = <T>(rng: Rng, xs: readonly T[]): T => xs[Math.floor(rng.next() * xs.length)]!;
 
-export function templateFor(index: number): string {
-  return MOCK_CATALOG.default_template_ids[index - 1]!;
+export function template(id: string): BeatTemplate {
+  return MOCK_CATALOG.templates.find((t) => t.id === id)!;
+}
+
+/** The template of a role: the one for the item's wrong_item_kind if any, else the role's default. */
+export function templateFor(role: MockBeat["role"], kind: WrongItemKind | null = null): string {
+  const ofRole = MOCK_CATALOG.templates.filter((t) => t.role === role);
+  return (ofRole.find((t) => kind !== null && t.wrong_item_kind === kind) ?? ofRole.find((t) => t.wrong_item_kind === null)!).id;
 }
 
 /** Draws the random part of a beat; `avoid` forces at least one value to differ (attempt 2). */
 export function drawParams(templateId: string, rng: Rng, avoid?: BeatParams): BeatParams {
-  const t = MOCK_CATALOG.templates.find((x) => x.id === templateId)!;
+  const t = template(templateId);
   for (let tries = 0; tries < 50; tries++) {
     const p: BeatParams = {};
     for (const key of t.random_params) {
@@ -65,18 +82,45 @@ export function drawParams(templateId: string, rng: Rng, avoid?: BeatParams): Be
   throw new Error("could not draw new params");
 }
 
-export function renderInstruction(templateId: string, p: BeatParams): string {
-  const t = MOCK_CATALOG.templates.find((x) => x.id === templateId)!;
-  return t.instruction_vi
-    .replace("{fingers}", String(p.fingers ?? ""))
-    .replace("{hand_side_vi}", p.hand_side ? SIDE_VI[p.hand_side] : "")
-    .replace("{point_from_vi}", p.point_from ? POINT_VI[p.point_from] : "")
-    .replace("{rotate_vi}", p.rotate ? SIDE_VI[p.rotate] : "");
+const joinNames = (names: string[]) => (names.length <= 1 ? names.join("") : `${names.slice(0, -1).join(", ")} và ${names[names.length - 1]}`);
+
+/** Same single-pass substitution as services/ai/app/challenge/wording.py. */
+export function renderInstruction(templateId: string, p: BeatParams, labels: string[], damageLocation: string | null): string {
+  const values: Record<string, string> = {
+    fingers: String(p.fingers ?? ""),
+    hand_side_vi: p.hand_side ? HAND_SIDE_VI[p.hand_side] : "",
+    point_from_vi: p.point_from ? POINT_FROM_VI[p.point_from] : "",
+    rotate_vi: p.rotate ? ROTATE_VI[p.rotate] : "",
+    damage_location_vi: damageLocation?.trim() || DEFAULT_LOCATION_VI,
+    product_name: labels[0] ?? "món này",
+    product_names: joinNames(labels),
+  };
+  return template(templateId).instruction_vi.replace(/\{([^{}]*)\}/g, (_, k: string) => values[k] ?? "");
+}
+
+/**
+ * Beats for n units to photograph (docs/contracts/api.md §6 "Luồng chụp"): groups of at most 4 in request order,
+ * one overview then one closeup per unit for each group, then one rotate beat for a unit picked at random.
+ * ceil(n/4) + n + 1 beats.
+ */
+export function buildBeats(units: { item_id: ItemId; wrong_item_kind: WrongItemKind | null }[], rng: Rng): MockBeat[] {
+  const beats: Omit<MockBeat, "index">[] = [];
+  for (let g = 0; g < units.length; g += 4) {
+    const group = units.slice(g, g + 4);
+    beats.push({ role: "overview", template_id: templateFor("overview"), item_ids: group.map((u) => u.item_id), status: "pending", attempts: [], retry: null, busy_used: false });
+    for (const u of group) {
+      beats.push({ role: "closeup", template_id: templateFor("closeup", u.wrong_item_kind), item_ids: [u.item_id], status: "pending", attempts: [], retry: null, busy_used: false });
+    }
+  }
+  const rotated = pick(rng, units);
+  beats.push({ role: "rotate", template_id: templateFor("rotate"), item_ids: [rotated.item_id], status: "pending", attempts: [], retry: null, busy_used: false });
+  return beats.map((b, i) => ({ ...b, index: i + 1 }));
 }
 
 /** Vietnamese hint for a failed beat, per template (mock stand-in for the beat checker). */
 export const FAIL_HINT_VI: Record<string, string> = {
   overview_fingers: "Số ngón tay chưa đúng yêu cầu. Giơ lại đúng số ngón tay.",
   closeup_point: "Chưa thấy ngón tay chỉ vào chỗ hỏng. Đưa ngón trỏ sát chỗ hỏng hơn.",
-  side_rotate: "Góc nhìn chưa đổi. Xoay sản phẩm đúng hướng rồi chụp lại.",
+  size_label: "Chưa đọc được nhãn cỡ. Đưa máy lại gần nhãn hơn.",
+  rotate_view: "Góc nhìn chưa đổi. Xoay sản phẩm đúng hướng rồi chụp lại.",
 };

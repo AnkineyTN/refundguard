@@ -21,6 +21,15 @@ describe("lookupOrder", () => {
     expect(res.items.filter((p) => p.has_active_request)).toHaveLength(1);
   });
 
+  it("duplicate lines are separate units with their own item_id and price", () => {
+    const { state, ctx } = fixture();
+    const res = lookupOrder(state, ctx, SHOP, "DH-CUP2X2");
+    expect(res.items.map((i) => i.item_id)).toEqual(["i1", "i2", "i3"]);
+    expect(res.items[0]!.product_id).toBe(res.items[1]!.product_id);
+    expect(res.items[0]!.price_vnd).toBe(120_000);
+    expect(contractErrors("order_lookup_result", res)).toEqual([]);
+  });
+
   it("unknown shop → shop_not_found", () => {
     const { state, ctx } = fixture();
     expect(() => lookupOrder(state, ctx, "zzzzzzzz", "DH-7K2Q9M")).toThrow(expect.objectContaining({ code: "shop_not_found", status: 404 }));
@@ -48,7 +57,7 @@ describe("lookupOrder", () => {
   it("all products claimed → request_exists", () => {
     const { state, ctx } = fixture();
     const only = state.orders.find((o) => o.order_code === "DH-3P8XWA")!;
-    only.active_requests = { [only.items[0]!.product_id]: "01KB31A2B3C4D5E6F7G8H9J0K1" };
+    only.active_requests = { [only.items[0]!.item_id]: "01KB31A2B3C4D5E6F7G8H9J0K1" };
     expect(() => lookupOrder(state, ctx, SHOP, "DH-3P8XWA")).toThrow(expect.objectContaining({ code: "request_exists", status: 409 }));
   });
 });

@@ -1,5 +1,5 @@
 import type { Signal } from "@refundguard/contracts/types";
-import { SIGNAL_STATUS_VI, SIGNAL_VI } from "@/lib/sellerLabels";
+import { SIGNAL_STATUS_VI, SIGNAL_VI, slotVi } from "@/lib/sellerLabels";
 import { cn } from "@/lib/utils";
 
 const TONE = { pass: "bg-emerald-500", fail: "bg-red-500", unclear: "bg-amber-500", not_applicable: "bg-slate-300" } as const;
@@ -21,7 +21,7 @@ export function SignalRow({ signal, onRef }: { signal: Signal; onRef?: (image: s
         <div className="flex flex-wrap gap-1">
           {signal.grid_refs.map((g) => (
             <button key={`${g.image}-${g.cell}`} className="text-xs text-sky-700 underline" onClick={() => onRef(g.image, g.cell)}>
-              {g.image.replace("beat_", "Nhịp ").replace("reference_", "Ảnh gốc ")} · ô {g.cell}
+              {slotVi(g.image)} · ô {g.cell}
             </button>
           ))}
         </div>

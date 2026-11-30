@@ -9,7 +9,7 @@ export default function HomePage() {
       <CardHeader>
         <CardTitle>Thật Không? Xác thực bằng chứng cho yêu cầu hoàn hàng</CardTitle>
         <CardDescription>
-          Người mua nhập mã đơn, chọn món bị lỗi rồi chụp 3 nhịp thử thách ngay trên điện thoại. AI đối chiếu và nêu căn cứ, người bán quyết định.
+          Người mua nhập mã đơn, chọn một hoặc nhiều món bị lỗi rồi chụp các nhịp thử thách ngay trên điện thoại. AI đối chiếu và nêu căn cứ, người bán quyết định.
         </CardDescription>
       </CardHeader>
       <CardContent className="flex flex-col gap-2">

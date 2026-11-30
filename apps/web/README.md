@@ -1,6 +1,6 @@
 # apps/web
 
-Web app của "Thật Không?": trang người mua (tra mã đơn, chọn món, form, chụp 3 nhịp, chuyển thiết bị) và console người bán (tài khoản, sản phẩm, đơn, link shop, hộp yêu cầu, trang kết luận). React 19, Vite 8, TanStack Query, Tailwind 4, MSW 3.
+Web app của "Thật Không?": trang người mua (tra mã đơn, chọn một hoặc nhiều món với khiếu nại cho từng món, chụp ⌈n/4⌉ + n + 1 nhịp do server phát, chuyển thiết bị) và console người bán (tài khoản, sản phẩm, đơn, link shop, hộp yêu cầu, trang kết luận). React 19, Vite 8, TanStack Query, Tailwind 4, MSW 3.
 
 ## Lệnh
 
@@ -39,9 +39,9 @@ Những gì API thật phải giữ để web chạy không cần sửa:
 - Cùng một tên miền CloudFront; web gọi `/api/...` bằng đường dẫn tương đối, cookie `tk_seller` (Path `/api/seller`) và `tk_buyer` (Path `/api/buyer`).
 - Ảnh tải lên bằng `PUT` thẳng vào URL ký sẵn của S3 với `Content-Type: image/jpeg`, nên bucket media phải bật CORS cho `PUT` từ `PUBLIC_BASE_URL` (`docs/contracts/data.md` mục 3). Ảnh hiển thị bằng `<img>` với URL GET ký sẵn, không cần CORS.
 - Lời chỉ dẫn của từng nhịp lấy từ `BeatView.instruction_vi` do server trả; web không giữ kho mẫu nhịp. Kho trong `src/mocks/store/catalog.ts` chỉ phục vụ mock. Khi A2 chốt `services/ai/app/challenge/catalog.json` thì cập nhật file mock này cho khớp.
-- Lỗi luôn theo `ApiErrorResponse`; web hiện `message_vi` của server. Mã web xử lý riêng: `validation_failed` (lỗi theo trường), `product_not_in_order` và `request_exists` (nút "Chọn lại món"), `phone_taken`, `order_code_taken`, `unauthenticated`, `login_locked`, `lookup_locked`, `session_moved`, `session_expired`, `session_complete`, `beat_closed`. Các mã khác chỉ hiện `message_vi`.
+- Lỗi luôn theo `ApiErrorResponse`; web hiện `message_vi` của server. Mã web xử lý riêng: `validation_failed` (lỗi theo trường), `item_not_in_order` (quay lại bước tra mã), `request_exists` (tra lại đơn rồi cho chọn lại món), `daily_cap_reached`, `ai_unavailable`, `phone_taken`, `order_code_taken`, `unauthenticated`, `login_locked`, `lookup_locked`, `session_moved`, `session_expired`, `session_complete`, `beat_closed`. Các mã khác chỉ hiện `message_vi`.
 - Trang kết luận gọi lại (14) mỗi 2 giây khi `status` là `assessing`; hộp yêu cầu (13) làm mới mỗi 5 giây.
 
 ## Kịch bản demo (chỉ bản mock)
 
-`?scenario=` hoặc bảng dev (góc màn hình): `all_pass`, `wrong_gesture_twice`, `late_frame`, `service_busy_once`, `not_verifiable`, `wrong_item`, `virtual_camera`, `assess_failed`. Tài khoản dùng thử: `0912345678` / `demo1234`.
+`?scenario=` hoặc bảng dev (góc màn hình): `all_pass`, `wrong_gesture_twice`, `late_frame`, `service_busy_once`, `not_verifiable`, `wrong_item`, `virtual_camera`, `assess_failed`, `duplicate_unit` (đơn vị thứ hai cùng sản phẩm bị Nghi giả). Tài khoản dùng thử: `0912345678` / `demo1234`. Mã đơn mẫu: `DH-7K2Q9M`, `DH-3P8XWA`, `DH-CUP2X2` (2 cốc giống nhau), `DH-TRIAL2`.

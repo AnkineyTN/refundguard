@@ -49,14 +49,14 @@ export function useProducts() {
 export function useCreateProduct() {
   const qc = useQueryClient();
   return useMutation({
-    mutationFn: async ({ name, files }: { name: string; files: Blob[] }) => {
+    mutationFn: async ({ name, price_vnd, files }: { name: string; price_vnd: number; files: Blob[] }) => {
       const ids: string[] = [];
       for (const f of files) {
         const up = await api("seller.productImageUpload", {});
         await putFrame(up.upload_url, f, up.content_type);
         ids.push(up.image_id);
       }
-      return api("seller.createProduct", { body: { name, image_ids: ids } });
+      return api("seller.createProduct", { body: { name, price_vnd, image_ids: ids } });
     },
     onSuccess: () => qc.invalidateQueries({ queryKey: sellerKeys.products }),
   });
@@ -94,7 +94,7 @@ export function useRequestDetail(id: string) {
   return useQuery({
     queryKey: sellerKeys.request(id),
     queryFn: () => api("seller.request", { params: { request_id: id } }),
-    refetchInterval: (q) => (q.state.data?.status === "assessing" ? 2000 : false),
+    refetchInterval: (q) => (q.state.data?.status === "assessing" || q.state.data?.status === "awaiting_extra" ? 2000 : false),
   });
 }
 

@@ -23,11 +23,12 @@ const P2 = "01KB2X9T6N8Q4R6S9V3W7X1YZB";
 describe("seller account", () => {
   it("register → profile shop_url ends with /s/<shop_id>", () => {
     const { state, ctx } = fixture();
-    const p = register(state, ctx, { full_name: "Trần Bình", phone: "0933222111", shop_name: "Đồ gỗ Bình", password: "matkhau123" });
+    const p = register(state, ctx, { full_name: "Trần Bình", phone: "0933222111", email: "binh@example.com", shop_name: "Đồ gỗ Bình", password: "matkhau123" });
     expect(contractErrors("seller_profile", p)).toEqual([]);
+    expect(p.email).toBe("binh@example.com");
     expect(p.shop_url).toBe(`http://localhost/s/${p.shop_id}`);
     expect(p.shop_id).toMatch(/^[a-hjkmnp-z2-9]{8}$/);
-    expect(() => register(state, ctx, { full_name: "X", phone: "0933222111", shop_name: "Y", password: "matkhau123" })).toThrow(
+    expect(() => register(state, ctx, { full_name: "X", phone: "0933222111", email: "x@example.com", shop_name: "Y", password: "matkhau123" })).toThrow(
       expect.objectContaining({ status: 409, code: "phone_taken" }),
     );
   });
@@ -53,42 +54,50 @@ describe("products", () => {
     const { state, ctx } = fixture();
     const up = productImageUpload(state, ctx, SHOP);
     expect(contractErrors("product_image_upload", up)).toEqual([]);
-    expect(() => createProduct(state, ctx, SHOP, { name: "Lọ hoa", image_ids: [up.image_id] })).toThrow(expect.objectContaining({ code: "validation_failed" }));
+    expect(() => createProduct(state, ctx, SHOP, { name: "Lọ hoa", price_vnd: 320_000, image_ids: [up.image_id] })).toThrow(
+      expect.objectContaining({ code: "validation_failed" }),
+    );
     expect(recordUpload(state, ctx, up.upload_url, 5000)).toBe(true);
-    const p = createProduct(state, ctx, SHOP, { name: "Lọ hoa", image_ids: [up.image_id] });
+    const p = createProduct(state, ctx, SHOP, { name: "Lọ hoa", price_vnd: 320_000, image_ids: [up.image_id] });
     expect(contractErrors("product", p)).toEqual([]);
+    expect(p.price_vnd).toBe(320_000);
     expect(listProducts(state, ctx, SHOP).items.map((x) => x.name)).toContain("Lọ hoa");
   });
 });
 
 describe("orders", () => {
-  it("creates an order with several products, visible to the buyer lookup", () => {
+  it("creates an order of lines i1..in, visible to the buyer lookup; the total is the sum of line prices", () => {
     const { state, ctx } = fixture();
     const code = suggestOrderCode(state, ctx, SHOP).order_code;
     expect(code).toMatch(/^DH-[A-Z0-9]{6}$/);
-    const o = createOrder(state, ctx, SHOP, { order_code: code, product_ids: [P1, P2], order_value_vnd: 500000 });
+    const o = createOrder(state, ctx, SHOP, { order_code: code, items: [{ product_id: P1 }, { product_id: P2, price_vnd: 450_000 }] });
     expect(contractErrors("order", o)).toEqual([]);
-    expect(o.items.map((i) => i.product_id)).toEqual([P1, P2]);
+    expect(o.items).toMatchObject([
+      { item_id: "i1", product_id: P1, price_vnd: 850_000 },
+      { item_id: "i2", product_id: P2, price_vnd: 450_000 },
+    ]);
+    expect(o.order_value_vnd).toBe(1_300_000);
     expect(lookupOrder(state, ctx, SHOP, code).items).toHaveLength(2);
   });
 
   it("order_code_taken and product_not_found", () => {
     const { state, ctx } = fixture();
-    expect(() => createOrder(state, ctx, SHOP, { order_code: "DH-7K2Q9M", product_ids: [P1], order_value_vnd: null })).toThrow(
+    expect(() => createOrder(state, ctx, SHOP, { order_code: "DH-7K2Q9M", items: [{ product_id: P1 }] })).toThrow(
       expect.objectContaining({ status: 409, code: "order_code_taken" }),
     );
-    expect(() => createOrder(state, ctx, SHOP, { order_code: "DH-NEW001", product_ids: ["01KB2XZZZZZZZZZZZZZZZZZZZZ"], order_value_vnd: null })).toThrow(
+    expect(() => createOrder(state, ctx, SHOP, { order_code: "DH-NEW001", items: [{ product_id: "01KB2XZZZZZZZZZZZZZZZZZZZZ" }] })).toThrow(
       expect.objectContaining({ status: 404, code: "product_not_found" }),
     );
   });
 
-  it("repeated product_id is 400 validation_failed on product_ids (api.md §5 Tạo đơn)", () => {
+  it("the same product may sit on several lines, one unit each (CR-3)", () => {
     const { state, ctx } = fixture();
-    const before = state.orders.length;
-    expect(() => createOrder(state, ctx, SHOP, { order_code: "DH-DUP001", product_ids: [P1, P1], order_value_vnd: null })).toThrow(
-      expect.objectContaining({ status: 400, code: "validation_failed", details: { fields: [expect.objectContaining({ field: "product_ids" })] } }),
-    );
-    expect(state.orders).toHaveLength(before);
+    const o = createOrder(state, ctx, SHOP, { order_code: "DH-DUP001", items: [{ product_id: P1 }, { product_id: P1 }] });
+    expect(o.items.map((i) => [i.item_id, i.product_id])).toEqual([
+      ["i1", P1],
+      ["i2", P1],
+    ]);
+    expect(o.order_value_vnd).toBe(1_700_000);
   });
 
   it("trial order holds 1 or 2 sample products, no lock, and is flagged", () => {
@@ -112,13 +121,13 @@ describe("orders", () => {
     expect(() => createTrialOrder(state, ctx, SHOP)).toThrow(expect.objectContaining({ status: 404, code: "product_not_found" }));
   });
 
-  it("order list carries active_requests, one per locked item, with product_id", () => {
+  it("order list carries active_requests, one per locked line, with item_id", () => {
     const { state, ctx } = fixture();
     const list = listOrders(state, ctx, SHOP);
     expect(contractErrors("order_list", list)).toEqual([]);
     const trial2 = list.items.find((o) => o.order_code === "DH-TRIAL2")!;
     expect(trial2.active_requests).toHaveLength(1);
     const ref = trial2.active_requests[0]!;
-    expect(trial2.items.map((i) => i.product_id)).toContain(ref.product_id);
+    expect(ref).toMatchObject({ item_id: "i1", label: "trusted" });
   });
 });

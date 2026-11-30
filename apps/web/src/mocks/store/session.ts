@@ -8,7 +8,7 @@ import type {
 } from "@refundguard/contracts/types";
 import { isVirtualCameraLabel } from "@/camera/metaCollector";
 import { drawParams, FAIL_HINT_VI, renderInstruction } from "./catalog";
-import { addLog, iso, LIMITS, MockError, type Ctx, type MockAttempt, type MockBeat, type MockSession, type MockState } from "./state";
+import { addLog, iso, LIMITS, MockError, type Ctx, type MockAttempt, type MockBeat, type MockRequestItem, type MockSession, type MockState } from "./state";
 
 const BUSY_HINT_VI = "Hệ thống đang bận";
 const LATE_HINT_VI = "Đã quá thời gian cho nhịp này. Chụp lại nhanh hơn nhé.";
@@ -33,19 +33,29 @@ function expire(state: MockState, ctx: Ctx, s: MockSession): void {
   const req = state.requests[s.request_id];
   if (req && req.status === "capturing") {
     req.status = "capture_expired";
-    addLog(req, ctx, "system", "capture_expired", "Phiên chụp hết hạn khi chưa xong 3 nhịp.");
+    addLog(req, ctx, "system", "capture_expired", `Phiên chụp hết hạn khi chưa xong ${s.beats.length} nhịp.`);
   }
 }
 
 const current = (s: MockSession): MockBeat | undefined => s.beats.find((b) => b.status === "pending" || b.status === "issued");
 const lastAttempt = (b: MockBeat): MockAttempt | undefined => b.attempts[b.attempts.length - 1];
 
-function view(beat: MockBeat, a: MockAttempt, ctx: Ctx): BeatView {
+/** The request items a beat shows, in beat order. */
+function unitsOf(state: MockState, s: MockSession, beat: MockBeat): MockRequestItem[] {
+  const req = state.requests[s.request_id]!;
+  return beat.item_ids.map((id) => req.items.find((i) => i.item_id === id)!);
+}
+
+function view(state: MockState, s: MockSession, beat: MockBeat, a: MockAttempt, ctx: Ctx): BeatView {
+  const units = unitsOf(state, s, beat);
   return {
     index: beat.index,
+    role: beat.role,
     attempt: a.attempt,
     max_attempts: LIMITS.maxAttempts,
     template_id: beat.template_id,
+    product_names: units.map((u) => u.product_name),
+    item_labels: units.map((u) => u.item_label),
     instruction_vi: a.instruction_vi,
     time_limit_s: LIMITS.beatTimeLimitS,
     issued_at: iso(a.issued_at),
@@ -54,12 +64,14 @@ function view(beat: MockBeat, a: MockAttempt, ctx: Ctx): BeatView {
   };
 }
 
-function issue(beat: MockBeat, ctx: Ctx, attemptNo: number, avoid?: MockAttempt): MockAttempt {
+function issue(state: MockState, s: MockSession, beat: MockBeat, ctx: Ctx, attemptNo: number, avoid?: MockAttempt): MockAttempt {
   const params = avoid && beat.retry === "same" ? avoid.params : drawParams(beat.template_id, ctx.rng, avoid?.params);
+  const units = unitsOf(state, s, beat);
+  const location = beat.role === "overview" ? null : (units[0]?.damage_location_vi ?? null);
   const a: MockAttempt = {
     attempt: attemptNo,
     params,
-    instruction_vi: renderInstruction(beat.template_id, params),
+    instruction_vi: renderInstruction(beat.template_id, params, units.map((u) => u.item_label), location),
     issued_at: ctx.now,
     deadline_at: ctx.now + LIMITS.beatTimeLimitS * 1000,
     outcome: null,
@@ -95,7 +107,7 @@ function close(state: MockState, ctx: Ctx, s: MockSession, beat: MockBeat, a: Mo
   if (!isComplete(s)) return { next: "next_beat", attemptsLeft };
   req.status = "assessing";
   req.assess_ready_at = ctx.now + LIMITS.verdictLatencyMs[state.settings.latency];
-  addLog(req, ctx, "system", "capture_completed", "Người mua chụp xong 3 nhịp.");
+  addLog(req, ctx, "system", "capture_completed", `Người mua chụp xong ${s.beats.length} nhịp.`);
   return { next: "done", attemptsLeft };
 }
 
@@ -113,12 +125,12 @@ export function nextBeat(state: MockState, ctx: Ctx, requestId: string, dev: str
     const last = lastAttempt(beat);
     if (beat.status === "pending" || !last) {
       if (beat.index === 1 && beat.attempts.length === 0) addLog(state.requests[requestId]!, ctx, "buyer", "capture_started", "Camera đã bật; bắt đầu nhịp 1.");
-      const a = issue(beat, ctx, 1);
+      const a = issue(state, s, beat, ctx, 1);
       beat.attempts.push(a);
-      return view(beat, a, ctx);
+      return view(state, s, beat, a, ctx);
     }
     if (last.outcome === null) {
-      if (ctx.now <= last.deadline_at + LIMITS.uploadGraceMs) return view(beat, last, ctx);
+      if (ctx.now <= last.deadline_at + LIMITS.uploadGraceMs) return view(state, s, beat, last, ctx);
       close(state, ctx, s, beat, last, "late", LATE_HINT_VI, true);
       continue;
     }
@@ -127,16 +139,16 @@ export function nextBeat(state: MockState, ctx: Ctx, requestId: string, dev: str
       for (const k of last.frame_keys) delete state.uploads[k];
       const shopId = state.requests[requestId]!.shop_id;
       for (let f = 0; f < LIMITS.framesPerBeat; f++) delete state.uploads[frameKey(shopId, requestId, beat.index, last.attempt, f)];
-      const a = issue(beat, ctx, last.attempt, last);
+      const a = issue(state, s, beat, ctx, last.attempt, last);
       beat.retry = null;
       beat.attempts[beat.attempts.length - 1] = a;
-      return view(beat, a, ctx);
+      return view(state, s, beat, a, ctx);
     }
     if (beat.retry === "new") {
-      const a = issue(beat, ctx, last.attempt + 1, last);
+      const a = issue(state, s, beat, ctx, last.attempt + 1, last);
       beat.retry = null;
       beat.attempts.push(a);
-      return view(beat, a, ctx);
+      return view(state, s, beat, a, ctx);
     }
     throw new Error("unreachable beat state");
   }
@@ -236,6 +248,6 @@ export function getSession(state: MockState, ctx: Ctx, requestId: string, dev: s
     status: isComplete(s) ? "complete" : "open",
     capture_expires_at: iso(s.expires_at),
     beats: s.beats.map((b) => ({ index: b.index, status: b.status })),
-    current_beat: open ? view(beat, last, ctx) : null,
+    current_beat: open ? view(state, s, beat, last, ctx) : null,
   };
 }

@@ -9,11 +9,10 @@ function started() {
   const f = fixture();
   const { requestId, dev } = createRequest(f.state, f.ctx, "k7m4q2xa", {
     order_code: "DH-7K2Q9M",
-    product_id: "01KB2X9R4M7P3Q5S8T2V6W0YZA",
     buyer_name: "Minh",
-    buyer_phone: "0987654321",
-    complaint_text: "Bình bị mẻ miệng.",
+    buyer_email: "minh@example.com",
     consent: true,
+    items: [{ item_id: "i1", complaint_text: "Bình bị mẻ miệng." }],
   });
   return { ...f, rid: requestId, dev };
 }

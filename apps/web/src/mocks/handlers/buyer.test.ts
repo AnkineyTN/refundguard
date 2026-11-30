@@ -36,29 +36,30 @@ async function put(url: string, bytes: number): Promise<Response> {
   return fetch(url, { method: "PUT", headers: { "Content-Type": "image/jpeg" }, body: new Blob([new Uint8Array(bytes)], { type: "image/jpeg" }) });
 }
 
-async function startRequest() {
+async function startRequest(picks = [1]) {
   const lookup = await api("buyer.orderLookup", { params: { shop_id: SHOP }, body: { order_code: "dh-7k2q9m" } });
   expect(lookup.items).toHaveLength(2);
   return api("buyer.createRequest", {
     params: { shop_id: SHOP },
     body: {
       order_code: lookup.order_code,
-      product_id: lookup.items[1]!.product_id,
       buyer_name: "Trần Văn Minh",
-      buyer_phone: "0987654321",
-      complaint_text: "Một chiếc chén bị nứt chân.",
+      buyer_email: "minh@example.com",
       consent: true,
+      items: picks.map((n) => ({ item_id: lookup.items[n]!.item_id, complaint_text: "Một chiếc chén bị nứt chân." })),
     },
   });
 }
 
 describe("buyer handlers", () => {
-  it("walks lookup → create → 3 beats × 3 PUTs → done, every response on contract", async () => {
+  it("walks lookup → create 2 items → 4 beats × 3 PUTs → done, every response on contract", async () => {
     expect((await api("buyer.shop", { params: { shop_id: SHOP } })).shop_name).toBe("Gốm Lan Bát Tràng");
-    expect((await startRequest()).capture_required).toBe(true);
-    expect((await api("buyer.session", {})).status).toBe("open");
+    expect((await startRequest([0, 1])).capture_required).toBe(true);
+    const session = await api("buyer.session", {});
+    expect(session.status).toBe("open");
+    expect(session.beats).toHaveLength(4);
     let next = "";
-    for (const index of [1, 2, 3]) {
+    for (const index of [1, 2, 3, 4]) {
       const beat = await api("buyer.nextBeat", { body: { camera_ready: true } });
       expect(beat.index).toBe(index);
       const urls = await api("buyer.uploadUrls", { params: { index } });
@@ -100,9 +101,9 @@ describe("buyer handlers", () => {
     await expect(
       api("buyer.createRequest", {
         params: { shop_id: SHOP },
-        body: { order_code: "DH-7K2Q9M", product_id: "x", buyer_name: "", buyer_phone: "123", complaint_text: "ok", consent: true },
+        body: { order_code: "DH-7K2Q9M", buyer_name: "Minh", buyer_email: "not-an-email", consent: true, items: [{ item_id: "i1", complaint_text: "Bình bị mẻ." }] },
       }),
-    ).rejects.toMatchObject({ status: 400, code: "validation_failed", details: { fields: expect.arrayContaining([expect.objectContaining({ field: "buyer_phone" })]) } });
+    ).rejects.toMatchObject({ status: 400, code: "validation_failed", details: { fields: expect.arrayContaining([expect.objectContaining({ field: "buyer_email" })]) } });
   });
 
   it("deleteFrames → 204", async () => {
