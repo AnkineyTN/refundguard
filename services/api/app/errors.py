@@ -84,6 +84,69 @@ def body_invalid(message_vi: str) -> HttpError:
     return validation_failed([ApiFieldError(field="body", message_vi=message_vi)])
 
 
+# ------------------------------------------------------------------ errors of the account endpoints (C2a)
+
+
+def unauthenticated() -> HttpError:
+    """401 for no session, or one that cannot be trusted. One text for every reason, so a caller learns nothing."""
+    return HttpError(401, ApiErrorCode.unauthenticated, "Bạn cần đăng nhập để tiếp tục.")
+
+
+def invalid_credentials() -> HttpError:
+    """401 for a wrong phone number or a wrong password: the same words for both (api.md section 2)."""
+    return HttpError(401, ApiErrorCode.invalid_credentials, "Số điện thoại hoặc mật khẩu chưa đúng.")
+
+
+def login_locked(retry_after_s: int) -> HttpError:
+    """429 while a phone number is locked. It says the same whether or not the number has an account."""
+    minutes = -(-retry_after_s // 60)  # rounded up, so "1 phút" is never shown for 61 seconds
+    return HttpError(
+        429,
+        ApiErrorCode.login_locked,
+        f"Bạn đã nhập sai quá nhiều lần. Vui lòng thử lại sau {minutes} phút.",
+        {"retry_after_s": retry_after_s},
+    )
+
+
+def phone_taken() -> HttpError:
+    return HttpError(
+        409,
+        ApiErrorCode.phone_taken,
+        "Số điện thoại này đã được đăng ký. Bạn hãy đăng nhập hoặc dùng số khác.",
+    )
+
+
+# ------------------------------------------------------------ errors of the product and order endpoints (C2b)
+
+
+def product_not_found(message_vi: str = "Không tìm thấy sản phẩm này trong shop của bạn.") -> HttpError:
+    return HttpError(404, ApiErrorCode.product_not_found, message_vi)
+
+
+def order_not_found() -> HttpError:
+    return HttpError(404, ApiErrorCode.order_not_found, "Không tìm thấy đơn hàng này. Bạn kiểm tra lại mã đơn nhé.")
+
+
+def order_code_taken() -> HttpError:
+    return HttpError(409, ApiErrorCode.order_code_taken, "Mã đơn này đã có trong shop. Bạn hãy dùng mã khác.")
+
+
+def order_fully_requested() -> HttpError:
+    """409 `request_exists` at the order lookup: every line of the order already has an open request."""
+    return HttpError(409, ApiErrorCode.request_exists, "Đơn này đã gửi yêu cầu.")
+
+
+def lookup_locked(retry_after_s: int) -> HttpError:
+    """429 while an IP address has used up its wrong order codes. Right and wrong codes get it alike."""
+    minutes = -(-retry_after_s // 60)
+    return HttpError(
+        429,
+        ApiErrorCode.lookup_locked,
+        f"Bạn đã tra mã đơn sai quá nhiều lần. Vui lòng thử lại sau {minutes} phút.",
+        {"retry_after_s": retry_after_s},
+    )
+
+
 # ------------------------------------------------------------------- pydantic errors -> details.fields
 
 _FIELD_MESSAGES_VI: dict[str, str] = {

@@ -1,0 +1,20 @@
+{
+  "order_code": "dh-8n4p6q",
+  "buyer_name": "Phạm Thị Lan",
+  "buyer_email": "lan.pham@example.com",
+  "consent": true,
+  "items": [
+    {
+      "item_id": "i1",
+      "complaint_text": "Bình bị mẻ một miếng ở miệng bình."
+    },
+    {
+      "item_id": "i2",
+      "complaint_text": "Đĩa giao tới có men xanh nhạt, không phải xanh đậm như ảnh của shop."
+    },
+    {
+      "item_id": "i3",
+      "complaint_text": "Trong hộp không có chiếc cốc nào."
+    }
+  ]
+}

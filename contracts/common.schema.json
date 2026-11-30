@@ -35,7 +35,7 @@
     "request_status": {
       "title": "RequestStatus",
       "type": "string",
-      "enum": ["capturing", "assessing", "ready", "needs_human", "capture_expired", "reopened"]
+      "enum": ["capturing", "assessing", "awaiting_extra", "ready", "needs_human", "capture_expired", "reopened"]
     },
     "suggested_action": {
       "title": "SuggestedAction",
@@ -67,13 +67,20 @@
     "hard_rule_code": {
       "title": "HardRuleCode",
       "type": "string",
-      "enum": ["challenge_failed", "virtual_camera", "screen_detected"]
+      "enum": ["challenge_failed", "virtual_camera", "screen_detected", "duplicate_unit"]
     },
     "beat_index": {
       "title": "BeatIndex",
+      "description": "Position of a beat in the session. Each group of at most 4 items to photograph has one overview beat followed by one closeup per item; then one beat changes the angle. Beats = ceil(n/4) + n + 1 for n items: 1 item = 3 beats, 10 items = 14 beats. (P1) Extra beats, at most one per item, come after those, so an index goes up to 24.",
       "type": "integer",
       "minimum": 1,
-      "maximum": 3
+      "maximum": 25
+    },
+    "beat_role": {
+      "title": "BeatRole",
+      "description": "overview = up to 4 items in one frame, with the finger gesture; closeup = one item, pointing at the damage or showing its size label; rotate = one item picked at random by the server, seen from another angle; extra = (P1) one more beat for an item whose verdict needs more evidence, issued after the assessment. The server never issues an extra beat until P1 is turned on.",
+      "type": "string",
+      "enum": ["overview", "closeup", "rotate", "extra"]
     },
     "beat_attempt_no": {
       "title": "BeatAttemptNo",
@@ -167,9 +174,9 @@
     },
     "image_slot": {
       "title": "ImageSlot",
-      "description": "Name of an image the assessment model saw: the best frame of each beat, then the seller reference images.",
+      "description": "Image the assessment model saw for one item: the best frame of the item's overview beat, of its closeup beat and, when the server picked this item, of the rotate beat; then the item's reference images; then the closeups of up to 3 other units of the same product in the request (sibling_1..3).",
       "type": "string",
-      "enum": ["beat_1", "beat_2", "beat_3", "reference_1", "reference_2", "reference_3"]
+      "enum": ["overview", "closeup", "rotate", "reference_1", "reference_2", "reference_3", "sibling_1", "sibling_2", "sibling_3"]
     },
     "grid_cell": {
       "title": "GridCell",
@@ -219,9 +226,31 @@
     },
     "vnd_amount": {
       "title": "VndAmount",
+      "description": "Amount in VND, for example an order total: at most 10 lines of at most 1,000,000,000 each.",
       "type": "integer",
       "minimum": 0,
+      "maximum": 10000000000
+    },
+    "price_vnd": {
+      "title": "PriceVnd",
+      "description": "Price of one unit in VND.",
+      "type": "integer",
+      "minimum": 1,
       "maximum": 1000000000
+    },
+    "item_id": {
+      "title": "ItemId",
+      "description": "One line of an order: i1..i10 in line order. Two lines may hold the same product; every line is a separate unit with its own request lock.",
+      "type": "string",
+      "pattern": "^i([1-9]|10)$"
+    },
+    "email": {
+      "title": "Email",
+      "description": "Email address, trimmed and in lower case (the web app lowercases it before sending). Personal data: never in a URL, QR code or log.",
+      "type": "string",
+      "minLength": 6,
+      "maxLength": 254,
+      "pattern": "^[a-z0-9._%+-]+@[a-z0-9-]+(\\.[a-z0-9-]+)+$"
     },
     "web_url": {
       "title": "WebUrl",

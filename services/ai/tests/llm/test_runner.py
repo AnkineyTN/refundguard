@@ -166,7 +166,7 @@ def test_default_tier_model_and_limits_per_task() -> None:
     assert (classify.tier, classify.model, classify.max_output_tokens, classify.timeout_s) == (
         LlmTier.fast,
         HAIKU,
-        512,
+        2048,
         10.0,
     )
     assert (check_beat.tier, check_beat.model, check_beat.max_output_tokens, check_beat.timeout_s) == (
@@ -196,7 +196,7 @@ def test_tier_argument_overrides_the_default_tier_only() -> None:
         SONNET,
         45.0,
     )
-    assert classify_on_strong.max_output_tokens == 512
+    assert classify_on_strong.max_output_tokens == 2048
     assert [u.tier for u in assess_result.usages] == [LlmTier.fast]
 
 

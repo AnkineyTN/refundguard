@@ -3,22 +3,29 @@
   "mode": "check_beat",
   "input": {
     "request_id": "01KB2Y3J6Q8W4N5T7V9XAC0DEF",
-    "group": "physical_damage",
-    "wrong_item_kind": null,
-    "product_name": "Bình gốm men lam",
-    "damage_location_vi": "miệng bình",
     "beat_index": 2,
+    "role": "closeup",
     "attempt": 1,
     "template_id": "closeup_point",
     "params": {
       "point_from": "top"
     },
     "instruction_vi": "Đưa máy lại gần, dùng ngón trỏ chỉ vào miệng bình từ phía trên.",
+    "items": [
+      {
+        "item_id": "i1",
+        "product_name": "Bình gốm men lam",
+        "item_label": "Bình gốm men lam",
+        "group": "physical_damage",
+        "wrong_item_kind": null,
+        "damage_location_vi": "miệng bình"
+      }
+    ],
     "frame_keys": [
       "frames/k7m4q2xa/01KB2Y3J6Q8W4N5T7V9XAC0DEF/b2-a1-f0.jpg",
       "frames/k7m4q2xa/01KB2Y3J6Q8W4N5T7V9XAC0DEF/b2-a1-f1.jpg",
       "frames/k7m4q2xa/01KB2Y3J6Q8W4N5T7V9XAC0DEF/b2-a1-f2.jpg"
     ],
-    "previous_frame_key": "frames/k7m4q2xa/01KB2Y3J6Q8W4N5T7V9XAC0DEF/b1-a2-f1.jpg"
+    "compare_frame_key": "frames/k7m4q2xa/01KB2Y3J6Q8W4N5T7V9XAC0DEF/b1-a2-f1.jpg"
   }
 }

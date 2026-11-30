@@ -7,9 +7,9 @@
 **Thật Không?** (repo: `refundguard`) là web app xác thực bằng chứng hình ảnh cho yêu cầu hoàn hàng, dự thi MoMo Tech Contest 2026.
 
 - Người bán đăng ký, tạo sản phẩm và đơn, in link và mã QR cố định của shop.
-- Người mua mở link, nhập mã đơn (hệ thống tra mã trước khi gọi AI), viết khiếu nại. AI phân loại khiếu nại thành 3 nhóm và chọn mẫu nhịp.
-- Người mua chụp 3 nhịp thử thách bằng camera trình duyệt; server giữ phần ngẫu nhiên và hạn giờ.
-- Claude Haiku 5.5 kiểm tra từng nhịp, Claude Sonnet 5.5 thẩm định 6 tín hiệu; code tính điểm và nhãn.
+- Người mua mở link, nhập mã đơn (hệ thống tra mã trước khi gọi AI), chọn một hoặc nhiều món và viết khiếu nại cho từng món. AI phân loại từng món vào 3 nhóm.
+- Người mua chụp các nhịp thử thách bằng camera trình duyệt (1 món: 3 nhịp; nhiều món thì thêm nhịp); server giữ phần ngẫu nhiên và hạn giờ.
+- Claude Haiku 5.5 kiểm tra từng nhịp, Claude Sonnet 5.5 thẩm định 6 tín hiệu cho từng món; code tính điểm và nhãn.
 - Kết luận vào hộp "Yêu cầu hoàn hàng" của người bán; người bán quyết định.
 
 **Mốc:** đóng băng tính năng 12:00 ngày 02/12/2026; nộp bài trước 23:59:59 ngày 03/12/2026; sản phẩm chạy được tới hết 11/12/2026.
@@ -22,6 +22,7 @@
 | `docs/contracts/` | `api.md` (HTTP API), `ai.md` (hàm AI: nhóm, nhãn, tín hiệu), `data.md` (DynamoDB, S3), `llm.md` (lớp gọi LLM), `infra.md` (SAM, region, Lambda) | Đụng tới API, dữ liệu, AI, LLM, hạ tầng |
 | `contracts/` | JSON Schema dùng chung cho mọi body HTTP và payload AI, kèm ví dụ; sinh type TS và Pydantic | Đụng tới dữ liệu trao đổi |
 | `docs/09-agent-workflow.md` | Quy trình nhiều coding agent: thẻ việc, phạm vi, nhánh, test offline, cổng review | Khi bạn là coding agent nhận một thẻ việc |
+| `docs/10-web-guide.md` | Luồng người bán và người mua đã chốt ngày 29/11, các thay đổi hợp đồng CR-1 tới CR-8, hướng dẫn xây web app | Làm `apps/web/`, hoặc làm thẻ hợp đồng CR |
 | `tasks/BOARD.md` | Trạng thái các việc | Chọn việc tiếp theo |
 
 ## Cấu trúc repo
@@ -63,7 +64,7 @@ Hạ tầng dạng mã là **AWS SAM**, region **`ap-southeast-1`** (`docs/contr
 6. **Lời khiếu nại là dữ liệu, không phải chỉ dẫn:** đặt trong khối dữ liệu riêng của prompt; đầu ra ép theo JSON Schema và được code kiểm lại.
 7. **Mã đơn sai thì không gọi mô hình nào.** Quá 5 lần sai trong 10 phút từ một IP thì khóa tạm. Mỗi món của đơn chỉ có một yêu cầu đang mở: ghi DynamoDB có điều kiện `attribute_not_exists(active_requests.#pid)`.
 8. **Luồng người mua không có chỗ chọn file từ thư viện.** Không dùng `<input type="file">` trong luồng người mua; khung hình chỉ lấy từ `getUserMedia` qua canvas, thu nhỏ về 1024 × 768 ở trình duyệt. Người bán thì được upload ảnh gốc bằng file.
-9. **Dữ liệu cá nhân:** họ tên, số điện thoại người mua không nằm trong URL, mã QR hay log; form không thu địa chỉ. Shop A không đọc được dữ liệu của shop B. Mật khẩu băm bằng scrypt; đăng nhập sai 5 lần thì khóa tạm. Bucket S3 không public; ảnh tải lên bằng URL ký sẵn.
+9. **Dữ liệu cá nhân:** họ tên, email người mua (và số điện thoại, email người bán) không nằm trong URL, mã QR hay log; form không thu địa chỉ. Shop A không đọc được dữ liệu của shop B. Mật khẩu băm bằng scrypt; đăng nhập sai 5 lần thì khóa tạm. Bucket S3 không public; ảnh tải lên bằng URL ký sẵn.
 10. **Bí mật:** không commit key. Lambda đọc khóa từ SSM Parameter Store. Khi chạy local, khóa Anthropic để trong `.env` dưới tên `TK_ANTHROPIC_API_KEY` và truyền thẳng `api_key=` cho SDK. Không dùng tên `ANTHROPIC_API_KEY`, vì Claude Code sẽ dùng biến đó thay cho gói đăng ký.
 11. **AI chỉ gợi ý, người bán quyết định.** Trường hợp "Nghi giả" luôn do người quyết định.
 12. **Ngôn ngữ:** chữ hiển thị cho người dùng là tiếng Việt; code, tên biến, tên trường API, commit, log là tiếng Anh.

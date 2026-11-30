@@ -9,37 +9,199 @@
     "order_code": "DH-7K2Q9M",
     "order_value_vnd": 1350000
   },
-  "product": {
-    "product_id": "01KB2X9R4M7P3Q5S8T2V6W0YZA",
-    "name": "Bình gốm men lam",
-    "images": [
-      {
-        "image_id": "01KB2X8M1C3D5F7H9J2K4M6N8P",
-        "url": "https://tk-prod-media-123456789012.s3.ap-southeast-1.amazonaws.com/references/k7m4q2xa/01KB2X8M1C3D5F7H9J2K4M6N8P.jpg?X-Amz-Algorithm=AWS4-HMAC-SHA256&X-Amz-Credential=ASIAEXAMPLE%2F20261129%2Fap-southeast-1%2Fs3%2Faws4_request&X-Amz-Date=20261129T080000Z&X-Amz-Expires=900&X-Amz-SignedHeaders=host&X-Amz-Signature=3f1c0e9d2b7a4c6e8f0a1b2c3d4e5f60718293a4b5c6d7e8f90a1b2c3d4e5f6a"
-      },
-      {
-        "image_id": "01KB2X8M1C3D5F7H9J2K4M6N8Q",
-        "url": "https://tk-prod-media-123456789012.s3.ap-southeast-1.amazonaws.com/references/k7m4q2xa/01KB2X8M1C3D5F7H9J2K4M6N8Q.jpg?X-Amz-Algorithm=AWS4-HMAC-SHA256&X-Amz-Credential=ASIAEXAMPLE%2F20261129%2Fap-southeast-1%2Fs3%2Faws4_request&X-Amz-Date=20261129T080000Z&X-Amz-Expires=900&X-Amz-SignedHeaders=host&X-Amz-Signature=3f1c0e9d2b7a4c6e8f0a1b2c3d4e5f60718293a4b5c6d7e8f90a1b2c3d4e5f6a"
-      }
-    ]
-  },
   "buyer": {
     "full_name": "Trần Văn Minh",
-    "phone": "0987654321"
+    "email": "minh.tran@example.com"
   },
-  "complaint_text": "Bình giao tới bị mẻ một miếng ở miệng bình, mép rất sắc.",
-  "classification": {
-    "group": "physical_damage",
-    "wrong_item_kind": null,
-    "damage_location_vi": "miệng bình",
-    "product_mismatch": false,
-    "product_mismatch_note_vi": null,
-    "source": "model"
-  },
+  "classification_source": "model",
+  "items": [
+    {
+      "item_id": "i1",
+      "product_id": "01KB2X9R4M7P3Q5S8T2V6W0YZA",
+      "product_name": "Bình gốm men lam",
+      "price_vnd": 950000,
+      "reference_images": [
+        {
+          "image_id": "01KB2X8M1C3D5F7H9J2K4M6N8P",
+          "url": "https://tk-prod-media-123456789012.s3.ap-southeast-1.amazonaws.com/references/k7m4q2xa/01KB2X8M1C3D5F7H9J2K4M6N8P.jpg?X-Amz-Algorithm=AWS4-HMAC-SHA256&X-Amz-Credential=ASIAEXAMPLE%2F20261129%2Fap-southeast-1%2Fs3%2Faws4_request&X-Amz-Date=20261129T080000Z&X-Amz-Expires=900&X-Amz-SignedHeaders=host&X-Amz-Signature=3f1c0e9d2b7a4c6e8f0a1b2c3d4e5f60718293a4b5c6d7e8f90a1b2c3d4e5f6a"
+        },
+        {
+          "image_id": "01KB2X8M1C3D5F7H9J2K4M6N8Q",
+          "url": "https://tk-prod-media-123456789012.s3.ap-southeast-1.amazonaws.com/references/k7m4q2xa/01KB2X8M1C3D5F7H9J2K4M6N8Q.jpg?X-Amz-Algorithm=AWS4-HMAC-SHA256&X-Amz-Credential=ASIAEXAMPLE%2F20261129%2Fap-southeast-1%2Fs3%2Faws4_request&X-Amz-Date=20261129T080000Z&X-Amz-Expires=900&X-Amz-SignedHeaders=host&X-Amz-Signature=3f1c0e9d2b7a4c6e8f0a1b2c3d4e5f60718293a4b5c6d7e8f90a1b2c3d4e5f6a"
+        }
+      ],
+      "complaint_text": "Bình giao tới bị mẻ một miếng ở miệng bình, mép rất sắc.",
+      "classification": {
+        "item_id": "i1",
+        "group": "physical_damage",
+        "wrong_item_kind": null,
+        "damage_location_vi": "miệng bình",
+        "product_mismatch": false,
+        "product_mismatch_note_vi": null
+      },
+      "verdict": {
+        "schema_version": "1.0",
+        "request_id": "01KB2Y3J6Q8W4N5T7V9XAC0DEF",
+        "item_id": "i1",
+        "label": "trusted",
+        "trust_score": 93,
+        "signals": [
+          {
+            "key": "challenge_compliance",
+            "status": "pass",
+            "weight_pct": 25,
+            "explanation_vi": "Cả 3 nhịp đạt; nhịp 1 đạt ở lần chụp lại, nhịp 3 lần đầu quá giờ.",
+            "grid_refs": []
+          },
+          {
+            "key": "same_object",
+            "status": "pass",
+            "weight_pct": 15,
+            "explanation_vi": "Cùng một chiếc bình men lam ở cả 3 nhịp: hoa văn và vết mẻ trùng nhau.",
+            "grid_refs": [
+              {
+                "image": "overview",
+                "cell": "B2"
+              },
+              {
+                "image": "rotate",
+                "cell": "C2"
+              }
+            ]
+          },
+          {
+            "key": "damage_consistency",
+            "status": "pass",
+            "weight_pct": 15,
+            "explanation_vi": "Vết mẻ nằm cùng chỗ ở nhịp 2 và nhịp 3, mép vỡ trông tự nhiên.",
+            "grid_refs": [
+              {
+                "image": "closeup",
+                "cell": "B1"
+              },
+              {
+                "image": "rotate",
+                "cell": "B1"
+              }
+            ]
+          },
+          {
+            "key": "reference_match",
+            "status": "unclear",
+            "weight_pct": 15,
+            "explanation_vi": "Hoa văn khớp ảnh gốc; chưa thấy đáy bình nên chưa so được nhãn.",
+            "grid_refs": [
+              {
+                "image": "reference_1",
+                "cell": "B3"
+              }
+            ]
+          },
+          {
+            "key": "claim_match",
+            "status": "pass",
+            "weight_pct": 20,
+            "explanation_vi": "Lời khiếu nại nói mẻ ở miệng bình, ảnh cho thấy đúng vị trí đó.",
+            "grid_refs": [
+              {
+                "image": "closeup",
+                "cell": "B1"
+              }
+            ]
+          },
+          {
+            "key": "capture_integrity",
+            "status": "pass",
+            "weight_pct": 10,
+            "explanation_vi": "Camera sau của điện thoại, không ẩn ứng dụng, không thấy viền màn hình.",
+            "grid_refs": []
+          }
+        ],
+        "hard_rules": [],
+        "suggested_action": "refund",
+        "summary_vi": "Bằng chứng nhất quán: cùng một chiếc bình qua 3 nhịp, vết mẻ ở miệng bình khớp lời khiếu nại.",
+        "damage_description_vi": "Miệng bình mẻ một miếng khoảng 1 cm, mép sắc.",
+        "evidence_images": [
+          {
+            "slot": "overview",
+            "s3_key": "frames/k7m4q2xa/01KB2Y3J6Q8W4N5T7V9XAC0DEF/b1-a2-f1.jpg"
+          },
+          {
+            "slot": "closeup",
+            "s3_key": "frames/k7m4q2xa/01KB2Y3J6Q8W4N5T7V9XAC0DEF/b2-a1-f2.jpg"
+          },
+          {
+            "slot": "rotate",
+            "s3_key": "frames/k7m4q2xa/01KB2Y3J6Q8W4N5T7V9XAC0DEF/b3-a2-f0.jpg"
+          },
+          {
+            "slot": "reference_1",
+            "s3_key": "references/k7m4q2xa/01KB2X8M1C3D5F7H9J2K4M6N8P.jpg"
+          },
+          {
+            "slot": "reference_2",
+            "s3_key": "references/k7m4q2xa/01KB2X8M1C3D5F7H9J2K4M6N8Q.jpg"
+          }
+        ],
+        "reply_drafts": {
+          "refund": "Shop đã xem ảnh bạn chụp và đồng ý hoàn tiền cho đơn DH-7K2Q9M. Shop xin lỗi vì sự cố với chiếc bình.",
+          "reject": "Shop đã xem ảnh bạn chụp nhưng chưa đủ căn cứ để hoàn tiền cho đơn DH-7K2Q9M. Bạn nhắn shop nếu cần trao đổi thêm.",
+          "request_more_evidence": "Shop cần thêm ảnh để xử lý đơn DH-7K2Q9M. Bạn mở lại link của shop và chụp thêm giúp shop nhé."
+        },
+        "model_tier": "strong",
+        "scoring_version": "scoring-v3",
+        "prompt_version": "assess-v3",
+        "llm_usage": [
+          {
+            "task": "assess",
+            "tier": "strong",
+            "provider": "anthropic",
+            "model": "claude-sonnet-5-5",
+            "attempt": 1,
+            "input_tokens": 7180,
+            "output_tokens": 905,
+            "latency_ms": 9400,
+            "cost_usd_micros": 23410,
+            "ok": true,
+            "error_code": null
+          }
+        ]
+      },
+      "label": "trusted",
+      "trust_score": 93,
+      "evidence_images": [
+        {
+          "slot": "overview",
+          "url": "https://tk-prod-media-123456789012.s3.ap-southeast-1.amazonaws.com/frames/k7m4q2xa/01KB2Y3J6Q8W4N5T7V9XAC0DEF/b1-a2-f1.jpg?X-Amz-Algorithm=AWS4-HMAC-SHA256&X-Amz-Credential=ASIAEXAMPLE%2F20261129%2Fap-southeast-1%2Fs3%2Faws4_request&X-Amz-Date=20261129T080000Z&X-Amz-Expires=900&X-Amz-SignedHeaders=host&X-Amz-Signature=3f1c0e9d2b7a4c6e8f0a1b2c3d4e5f60718293a4b5c6d7e8f90a1b2c3d4e5f6a"
+        },
+        {
+          "slot": "closeup",
+          "url": "https://tk-prod-media-123456789012.s3.ap-southeast-1.amazonaws.com/frames/k7m4q2xa/01KB2Y3J6Q8W4N5T7V9XAC0DEF/b2-a1-f2.jpg?X-Amz-Algorithm=AWS4-HMAC-SHA256&X-Amz-Credential=ASIAEXAMPLE%2F20261129%2Fap-southeast-1%2Fs3%2Faws4_request&X-Amz-Date=20261129T080000Z&X-Amz-Expires=900&X-Amz-SignedHeaders=host&X-Amz-Signature=3f1c0e9d2b7a4c6e8f0a1b2c3d4e5f60718293a4b5c6d7e8f90a1b2c3d4e5f6a"
+        },
+        {
+          "slot": "rotate",
+          "url": "https://tk-prod-media-123456789012.s3.ap-southeast-1.amazonaws.com/frames/k7m4q2xa/01KB2Y3J6Q8W4N5T7V9XAC0DEF/b3-a2-f0.jpg?X-Amz-Algorithm=AWS4-HMAC-SHA256&X-Amz-Credential=ASIAEXAMPLE%2F20261129%2Fap-southeast-1%2Fs3%2Faws4_request&X-Amz-Date=20261129T080000Z&X-Amz-Expires=900&X-Amz-SignedHeaders=host&X-Amz-Signature=3f1c0e9d2b7a4c6e8f0a1b2c3d4e5f60718293a4b5c6d7e8f90a1b2c3d4e5f6a"
+        },
+        {
+          "slot": "reference_1",
+          "url": "https://tk-prod-media-123456789012.s3.ap-southeast-1.amazonaws.com/references/k7m4q2xa/01KB2X8M1C3D5F7H9J2K4M6N8P.jpg?X-Amz-Algorithm=AWS4-HMAC-SHA256&X-Amz-Credential=ASIAEXAMPLE%2F20261129%2Fap-southeast-1%2Fs3%2Faws4_request&X-Amz-Date=20261129T080000Z&X-Amz-Expires=900&X-Amz-SignedHeaders=host&X-Amz-Signature=3f1c0e9d2b7a4c6e8f0a1b2c3d4e5f60718293a4b5c6d7e8f90a1b2c3d4e5f6a"
+        },
+        {
+          "slot": "reference_2",
+          "url": "https://tk-prod-media-123456789012.s3.ap-southeast-1.amazonaws.com/references/k7m4q2xa/01KB2X8M1C3D5F7H9J2K4M6N8Q.jpg?X-Amz-Algorithm=AWS4-HMAC-SHA256&X-Amz-Credential=ASIAEXAMPLE%2F20261129%2Fap-southeast-1%2Fs3%2Faws4_request&X-Amz-Date=20261129T080000Z&X-Amz-Expires=900&X-Amz-SignedHeaders=host&X-Amz-Signature=3f1c0e9d2b7a4c6e8f0a1b2c3d4e5f60718293a4b5c6d7e8f90a1b2c3d4e5f6a"
+        }
+      ],
+      "decision": null
+    }
+  ],
   "capture": [
     {
       "index": 1,
+      "role": "overview",
       "template_id": "overview_fingers",
+      "item_ids": [
+        "i1"
+      ],
       "status": "passed",
       "attempts": [
         {
@@ -90,7 +252,11 @@
     },
     {
       "index": 2,
+      "role": "closeup",
       "template_id": "closeup_point",
+      "item_ids": [
+        "i1"
+      ],
       "status": "passed",
       "attempts": [
         {
@@ -119,7 +285,11 @@
     },
     {
       "index": 3,
+      "role": "rotate",
       "template_id": "rotate_view",
+      "item_ids": [
+        "i1"
+      ],
       "status": "passed",
       "attempts": [
         {
@@ -156,156 +326,6 @@
       ]
     }
   ],
-  "verdict": {
-    "schema_version": "1.0",
-    "request_id": "01KB2Y3J6Q8W4N5T7V9XAC0DEF",
-    "label": "trusted",
-    "trust_score": 93,
-    "signals": [
-      {
-        "key": "challenge_compliance",
-        "status": "pass",
-        "weight_pct": 25,
-        "explanation_vi": "Cả 3 nhịp đạt; nhịp 1 đạt ở lần chụp lại, nhịp 3 lần đầu quá giờ.",
-        "grid_refs": []
-      },
-      {
-        "key": "same_object",
-        "status": "pass",
-        "weight_pct": 15,
-        "explanation_vi": "Cùng một chiếc bình men lam ở cả 3 nhịp: hoa văn và vết mẻ trùng nhau.",
-        "grid_refs": [
-          {
-            "image": "beat_1",
-            "cell": "B2"
-          },
-          {
-            "image": "beat_3",
-            "cell": "C2"
-          }
-        ]
-      },
-      {
-        "key": "damage_consistency",
-        "status": "pass",
-        "weight_pct": 15,
-        "explanation_vi": "Vết mẻ nằm cùng chỗ ở nhịp 2 và nhịp 3, mép vỡ trông tự nhiên.",
-        "grid_refs": [
-          {
-            "image": "beat_2",
-            "cell": "B1"
-          },
-          {
-            "image": "beat_3",
-            "cell": "B1"
-          }
-        ]
-      },
-      {
-        "key": "reference_match",
-        "status": "unclear",
-        "weight_pct": 15,
-        "explanation_vi": "Hoa văn khớp ảnh gốc; chưa thấy đáy bình nên chưa so được nhãn.",
-        "grid_refs": [
-          {
-            "image": "reference_1",
-            "cell": "B3"
-          }
-        ]
-      },
-      {
-        "key": "claim_match",
-        "status": "pass",
-        "weight_pct": 20,
-        "explanation_vi": "Lời khiếu nại nói mẻ ở miệng bình, ảnh cho thấy đúng vị trí đó.",
-        "grid_refs": [
-          {
-            "image": "beat_2",
-            "cell": "B1"
-          }
-        ]
-      },
-      {
-        "key": "capture_integrity",
-        "status": "pass",
-        "weight_pct": 10,
-        "explanation_vi": "Camera sau của điện thoại, không ẩn ứng dụng, không thấy viền màn hình.",
-        "grid_refs": []
-      }
-    ],
-    "hard_rules": [],
-    "suggested_action": "refund",
-    "summary_vi": "Bằng chứng nhất quán: cùng một chiếc bình qua 3 nhịp, vết mẻ ở miệng bình khớp lời khiếu nại.",
-    "damage_description_vi": "Miệng bình mẻ một miếng khoảng 1 cm, mép sắc.",
-    "evidence_images": [
-      {
-        "slot": "beat_1",
-        "s3_key": "frames/k7m4q2xa/01KB2Y3J6Q8W4N5T7V9XAC0DEF/b1-a2-f1.jpg"
-      },
-      {
-        "slot": "beat_2",
-        "s3_key": "frames/k7m4q2xa/01KB2Y3J6Q8W4N5T7V9XAC0DEF/b2-a1-f2.jpg"
-      },
-      {
-        "slot": "beat_3",
-        "s3_key": "frames/k7m4q2xa/01KB2Y3J6Q8W4N5T7V9XAC0DEF/b3-a2-f0.jpg"
-      },
-      {
-        "slot": "reference_1",
-        "s3_key": "references/k7m4q2xa/01KB2X8M1C3D5F7H9J2K4M6N8P.jpg"
-      },
-      {
-        "slot": "reference_2",
-        "s3_key": "references/k7m4q2xa/01KB2X8M1C3D5F7H9J2K4M6N8Q.jpg"
-      }
-    ],
-    "reply_drafts": {
-      "refund": "Shop đã xem ảnh bạn chụp và đồng ý hoàn tiền cho đơn DH-7K2Q9M. Shop xin lỗi vì sự cố với chiếc bình.",
-      "reject": "Shop đã xem ảnh bạn chụp nhưng chưa đủ căn cứ để hoàn tiền cho đơn DH-7K2Q9M. Bạn nhắn shop nếu cần trao đổi thêm.",
-      "request_more_evidence": "Shop cần thêm ảnh để xử lý đơn DH-7K2Q9M. Bạn mở lại link của shop và chụp thêm giúp shop nhé."
-    },
-    "model_tier": "strong",
-    "scoring_version": "scoring-v1",
-    "prompt_version": "assess-v1",
-    "llm_usage": [
-      {
-        "task": "assess",
-        "tier": "strong",
-        "provider": "anthropic",
-        "model": "claude-sonnet-5-5",
-        "attempt": 1,
-        "input_tokens": 7180,
-        "output_tokens": 905,
-        "latency_ms": 9400,
-        "cost_usd_micros": 23410,
-        "ok": true,
-        "error_code": null
-      }
-    ]
-  },
-  "evidence_images": [
-    {
-      "slot": "beat_1",
-      "url": "https://tk-prod-media-123456789012.s3.ap-southeast-1.amazonaws.com/frames/k7m4q2xa/01KB2Y3J6Q8W4N5T7V9XAC0DEF/b1-a2-f1.jpg?X-Amz-Algorithm=AWS4-HMAC-SHA256&X-Amz-Credential=ASIAEXAMPLE%2F20261129%2Fap-southeast-1%2Fs3%2Faws4_request&X-Amz-Date=20261129T080000Z&X-Amz-Expires=900&X-Amz-SignedHeaders=host&X-Amz-Signature=3f1c0e9d2b7a4c6e8f0a1b2c3d4e5f60718293a4b5c6d7e8f90a1b2c3d4e5f6a"
-    },
-    {
-      "slot": "beat_2",
-      "url": "https://tk-prod-media-123456789012.s3.ap-southeast-1.amazonaws.com/frames/k7m4q2xa/01KB2Y3J6Q8W4N5T7V9XAC0DEF/b2-a1-f2.jpg?X-Amz-Algorithm=AWS4-HMAC-SHA256&X-Amz-Credential=ASIAEXAMPLE%2F20261129%2Fap-southeast-1%2Fs3%2Faws4_request&X-Amz-Date=20261129T080000Z&X-Amz-Expires=900&X-Amz-SignedHeaders=host&X-Amz-Signature=3f1c0e9d2b7a4c6e8f0a1b2c3d4e5f60718293a4b5c6d7e8f90a1b2c3d4e5f6a"
-    },
-    {
-      "slot": "beat_3",
-      "url": "https://tk-prod-media-123456789012.s3.ap-southeast-1.amazonaws.com/frames/k7m4q2xa/01KB2Y3J6Q8W4N5T7V9XAC0DEF/b3-a2-f0.jpg?X-Amz-Algorithm=AWS4-HMAC-SHA256&X-Amz-Credential=ASIAEXAMPLE%2F20261129%2Fap-southeast-1%2Fs3%2Faws4_request&X-Amz-Date=20261129T080000Z&X-Amz-Expires=900&X-Amz-SignedHeaders=host&X-Amz-Signature=3f1c0e9d2b7a4c6e8f0a1b2c3d4e5f60718293a4b5c6d7e8f90a1b2c3d4e5f6a"
-    },
-    {
-      "slot": "reference_1",
-      "url": "https://tk-prod-media-123456789012.s3.ap-southeast-1.amazonaws.com/references/k7m4q2xa/01KB2X8M1C3D5F7H9J2K4M6N8P.jpg?X-Amz-Algorithm=AWS4-HMAC-SHA256&X-Amz-Credential=ASIAEXAMPLE%2F20261129%2Fap-southeast-1%2Fs3%2Faws4_request&X-Amz-Date=20261129T080000Z&X-Amz-Expires=900&X-Amz-SignedHeaders=host&X-Amz-Signature=3f1c0e9d2b7a4c6e8f0a1b2c3d4e5f60718293a4b5c6d7e8f90a1b2c3d4e5f6a"
-    },
-    {
-      "slot": "reference_2",
-      "url": "https://tk-prod-media-123456789012.s3.ap-southeast-1.amazonaws.com/references/k7m4q2xa/01KB2X8M1C3D5F7H9J2K4M6N8Q.jpg?X-Amz-Algorithm=AWS4-HMAC-SHA256&X-Amz-Credential=ASIAEXAMPLE%2F20261129%2Fap-southeast-1%2Fs3%2Faws4_request&X-Amz-Date=20261129T080000Z&X-Amz-Expires=900&X-Amz-SignedHeaders=host&X-Amz-Signature=3f1c0e9d2b7a4c6e8f0a1b2c3d4e5f60718293a4b5c6d7e8f90a1b2c3d4e5f6a"
-    }
-  ],
-  "decision": null,
   "frames_deleted": false,
   "log": [
     {

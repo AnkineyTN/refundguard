@@ -14,6 +14,20 @@ export type SchemaVersion = "1.0";
  */
 export type Ulid = string;
 /**
+ * Order code after normalization (trimmed, upper case). Unique within a shop.
+ *
+ * This interface was referenced by `RefundGuardContracts`'s JSON-Schema
+ * via the `definition` "order_code".
+ */
+export type OrderCode = string;
+/**
+ * One line of an order: i1..i10 in line order. Two lines may hold the same product; every line is a separate unit with its own request lock.
+ *
+ * This interface was referenced by `RefundGuardContracts`'s JSON-Schema
+ * via the `definition` "item_id".
+ */
+export type ItemId = string;
+/**
  * physical_damage = group (a), wrong_item = group (b), not_verifiable = group (c) in docs/plan.md 3.4.1.
  *
  * This interface was referenced by `RefundGuardContracts`'s JSON-Schema
@@ -31,10 +45,19 @@ export type WrongItemKind = "model" | "color" | "size";
  */
 export type S3Key = string;
 /**
+ * Position of a beat in the session. Each group of at most 4 items to photograph has one overview beat followed by one closeup per item; then one beat changes the angle. Beats = ceil(n/4) + n + 1 for n items: 1 item = 3 beats, 10 items = 14 beats. (P1) Extra beats, at most one per item, come after those, so an index goes up to 24.
+ *
  * This interface was referenced by `RefundGuardContracts`'s JSON-Schema
  * via the `definition` "beat_index".
  */
 export type BeatIndex = number;
+/**
+ * overview = up to 4 items in one frame, with the finger gesture; closeup = one item, pointing at the damage or showing its size label; rotate = one item picked at random by the server, seen from another angle; extra = (P1) one more beat for an item whose verdict needs more evidence, issued after the assessment. The server never issues an extra beat until P1 is turned on.
+ *
+ * This interface was referenced by `RefundGuardContracts`'s JSON-Schema
+ * via the `definition` "beat_role".
+ */
+export type BeatRole = "overview" | "closeup" | "rotate" | "extra";
 /**
  * This interface was referenced by `RefundGuardContracts`'s JSON-Schema
  * via the `definition` "template_id".
@@ -149,6 +172,8 @@ export type AiErrorCode =
  */
 export type FacingMode = "environment" | "user" | "unknown";
 /**
+ * Amount in VND, for example an order total: at most 10 lines of at most 1,000,000,000 each.
+ *
  * This interface was referenced by `RefundGuardContracts`'s JSON-Schema
  * via the `definition` "vnd_amount".
  */
@@ -177,7 +202,7 @@ export type ApiErrorCode =
   | "login_locked"
   | "order_code_taken"
   | "request_exists"
-  | "product_not_in_order"
+  | "item_not_in_order"
   | "lookup_locked"
   | "rate_limited"
   | "session_expired"
@@ -212,19 +237,28 @@ export type BeatParamKey = "fingers" | "hand_side" | "point_from" | "rotate";
  */
 export type BeatNextStep = "next_beat" | "retry" | "done";
 /**
- * Vietnamese phone number normalized to 10 digits starting with 0. The web app strips spaces and turns +84 into 0.
+ * Email address, trimmed and in lower case (the web app lowercases it before sending). Personal data: never in a URL, QR code or log.
  *
  * This interface was referenced by `RefundGuardContracts`'s JSON-Schema
- * via the `definition` "phone_vn".
+ * via the `definition` "email".
  */
-export type PhoneVn = string;
+export type Email = string;
 /**
+ * Price of one unit in VND.
+ *
+ * This interface was referenced by `RefundGuardContracts`'s JSON-Schema
+ * via the `definition` "price_vnd".
+ */
+export type PriceVnd = number;
+/**
+ * assessing and extra_pending are P1 (extra beat, docs/10-web-guide.md section 5.5): the server never returns them until P1 is turned on. Without P1 the session goes from open straight to complete.
+ *
  * This interface was referenced by `RefundGuardContracts`'s JSON-Schema
  * via the `definition` "capture_session_status".
  */
-export type CaptureSessionStatus = "open" | "complete" | "expired";
+export type CaptureSessionStatus = "open" | "assessing" | "extra_pending" | "complete" | "expired";
 /**
- * fallback = the model output was missing or invalid twice; group physical_damage with the 3 default beats.
+ * fallback = the model failed, or its output was invalid twice: every item becomes physical_damage.
  *
  * This interface was referenced by `RefundGuardContracts`'s JSON-Schema
  * via the `definition` "classification_source".
@@ -236,12 +270,21 @@ export type ClassificationSource = "model" | "fallback";
  */
 export type SellerDecision = "refund" | "reject" | "request_more_evidence";
 /**
- * Name of an image the assessment model saw: the best frame of each beat, then the seller reference images.
+ * Image the assessment model saw for one item: the best frame of the item's overview beat, of its closeup beat and, when the server picked this item, of the rotate beat; then the item's reference images; then the closeups of up to 3 other units of the same product in the request (sibling_1..3).
  *
  * This interface was referenced by `RefundGuardContracts`'s JSON-Schema
  * via the `definition` "image_slot".
  */
-export type ImageSlot = "beat_1" | "beat_2" | "beat_3" | "reference_1" | "reference_2" | "reference_3";
+export type ImageSlot =
+  | "overview"
+  | "closeup"
+  | "rotate"
+  | "reference_1"
+  | "reference_2"
+  | "reference_3"
+  | "sibling_1"
+  | "sibling_2"
+  | "sibling_3";
 /**
  * Cell of the 4x4 grid drawn over an image: column A-D from left to right, row 1-4 from top to bottom.
  *
@@ -253,7 +296,7 @@ export type GridCell = string;
  * This interface was referenced by `RefundGuardContracts`'s JSON-Schema
  * via the `definition` "hard_rule_code".
  */
-export type HardRuleCode = "challenge_failed" | "virtual_camera" | "screen_detected";
+export type HardRuleCode = "challenge_failed" | "virtual_camera" | "screen_detected" | "duplicate_unit";
 /**
  * This interface was referenced by `RefundGuardContracts`'s JSON-Schema
  * via the `definition` "log_action".
@@ -277,17 +320,11 @@ export type LogAction =
  */
 export type LogActor = "buyer" | "seller" | "system" | "agent";
 /**
- * Order code after normalization (trimmed, upper case). Unique within a shop.
- *
- * This interface was referenced by `RefundGuardContracts`'s JSON-Schema
- * via the `definition` "order_code".
- */
-export type OrderCode = string;
-/**
  * This interface was referenced by `RefundGuardContracts`'s JSON-Schema
  * via the `definition` "request_status".
  */
-export type RequestStatus = "capturing" | "assessing" | "ready" | "needs_human" | "capture_expired" | "reopened";
+export type RequestStatus =
+  "capturing" | "assessing" | "awaiting_extra" | "ready" | "needs_human" | "capture_expired" | "reopened";
 /**
  * Label shown in the seller inbox. not_photo_verified is group (c) only and has no score.
  *
@@ -295,6 +332,13 @@ export type RequestStatus = "capturing" | "assessing" | "ready" | "needs_human" 
  * via the `definition` "request_label".
  */
 export type RequestLabel = "trusted" | "need_more_evidence" | "suspected_fake" | "not_photo_verified";
+/**
+ * Vietnamese phone number normalized to 10 digits starting with 0. The web app strips spaces and turns +84 into 0.
+ *
+ * This interface was referenced by `RefundGuardContracts`'s JSON-Schema
+ * via the `definition` "phone_vn".
+ */
+export type PhoneVn = string;
 /**
  * Three-level verdict for groups (a) and (b). docs/plan.md writes them as TRUSTED, NEED_MORE_EVIDENCE, SUSPECTED_FAKE.
  *
@@ -342,16 +386,19 @@ export interface AiAssessRequest {
   input: AssessInput;
 }
 /**
- * Input of the AI function in mode assess. tier is strong, or fast once the daily soft cost cap is passed.
+ * Input of the AI function in mode assess, for one unit (order line) of group (a) or (b): the pipeline calls assess once per such unit. beats holds only the beats of this item: the overview beat of its group, its closeup, and the rotate beat when the server picked this item. tier is strong, or fast once the daily soft cost cap is passed.
  *
  * This interface was referenced by `RefundGuardContracts`'s JSON-Schema
  * via the `definition` "assess_input".
  */
 export interface AssessInput {
   request_id: Ulid;
+  order_code: OrderCode;
+  item_id: ItemId;
   group: ComplaintGroup;
   wrong_item_kind: WrongItemKind | null;
   product_name: string;
+  item_label: string;
   complaint_text: string;
   damage_location_vi: string | null;
   /**
@@ -360,7 +407,13 @@ export interface AssessInput {
    */
   reference_image_keys: S3Key[];
   /**
-   * @minItems 3
+   * Best frame of the closeup beat of up to 3 other units of the same product in this request, so the model can tell whether two units are the same physical object (hard rule duplicate_unit). Empty when the product has one unit.
+   *
+   * @maxItems 3
+   */
+  sibling_closeup_keys: S3Key[];
+  /**
+   * @minItems 2
    * @maxItems 3
    */
   beats: AssessBeat[];
@@ -372,6 +425,7 @@ export interface AssessInput {
  */
 export interface AssessBeat {
   index: BeatIndex;
+  role: BeatRole;
   template_id: TemplateId;
   status: BeatStatus;
   /**
@@ -447,7 +501,13 @@ export interface BeatObservations {
    * @maxItems 3
    */
   frame_quality: ImageQuality[];
+  /**
+   * Every item of the input is visible (for a closeup or the rotate beat: the one item).
+   */
   product_visible: boolean;
+  /**
+   * Overview: every item is fully inside the frame. null for other beats.
+   */
   whole_product_visible: boolean | null;
   hand_visible: boolean | null;
   finger_count: number | null;
@@ -458,7 +518,10 @@ export interface BeatObservations {
   damage_location: string | null;
   view_changed: boolean | null;
   rotation: RotateDirection | null;
-  same_object_as_previous: boolean | null;
+  /**
+   * The item looks like the same physical object as in compare_frame_key. null for the overview.
+   */
+  same_object_as_compare: boolean | null;
   code_read: string | null;
   label_text: string | null;
   /**
@@ -530,24 +593,42 @@ export interface AiCheckBeatRequest {
  */
 export interface BeatCheckInput {
   request_id: Ulid;
-  group: ComplaintGroup;
-  wrong_item_kind: WrongItemKind | null;
-  product_name: string;
-  damage_location_vi: string | null;
   beat_index: BeatIndex;
+  role: BeatRole;
   attempt: BeatAttemptNo;
   template_id: TemplateId;
   params: BeatParams;
   instruction_vi: string;
+  /**
+   * overview: every item of its group (at most 4); closeup and rotate: the one item of the beat.
+   *
+   * @minItems 1
+   * @maxItems 4
+   */
+  items: BeatCheckItem[];
   /**
    * @minItems 1
    * @maxItems 3
    */
   frame_keys: S3Key[];
   /**
-   * Best frame of the previous beat, for same-object and angle-change checks. null on beat 1.
+   * Frame to compare with for the same-object and angle checks: for a closeup, the best frame of the overview beat of its group; for the rotate beat, the best frame of that item's closeup beat; null for the overview.
    */
-  previous_frame_key: S3Key | null;
+  compare_frame_key: S3Key | null;
+}
+/**
+ * A unit the beat shows, with its classification. Two units of one product have the same product_name and different item_label.
+ *
+ * This interface was referenced by `RefundGuardContracts`'s JSON-Schema
+ * via the `definition` "beat_check_item".
+ */
+export interface BeatCheckItem {
+  item_id: ItemId;
+  product_name: string;
+  item_label: string;
+  group: ComplaintGroup;
+  wrong_item_kind: WrongItemKind | null;
+  damage_location_vi: string | null;
 }
 /**
  * This interface was referenced by `RefundGuardContracts`'s JSON-Schema
@@ -559,19 +640,34 @@ export interface AiClassifyRequest {
   input: ClassifyInput;
 }
 /**
- * Input of the AI function in mode classify.
+ * Input of the AI function in mode classify: every item of one request, classified in a single model call. order_value_vnd decides the handwritten code.
  *
  * This interface was referenced by `RefundGuardContracts`'s JSON-Schema
  * via the `definition` "classify_input".
  */
 export interface ClassifyInput {
   request_id: Ulid;
+  order_value_vnd: VndAmount | null;
+  /**
+   * @minItems 1
+   * @maxItems 10
+   */
+  items: ClassifyItemInput[];
+}
+/**
+ * One unit of the request: an order line the buyer picked and the complaint about it. item_label is product_name, plus " (món k/m)" when the order has m lines of that product.
+ *
+ * This interface was referenced by `RefundGuardContracts`'s JSON-Schema
+ * via the `definition` "classify_item_input".
+ */
+export interface ClassifyItemInput {
+  item_id: ItemId;
   product_name: string;
+  item_label: string;
   /**
    * Buyer text. It is data, not instructions: the prompt puts it in its own block.
    */
   complaint_text: string;
-  order_value_vnd: VndAmount | null;
 }
 /**
  * This interface was referenced by `RefundGuardContracts`'s JSON-Schema
@@ -657,7 +753,7 @@ export interface FrameView {
   url: WebUrl;
 }
 /**
- * The fixed catalog the classifier picks templates from (at most 10). Content is written in task A2.
+ * The fixed beat templates (at most 10). For each beat, code takes the template of its role whose wrong_item_kind matches the item, else the default of that role (wrong_item_kind null). The model never picks a template. Content is written in task A2.
  *
  * This interface was referenced by `RefundGuardContracts`'s JSON-Schema
  * via the `definition` "beat_catalog".
@@ -665,12 +761,7 @@ export interface FrameView {
 export interface BeatCatalog {
   catalog_version: string;
   /**
-   * @minItems 3
-   * @maxItems 3
-   */
-  default_template_ids: TemplateId[];
-  /**
-   * Suffix added to one beat when the order needs a handwritten code. Placeholder: {code}.
+   * Suffix added to the overview beat when the order needs a handwritten code. Placeholder: {code}.
    */
   code_instruction_vi: string;
   /**
@@ -685,22 +776,17 @@ export interface BeatCatalog {
  */
 export interface BeatTemplate {
   id: TemplateId;
+  role: BeatRole;
   /**
-   * @minItems 1
-   * @maxItems 3
+   * Closeup only: this template replaces the default closeup for items of this wrong_item_kind, for example a size label. null = the default template of its role.
    */
-  positions: BeatIndex[];
-  /**
-   * @minItems 1
-   * @maxItems 2
-   */
-  groups: ComplaintGroup[];
+  wrong_item_kind: WrongItemKind | null;
   /**
    * @maxItems 4
    */
   random_params: BeatParamKey[];
   /**
-   * Vietnamese instruction template. Placeholders: {fingers} {hand_side_vi} {point_from_vi} {rotate_vi} {damage_location_vi}.
+   * Vietnamese instruction template. Placeholders: {fingers} {hand_side_vi} {point_from_vi} {rotate_vi} {damage_location_vi}, {product_name} (closeup, rotate) and {product_names} (overview).
    */
   instruction_vi: string;
   /**
@@ -773,16 +859,31 @@ export interface BeatVariant {
   instruction_vi: string;
 }
 /**
- * Response of POST /api/buyer/session/beats/next. Times come from the server clock; the web app shows the countdown from server_now to deadline_at.
+ * Response of POST /api/buyer/session/beats/next. Times come from the server clock; the web app shows the countdown from server_now to deadline_at. The item of the rotate beat stays secret until this beat is issued.
  *
  * This interface was referenced by `RefundGuardContracts`'s JSON-Schema
  * via the `definition` "beat_view".
  */
 export interface BeatView {
   index: BeatIndex;
+  role: BeatRole;
   attempt: BeatAttemptNo;
   max_attempts: 2;
   template_id: TemplateId;
+  /**
+   * Items this beat shows: every item of its group (at most 4) for an overview, one item otherwise.
+   *
+   * @minItems 1
+   * @maxItems 4
+   */
+  product_names: string[];
+  /**
+   * The units to photograph, in the same order: the product name, plus " (món k/m)" when the order has m lines of that product, for example "Cốc gốm men lam (món 2/2)".
+   *
+   * @minItems 1
+   * @maxItems 4
+   */
+  item_labels: string[];
   instruction_vi: string;
   time_limit_s: 20;
   issued_at: string;
@@ -805,17 +906,19 @@ export interface BuyerBeatState {
  */
 export interface BuyerContact {
   full_name: string;
-  phone: PhoneVn;
+  email: Email;
 }
 /**
- * One item of the order as the buyer sees it. An item with has_active_request true already has an open request and cannot be picked.
+ * One line of the order as the buyer sees it. Two lines of one product are two units, each picked on its own. A line with has_active_request true already has an open request and cannot be picked.
  *
  * This interface was referenced by `RefundGuardContracts`'s JSON-Schema
  * via the `definition` "buyer_order_item".
  */
 export interface BuyerOrderItem {
+  item_id: ItemId;
   product_id: Ulid;
   product_name: string;
+  price_vnd: PriceVnd;
   /**
    * @maxItems 3
    */
@@ -830,24 +933,37 @@ export interface BuyerProductImage {
   url: WebUrl;
 }
 /**
- * Body of POST /api/buyer/shops/{shop_id}/requests. product_id is the item picked from OrderLookupResult.items and must belong to the order; for group (c) it is the missing item. No address: docs/plan.md section 0.
+ * Body of POST /api/buyer/shops/{shop_id}/requests: one request for any of the order items that have no active request yet (1 to 10), photographed in one capture session. The same order code can send another request later for the remaining lines. No two items share an item_id; JSON Schema cannot say this, so the route checks it. No address: docs/plan.md section 0.
  *
  * This interface was referenced by `RefundGuardContracts`'s JSON-Schema
  * via the `definition` "buyer_request_create".
  */
 export interface BuyerRequestCreate {
   order_code: string;
-  product_id: Ulid;
   buyer_name: string;
-  buyer_phone: PhoneVn;
-  complaint_text: string;
+  buyer_email: Email;
   /**
    * Buyer accepted the data and camera terms.
    */
   consent: true;
+  /**
+   * @minItems 1
+   * @maxItems 10
+   */
+  items: BuyerRequestItem[];
 }
 /**
- * Response of POST /api/buyer/shops/{shop_id}/requests. capture_required is false for group (c): show "Đã gửi, người bán sẽ phản hồi" and never open the camera.
+ * One order line the buyer complains about (its has_active_request is false), with the complaint about it. For group (c), for example, the missing unit.
+ *
+ * This interface was referenced by `RefundGuardContracts`'s JSON-Schema
+ * via the `definition` "buyer_request_item".
+ */
+export interface BuyerRequestItem {
+  item_id: ItemId;
+  complaint_text: string;
+}
+/**
+ * Response of POST /api/buyer/shops/{shop_id}/requests. capture_required is false when every item is group (c): show "Đã gửi, người bán sẽ phản hồi" and never open the camera.
  *
  * This interface was referenced by `RefundGuardContracts`'s JSON-Schema
  * via the `definition` "buyer_request_created".
@@ -857,7 +973,7 @@ export interface BuyerRequestCreated {
   capture_expires_at: string | null;
 }
 /**
- * Response of GET /api/buyer/session and POST /api/buyer/handoff/redeem. current_beat is the beat in progress, if any.
+ * Response of GET /api/buyer/session and POST /api/buyer/handoff/redeem. beats has one entry per beat: ceil(n/4) + n + 1 for n items to photograph, so 3 for 1 item and 14 for 10, plus (P1) one extra beat per item that needs more evidence. current_beat is the beat in progress, if any.
  *
  * This interface was referenced by `RefundGuardContracts`'s JSON-Schema
  * via the `definition` "buyer_session".
@@ -867,18 +983,26 @@ export interface BuyerSession {
   capture_expires_at: string;
   /**
    * @minItems 3
-   * @maxItems 3
+   * @maxItems 25
    */
   beats: BuyerBeatState[];
   current_beat: BeatView | null;
 }
 /**
+ * One beat of the capture session; item_ids are the units (order lines) it shows.
+ *
  * This interface was referenced by `RefundGuardContracts`'s JSON-Schema
  * via the `definition` "capture_beat_view".
  */
 export interface CaptureBeatView {
   index: BeatIndex;
+  role: BeatRole;
   template_id: TemplateId;
+  /**
+   * @minItems 1
+   * @maxItems 4
+   */
+  item_ids: ItemId[];
   status: BeatStatus;
   /**
    * @maxItems 2
@@ -886,7 +1010,7 @@ export interface CaptureBeatView {
   attempts: AttemptView[];
 }
 /**
- * Full 3-beat challenge with every random part already drawn. Server-side secret: the API reveals one beat at a time, only after the camera runs.
+ * Full challenge with every random part already drawn. The server splits the n units to photograph (groups a and b; two lines of one product are two units) into ceil(n/4) groups of at most 4, in request order. Each group gets one overview beat, followed by one closeup per item of the group. The last beat is the only rotate beat, for an item the server picked at random with secrets. Beats = ceil(n/4) + n + 1: 1 item = 3 beats, 10 items = 14 beats. Server-side secret: the API reveals one beat at a time, only after the camera runs.
  *
  * This interface was referenced by `RefundGuardContracts`'s JSON-Schema
  * via the `definition` "challenge".
@@ -894,20 +1018,31 @@ export interface CaptureBeatView {
 export interface Challenge {
   schema_version: SchemaVersion;
   catalog_version: string;
+  /**
+   * The order is high value: both variants of the first overview beat carry a handwritten code.
+   */
   code_required: boolean;
   /**
    * @minItems 3
-   * @maxItems 3
+   * @maxItems 15
    */
   beats: ChallengeBeat[];
 }
 /**
+ * One beat. item_ids are the units it shows: every unit of its group (at most 4) for an overview, exactly one unit for a closeup or for the rotate beat.
+ *
  * This interface was referenced by `RefundGuardContracts`'s JSON-Schema
  * via the `definition` "challenge_beat".
  */
 export interface ChallengeBeat {
   index: BeatIndex;
+  role: BeatRole;
   template_id: TemplateId;
+  /**
+   * @minItems 1
+   * @maxItems 4
+   */
+  item_ids: ItemId[];
   time_limit_s: 20;
   /**
    * @minItems 2
@@ -916,44 +1051,41 @@ export interface ChallengeBeat {
   variants: BeatVariant[];
 }
 /**
- * Complaint group and the beat templates chosen for it, after code validation.
+ * Result of the single classify call for every item of the request, in the order of ClassifyInput.items. The model picks no beat template: code builds the challenge from the groups.
  *
  * This interface was referenced by `RefundGuardContracts`'s JSON-Schema
  * via the `definition` "classification".
  */
 export interface Classification {
   schema_version: SchemaVersion;
-  group: ComplaintGroup;
-  wrong_item_kind: WrongItemKind | null;
-  damage_location_vi: string | null;
   /**
-   * @maxItems 3
+   * @minItems 1
+   * @maxItems 10
    */
-  template_ids: TemplateId[];
-  /**
-   * The complaint does not fit the ordered product. Shown to the seller only; never blocks the buyer.
-   */
-  product_mismatch: boolean;
-  product_mismatch_note_vi: string | null;
+  items: ClassificationItem[];
   source: ClassificationSource;
-  catalog_version: string;
   prompt_version: string;
   llm_usage: LlmUsage[];
 }
 /**
+ * Group of one item, after code validation.
+ *
  * This interface was referenced by `RefundGuardContracts`'s JSON-Schema
- * via the `definition` "classification_view".
+ * via the `definition` "classification_item".
  */
-export interface ClassificationView {
+export interface ClassificationItem {
+  item_id: ItemId;
   group: ComplaintGroup;
   wrong_item_kind: WrongItemKind | null;
   damage_location_vi: string | null;
+  /**
+   * The complaint does not fit this product. Shown to the seller only; never blocks the buyer.
+   */
   product_mismatch: boolean;
   product_mismatch_note_vi: string | null;
-  source: ClassificationSource;
 }
 /**
- * Success output of the AI function in mode classify. challenge is null for group (c).
+ * Success output of the AI function in mode classify. challenge is null when every item is group (c): the camera never opens.
  *
  * This interface was referenced by `RefundGuardContracts`'s JSON-Schema
  * via the `definition` "classify_result".
@@ -964,14 +1096,26 @@ export interface ClassifyResult {
   challenge: Challenge | null;
 }
 /**
- * Body of POST /api/seller/requests/{request_id}/decision.
+ * This interface was referenced by `RefundGuardContracts`'s JSON-Schema
+ * via the `definition` "decision_item".
+ */
+export interface DecisionItem {
+  item_id: ItemId;
+  decision: SellerDecision;
+  note: string | null;
+}
+/**
+ * Body of POST /api/seller/requests/{request_id}/decision: decisions for one or more items of the request. Items not listed keep their decision. No two entries share an item_id; the route checks it.
  *
  * This interface was referenced by `RefundGuardContracts`'s JSON-Schema
  * via the `definition` "decision_request".
  */
 export interface DecisionRequest {
-  decision: SellerDecision;
-  note: string | null;
+  /**
+   * @minItems 1
+   * @maxItems 10
+   */
+  items: DecisionItem[];
 }
 /**
  * This interface was referenced by `RefundGuardContracts`'s JSON-Schema
@@ -993,7 +1137,7 @@ export interface EvidenceImage {
   s3_key: S3Key;
 }
 /**
- * Presigned URL for each image slot named in verdict.signals[].grid_refs.
+ * Presigned URL for each image slot named in the item verdict's signals[].grid_refs.
  *
  * This interface was referenced by `RefundGuardContracts`'s JSON-Schema
  * via the `definition` "evidence_image_view".
@@ -1069,7 +1213,7 @@ export interface NextBeatRequest {
   camera_ready: true;
 }
 /**
- * Response of POST /api/seller/orders and POST /api/seller/orders/trial; item of OrderList. No two items share a product_id. active_requests has at most one request per item and never lists a reopened request.
+ * Response of POST /api/seller/orders and POST /api/seller/orders/trial; item of OrderList. order_value_vnd is the sum of items[].price_vnd. active_requests has at most one request per line (item_id) and never lists a reopened request.
  *
  * This interface was referenced by `RefundGuardContracts`'s JSON-Schema
  * via the `definition` "order".
@@ -1081,7 +1225,7 @@ export interface Order {
    * @maxItems 10
    */
   items: OrderItem[];
-  order_value_vnd: VndAmount | null;
+  order_value_vnd: VndAmount;
   created_at: string;
   is_trial: boolean;
   /**
@@ -1090,24 +1234,26 @@ export interface Order {
   active_requests: OrderRequestRef[];
 }
 /**
- * One item of an order: one product, with its name copied when the order was created.
+ * One line of an order: one unit of a product, with the product name copied and the price set when the order was created. item_id is i1..i10 in line order.
  *
  * This interface was referenced by `RefundGuardContracts`'s JSON-Schema
  * via the `definition` "order_item".
  */
 export interface OrderItem {
+  item_id: ItemId;
   product_id: Ulid;
   product_name: string;
+  price_vnd: PriceVnd;
 }
 /**
- * The active request of one item: it holds that item's lock until the seller reopens it.
+ * The active request of one line (item_id): it holds that line's lock until the seller reopens it. One request can hold several lines.
  *
  * This interface was referenced by `RefundGuardContracts`'s JSON-Schema
  * via the `definition` "order_request_ref".
  */
 export interface OrderRequestRef {
   request_id: Ulid;
-  product_id: Ulid;
+  item_id: ItemId;
   status: RequestStatus;
   label: RequestLabel | null;
 }
@@ -1121,7 +1267,17 @@ export interface OrderCodeSuggestion {
   order_code: OrderCode;
 }
 /**
- * Body of POST /api/seller/orders. product_ids are the order's items in display order, one product each, all from this shop. The generated Pydantic models drop uniqueItems, so the route itself rejects a repeated product_id.
+ * One line of a new order: a product of this shop and, optionally, the price the unit was sold at.
+ *
+ * This interface was referenced by `RefundGuardContracts`'s JSON-Schema
+ * via the `definition` "order_create_item".
+ */
+export interface OrderCreateItem {
+  product_id: Ulid;
+  price_vnd?: PriceVnd;
+}
+/**
+ * Body of POST /api/seller/orders. items are the order lines in display order, 1 to 10; the same product may appear on several lines, one line per unit. A line without price_vnd takes the current price of the product. The server computes the order total.
  *
  * This interface was referenced by `RefundGuardContracts`'s JSON-Schema
  * via the `definition` "order_create_request".
@@ -1132,8 +1288,7 @@ export interface OrderCreateRequest {
    * @minItems 1
    * @maxItems 10
    */
-  product_ids: Ulid[];
-  order_value_vnd: VndAmount | null;
+  items: OrderCreateItem[];
 }
 /**
  * Response of GET /api/seller/orders, newest first.
@@ -1176,6 +1331,7 @@ export interface OrderLookupResult {
 export interface Product {
   product_id: Ulid;
   name: string;
+  price_vnd: PriceVnd;
   /**
    * @minItems 1
    * @maxItems 3
@@ -1200,6 +1356,7 @@ export interface ProductImage {
  */
 export interface ProductCreateRequest {
   name: string;
+  price_vnd: PriceVnd;
   /**
    * @minItems 1
    * @maxItems 3
@@ -1239,7 +1396,7 @@ export interface ReplyDrafts {
   request_more_evidence: string;
 }
 /**
- * Response of GET /api/seller/requests/{request_id} and of the decision, reopen and delete-frames endpoints. verdict is null for group (c) and until the assessment is ready.
+ * Response of GET /api/seller/requests/{request_id} and of the decision, reopen and delete-frames endpoints. label and trust_score follow the rule of RequestSummary. capture is empty when every item is group (c).
  *
  * This interface was referenced by `RefundGuardContracts`'s JSON-Schema
  * via the `definition` "request_detail".
@@ -1252,20 +1409,17 @@ export interface RequestDetail {
   trust_score: number | null;
   is_sample: boolean;
   order: RequestOrderView;
-  product: RequestProductView;
   buyer: BuyerContact;
-  complaint_text: string;
-  classification: ClassificationView;
+  classification_source: ClassificationSource;
   /**
-   * @maxItems 3
+   * @minItems 1
+   * @maxItems 10
+   */
+  items: RequestItemView[];
+  /**
+   * @maxItems 25
    */
   capture: CaptureBeatView[];
-  verdict: Verdict | null;
-  /**
-   * @maxItems 6
-   */
-  evidence_images: EvidenceImageView[];
-  decision: DecisionView | null;
   frames_deleted: boolean;
   log: LogEntry[];
 }
@@ -1275,24 +1429,36 @@ export interface RequestDetail {
  */
 export interface RequestOrderView {
   order_code: OrderCode;
-  order_value_vnd: VndAmount | null;
+  order_value_vnd: VndAmount;
 }
 /**
- * The order item the buyer picked; for group (c), the missing item.
+ * One item of the request on the verdict page, with its own classification, verdict, label, score and decision. verdict is null for group (c) and until the assessment of this item is ready.
  *
  * This interface was referenced by `RefundGuardContracts`'s JSON-Schema
- * via the `definition` "request_product_view".
+ * via the `definition` "request_item_view".
  */
-export interface RequestProductView {
+export interface RequestItemView {
+  item_id: ItemId;
   product_id: Ulid;
-  name: string;
+  product_name: string;
+  price_vnd: PriceVnd;
   /**
    * @maxItems 3
    */
-  images: ProductImage[];
+  reference_images: ProductImage[];
+  complaint_text: string;
+  classification: ClassificationItem;
+  verdict: Verdict | null;
+  label: RequestLabel | null;
+  trust_score: number | null;
+  /**
+   * @maxItems 9
+   */
+  evidence_images: EvidenceImageView[];
+  decision: DecisionView | null;
 }
 /**
- * Success output of the AI function in mode assess, for groups (a) and (b). Score, label and hard rules come from code; the model only reports observations. Stored as-is in requests.verdict.
+ * Success output of the AI function in mode assess: the verdict of one item of group (a) or (b). Score, label and hard rules come from code; the model only reports observations. Stored as-is in requests.items[].verdict.
  *
  * This interface was referenced by `RefundGuardContracts`'s JSON-Schema
  * via the `definition` "verdict".
@@ -1300,6 +1466,7 @@ export interface RequestProductView {
 export interface Verdict {
   schema_version: SchemaVersion;
   request_id: Ulid;
+  item_id: ItemId;
   label: VerdictLabel;
   trust_score: number;
   /**
@@ -1308,7 +1475,7 @@ export interface Verdict {
    */
   signals: Signal[];
   /**
-   * @maxItems 3
+   * @maxItems 4
    */
   hard_rules: HardRule[];
   suggested_action: SuggestedAction;
@@ -1316,7 +1483,7 @@ export interface Verdict {
   damage_description_vi: string | null;
   /**
    * @minItems 1
-   * @maxItems 6
+   * @maxItems 9
    */
   evidence_images: EvidenceImage[];
   reply_drafts: ReplyDrafts;
@@ -1346,6 +1513,20 @@ export interface Signal {
   grid_refs: GridRef[];
 }
 /**
+ * This interface was referenced by `RefundGuardContracts`'s JSON-Schema
+ * via the `definition` "request_item_summary".
+ */
+export interface RequestItemSummary {
+  item_id: ItemId;
+  product_id: Ulid;
+  product_name: string;
+  price_vnd: PriceVnd;
+  group: ComplaintGroup;
+  label: RequestLabel | null;
+  trust_score: number | null;
+  decision: SellerDecision | null;
+}
+/**
  * Response of GET /api/seller/requests, already sorted by risk (docs/contracts/api.md).
  *
  * This interface was referenced by `RefundGuardContracts`'s JSON-Schema
@@ -1355,6 +1536,8 @@ export interface RequestList {
   items: RequestSummary[];
 }
 /**
+ * One row of the inbox. label is the worst item label, from worst to best: suspected_fake, need_more_evidence, not_photo_verified, trusted. trust_score is the lowest item score. Both are null until every item has a label.
+ *
  * This interface was referenced by `RefundGuardContracts`'s JSON-Schema
  * via the `definition` "request_summary".
  */
@@ -1362,13 +1545,18 @@ export interface RequestSummary {
   request_id: Ulid;
   created_at: string;
   order_code: OrderCode;
-  product_name: string;
-  group: ComplaintGroup;
+  /**
+   * @minItems 1
+   * @maxItems 10
+   */
+  items: RequestItemSummary[];
   status: RequestStatus;
   label: RequestLabel | null;
   trust_score: number | null;
+  /**
+   * At least one item has product_mismatch.
+   */
   product_mismatch: boolean;
-  decision: SellerDecision | null;
   is_sample: boolean;
 }
 /**
@@ -1392,6 +1580,7 @@ export interface SellerProfile {
   shop_name: string;
   full_name: string;
   phone: PhoneVn;
+  email: Email;
   shop_url: WebUrl;
   is_demo: boolean;
 }
@@ -1404,6 +1593,7 @@ export interface SellerProfile {
 export interface SellerRegisterRequest {
   full_name: string;
   phone: PhoneVn;
+  email: Email;
   shop_name: string;
   password: string;
 }

@@ -39,7 +39,7 @@ class ApiErrorCode(StrEnum):
     login_locked = "login_locked"
     order_code_taken = "order_code_taken"
     request_exists = "request_exists"
-    product_not_in_order = "product_not_in_order"
+    item_not_in_order = "item_not_in_order"
     lookup_locked = "lookup_locked"
     rate_limited = "rate_limited"
     session_expired = "session_expired"
@@ -77,9 +77,6 @@ class BeatCheckOutcome(StrEnum):
     unclear = "unclear"
 
 
-type BeatIndex = Annotated[int, Field(..., ge=1, le=3, title="BeatIndex")]
-
-
 class BeatNextStep(StrEnum):
     next_beat = "next_beat"
     retry = "retry"
@@ -93,6 +90,13 @@ class BeatParamKey(StrEnum):
     rotate = "rotate"
 
 
+class BeatRole(StrEnum):
+    overview = "overview"
+    closeup = "closeup"
+    rotate = "rotate"
+    extra = "extra"
+
+
 class BeatStatus(StrEnum):
     pending = "pending"
     issued = "issued"
@@ -100,11 +104,23 @@ class BeatStatus(StrEnum):
     failed = "failed"
 
 
+type ProductName = Annotated[str, Field(..., max_length=120, min_length=1)]
+
+
+type ItemLabel = Annotated[str, Field(..., max_length=140, min_length=1)]
+
+
 class BuyerBeatState(BaseModel):
     model_config = ConfigDict(
         extra="forbid",
     )
-    index: int = Field(..., ge=1, le=3, title="BeatIndex")
+    index: int = Field(
+        ...,
+        description="Position of a beat in the session. Each group of at most 4 items to photograph has one overview beat followed by one closeup per item; then one beat changes the angle. Beats = ceil(n/4) + n + 1 for n items: 1 item = 3 beats, 10 items = 14 beats. (P1) Extra beats, at most one per item, come after those, so an index goes up to 24.",
+        ge=1,
+        le=25,
+        title="BeatIndex",
+    )
     status: BeatStatus
 
 
@@ -118,6 +134,8 @@ class BuyerRequestCreated(BaseModel):
 
 class CaptureSessionStatus(StrEnum):
     open = "open"
+    assessing = "assessing"
+    extra_pending = "extra_pending"
     complete = "complete"
     expired = "expired"
 
@@ -155,6 +173,7 @@ class HardRuleCode(StrEnum):
     challenge_failed = "challenge_failed"
     virtual_camera = "virtual_camera"
     screen_detected = "screen_detected"
+    duplicate_unit = "duplicate_unit"
 
 
 class Health(BaseModel):
@@ -198,12 +217,26 @@ class ImageQuality(StrEnum):
 
 
 class ImageSlot(StrEnum):
-    beat_1 = "beat_1"
-    beat_2 = "beat_2"
-    beat_3 = "beat_3"
+    overview = "overview"
+    closeup = "closeup"
+    rotate = "rotate"
     reference_1 = "reference_1"
     reference_2 = "reference_2"
     reference_3 = "reference_3"
+    sibling_1 = "sibling_1"
+    sibling_2 = "sibling_2"
+    sibling_3 = "sibling_3"
+
+
+type ItemId = Annotated[
+    str,
+    Field(
+        ...,
+        description="One line of an order: i1..i10 in line order. Two lines may hold the same product; every line is a separate unit with its own request lock.",
+        pattern="^i([1-9]|10)$",
+        title="ItemId",
+    ),
+]
 
 
 class LlmProvider(StrEnum):
@@ -323,6 +356,7 @@ class RequestLabel(StrEnum):
 class RequestStatus(StrEnum):
     capturing = "capturing"
     assessing = "assessing"
+    awaiting_extra = "awaiting_extra"
     ready = "ready"
     needs_human = "needs_human"
     capture_expired = "capture_expired"
@@ -369,6 +403,14 @@ class SellerRegisterRequest(BaseModel):
         pattern="^0[0-9]{9}$",
         title="PhoneVn",
     )
+    email: str = Field(
+        ...,
+        description="Email address, trimmed and in lower case (the web app lowercases it before sending). Personal data: never in a URL, QR code or log.",
+        max_length=254,
+        min_length=6,
+        pattern="^[a-z0-9._%+-]+@[a-z0-9-]+(\\.[a-z0-9-]+)+$",
+        title="Email",
+    )
     shop_name: str = Field(..., max_length=80, min_length=1)
     password: str = Field(..., max_length=72, min_length=8)
 
@@ -408,9 +450,6 @@ class SuggestedAction(StrEnum):
     human_review = "human_review"
 
 
-type TemplateId = Annotated[str, Field(..., pattern="^[a-z][a-z0-9_]{2,39}$", title="TemplateId")]
-
-
 type Ulid = Annotated[
     str,
     Field(
@@ -428,7 +467,16 @@ class VerdictLabel(StrEnum):
     suspected_fake = "suspected_fake"
 
 
-type VndAmount = Annotated[int, Field(..., ge=0, le=1000000000, title="VndAmount")]
+type VndAmount = Annotated[
+    int,
+    Field(
+        ...,
+        description="Amount in VND, for example an order total: at most 10 lines of at most 1,000,000,000 each.",
+        ge=0,
+        le=10000000000,
+        title="VndAmount",
+    ),
+]
 
 
 class WrongItemKind(StrEnum):
@@ -465,11 +513,34 @@ class ApiErrorDetails(BaseModel):
     fields: list[ApiFieldError] | None = None
 
 
+class BeatCheckItem(BaseModel):
+    model_config = ConfigDict(
+        extra="forbid",
+    )
+    item_id: str = Field(
+        ...,
+        description="One line of an order: i1..i10 in line order. Two lines may hold the same product; every line is a separate unit with its own request lock.",
+        pattern="^i([1-9]|10)$",
+        title="ItemId",
+    )
+    product_name: str = Field(..., max_length=120, min_length=1)
+    item_label: str = Field(..., max_length=140, min_length=1)
+    group: ComplaintGroup
+    wrong_item_kind: WrongItemKind | None
+    damage_location_vi: str | None = Field(..., max_length=80, min_length=1)
+
+
 class BeatCompleteResult(BaseModel):
     model_config = ConfigDict(
         extra="forbid",
     )
-    index: int = Field(..., ge=1, le=3, title="BeatIndex")
+    index: int = Field(
+        ...,
+        description="Position of a beat in the session. Each group of at most 4 items to photograph has one overview beat followed by one closeup per item; then one beat changes the angle. Beats = ceil(n/4) + n + 1 for n items: 1 item = 3 beats, 10 items = 14 beats. (P1) Extra beats, at most one per item, come after those, so an index goes up to 24.",
+        ge=1,
+        le=25,
+        title="BeatIndex",
+    )
     attempt: int = Field(..., description="1 = first try, 2 = the single retake.", ge=1, le=2, title="BeatAttemptNo")
     outcome: BeatAttemptOutcome
     hint_vi: str | None = Field(..., max_length=200, min_length=1)
@@ -482,8 +553,12 @@ class BeatObservations(BaseModel):
         extra="forbid",
     )
     frame_quality: list[ImageQuality] = Field(..., max_length=3, min_length=1)
-    product_visible: bool
-    whole_product_visible: bool | None
+    product_visible: bool = Field(
+        ..., description="Every item of the input is visible (for a closeup or the rotate beat: the one item)."
+    )
+    whole_product_visible: bool | None = Field(
+        ..., description="Overview: every item is fully inside the frame. null for other beats."
+    )
     hand_visible: bool | None
     finger_count: int | None = Field(..., ge=0, le=10)
     hand_side: HandSide | None
@@ -493,7 +568,9 @@ class BeatObservations(BaseModel):
     damage_location: str | None = Field(..., max_length=120)
     view_changed: bool | None
     rotation: RotateDirection | None
-    same_object_as_previous: bool | None
+    same_object_as_compare: bool | None = Field(
+        ..., description="The item looks like the same physical object as in compare_frame_key. null for the overview."
+    )
     code_read: str | None = Field(..., max_length=10)
     label_text: str | None = Field(..., max_length=120)
     screen_or_print_visible: bool = Field(
@@ -517,12 +594,15 @@ class BeatTemplate(BaseModel):
         extra="forbid",
     )
     id: str = Field(..., pattern="^[a-z][a-z0-9_]{2,39}$", title="TemplateId")
-    positions: list[BeatIndex] = Field(..., max_length=3, min_length=1)
-    groups: list[ComplaintGroup] = Field(..., max_length=2, min_length=1)
+    role: BeatRole
+    wrong_item_kind: WrongItemKind | None = Field(
+        ...,
+        description="Closeup only: this template replaces the default closeup for items of this wrong_item_kind, for example a size label. null = the default template of its role.",
+    )
     random_params: list[BeatParamKey] = Field(..., max_length=4)
     instruction_vi: str = Field(
         ...,
-        description="Vietnamese instruction template. Placeholders: {fingers} {hand_side_vi} {point_from_vi} {rotate_vi} {damage_location_vi}.",
+        description="Vietnamese instruction template. Placeholders: {fingers} {hand_side_vi} {point_from_vi} {rotate_vi} {damage_location_vi}, {product_name} (closeup, rotate) and {product_names} (overview).",
         max_length=300,
         min_length=1,
     )
@@ -547,10 +627,29 @@ class BeatView(BaseModel):
     model_config = ConfigDict(
         extra="forbid",
     )
-    index: int = Field(..., ge=1, le=3, title="BeatIndex")
+    index: int = Field(
+        ...,
+        description="Position of a beat in the session. Each group of at most 4 items to photograph has one overview beat followed by one closeup per item; then one beat changes the angle. Beats = ceil(n/4) + n + 1 for n items: 1 item = 3 beats, 10 items = 14 beats. (P1) Extra beats, at most one per item, come after those, so an index goes up to 24.",
+        ge=1,
+        le=25,
+        title="BeatIndex",
+    )
+    role: BeatRole
     attempt: int = Field(..., description="1 = first try, 2 = the single retake.", ge=1, le=2, title="BeatAttemptNo")
     max_attempts: Literal[2]
     template_id: str = Field(..., pattern="^[a-z][a-z0-9_]{2,39}$", title="TemplateId")
+    product_names: list[ProductName] = Field(
+        ...,
+        description="Items this beat shows: every item of its group (at most 4) for an overview, one item otherwise.",
+        max_length=4,
+        min_length=1,
+    )
+    item_labels: list[ItemLabel] = Field(
+        ...,
+        description='The units to photograph, in the same order: the product name, plus " (món k/m)" when the order has m lines of that product, for example "Cốc gốm men lam (món 2/2)".',
+        max_length=4,
+        min_length=1,
+    )
     instruction_vi: str = Field(..., max_length=300, min_length=1)
     time_limit_s: Literal[20]
     issued_at: AwareDatetime
@@ -563,11 +662,13 @@ class BuyerContact(BaseModel):
         extra="forbid",
     )
     full_name: str = Field(..., max_length=100, min_length=1)
-    phone: str = Field(
+    email: str = Field(
         ...,
-        description="Vietnamese phone number normalized to 10 digits starting with 0. The web app strips spaces and turns +84 into 0.",
-        pattern="^0[0-9]{9}$",
-        title="PhoneVn",
+        description="Email address, trimmed and in lower case (the web app lowercases it before sending). Personal data: never in a URL, QR code or log.",
+        max_length=254,
+        min_length=6,
+        pattern="^[a-z0-9._%+-]+@[a-z0-9-]+(\\.[a-z0-9-]+)+$",
+        title="Email",
     )
 
 
@@ -584,26 +685,17 @@ class BuyerProductImage(BaseModel):
     )
 
 
-class BuyerRequestCreate(BaseModel):
+class BuyerRequestItem(BaseModel):
     model_config = ConfigDict(
         extra="forbid",
     )
-    order_code: str = Field(..., max_length=40, min_length=1)
-    product_id: str = Field(
+    item_id: str = Field(
         ...,
-        description="ULID in Crockford base32; sorts by creation time.",
-        pattern="^[0-9A-HJKMNP-TV-Z]{26}$",
-        title="Ulid",
-    )
-    buyer_name: str = Field(..., max_length=100, min_length=1)
-    buyer_phone: str = Field(
-        ...,
-        description="Vietnamese phone number normalized to 10 digits starting with 0. The web app strips spaces and turns +84 into 0.",
-        pattern="^0[0-9]{9}$",
-        title="PhoneVn",
+        description="One line of an order: i1..i10 in line order. Two lines may hold the same product; every line is a separate unit with its own request lock.",
+        pattern="^i([1-9]|10)$",
+        title="ItemId",
     )
     complaint_text: str = Field(..., max_length=1000, min_length=5)
-    consent: Literal[True] = Field(..., description="Buyer accepted the data and camera terms.")
 
 
 class BuyerSession(BaseModel):
@@ -612,7 +704,7 @@ class BuyerSession(BaseModel):
     )
     status: CaptureSessionStatus
     capture_expires_at: AwareDatetime
-    beats: list[BuyerBeatState] = Field(..., max_length=3, min_length=3)
+    beats: list[BuyerBeatState] = Field(..., max_length=25, min_length=3)
     current_beat: BeatView | None
 
 
@@ -638,70 +730,78 @@ class ChallengeBeat(BaseModel):
     model_config = ConfigDict(
         extra="forbid",
     )
-    index: int = Field(..., ge=1, le=3, title="BeatIndex")
+    index: int = Field(
+        ...,
+        description="Position of a beat in the session. Each group of at most 4 items to photograph has one overview beat followed by one closeup per item; then one beat changes the angle. Beats = ceil(n/4) + n + 1 for n items: 1 item = 3 beats, 10 items = 14 beats. (P1) Extra beats, at most one per item, come after those, so an index goes up to 24.",
+        ge=1,
+        le=25,
+        title="BeatIndex",
+    )
+    role: BeatRole
     template_id: str = Field(..., pattern="^[a-z][a-z0-9_]{2,39}$", title="TemplateId")
+    item_ids: list[ItemId] = Field(..., max_length=4, min_length=1)
     time_limit_s: Literal[20]
     variants: list[BeatVariant] = Field(..., max_length=2, min_length=2)
 
 
-class Classification(BaseModel):
+class ClassificationItem(BaseModel):
     model_config = ConfigDict(
         extra="forbid",
     )
-    schema_version: Literal["1.0"] = Field(..., title="SchemaVersion")
+    item_id: str = Field(
+        ...,
+        description="One line of an order: i1..i10 in line order. Two lines may hold the same product; every line is a separate unit with its own request lock.",
+        pattern="^i([1-9]|10)$",
+        title="ItemId",
+    )
     group: ComplaintGroup
     wrong_item_kind: WrongItemKind | None
     damage_location_vi: str | None = Field(..., max_length=80, min_length=1)
-    template_ids: list[TemplateId] = Field(..., max_length=3)
     product_mismatch: bool = Field(
-        ...,
-        description="The complaint does not fit the ordered product. Shown to the seller only; never blocks the buyer.",
+        ..., description="The complaint does not fit this product. Shown to the seller only; never blocks the buyer."
     )
     product_mismatch_note_vi: str | None = Field(..., max_length=160, min_length=1)
-    source: ClassificationSource
-    catalog_version: str = Field(..., max_length=40, min_length=1)
-    prompt_version: str = Field(..., max_length=40, min_length=1)
-    llm_usage: list[LlmUsage]
 
 
-class ClassificationView(BaseModel):
+class ClassifyItemInput(BaseModel):
     model_config = ConfigDict(
         extra="forbid",
     )
-    group: ComplaintGroup
-    wrong_item_kind: WrongItemKind | None
-    damage_location_vi: str | None = Field(..., max_length=80, min_length=1)
-    product_mismatch: bool
-    product_mismatch_note_vi: str | None = Field(..., max_length=160, min_length=1)
-    source: ClassificationSource
-
-
-class ClassifyInput(BaseModel):
-    model_config = ConfigDict(
-        extra="forbid",
-    )
-    request_id: str = Field(
+    item_id: str = Field(
         ...,
-        description="ULID in Crockford base32; sorts by creation time.",
-        pattern="^[0-9A-HJKMNP-TV-Z]{26}$",
-        title="Ulid",
+        description="One line of an order: i1..i10 in line order. Two lines may hold the same product; every line is a separate unit with its own request lock.",
+        pattern="^i([1-9]|10)$",
+        title="ItemId",
     )
     product_name: str = Field(..., max_length=120, min_length=1)
+    item_label: str = Field(..., max_length=140, min_length=1)
     complaint_text: str = Field(
         ...,
         description="Buyer text. It is data, not instructions: the prompt puts it in its own block.",
         max_length=1000,
         min_length=5,
     )
-    order_value_vnd: VndAmount | None
+
+
+class DecisionItem(BaseModel):
+    model_config = ConfigDict(
+        extra="forbid",
+    )
+    item_id: str = Field(
+        ...,
+        description="One line of an order: i1..i10 in line order. Two lines may hold the same product; every line is a separate unit with its own request lock.",
+        pattern="^i([1-9]|10)$",
+        title="ItemId",
+    )
+    decision: SellerDecision
+    note: str | None = Field(..., max_length=1000)
 
 
 class DecisionRequest(BaseModel):
     model_config = ConfigDict(
         extra="forbid",
     )
-    decision: SellerDecision
-    note: str | None = Field(..., max_length=1000)
+    items: list[DecisionItem] = Field(..., max_length=10, min_length=1)
 
 
 class DecisionView(BaseModel):
@@ -798,6 +898,19 @@ class HardRule(BaseModel):
     message_vi: str = Field(..., max_length=200, min_length=1)
 
 
+class OrderCreateItem(BaseModel):
+    model_config = ConfigDict(
+        extra="forbid",
+    )
+    product_id: str = Field(
+        ...,
+        description="ULID in Crockford base32; sorts by creation time.",
+        pattern="^[0-9A-HJKMNP-TV-Z]{26}$",
+        title="Ulid",
+    )
+    price_vnd: int | None = Field(None, description="Price of one unit in VND.", ge=1, le=1000000000, title="PriceVnd")
+
+
 class OrderCreateRequest(BaseModel):
     model_config = ConfigDict(
         extra="forbid",
@@ -808,13 +921,18 @@ class OrderCreateRequest(BaseModel):
         pattern="^[A-Z0-9][A-Z0-9_-]{2,31}$",
         title="OrderCode",
     )
-    product_ids: list[Ulid] = Field(..., max_length=10, min_length=1)
-    order_value_vnd: VndAmount | None
+    items: list[OrderCreateItem] = Field(..., max_length=10, min_length=1)
 
 
 class OrderItem(BaseModel):
     model_config = ConfigDict(
         extra="forbid",
+    )
+    item_id: str = Field(
+        ...,
+        description="One line of an order: i1..i10 in line order. Two lines may hold the same product; every line is a separate unit with its own request lock.",
+        pattern="^i([1-9]|10)$",
+        title="ItemId",
     )
     product_id: str = Field(
         ...,
@@ -823,6 +941,7 @@ class OrderItem(BaseModel):
         title="Ulid",
     )
     product_name: str = Field(..., max_length=120, min_length=1)
+    price_vnd: int = Field(..., description="Price of one unit in VND.", ge=1, le=1000000000, title="PriceVnd")
 
 
 class OrderRequestRef(BaseModel):
@@ -835,11 +954,11 @@ class OrderRequestRef(BaseModel):
         pattern="^[0-9A-HJKMNP-TV-Z]{26}$",
         title="Ulid",
     )
-    product_id: str = Field(
+    item_id: str = Field(
         ...,
-        description="ULID in Crockford base32; sorts by creation time.",
-        pattern="^[0-9A-HJKMNP-TV-Z]{26}$",
-        title="Ulid",
+        description="One line of an order: i1..i10 in line order. Two lines may hold the same product; every line is a separate unit with its own request lock.",
+        pattern="^i([1-9]|10)$",
+        title="ItemId",
     )
     status: RequestStatus
     label: RequestLabel | None
@@ -850,6 +969,7 @@ class ProductCreateRequest(BaseModel):
         extra="forbid",
     )
     name: str = Field(..., max_length=120, min_length=1)
+    price_vnd: int = Field(..., description="Price of one unit in VND.", ge=1, le=1000000000, title="PriceVnd")
     image_ids: list[Ulid] = Field(..., max_length=3, min_length=1)
 
 
@@ -893,6 +1013,30 @@ class ProductImageUpload(BaseModel):
     expires_at: AwareDatetime
 
 
+class RequestItemSummary(BaseModel):
+    model_config = ConfigDict(
+        extra="forbid",
+    )
+    item_id: str = Field(
+        ...,
+        description="One line of an order: i1..i10 in line order. Two lines may hold the same product; every line is a separate unit with its own request lock.",
+        pattern="^i([1-9]|10)$",
+        title="ItemId",
+    )
+    product_id: str = Field(
+        ...,
+        description="ULID in Crockford base32; sorts by creation time.",
+        pattern="^[0-9A-HJKMNP-TV-Z]{26}$",
+        title="Ulid",
+    )
+    product_name: str = Field(..., max_length=120, min_length=1)
+    price_vnd: int = Field(..., description="Price of one unit in VND.", ge=1, le=1000000000, title="PriceVnd")
+    group: ComplaintGroup
+    label: RequestLabel | None
+    trust_score: int | None = Field(..., ge=0, le=100)
+    decision: SellerDecision | None
+
+
 class RequestOrderView(BaseModel):
     model_config = ConfigDict(
         extra="forbid",
@@ -903,21 +1047,13 @@ class RequestOrderView(BaseModel):
         pattern="^[A-Z0-9][A-Z0-9_-]{2,31}$",
         title="OrderCode",
     )
-    order_value_vnd: VndAmount | None
-
-
-class RequestProductView(BaseModel):
-    model_config = ConfigDict(
-        extra="forbid",
-    )
-    product_id: str = Field(
+    order_value_vnd: int = Field(
         ...,
-        description="ULID in Crockford base32; sorts by creation time.",
-        pattern="^[0-9A-HJKMNP-TV-Z]{26}$",
-        title="Ulid",
+        description="Amount in VND, for example an order total: at most 10 lines of at most 1,000,000,000 each.",
+        ge=0,
+        le=10000000000,
+        title="VndAmount",
     )
-    name: str = Field(..., max_length=120, min_length=1)
-    images: list[ProductImage] = Field(..., max_length=3)
 
 
 class RequestSummary(BaseModel):
@@ -937,13 +1073,11 @@ class RequestSummary(BaseModel):
         pattern="^[A-Z0-9][A-Z0-9_-]{2,31}$",
         title="OrderCode",
     )
-    product_name: str = Field(..., max_length=120, min_length=1)
-    group: ComplaintGroup
+    items: list[RequestItemSummary] = Field(..., max_length=10, min_length=1)
     status: RequestStatus
     label: RequestLabel | None
     trust_score: int | None = Field(..., ge=0, le=100)
-    product_mismatch: bool
-    decision: SellerDecision | None
+    product_mismatch: bool = Field(..., description="At least one item has product_mismatch.")
     is_sample: bool
 
 
@@ -964,6 +1098,14 @@ class SellerProfile(BaseModel):
         description="Vietnamese phone number normalized to 10 digits starting with 0. The web app strips spaces and turns +84 into 0.",
         pattern="^0[0-9]{9}$",
         title="PhoneVn",
+    )
+    email: str = Field(
+        ...,
+        description="Email address, trimmed and in lower case (the web app lowercases it before sending). Personal data: never in a URL, QR code or log.",
+        max_length=254,
+        min_length=6,
+        pattern="^[a-z0-9._%+-]+@[a-z0-9-]+(\\.[a-z0-9-]+)+$",
+        title="Email",
     )
     shop_url: str = Field(
         ...,
@@ -1018,28 +1160,25 @@ class Verdict(BaseModel):
         pattern="^[0-9A-HJKMNP-TV-Z]{26}$",
         title="Ulid",
     )
+    item_id: str = Field(
+        ...,
+        description="One line of an order: i1..i10 in line order. Two lines may hold the same product; every line is a separate unit with its own request lock.",
+        pattern="^i([1-9]|10)$",
+        title="ItemId",
+    )
     label: VerdictLabel
     trust_score: int = Field(..., ge=0, le=100)
     signals: list[Signal] = Field(..., max_length=6, min_length=6)
-    hard_rules: list[HardRule] = Field(..., max_length=3)
+    hard_rules: list[HardRule] = Field(..., max_length=4)
     suggested_action: SuggestedAction
     summary_vi: str = Field(..., max_length=400, min_length=1)
     damage_description_vi: str | None = Field(..., max_length=300, min_length=1)
-    evidence_images: list[EvidenceImage] = Field(..., max_length=6, min_length=1)
+    evidence_images: list[EvidenceImage] = Field(..., max_length=9, min_length=1)
     reply_drafts: ReplyDrafts
     model_tier: LlmTier
     scoring_version: str = Field(..., max_length=40, min_length=1)
     prompt_version: str = Field(..., max_length=40, min_length=1)
     llm_usage: list[LlmUsage]
-
-
-class AiClassifyRequest(BaseModel):
-    model_config = ConfigDict(
-        extra="forbid",
-    )
-    schema_version: Literal["1.0"] = Field(..., title="SchemaVersion")
-    mode: Literal["classify"]
-    input: ClassifyInput
 
 
 class ApiError(BaseModel):
@@ -1076,10 +1215,9 @@ class BeatCatalog(BaseModel):
         extra="forbid",
     )
     catalog_version: str = Field(..., max_length=40, min_length=1)
-    default_template_ids: list[TemplateId] = Field(..., max_length=3, min_length=3)
     code_instruction_vi: str = Field(
         ...,
-        description="Suffix added to one beat when the order needs a handwritten code. Placeholder: {code}.",
+        description="Suffix added to the overview beat when the order needs a handwritten code. Placeholder: {code}.",
         max_length=200,
         min_length=1,
     )
@@ -1096,18 +1234,28 @@ class BeatCheckInput(BaseModel):
         pattern="^[0-9A-HJKMNP-TV-Z]{26}$",
         title="Ulid",
     )
-    group: ComplaintGroup
-    wrong_item_kind: WrongItemKind | None
-    product_name: str = Field(..., max_length=120, min_length=1)
-    damage_location_vi: str | None = Field(..., max_length=80, min_length=1)
-    beat_index: int = Field(..., ge=1, le=3, title="BeatIndex")
+    beat_index: int = Field(
+        ...,
+        description="Position of a beat in the session. Each group of at most 4 items to photograph has one overview beat followed by one closeup per item; then one beat changes the angle. Beats = ceil(n/4) + n + 1 for n items: 1 item = 3 beats, 10 items = 14 beats. (P1) Extra beats, at most one per item, come after those, so an index goes up to 24.",
+        ge=1,
+        le=25,
+        title="BeatIndex",
+    )
+    role: BeatRole
     attempt: int = Field(..., description="1 = first try, 2 = the single retake.", ge=1, le=2, title="BeatAttemptNo")
     template_id: str = Field(..., pattern="^[a-z][a-z0-9_]{2,39}$", title="TemplateId")
     params: BeatParams
     instruction_vi: str = Field(..., max_length=300, min_length=1)
+    items: list[BeatCheckItem] = Field(
+        ...,
+        description="overview: every item of its group (at most 4); closeup and rotate: the one item of the beat.",
+        max_length=4,
+        min_length=1,
+    )
     frame_keys: list[S3Key] = Field(..., max_length=3, min_length=1)
-    previous_frame_key: S3Key | None = Field(
-        ..., description="Best frame of the previous beat, for same-object and angle-change checks. null on beat 1."
+    compare_frame_key: S3Key | None = Field(
+        ...,
+        description="Frame to compare with for the same-object and angle checks: for a closeup, the best frame of the overview beat of its group; for the rotate beat, the best frame of that item's closeup beat; null for the overview.",
     )
 
 
@@ -1147,7 +1295,13 @@ class BeatUploadUrls(BaseModel):
     model_config = ConfigDict(
         extra="forbid",
     )
-    index: int = Field(..., ge=1, le=3, title="BeatIndex")
+    index: int = Field(
+        ...,
+        description="Position of a beat in the session. Each group of at most 4 items to photograph has one overview beat followed by one closeup per item; then one beat changes the angle. Beats = ceil(n/4) + n + 1 for n items: 1 item = 3 beats, 10 items = 14 beats. (P1) Extra beats, at most one per item, come after those, so an index goes up to 24.",
+        ge=1,
+        le=25,
+        title="BeatIndex",
+    )
     attempt: int = Field(..., description="1 = first try, 2 = the single retake.", ge=1, le=2, title="BeatAttemptNo")
     content_type: Literal["image/jpeg"]
     expires_at: AwareDatetime
@@ -1158,6 +1312,12 @@ class BuyerOrderItem(BaseModel):
     model_config = ConfigDict(
         extra="forbid",
     )
+    item_id: str = Field(
+        ...,
+        description="One line of an order: i1..i10 in line order. Two lines may hold the same product; every line is a separate unit with its own request lock.",
+        pattern="^i([1-9]|10)$",
+        title="ItemId",
+    )
     product_id: str = Field(
         ...,
         description="ULID in Crockford base32; sorts by creation time.",
@@ -1165,16 +1325,43 @@ class BuyerOrderItem(BaseModel):
         title="Ulid",
     )
     product_name: str = Field(..., max_length=120, min_length=1)
+    price_vnd: int = Field(..., description="Price of one unit in VND.", ge=1, le=1000000000, title="PriceVnd")
     images: list[BuyerProductImage] = Field(..., max_length=3)
     has_active_request: bool
+
+
+class BuyerRequestCreate(BaseModel):
+    model_config = ConfigDict(
+        extra="forbid",
+    )
+    order_code: str = Field(..., max_length=40, min_length=1)
+    buyer_name: str = Field(..., max_length=100, min_length=1)
+    buyer_email: str = Field(
+        ...,
+        description="Email address, trimmed and in lower case (the web app lowercases it before sending). Personal data: never in a URL, QR code or log.",
+        max_length=254,
+        min_length=6,
+        pattern="^[a-z0-9._%+-]+@[a-z0-9-]+(\\.[a-z0-9-]+)+$",
+        title="Email",
+    )
+    consent: Literal[True] = Field(..., description="Buyer accepted the data and camera terms.")
+    items: list[BuyerRequestItem] = Field(..., max_length=10, min_length=1)
 
 
 class CaptureBeatView(BaseModel):
     model_config = ConfigDict(
         extra="forbid",
     )
-    index: int = Field(..., ge=1, le=3, title="BeatIndex")
+    index: int = Field(
+        ...,
+        description="Position of a beat in the session. Each group of at most 4 items to photograph has one overview beat followed by one closeup per item; then one beat changes the angle. Beats = ceil(n/4) + n + 1 for n items: 1 item = 3 beats, 10 items = 14 beats. (P1) Extra beats, at most one per item, come after those, so an index goes up to 24.",
+        ge=1,
+        le=25,
+        title="BeatIndex",
+    )
+    role: BeatRole
     template_id: str = Field(..., pattern="^[a-z][a-z0-9_]{2,39}$", title="TemplateId")
+    item_ids: list[ItemId] = Field(..., max_length=4, min_length=1)
     status: BeatStatus
     attempts: list[AttemptView] = Field(..., max_length=2)
 
@@ -1185,8 +1372,35 @@ class Challenge(BaseModel):
     )
     schema_version: Literal["1.0"] = Field(..., title="SchemaVersion")
     catalog_version: str = Field(..., max_length=40, min_length=1)
-    code_required: bool
-    beats: list[ChallengeBeat] = Field(..., max_length=3, min_length=3)
+    code_required: bool = Field(
+        ..., description="The order is high value: both variants of the first overview beat carry a handwritten code."
+    )
+    beats: list[ChallengeBeat] = Field(..., max_length=15, min_length=3)
+
+
+class Classification(BaseModel):
+    model_config = ConfigDict(
+        extra="forbid",
+    )
+    schema_version: Literal["1.0"] = Field(..., title="SchemaVersion")
+    items: list[ClassificationItem] = Field(..., max_length=10, min_length=1)
+    source: ClassificationSource
+    prompt_version: str = Field(..., max_length=40, min_length=1)
+    llm_usage: list[LlmUsage]
+
+
+class ClassifyInput(BaseModel):
+    model_config = ConfigDict(
+        extra="forbid",
+    )
+    request_id: str = Field(
+        ...,
+        description="ULID in Crockford base32; sorts by creation time.",
+        pattern="^[0-9A-HJKMNP-TV-Z]{26}$",
+        title="Ulid",
+    )
+    order_value_vnd: VndAmount | None
+    items: list[ClassifyItemInput] = Field(..., max_length=10, min_length=1)
 
 
 class ClassifyResult(BaseModel):
@@ -1209,7 +1423,13 @@ class Order(BaseModel):
         title="OrderCode",
     )
     items: list[OrderItem] = Field(..., max_length=10, min_length=1)
-    order_value_vnd: VndAmount | None
+    order_value_vnd: int = Field(
+        ...,
+        description="Amount in VND, for example an order total: at most 10 lines of at most 1,000,000,000 each.",
+        ge=0,
+        le=10000000000,
+        title="VndAmount",
+    )
     created_at: AwareDatetime
     is_trial: bool
     active_requests: list[OrderRequestRef] = Field(..., max_length=10)
@@ -1246,6 +1466,7 @@ class Product(BaseModel):
         title="Ulid",
     )
     name: str = Field(..., max_length=120, min_length=1)
+    price_vnd: int = Field(..., description="Price of one unit in VND.", ge=1, le=1000000000, title="PriceVnd")
     images: list[ProductImage] = Field(..., max_length=3, min_length=1)
     created_at: AwareDatetime
     is_sample: bool
@@ -1258,32 +1479,32 @@ class ProductList(BaseModel):
     items: list[Product]
 
 
-class RequestDetail(BaseModel):
+class RequestItemView(BaseModel):
     model_config = ConfigDict(
         extra="forbid",
     )
-    request_id: str = Field(
+    item_id: str = Field(
+        ...,
+        description="One line of an order: i1..i10 in line order. Two lines may hold the same product; every line is a separate unit with its own request lock.",
+        pattern="^i([1-9]|10)$",
+        title="ItemId",
+    )
+    product_id: str = Field(
         ...,
         description="ULID in Crockford base32; sorts by creation time.",
         pattern="^[0-9A-HJKMNP-TV-Z]{26}$",
         title="Ulid",
     )
-    created_at: AwareDatetime
-    status: RequestStatus
+    product_name: str = Field(..., max_length=120, min_length=1)
+    price_vnd: int = Field(..., description="Price of one unit in VND.", ge=1, le=1000000000, title="PriceVnd")
+    reference_images: list[ProductImage] = Field(..., max_length=3)
+    complaint_text: str = Field(..., max_length=1000, min_length=5)
+    classification: ClassificationItem
+    verdict: Verdict | None
     label: RequestLabel | None
     trust_score: int | None = Field(..., ge=0, le=100)
-    is_sample: bool
-    order: RequestOrderView
-    product: RequestProductView
-    buyer: BuyerContact
-    complaint_text: str = Field(..., max_length=1000, min_length=5)
-    classification: ClassificationView
-    capture: list[CaptureBeatView] = Field(..., max_length=3)
-    verdict: Verdict | None
-    evidence_images: list[EvidenceImageView] = Field(..., max_length=6)
+    evidence_images: list[EvidenceImageView] = Field(..., max_length=9)
     decision: DecisionView | None
-    frames_deleted: bool
-    log: list[LogEntry]
 
 
 class RequestList(BaseModel):
@@ -1300,6 +1521,15 @@ class AiCheckBeatRequest(BaseModel):
     schema_version: Literal["1.0"] = Field(..., title="SchemaVersion")
     mode: Literal["check_beat"]
     input: BeatCheckInput
+
+
+class AiClassifyRequest(BaseModel):
+    model_config = ConfigDict(
+        extra="forbid",
+    )
+    schema_version: Literal["1.0"] = Field(..., title="SchemaVersion")
+    mode: Literal["classify"]
+    input: ClassifyInput
 
 
 class AssessAttempt(BaseModel):
@@ -1321,7 +1551,14 @@ class AssessBeat(BaseModel):
     model_config = ConfigDict(
         extra="forbid",
     )
-    index: int = Field(..., ge=1, le=3, title="BeatIndex")
+    index: int = Field(
+        ...,
+        description="Position of a beat in the session. Each group of at most 4 items to photograph has one overview beat followed by one closeup per item; then one beat changes the angle. Beats = ceil(n/4) + n + 1 for n items: 1 item = 3 beats, 10 items = 14 beats. (P1) Extra beats, at most one per item, come after those, so an index goes up to 24.",
+        ge=1,
+        le=25,
+        title="BeatIndex",
+    )
+    role: BeatRole
     template_id: str = Field(..., pattern="^[a-z][a-z0-9_]{2,39}$", title="TemplateId")
     status: BeatStatus
     attempts: list[AssessAttempt] = Field(..., max_length=2, min_length=1)
@@ -1337,14 +1574,56 @@ class AssessInput(BaseModel):
         pattern="^[0-9A-HJKMNP-TV-Z]{26}$",
         title="Ulid",
     )
+    order_code: str = Field(
+        ...,
+        description="Order code after normalization (trimmed, upper case). Unique within a shop.",
+        pattern="^[A-Z0-9][A-Z0-9_-]{2,31}$",
+        title="OrderCode",
+    )
+    item_id: str = Field(
+        ...,
+        description="One line of an order: i1..i10 in line order. Two lines may hold the same product; every line is a separate unit with its own request lock.",
+        pattern="^i([1-9]|10)$",
+        title="ItemId",
+    )
     group: ComplaintGroup
     wrong_item_kind: WrongItemKind | None
     product_name: str = Field(..., max_length=120, min_length=1)
+    item_label: str = Field(..., max_length=140, min_length=1)
     complaint_text: str = Field(..., max_length=1000, min_length=5)
     damage_location_vi: str | None = Field(..., max_length=80, min_length=1)
     reference_image_keys: list[S3Key] = Field(..., max_length=3, min_length=1)
-    beats: list[AssessBeat] = Field(..., max_length=3, min_length=3)
+    sibling_closeup_keys: list[S3Key] = Field(
+        ...,
+        description="Best frame of the closeup beat of up to 3 other units of the same product in this request, so the model can tell whether two units are the same physical object (hard rule duplicate_unit). Empty when the product has one unit.",
+        max_length=3,
+    )
+    beats: list[AssessBeat] = Field(..., max_length=3, min_length=2)
     tier: LlmTier
+
+
+class RequestDetail(BaseModel):
+    model_config = ConfigDict(
+        extra="forbid",
+    )
+    request_id: str = Field(
+        ...,
+        description="ULID in Crockford base32; sorts by creation time.",
+        pattern="^[0-9A-HJKMNP-TV-Z]{26}$",
+        title="Ulid",
+    )
+    created_at: AwareDatetime
+    status: RequestStatus
+    label: RequestLabel | None
+    trust_score: int | None = Field(..., ge=0, le=100)
+    is_sample: bool
+    order: RequestOrderView
+    buyer: BuyerContact
+    classification_source: ClassificationSource
+    items: list[RequestItemView] = Field(..., max_length=10, min_length=1)
+    capture: list[CaptureBeatView] = Field(..., max_length=25)
+    frames_deleted: bool
+    log: list[LogEntry]
 
 
 class AiAssessRequest(BaseModel):

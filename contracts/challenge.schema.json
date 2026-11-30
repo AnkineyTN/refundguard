@@ -17,12 +17,20 @@
     },
     "challenge_beat": {
       "title": "ChallengeBeat",
+      "description": "One beat. item_ids are the units it shows: every unit of its group (at most 4) for an overview, exactly one unit for a closeup or for the rotate beat.",
       "type": "object",
       "additionalProperties": false,
-      "required": ["index", "template_id", "time_limit_s", "variants"],
+      "required": ["index", "role", "template_id", "item_ids", "time_limit_s", "variants"],
       "properties": {
         "index": { "$ref": "common.schema.json#/$defs/beat_index" },
+        "role": { "$ref": "common.schema.json#/$defs/beat_role" },
         "template_id": { "$ref": "common.schema.json#/$defs/template_id" },
+        "item_ids": {
+          "type": "array",
+          "minItems": 1,
+          "maxItems": 4,
+          "items": { "$ref": "common.schema.json#/$defs/item_id" }
+        },
         "time_limit_s": { "type": "integer", "const": 20 },
         "variants": {
           "type": "array",
@@ -34,18 +42,21 @@
     },
     "challenge": {
       "title": "Challenge",
-      "description": "Full 3-beat challenge with every random part already drawn. Server-side secret: the API reveals one beat at a time, only after the camera runs.",
+      "description": "Full challenge with every random part already drawn. The server splits the n units to photograph (groups a and b; two lines of one product are two units) into ceil(n/4) groups of at most 4, in request order. Each group gets one overview beat, followed by one closeup per item of the group. The last beat is the only rotate beat, for an item the server picked at random with secrets. Beats = ceil(n/4) + n + 1: 1 item = 3 beats, 10 items = 14 beats. Server-side secret: the API reveals one beat at a time, only after the camera runs.",
       "type": "object",
       "additionalProperties": false,
       "required": ["schema_version", "catalog_version", "code_required", "beats"],
       "properties": {
         "schema_version": { "$ref": "common.schema.json#/$defs/schema_version" },
         "catalog_version": { "type": "string", "minLength": 1, "maxLength": 40 },
-        "code_required": { "type": "boolean" },
+        "code_required": {
+          "type": "boolean",
+          "description": "The order is high value: both variants of the first overview beat carry a handwritten code."
+        },
         "beats": {
           "type": "array",
           "minItems": 3,
-          "maxItems": 3,
+          "maxItems": 15,
           "items": { "$ref": "#/$defs/challenge_beat" }
         }
       },
@@ -53,7 +64,7 @@
     },
     "challenge_beats_rule": {
       "x-validation-only": true,
-      "description": "Beats are numbered 1, 2, 3 in order, and every beat lists variant 1 then variant 2.",
+      "description": "Beats are numbered 1..n in order and beat 1 is an overview. There is exactly one rotate beat. A closeup or rotate beat names exactly one item. Every beat lists variant 1 then variant 2. That the rotate beat comes last is not expressible here: the generator (A2) guarantees it.",
       "type": "object",
       "properties": {
         "beats": {
@@ -62,10 +73,32 @@
             {
               "type": "array",
               "prefixItems": [
-                { "type": "object", "required": ["index"], "properties": { "index": { "const": 1 } } },
+                {
+                  "type": "object",
+                  "required": ["index", "role"],
+                  "properties": { "index": { "const": 1 }, "role": { "const": "overview" } }
+                },
                 { "type": "object", "required": ["index"], "properties": { "index": { "const": 2 } } },
-                { "type": "object", "required": ["index"], "properties": { "index": { "const": 3 } } }
+                { "type": "object", "required": ["index"], "properties": { "index": { "const": 3 } } },
+                { "type": "object", "required": ["index"], "properties": { "index": { "const": 4 } } },
+                { "type": "object", "required": ["index"], "properties": { "index": { "const": 5 } } },
+                { "type": "object", "required": ["index"], "properties": { "index": { "const": 6 } } },
+                { "type": "object", "required": ["index"], "properties": { "index": { "const": 7 } } },
+                { "type": "object", "required": ["index"], "properties": { "index": { "const": 8 } } },
+                { "type": "object", "required": ["index"], "properties": { "index": { "const": 9 } } },
+                { "type": "object", "required": ["index"], "properties": { "index": { "const": 10 } } },
+                { "type": "object", "required": ["index"], "properties": { "index": { "const": 11 } } },
+                { "type": "object", "required": ["index"], "properties": { "index": { "const": 12 } } },
+                { "type": "object", "required": ["index"], "properties": { "index": { "const": 13 } } },
+                { "type": "object", "required": ["index"], "properties": { "index": { "const": 14 } } },
+                { "type": "object", "required": ["index"], "properties": { "index": { "const": 15 } } }
               ]
+            },
+            {
+              "type": "array",
+              "contains": { "type": "object", "required": ["role"], "properties": { "role": { "const": "rotate" } } },
+              "minContains": 1,
+              "maxContains": 1
             },
             {
               "type": "array",
@@ -79,7 +112,13 @@
                       { "type": "object", "required": ["attempt"], "properties": { "attempt": { "const": 2 } } }
                     ]
                   }
-                }
+                },
+                "if": {
+                  "type": "object",
+                  "required": ["role"],
+                  "properties": { "role": { "enum": ["closeup", "rotate"] } }
+                },
+                "then": { "type": "object", "properties": { "item_ids": { "type": "array", "maxItems": 1 } } }
               }
             }
           ]

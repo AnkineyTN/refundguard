@@ -3,8 +3,14 @@
   "mode": "classify",
   "input": {
     "request_id": "01KB2Y3J6Q8W4N5T7V9XAC0DEF",
-    "product_name": "Bình gốm men lam",
-    "complaint_text": "Bình giao tới bị mẻ một miếng ở miệng bình, mép rất sắc.",
-    "order_value_vnd": 1350000
+    "order_value_vnd": 1350000,
+    "items": [
+      {
+        "item_id": "i1",
+        "product_name": "Bình gốm men lam",
+        "item_label": "Bình gốm men lam",
+        "complaint_text": "Bình giao tới bị mẻ một miếng ở miệng bình, mép rất sắc."
+      }
+    ]
   }
 }

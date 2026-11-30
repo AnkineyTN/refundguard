@@ -9,10 +9,11 @@
       "description": "Body of POST /api/seller/register. No address: docs/plan.md section 0.",
       "type": "object",
       "additionalProperties": false,
-      "required": ["full_name", "phone", "shop_name", "password"],
+      "required": ["full_name", "phone", "email", "shop_name", "password"],
       "properties": {
         "full_name": { "type": "string", "minLength": 1, "maxLength": 100 },
         "phone": { "$ref": "common.schema.json#/$defs/phone_vn" },
+        "email": { "$ref": "common.schema.json#/$defs/email" },
         "shop_name": { "type": "string", "minLength": 1, "maxLength": 80 },
         "password": { "type": "string", "minLength": 8, "maxLength": 72 }
       }
@@ -33,12 +34,13 @@
       "description": "Response of POST /api/seller/register, POST /api/seller/login and GET /api/seller/me.",
       "type": "object",
       "additionalProperties": false,
-      "required": ["shop_id", "shop_name", "full_name", "phone", "shop_url", "is_demo"],
+      "required": ["shop_id", "shop_name", "full_name", "phone", "email", "shop_url", "is_demo"],
       "properties": {
         "shop_id": { "$ref": "common.schema.json#/$defs/shop_id" },
         "shop_name": { "type": "string", "minLength": 1, "maxLength": 80 },
         "full_name": { "type": "string", "minLength": 1, "maxLength": 100 },
         "phone": { "$ref": "common.schema.json#/$defs/phone_vn" },
+        "email": { "$ref": "common.schema.json#/$defs/email" },
         "shop_url": { "$ref": "common.schema.json#/$defs/web_url" },
         "is_demo": { "type": "boolean" }
       }
@@ -72,9 +74,10 @@
       "description": "Body of POST /api/seller/products. Every image_id must already be uploaded.",
       "type": "object",
       "additionalProperties": false,
-      "required": ["name", "image_ids"],
+      "required": ["name", "price_vnd", "image_ids"],
       "properties": {
         "name": { "type": "string", "minLength": 1, "maxLength": 120 },
+        "price_vnd": { "$ref": "common.schema.json#/$defs/price_vnd" },
         "image_ids": {
           "type": "array",
           "minItems": 1,
@@ -98,10 +101,11 @@
       "description": "Response of POST /api/seller/products; item of ProductList.",
       "type": "object",
       "additionalProperties": false,
-      "required": ["product_id", "name", "images", "created_at", "is_sample"],
+      "required": ["product_id", "name", "price_vnd", "images", "created_at", "is_sample"],
       "properties": {
         "product_id": { "$ref": "common.schema.json#/$defs/ulid" },
         "name": { "type": "string", "minLength": 1, "maxLength": 120 },
+        "price_vnd": { "$ref": "common.schema.json#/$defs/price_vnd" },
         "images": {
           "type": "array",
           "minItems": 1,
@@ -132,51 +136,62 @@
         "order_code": { "$ref": "common.schema.json#/$defs/order_code" }
       }
     },
-    "order_create_request": {
-      "title": "OrderCreateRequest",
-      "description": "Body of POST /api/seller/orders. product_ids are the order's items in display order, one product each, all from this shop. The generated Pydantic models drop uniqueItems, so the route itself rejects a repeated product_id.",
+    "order_create_item": {
+      "title": "OrderCreateItem",
+      "description": "One line of a new order: a product of this shop and, optionally, the price the unit was sold at.",
       "type": "object",
       "additionalProperties": false,
-      "required": ["order_code", "product_ids", "order_value_vnd"],
+      "required": ["product_id"],
+      "properties": {
+        "product_id": { "$ref": "common.schema.json#/$defs/ulid" },
+        "price_vnd": { "$ref": "common.schema.json#/$defs/price_vnd" }
+      }
+    },
+    "order_create_request": {
+      "title": "OrderCreateRequest",
+      "description": "Body of POST /api/seller/orders. items are the order lines in display order, 1 to 10; the same product may appear on several lines, one line per unit. A line without price_vnd takes the current price of the product. The server computes the order total.",
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["order_code", "items"],
       "properties": {
         "order_code": { "$ref": "common.schema.json#/$defs/order_code" },
-        "product_ids": {
+        "items": {
           "type": "array",
           "minItems": 1,
           "maxItems": 10,
-          "uniqueItems": true,
-          "items": { "$ref": "common.schema.json#/$defs/ulid" }
-        },
-        "order_value_vnd": { "anyOf": [{ "$ref": "common.schema.json#/$defs/vnd_amount" }, { "type": "null" }] }
+          "items": { "$ref": "#/$defs/order_create_item" }
+        }
       }
     },
     "order_item": {
       "title": "OrderItem",
-      "description": "One item of an order: one product, with its name copied when the order was created.",
+      "description": "One line of an order: one unit of a product, with the product name copied and the price set when the order was created. item_id is i1..i10 in line order.",
       "type": "object",
       "additionalProperties": false,
-      "required": ["product_id", "product_name"],
+      "required": ["item_id", "product_id", "product_name", "price_vnd"],
       "properties": {
+        "item_id": { "$ref": "common.schema.json#/$defs/item_id" },
         "product_id": { "$ref": "common.schema.json#/$defs/ulid" },
-        "product_name": { "type": "string", "minLength": 1, "maxLength": 120 }
+        "product_name": { "type": "string", "minLength": 1, "maxLength": 120 },
+        "price_vnd": { "$ref": "common.schema.json#/$defs/price_vnd" }
       }
     },
     "order_request_ref": {
       "title": "OrderRequestRef",
-      "description": "The active request of one item: it holds that item's lock until the seller reopens it.",
+      "description": "The active request of one line (item_id): it holds that line's lock until the seller reopens it. One request can hold several lines.",
       "type": "object",
       "additionalProperties": false,
-      "required": ["request_id", "product_id", "status", "label"],
+      "required": ["request_id", "item_id", "status", "label"],
       "properties": {
         "request_id": { "$ref": "common.schema.json#/$defs/ulid" },
-        "product_id": { "$ref": "common.schema.json#/$defs/ulid" },
+        "item_id": { "$ref": "common.schema.json#/$defs/item_id" },
         "status": { "$ref": "common.schema.json#/$defs/request_status" },
         "label": { "anyOf": [{ "$ref": "common.schema.json#/$defs/request_label" }, { "type": "null" }] }
       }
     },
     "order": {
       "title": "Order",
-      "description": "Response of POST /api/seller/orders and POST /api/seller/orders/trial; item of OrderList. No two items share a product_id. active_requests has at most one request per item and never lists a reopened request.",
+      "description": "Response of POST /api/seller/orders and POST /api/seller/orders/trial; item of OrderList. order_value_vnd is the sum of items[].price_vnd. active_requests has at most one request per line (item_id) and never lists a reopened request.",
       "type": "object",
       "additionalProperties": false,
       "required": ["order_code", "items", "order_value_vnd", "created_at", "is_trial", "active_requests"],
@@ -188,7 +203,7 @@
           "maxItems": 10,
           "items": { "$ref": "#/$defs/order_item" }
         },
-        "order_value_vnd": { "anyOf": [{ "$ref": "common.schema.json#/$defs/vnd_amount" }, { "type": "null" }] },
+        "order_value_vnd": { "$ref": "common.schema.json#/$defs/vnd_amount" },
         "created_at": { "type": "string", "format": "date-time" },
         "is_trial": { "type": "boolean" },
         "active_requests": { "type": "array", "maxItems": 10, "items": { "$ref": "#/$defs/order_request_ref" } }
@@ -204,34 +219,52 @@
         "items": { "type": "array", "items": { "$ref": "#/$defs/order" } }
       }
     },
+    "request_item_summary": {
+      "title": "RequestItemSummary",
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["item_id", "product_id", "product_name", "price_vnd", "group", "label", "trust_score", "decision"],
+      "properties": {
+        "item_id": { "$ref": "common.schema.json#/$defs/item_id" },
+        "product_id": { "$ref": "common.schema.json#/$defs/ulid" },
+        "product_name": { "type": "string", "minLength": 1, "maxLength": 120 },
+        "price_vnd": { "$ref": "common.schema.json#/$defs/price_vnd" },
+        "group": { "$ref": "common.schema.json#/$defs/complaint_group" },
+        "label": { "anyOf": [{ "$ref": "common.schema.json#/$defs/request_label" }, { "type": "null" }] },
+        "trust_score": { "type": ["integer", "null"], "minimum": 0, "maximum": 100 },
+        "decision": { "anyOf": [{ "$ref": "common.schema.json#/$defs/seller_decision" }, { "type": "null" }] }
+      }
+    },
     "request_summary": {
       "title": "RequestSummary",
+      "description": "One row of the inbox. label is the worst item label, from worst to best: suspected_fake, need_more_evidence, not_photo_verified, trusted. trust_score is the lowest item score. Both are null until every item has a label.",
       "type": "object",
       "additionalProperties": false,
       "required": [
         "request_id",
         "created_at",
         "order_code",
-        "product_name",
-        "group",
+        "items",
         "status",
         "label",
         "trust_score",
         "product_mismatch",
-        "decision",
         "is_sample"
       ],
       "properties": {
         "request_id": { "$ref": "common.schema.json#/$defs/ulid" },
         "created_at": { "type": "string", "format": "date-time" },
         "order_code": { "$ref": "common.schema.json#/$defs/order_code" },
-        "product_name": { "type": "string", "minLength": 1, "maxLength": 120 },
-        "group": { "$ref": "common.schema.json#/$defs/complaint_group" },
+        "items": {
+          "type": "array",
+          "minItems": 1,
+          "maxItems": 10,
+          "items": { "$ref": "#/$defs/request_item_summary" }
+        },
         "status": { "$ref": "common.schema.json#/$defs/request_status" },
         "label": { "anyOf": [{ "$ref": "common.schema.json#/$defs/request_label" }, { "type": "null" }] },
         "trust_score": { "type": ["integer", "null"], "minimum": 0, "maximum": 100 },
-        "product_mismatch": { "type": "boolean" },
-        "decision": { "anyOf": [{ "$ref": "common.schema.json#/$defs/seller_decision" }, { "type": "null" }] },
+        "product_mismatch": { "type": "boolean", "description": "At least one item has product_mismatch." },
         "is_sample": { "type": "boolean" }
       }
     },
@@ -250,10 +283,10 @@
       "description": "Personal data; only the shop that received the request may read it.",
       "type": "object",
       "additionalProperties": false,
-      "required": ["full_name", "phone"],
+      "required": ["full_name", "email"],
       "properties": {
         "full_name": { "type": "string", "minLength": 1, "maxLength": 100 },
-        "phone": { "$ref": "common.schema.json#/$defs/phone_vn" }
+        "email": { "$ref": "common.schema.json#/$defs/email" }
       }
     },
     "request_order_view": {
@@ -263,40 +296,7 @@
       "required": ["order_code", "order_value_vnd"],
       "properties": {
         "order_code": { "$ref": "common.schema.json#/$defs/order_code" },
-        "order_value_vnd": { "anyOf": [{ "$ref": "common.schema.json#/$defs/vnd_amount" }, { "type": "null" }] }
-      }
-    },
-    "request_product_view": {
-      "title": "RequestProductView",
-      "description": "The order item the buyer picked; for group (c), the missing item.",
-      "type": "object",
-      "additionalProperties": false,
-      "required": ["product_id", "name", "images"],
-      "properties": {
-        "product_id": { "$ref": "common.schema.json#/$defs/ulid" },
-        "name": { "type": "string", "minLength": 1, "maxLength": 120 },
-        "images": { "type": "array", "maxItems": 3, "items": { "$ref": "#/$defs/product_image" } }
-      }
-    },
-    "classification_view": {
-      "title": "ClassificationView",
-      "type": "object",
-      "additionalProperties": false,
-      "required": [
-        "group",
-        "wrong_item_kind",
-        "damage_location_vi",
-        "product_mismatch",
-        "product_mismatch_note_vi",
-        "source"
-      ],
-      "properties": {
-        "group": { "$ref": "common.schema.json#/$defs/complaint_group" },
-        "wrong_item_kind": { "anyOf": [{ "$ref": "common.schema.json#/$defs/wrong_item_kind" }, { "type": "null" }] },
-        "damage_location_vi": { "type": ["string", "null"], "minLength": 1, "maxLength": 80 },
-        "product_mismatch": { "type": "boolean" },
-        "product_mismatch_note_vi": { "type": ["string", "null"], "minLength": 1, "maxLength": 160 },
-        "source": { "$ref": "classification.schema.json#/$defs/classification_source" }
+        "order_value_vnd": { "$ref": "common.schema.json#/$defs/vnd_amount" }
       }
     },
     "frame_view": {
@@ -327,19 +327,27 @@
     },
     "capture_beat_view": {
       "title": "CaptureBeatView",
+      "description": "One beat of the capture session; item_ids are the units (order lines) it shows.",
       "type": "object",
       "additionalProperties": false,
-      "required": ["index", "template_id", "status", "attempts"],
+      "required": ["index", "role", "template_id", "item_ids", "status", "attempts"],
       "properties": {
         "index": { "$ref": "common.schema.json#/$defs/beat_index" },
+        "role": { "$ref": "common.schema.json#/$defs/beat_role" },
         "template_id": { "$ref": "common.schema.json#/$defs/template_id" },
+        "item_ids": {
+          "type": "array",
+          "minItems": 1,
+          "maxItems": 4,
+          "items": { "$ref": "common.schema.json#/$defs/item_id" }
+        },
         "status": { "$ref": "common.schema.json#/$defs/beat_status" },
         "attempts": { "type": "array", "maxItems": 2, "items": { "$ref": "#/$defs/attempt_view" } }
       }
     },
     "evidence_image_view": {
       "title": "EvidenceImageView",
-      "description": "Presigned URL for each image slot named in verdict.signals[].grid_refs.",
+      "description": "Presigned URL for each image slot named in the item verdict's signals[].grid_refs.",
       "type": "object",
       "additionalProperties": false,
       "required": ["slot", "url"],
@@ -357,6 +365,40 @@
         "decision": { "$ref": "common.schema.json#/$defs/seller_decision" },
         "note": { "type": ["string", "null"], "maxLength": 1000 },
         "decided_at": { "type": "string", "format": "date-time" }
+      }
+    },
+    "request_item_view": {
+      "title": "RequestItemView",
+      "description": "One item of the request on the verdict page, with its own classification, verdict, label, score and decision. verdict is null for group (c) and until the assessment of this item is ready.",
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "item_id",
+        "product_id",
+        "product_name",
+        "price_vnd",
+        "reference_images",
+        "complaint_text",
+        "classification",
+        "verdict",
+        "label",
+        "trust_score",
+        "evidence_images",
+        "decision"
+      ],
+      "properties": {
+        "item_id": { "$ref": "common.schema.json#/$defs/item_id" },
+        "product_id": { "$ref": "common.schema.json#/$defs/ulid" },
+        "product_name": { "type": "string", "minLength": 1, "maxLength": 120 },
+        "price_vnd": { "$ref": "common.schema.json#/$defs/price_vnd" },
+        "reference_images": { "type": "array", "maxItems": 3, "items": { "$ref": "#/$defs/product_image" } },
+        "complaint_text": { "type": "string", "minLength": 5, "maxLength": 1000 },
+        "classification": { "$ref": "classification.schema.json#/$defs/classification_item" },
+        "verdict": { "anyOf": [{ "$ref": "verdict.schema.json#/$defs/verdict" }, { "type": "null" }] },
+        "label": { "anyOf": [{ "$ref": "common.schema.json#/$defs/request_label" }, { "type": "null" }] },
+        "trust_score": { "type": ["integer", "null"], "minimum": 0, "maximum": 100 },
+        "evidence_images": { "type": "array", "maxItems": 9, "items": { "$ref": "#/$defs/evidence_image_view" } },
+        "decision": { "anyOf": [{ "$ref": "#/$defs/decision_view" }, { "type": "null" }] }
       }
     },
     "log_actor": {
@@ -397,7 +439,7 @@
     },
     "request_detail": {
       "title": "RequestDetail",
-      "description": "Response of GET /api/seller/requests/{request_id} and of the decision, reopen and delete-frames endpoints. verdict is null for group (c) and until the assessment is ready.",
+      "description": "Response of GET /api/seller/requests/{request_id} and of the decision, reopen and delete-frames endpoints. label and trust_score follow the rule of RequestSummary. capture is empty when every item is group (c).",
       "type": "object",
       "additionalProperties": false,
       "required": [
@@ -408,14 +450,10 @@
         "trust_score",
         "is_sample",
         "order",
-        "product",
         "buyer",
-        "complaint_text",
-        "classification",
+        "classification_source",
+        "items",
         "capture",
-        "verdict",
-        "evidence_images",
-        "decision",
         "frames_deleted",
         "log"
       ],
@@ -427,27 +465,43 @@
         "trust_score": { "type": ["integer", "null"], "minimum": 0, "maximum": 100 },
         "is_sample": { "type": "boolean" },
         "order": { "$ref": "#/$defs/request_order_view" },
-        "product": { "$ref": "#/$defs/request_product_view" },
         "buyer": { "$ref": "#/$defs/buyer_contact" },
-        "complaint_text": { "type": "string", "minLength": 5, "maxLength": 1000 },
-        "classification": { "$ref": "#/$defs/classification_view" },
-        "capture": { "type": "array", "maxItems": 3, "items": { "$ref": "#/$defs/capture_beat_view" } },
-        "verdict": { "anyOf": [{ "$ref": "verdict.schema.json#/$defs/verdict" }, { "type": "null" }] },
-        "evidence_images": { "type": "array", "maxItems": 6, "items": { "$ref": "#/$defs/evidence_image_view" } },
-        "decision": { "anyOf": [{ "$ref": "#/$defs/decision_view" }, { "type": "null" }] },
+        "classification_source": { "$ref": "classification.schema.json#/$defs/classification_source" },
+        "items": {
+          "type": "array",
+          "minItems": 1,
+          "maxItems": 10,
+          "items": { "$ref": "#/$defs/request_item_view" }
+        },
+        "capture": { "type": "array", "maxItems": 25, "items": { "$ref": "#/$defs/capture_beat_view" } },
         "frames_deleted": { "type": "boolean" },
         "log": { "type": "array", "items": { "$ref": "#/$defs/log_entry" } }
       }
     },
-    "decision_request": {
-      "title": "DecisionRequest",
-      "description": "Body of POST /api/seller/requests/{request_id}/decision.",
+    "decision_item": {
+      "title": "DecisionItem",
       "type": "object",
       "additionalProperties": false,
-      "required": ["decision", "note"],
+      "required": ["item_id", "decision", "note"],
       "properties": {
+        "item_id": { "$ref": "common.schema.json#/$defs/item_id" },
         "decision": { "$ref": "common.schema.json#/$defs/seller_decision" },
         "note": { "type": ["string", "null"], "maxLength": 1000 }
+      }
+    },
+    "decision_request": {
+      "title": "DecisionRequest",
+      "description": "Body of POST /api/seller/requests/{request_id}/decision: decisions for one or more items of the request. Items not listed keep their decision. No two entries share an item_id; the route checks it.",
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["items"],
+      "properties": {
+        "items": {
+          "type": "array",
+          "minItems": 1,
+          "maxItems": 10,
+          "items": { "$ref": "#/$defs/decision_item" }
+        }
       }
     }
   }

@@ -4,35 +4,64 @@ Chỉ phiên điều phối sửa file này. Mã và tiêu chí nghiệm thu the
 
 Trạng thái: `todo`, `doing`, `review`, `changes`, `merged`, `cut`.
 
-| Mã | Việc | Làn | Giao cho | Trạng thái | Nhánh / PR | Phụ thuộc |
-|---|---|---|---|---|---|---|
-| T00 | Chuyển repo sang thiết kế trong `docs/plan.md`: `docs/contracts/`, viết lại `contracts/`, khung `services/api`, `app/llm`; đơn có nhiều món | Chung | điều phối (Opus) | review | `feat/T00-plan-architecture`, PR #3 vào `main` (PR #2 đã merge vào `chore/agent-workflow`, chưa tới `main`) | — |
-| T00-ai | `services/ai/app/llm`: runner, `FakeLLMClient`, adapter Anthropic, smoke cho A1 | AI | sonnet-dev | merged | gộp vào `feat/T00-plan-architecture` | phần hợp đồng của T00 |
-| T00-api | Khung `services/api`: router, lỗi, cấu hình, 9 bảng, handler mẫu + test `moto` | API | sonnet-dev | merged | gộp vào `feat/T00-plan-architecture` | phần hợp đồng của T00 |
-| A1 | Chọn mô hình bằng số đo | AI | Thái | todo | — | — |
-| A2 | Phân loại khiếu nại + bộ sinh thử thách | AI | sonnet-dev | doing | worktree của `sonnet-dev`, từ `feat/T00-plan-architecture` | T00 |
-| A3 | Kiểm tra từng nhịp (mã + prompt; đo 60 khung do người) | AI | sonnet-dev | todo | — | T00 |
-| A4 | Thẩm định tổng hợp + công thức điểm | AI | sonnet-dev | todo | — | T00 |
-| A5 | Entrypoint AgentCore, chạy được trong Lambda (deploy do người) | Hạ tầng | kiro | todo | — | A3, A4, C1b |
-| A6 | Script đánh giá 4 lớp (chụp bộ kiểm thử: cả nhóm) | AI | sonnet-dev | todo | — | A4 |
-| A7 | Nhịp bổ sung (P1), trợ lý hỏi đáp (P2) | AI | — | todo | — | P0 xong |
-| A8 | Số liệu và 3 slide kỹ thuật | — | Thái | todo | — | A6 |
-| B1 | Thử camera trên máy thật | Web | thành viên B | todo | — | — |
-| B2 | Trang người mua: tra mã đơn, form, phiên chụp 3 nhịp | Web | thành viên B | todo | — | T00 |
-| B3 | Tài khoản, sản phẩm, đơn, link shop | Web | thành viên B | todo | — | T00 |
-| B4 | Hộp "Yêu cầu hoàn hàng" + trang kết luận | Web | thành viên B | todo | — | T00 |
-| B5 | Chặn đường tắt: nhãn camera, chuyển phiên bằng QR | Web | thành viên B | todo | — | B2 |
-| B6 | Khung chat trợ lý (P1), WebMCP (P2) | Web | — | todo | — | P0 xong |
-| B7 | Video 3 phút | — | thành viên B | todo | — | P0 xong |
-| C1a | Tài khoản AWS, Budgets, IAM user, Anthropic Console, khóa trong SSM | Hạ tầng | Thái | todo | — | — |
-| C1b | Hạ tầng dạng mã: S3 + CloudFront, API Gateway + Lambda, DynamoDB | Hạ tầng | kiro | doing | `feat/C1b-kiro`, từ `feat/T00-plan-architecture` | T00 (C1a chỉ cần trước khi deploy) |
-| C2a | Bảng DynamoDB, đăng ký và đăng nhập, cookie phiên | API | sonnet-dev | doing | worktree của `sonnet-dev`, từ `feat/T00-plan-architecture` | T00 |
-| C2b | Sản phẩm, đơn, link shop, tra mã đơn + khóa tạm theo IP | API | sonnet-dev | todo | — | C2a |
-| C2c | Yêu cầu (ghi có điều kiện theo từng món), phiên chụp, URL ký sẵn, token chuyển thiết bị; nhận 2 ý nghiệm thu của A2 (khung hình sau hạn bị từ chối, chưa xong nhịp 1 thì không lấy được nhịp 2) | API | sonnet-dev | todo | — | C2b, A2 |
-| C3 | Điều phối pipeline: kiểm tra nhịp, thẩm định, ghi kết luận | API | sonnet-dev | todo | — | C2c, A3, A4 |
-| C4 | Trần chi phí, giới hạn tần suất, xóa dữ liệu | API | sonnet-dev | todo | — | C3 |
-| C5 | Dữ liệu mẫu, tài khoản dùng thử, API "Tạo đơn dùng thử" | Hạ tầng | kiro | todo | — | C2c |
-| C6 | MCP tool (P1) | API | — | todo | — | P0 xong |
-| C7 | README, hướng dẫn 1 trang, nộp bài | — | Thái | todo | — | P0 xong |
-| C8 | Trực sản phẩm tới 11/12 | — | Thái | todo | — | C7 |
-| S1 | Slide 10 trang | — | cả nhóm | todo | — | A8 |
+| Mã | Việc | Làn | Giao cho | Trạng thái | Nhánh / PR | Phụ thuộc | Ghi chú |
+|---|---|---|---|---|---|---|---|
+| T00 | Chuyển repo sang thiết kế trong `docs/plan.md`; đơn có nhiều món; một yêu cầu nhiều món, chụp chung một phiên | Chung | điều phối (Opus) | merged | PR #3, #4 và #5 đã merge vào `main` | — |  |
+| T02 | Hướng dẫn web (`docs/10`) và 8 thay đổi hợp đồng CR-1..CR-8: email, giá, đơn nhiều dòng được trùng sản phẩm, `item_id`, `buyer_email`, nhịp bổ sung P1 | Chung | điều phối (Opus) | merged | PR #6 và #7 đã merge vào `main` (`0371a8d`) | T00 | Nhánh tích hợp `feat/T02-integration` đã vào `main`. Từ 30/11 mọi thẻ vào `main` qua PR riêng |
+| T00-ai | `services/ai/app/llm`: runner, `FakeLLMClient`, adapter Anthropic, smoke cho A1 | AI | sonnet-dev | merged | gộp vào `feat/T00-plan-architecture` | phần hợp đồng của T00 |  |
+| T00-api | Khung `services/api`: router, lỗi, cấu hình, 9 bảng, handler mẫu + test `moto` | API | sonnet-dev | merged | gộp vào `feat/T00-plan-architecture` | phần hợp đồng của T00 |  |
+| A1 | Chọn mô hình bằng số đo | AI | Thái | todo | — | C1a | Bản rút gọn ngày 30/11: smoke trên khoảng 5 ảnh, xác nhận model ID, ghi độ trễ và chi phí, chỉnh `COST_EST_*` nếu lệch |
+| A2 | Phân loại mọi món một lần + bộ dựng thử thách 3–15 nhịp | AI | kiro | merged | vào `main` qua PR #4 (`3ce588c`) | hợp đồng nhiều món | Kiro: A2 + A4 dùng chung 71,30 credit (kể cả vòng sửa 1) |
+| A3 | Kiểm tra từng nhịp (mã + prompt; đo 60 khung do người) | AI | kiro | merged | vào `main` qua PR #7 (`969c14d`) | A2 | Cần người đo: ≥90% trên 60 khung, trung vị < 3 giây. Việc nhỏ còn lại: thêm `types-jsonschema` cho `mypy tests` |
+| A4 | Thẩm định từng món + công thức điểm | AI | kiro | merged | vào `main` qua PR #7 (`ab0b10d`, `9a81462`) | hợp đồng nhiều món |  |
+| A5 | Entrypoint AgentCore, chạy được trong Lambda (deploy do người) | Hạ tầng | kiro | merged | vào `main` qua PR #9 (`4017900`) | A3, A4, C1b | Review vòng 2: APPROVE. Điều phối chốt: không thêm `kms:Decrypt` (C1a dùng `aws/ssm`); `botocore`, `boto3`, `urllib3` luôn ở WARNING; `MEDIA_BUCKET` chỉ bắt buộc khi `LLM_PROVIDER=anthropic` |
+| A6 | Script đánh giá 4 lớp (chụp bộ kiểm thử: cả nhóm) | AI | kiro (script) | merged | vào `main` qua PR #8 (`fe98953`) | A4 | Script chạy tay nên review bằng `reviewer` model sonnet. Review vòng 2: APPROVE. Điều phối chốt mã thoát 0 khi mọi lớp đạt, 1 khi có lớp chưa đạt, 2 khi lỗi chạy. Còn mở: cách xuất `AssessInput` từ bản deploy (chốt sau C3b) |
+| A7a | Nhịp bổ sung (P1) | AI | — | todo | — | cổng P0 | Hoãn tới cổng P0 12:00 ngày 01/12 (quy tắc 13). Hợp đồng giữ `extra_pending`, `awaiting_extra`. Bỏ P1 thì yêu cầu "Cần thêm bằng chứng" vào thẳng hộp người bán |
+| A7b | Trợ lý hỏi đáp (P2) | AI | — | cut | — | — | Đưa lên slide lộ trình |
+| A8 | Số liệu và 3 slide kỹ thuật | — | Thái | todo | — | A6 |  |
+| B1 | Thử camera trên máy thật | Web | thành viên B | todo | — | link HTTPS (deploy lần 1) |  |
+| B2 | Trang người mua: tra mã đơn, chọn nhiều món, form, phiên chụp nhiều nhịp | Web | thành viên B | doing | `origin/feat/T02-web` | T02 | Chạy mock theo hợp đồng T00. Cần: lên hợp đồng T02, mở PR vào `main`, nối API thật |
+| B3 | Tài khoản, sản phẩm, đơn, link shop | Web | thành viên B | doing | `origin/feat/T02-web` | T02 | Như B2. Ưu tiên form đăng ký: đăng ký tự do được giữ |
+| B4 | Hộp "Yêu cầu hoàn hàng" + trang kết luận | Web | thành viên B | doing | `origin/feat/T02-web` | T02, C3a | Như B2 |
+| B5 | Chặn đường tắt: nhãn camera, chuyển phiên bằng QR | Web | thành viên B | doing | `origin/feat/T02-web` | B2, C2d | Như B2 |
+| B6a | Khung chat trợ lý (P1) | Web | — | todo | — | cổng P0 | Hoãn tới cổng P0 12:00 ngày 01/12 (quy tắc 13) |
+| B6b | WebMCP (P2) | Web | — | cut | — | — | Đưa lên slide lộ trình |
+| B7 | Video 3 phút | — | thành viên B | todo | — | P0 xong |  |
+| C1a | Tài khoản AWS, Budgets, IAM, role deploy OIDC, Anthropic Console, khóa trong SSM | Hạ tầng | Thái | todo | — | — | Chặn deploy lần 1 lúc 12:00 ngày 30/11 |
+| C1b | Hạ tầng dạng mã: S3 + CloudFront, API Gateway + Lambda, DynamoDB | Hạ tầng | kiro | merged | vào `main` qua PR #4 | T00 | Kiro: 9,14 credit (2 vòng review) |
+| C1c | Workflow deploy build `apps/web`, đồng bộ lên web bucket, xóa cache CloudFront | Hạ tầng | kiro | review | `feat/C1c-kiro` (`bc9ba7b`) | C1b | Vòng 1: APPROVE, nhưng điều phối yêu cầu sửa trước khi merge (cache header, thứ tự upload, bớt log, lỗi khi không khớp package). Vòng 2 đang review. Máy của Thái không cần khóa AWS |
+| C2a | Bảng DynamoDB, đăng ký và đăng nhập, cookie phiên | API | sonnet-dev | merged | vào `main` qua PR #7 (`3b5f9a6`) | T00 | C5 phải ghi `email` vào `accounts` (dùng `accounts.create_seller`) |
+| C2b | Sản phẩm, đơn, link shop, tra mã đơn + khóa tạm theo IP | API | kiro | merged | vào `main` qua PR #10 (`3dd50df`) | C2a | Review vòng 2: APPROVE. Giới hạn 500 đơn của (12) đã ghi vào `api.md` trong cùng PR |
+| C2c | Gửi yêu cầu nhiều món, phiên chụp 3–15 nhịp (20, 21, 24–26), `AiClient` fake và lambda, gọi `PipelineFunction` | API | kiro | doing | `feat/C2c-kiro`, từ `main` (`3dd50df`) | C2b | Đợt 2, giao lúc 10:55 |
+| C2d | Chuyển thiết bị (22, 23) và `session_moved` | API | kiro | todo | thẻ `tasks/C2d.md` | C2c | Đợt 3. Tới 22:00 ngày 30/11 chưa qua review thì cắt F10 |
+| C3a | Hộp yêu cầu, trang kết luận, quyết định, mở lại (13–16) | API | kiro | doing | `feat/C3a-kiro`, từ `main` (`3dd50df`) | C2b | Đợt 2, giao lúc 10:55, song song với C2c |
+| C3b | `PipelineFunction`, `AiClient` agentcore, test đi hết luồng | API | kiro | todo | thẻ `tasks/C3b.md` | C2c, C3a | Đợt 3 |
+| C4 | Giới hạn tần suất, xóa khung hình (17, 27), chụp tiếp khi chạm trần cứng | API | kiro | todo | thẻ `tasks/C4.md` | C2c, C3a | Đợt 3 |
+| C5 | Tài khoản dùng thử (≥ 5), sản phẩm và đơn mẫu, yêu cầu mẫu, workflow nạp dữ liệu | Hạ tầng | kiro | doing | `feat/C5-kiro`, từ `main` (`3dd50df`) | C2b | Đợt 2, giao lúc 10:55 |
+| C6 | MCP tool (P1) | API | — | todo | — | cổng P0 | Hoãn tới cổng P0 12:00 ngày 01/12 (quy tắc 13) |
+| C7 | README, hướng dẫn 1 trang, nộp bài | — | Thái | todo | — | P0 xong |  |
+| C8 | Trực sản phẩm tới 11/12 | — | Thái | todo | — | C7 |  |
+| S1 | Slide 10 trang | — | cả nhóm | todo | — | A8 | Slide lộ trình có A7b, B6b (P2) |
+
+## Đường lùi (`docs/plan.md` mục 10, dòng "Luồng mới làm trễ P0")
+
+Mốc lát cắt đầu-cuối hết ngày 29/11 đã trễ. Các mốc kiểm dưới đây do Thái duyệt lúc 10:30 ngày 30/11:
+
+- **Nhiều món:** tới 22:00 ngày 30/11, nếu luồng 1 món chạy được trên link thật mà luồng nhiều món lỗi, thì web tạm cho chọn 1 món. API giữ nguyên 1–10 món.
+- **Chuyển thiết bị (F10):** tới 22:00 ngày 30/11 mà C2d chưa qua review thì cắt; máy tính chỉ hiện QR của link shop.
+- **Đăng ký tự do:** giữ, vì dùng chung một tài khoản thử thì một người gõ sai mật khẩu 5 lần là khóa mọi giám khảo, và các giám khảo quyết định chồng lên yêu cầu của nhau. Nếu buộc phải cắt thì dùng các tài khoản thử riêng của C5 (≥ 5 tài khoản, mỗi tài khoản có sẵn sản phẩm và đơn).
+- **P1** (A7a, B6a, C6): hoãn tới cổng P0 12:00 ngày 01/12, không cắt. **P2** (A7b, B6b): cắt, đưa lên slide lộ trình.
+- **Hàm AI:** P0 chạy trong Lambda (`ai_runtime=lambda`); AgentCore chỉ làm sau cổng P0.
+
+## Phân việc (từ 10:30 ngày 30/11)
+
+- **Kiro là worker chính cho mọi thẻ.** Lệnh: `bash scripts/dispatch.sh kiro <MÃ>`. Kiro trượt review 2 lần ở thẻ nào thì thẻ đó chuyển cho `sonnet-dev`.
+- **Opus** chỉ điều phối và review. `reviewer` chạy model sonnet cho script chạy tay (A6), Opus cho mọi thẻ khác.
+- **Merge:** thẻ qua review thì mở PR riêng vào `main`, merge khi CI xanh.
+- Tối đa 3 việc chạy cùng lúc trên máy.
+- **Đợt 1:** review C2b, A5, A6, cùng các vòng sửa; C1c. **Đợt 2:** C2c, C3a, C5. **Đợt 3:** C3b, C4, C2d.
+- **Tách làn API:** mỗi thẻ có file riêng, ghi trong mục "Được sửa" của thẻ. File dùng chung (`routes/__init__.py`, `errors.py`, `config.py`) chỉ được thêm vào; điều phối gỡ xung đột khi gộp.
+- **Deploy:** lần 1 lúc 12:00 ngày 30/11, bằng workflow `deploy` trên GitHub Actions từ `main`, `ai_runtime=lambda`. Không build trên máy cá nhân.
+- **Credit Kiro:** sau mỗi đợt, Thái đọc số credit rồi ghi vào đây. Còn dưới 450 thì báo trước khi giao đợt 2; còn dưới 200 thì dừng giao thêm cho Kiro.
+  - Đã dùng tới 18:55 ngày 29/11: C1b 9,14; A2 + A4 (kể cả vòng sửa 1) 71,30. Tổng 80,44/1.000.
+  - 10:55 ngày 30/11, trước đợt 2: đã dùng 161,61/1.000, còn 838,39 (gồm A3 2 lần, A4 theo T02, C2b 2 lần, A5 2 lần, A6 2 lần, C1c 2 lần).

@@ -2,7 +2,7 @@
 name: sonnet-dev
 description: Thực thi đúng một thẻ việc tasks/<MÃ>.md của dự án Thật Không? trong worktree riêng. Dùng cho việc lõi - services/ai (A2, A3, A4, A6), services/api (C2, C3, C4), và việc cần chất lượng cao.
 model: sonnet
-effort: max
+effort: high
 isolation: worktree
 permissionMode: acceptEdits
 disallowedTools: Agent

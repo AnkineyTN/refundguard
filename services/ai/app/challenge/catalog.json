@@ -1,0 +1,42 @@
+{
+  "catalog_version": "catalog-2026-11-30",
+  "code_instruction_vi": "Viết số {code} lên một tờ giấy và đặt tờ giấy trong khung.",
+  "templates": [
+    {
+      "id": "overview_fingers",
+      "role": "overview",
+      "wrong_item_kind": null,
+      "random_params": ["fingers", "hand_side"],
+      "instruction_vi": "Đặt {product_names} trong khung, giơ {fingers} ngón tay ở bên {hand_side_vi}.",
+      "must_see_en": "Overview shot. Every requested item is inside the frame at the same time, and a hand next to them shows exactly the requested number of fingers, on the requested side of the items: left or right of the items as seen from the camera (the left of the image is left). Two units of one product count as two separate objects, so all of them must be in the frame.",
+      "measured_accuracy_pct": null
+    },
+    {
+      "id": "closeup_point",
+      "role": "closeup",
+      "wrong_item_kind": null,
+      "random_params": ["point_from"],
+      "instruction_vi": "Đưa máy lại gần {product_name}, dùng ngón trỏ chỉ vào {damage_location_vi} từ {point_from_vi}.",
+      "must_see_en": "Close-up of one item. One index finger points at the spot the buyer complains about (the damage, or the part that differs from the order), coming from the requested direction, and that spot is sharp and clearly visible.",
+      "measured_accuracy_pct": null
+    },
+    {
+      "id": "size_label",
+      "role": "closeup",
+      "wrong_item_kind": "size",
+      "random_params": ["point_from"],
+      "instruction_vi": "Đưa máy lại gần nhãn cỡ của {product_name}, dùng ngón trỏ chỉ vào nhãn từ {point_from_vi}, để đọc rõ chữ trên nhãn.",
+      "must_see_en": "Close-up of the size label (tag, sticker or printed size mark) of one item. Its text is sharp enough to read, so the checker can report it in label_text, and an index finger points at the label from the requested direction.",
+      "measured_accuracy_pct": null
+    },
+    {
+      "id": "rotate_view",
+      "role": "rotate",
+      "wrong_item_kind": null,
+      "random_params": ["rotate"],
+      "instruction_vi": "Xoay {product_name} sang {rotate_vi} để thấy mặt bên, vẫn giữ {damage_location_vi} trong khung.",
+      "must_see_en": "Change of angle. The item is turned toward the requested side so the view differs clearly from the closeup, it is still the same object, and the spot the buyer complains about stays in the frame.",
+      "measured_accuracy_pct": null
+    }
+  ]
+}

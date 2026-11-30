@@ -39,9 +39,10 @@
       "title": "AssessBeat",
       "type": "object",
       "additionalProperties": false,
-      "required": ["index", "template_id", "status", "attempts"],
+      "required": ["index", "role", "template_id", "status", "attempts"],
       "properties": {
         "index": { "$ref": "common.schema.json#/$defs/beat_index" },
+        "role": { "$ref": "common.schema.json#/$defs/beat_role" },
         "template_id": { "$ref": "common.schema.json#/$defs/template_id" },
         "status": { "$ref": "common.schema.json#/$defs/beat_status" },
         "attempts": {
@@ -54,25 +55,32 @@
     },
     "assess_input": {
       "title": "AssessInput",
-      "description": "Input of the AI function in mode assess. tier is strong, or fast once the daily soft cost cap is passed.",
+      "description": "Input of the AI function in mode assess, for one unit (order line) of group (a) or (b): the pipeline calls assess once per such unit. beats holds only the beats of this item: the overview beat of its group, its closeup, and the rotate beat when the server picked this item. tier is strong, or fast once the daily soft cost cap is passed.",
       "type": "object",
       "additionalProperties": false,
       "required": [
         "request_id",
+        "order_code",
+        "item_id",
         "group",
         "wrong_item_kind",
         "product_name",
+        "item_label",
         "complaint_text",
         "damage_location_vi",
         "reference_image_keys",
+        "sibling_closeup_keys",
         "beats",
         "tier"
       ],
       "properties": {
         "request_id": { "$ref": "common.schema.json#/$defs/ulid" },
+        "order_code": { "$ref": "common.schema.json#/$defs/order_code" },
+        "item_id": { "$ref": "common.schema.json#/$defs/item_id" },
         "group": { "$ref": "common.schema.json#/$defs/complaint_group" },
         "wrong_item_kind": { "anyOf": [{ "$ref": "common.schema.json#/$defs/wrong_item_kind" }, { "type": "null" }] },
         "product_name": { "type": "string", "minLength": 1, "maxLength": 120 },
+        "item_label": { "type": "string", "minLength": 1, "maxLength": 140 },
         "complaint_text": { "type": "string", "minLength": 5, "maxLength": 1000 },
         "damage_location_vi": { "type": ["string", "null"], "minLength": 1, "maxLength": 80 },
         "reference_image_keys": {
@@ -81,9 +89,15 @@
           "maxItems": 3,
           "items": { "$ref": "common.schema.json#/$defs/s3_key" }
         },
+        "sibling_closeup_keys": {
+          "description": "Best frame of the closeup beat of up to 3 other units of the same product in this request, so the model can tell whether two units are the same physical object (hard rule duplicate_unit). Empty when the product has one unit.",
+          "type": "array",
+          "maxItems": 3,
+          "items": { "$ref": "common.schema.json#/$defs/s3_key" }
+        },
         "beats": {
           "type": "array",
-          "minItems": 3,
+          "minItems": 2,
           "maxItems": 3,
           "items": { "$ref": "#/$defs/assess_beat" }
         },
@@ -152,12 +166,13 @@
     },
     "verdict": {
       "title": "Verdict",
-      "description": "Success output of the AI function in mode assess, for groups (a) and (b). Score, label and hard rules come from code; the model only reports observations. Stored as-is in requests.verdict.",
+      "description": "Success output of the AI function in mode assess: the verdict of one item of group (a) or (b). Score, label and hard rules come from code; the model only reports observations. Stored as-is in requests.items[].verdict.",
       "type": "object",
       "additionalProperties": false,
       "required": [
         "schema_version",
         "request_id",
+        "item_id",
         "label",
         "trust_score",
         "signals",
@@ -175,6 +190,7 @@
       "properties": {
         "schema_version": { "$ref": "common.schema.json#/$defs/schema_version" },
         "request_id": { "$ref": "common.schema.json#/$defs/ulid" },
+        "item_id": { "$ref": "common.schema.json#/$defs/item_id" },
         "label": { "$ref": "common.schema.json#/$defs/verdict_label" },
         "trust_score": { "type": "integer", "minimum": 0, "maximum": 100 },
         "signals": {
@@ -185,7 +201,7 @@
         },
         "hard_rules": {
           "type": "array",
-          "maxItems": 3,
+          "maxItems": 4,
           "items": { "$ref": "#/$defs/hard_rule" }
         },
         "suggested_action": { "$ref": "common.schema.json#/$defs/suggested_action" },
@@ -194,7 +210,7 @@
         "evidence_images": {
           "type": "array",
           "minItems": 1,
-          "maxItems": 6,
+          "maxItems": 9,
           "items": { "$ref": "#/$defs/evidence_image" }
         },
         "reply_drafts": { "$ref": "#/$defs/reply_drafts" },
@@ -243,7 +259,7 @@
     },
     "verdict_hard_rules_rule": {
       "x-validation-only": true,
-      "description": "AGENTS.md rule 3: a failed challenge or a virtual camera can never be trusted.",
+      "description": "AGENTS.md rule 3: a failed challenge, a virtual camera, a screen or a duplicate unit can never be trusted.",
       "type": "object",
       "if": {
         "type": "object",
@@ -254,7 +270,7 @@
             "contains": {
               "type": "object",
               "required": ["code"],
-              "properties": { "code": { "enum": ["challenge_failed", "virtual_camera"] } }
+              "properties": { "code": { "enum": ["challenge_failed", "virtual_camera", "screen_detected", "duplicate_unit"] } }
             }
           }
         }

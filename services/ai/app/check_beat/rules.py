@@ -1,0 +1,152 @@
+"""Code decides the outcome of a beat from the observations (AGENTS.md rule 3; docs/contracts/ai.md section 5).
+
+``decide`` takes the role and parameters of the attempt and what the model saw. The order is:
+
+1. every frame that was sent is ``blurry``, ``dark``, ``too_far`` or ``obstructed``: ``unclear``, with the hint of
+   the first frame's problem (nothing the model says about content can be trusted on such frames);
+2. ``screen_or_print_visible``: ``fail`` with ``screen_detected``;
+3. the checks of the role, in order. A check that is plainly not met is a ``fail`` with its own hint; one the model
+   could not observe (``null``) is ``unclear`` with the same hint. A ``fail`` wins over an ``unclear``, and among
+   several of one kind the first in order gives the hint.
+"""
+
+from __future__ import annotations
+
+from collections.abc import Callable, Sequence
+from dataclasses import dataclass
+
+from app.challenge import SIZE_LABEL_TEMPLATE_ID
+from app.schemas.generated import (
+    BeatCheckInput,
+    BeatCheckOutcome,
+    BeatObservations,
+    BeatRole,
+    HintCode,
+    ImageQuality,
+)
+
+_QUALITY_HINT: dict[ImageQuality, HintCode] = {
+    ImageQuality.blurry: HintCode.blurry,
+    ImageQuality.dark: HintCode.dark,
+    ImageQuality.too_far: HintCode.too_far,
+    ImageQuality.obstructed: HintCode.obstructed,
+}
+
+
+@dataclass(frozen=True)
+class Decision:
+    outcome: BeatCheckOutcome
+    hint_code: HintCode | None
+
+
+PASS = Decision(BeatCheckOutcome.pass_, None)
+
+# A check returns True (met), False (not met) or None (the model could not tell).
+Check = Callable[[], bool | None]
+
+
+def decide(beat_input: BeatCheckInput, observed: BeatObservations, *, sent_frames: int) -> Decision:
+    """The outcome and the hint code for one attempt. ``sent_frames`` is how many frames the model was given."""
+    qualities = observed.frame_quality
+    if len(qualities) != sent_frames or not qualities:
+        # ``check_beat`` turns a model that skips a frame into an error before it gets here.
+        raise ValueError("frame_quality must have one entry per frame sent")
+    if all(quality is not ImageQuality.ok for quality in qualities):
+        return Decision(BeatCheckOutcome.unclear, _QUALITY_HINT[qualities[0]])
+    if observed.screen_or_print_visible:
+        return Decision(BeatCheckOutcome.fail, HintCode.screen_detected)
+
+    first_unclear: HintCode | None = None
+    for hint, check in _checks(beat_input, observed):
+        result = check()
+        if result is False:
+            return Decision(BeatCheckOutcome.fail, hint)
+        if result is None and first_unclear is None:
+            first_unclear = hint
+    if first_unclear is not None:
+        return Decision(BeatCheckOutcome.unclear, first_unclear)
+    return PASS
+
+
+def best_frame(qualities: Sequence[ImageQuality], frame_indexes: Sequence[int]) -> int | None:
+    """The uploaded index (0-2) of the clearest frame sent; on a tie the later frame, the one held the longest.
+
+    ``qualities`` has one entry per frame sent, in the order of ``frame_indexes``.
+    """
+    if not frame_indexes or len(qualities) != len(frame_indexes):
+        return None
+    best_position = 0
+    for position, quality in enumerate(qualities):
+        if (quality is ImageQuality.ok) >= (qualities[best_position] is ImageQuality.ok):
+            best_position = position
+    return frame_indexes[best_position]
+
+
+def _checks(beat_input: BeatCheckInput, seen: BeatObservations) -> list[tuple[HintCode, Check]]:
+    role = beat_input.role
+    params = beat_input.params
+    if role is BeatRole.overview:
+        checks: list[tuple[HintCode, Check]] = [
+            (HintCode.product_not_visible, lambda: seen.product_visible),
+            (HintCode.whole_product_not_visible, lambda: seen.whole_product_visible),
+            (HintCode.hand_not_visible, lambda: seen.hand_visible),
+            (HintCode.finger_count_mismatch, lambda: _equals(seen.finger_count, params.fingers)),
+            (HintCode.wrong_hand_side, lambda: _equals(seen.hand_side, params.hand_side)),
+        ]
+        if params.code is not None:
+            wanted = params.code
+            checks.append((HintCode.code_unreadable, lambda: _code_readable(seen.code_read)))
+            checks.append((HintCode.code_mismatch, lambda: _code_matches(seen.code_read, wanted)))
+        return checks
+    if role is BeatRole.closeup:
+        checks = [
+            (HintCode.product_not_visible, lambda: seen.product_visible),
+            (HintCode.hand_not_visible, lambda: seen.hand_visible),
+            (HintCode.wrong_point_direction, lambda: _equals(seen.pointing_from, params.point_from)),
+        ]
+        if beat_input.template_id == SIZE_LABEL_TEMPLATE_ID:
+            checks.append((HintCode.label_not_visible, lambda: _label_read(seen.label_text)))
+        else:
+            checks.append((HintCode.not_pointing, lambda: seen.points_at_damage))
+            checks.append((HintCode.damage_not_visible, lambda: seen.damage_visible))
+        checks.append((HintCode.different_object, lambda: _false_only(seen.same_object_as_compare)))
+        return checks
+    if role is BeatRole.rotate:
+        return [
+            (HintCode.product_not_visible, lambda: seen.product_visible),
+            (HintCode.view_not_changed, lambda: seen.view_changed),
+            (HintCode.wrong_rotation, lambda: _equals(seen.rotation, params.rotate)),
+            (HintCode.different_object, lambda: _false_only(seen.same_object_as_compare)),
+        ]
+    raise ValueError(f"no rule for role {role.value}")
+
+
+def _equals(seen: object | None, wanted: object) -> bool | None:
+    """``None`` when nothing was observed, else whether it is the wanted value."""
+    if seen is None:
+        return None
+    return bool(seen == wanted)
+
+
+def _false_only(value: bool | None) -> bool:
+    """A check that only fails on an explicit ``False``; ``None`` (not applicable) does not block."""
+    return value is not False
+
+
+def _digits(text: str | None) -> str:
+    return "".join(char for char in text or "" if char.isdigit())
+
+
+def _code_readable(code_read: str | None) -> bool | None:
+    return None if not _digits(code_read) else True
+
+
+def _code_matches(code_read: str | None, wanted: str) -> bool | None:
+    digits = _digits(code_read)
+    if not digits:
+        return None
+    return digits == wanted
+
+
+def _label_read(label_text: str | None) -> bool | None:
+    return None if label_text is None or not label_text.strip() else True

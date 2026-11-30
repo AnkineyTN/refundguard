@@ -1,17 +1,16 @@
 {
   "schema_version": "1.0",
-  "group": "not_verifiable",
-  "wrong_item_kind": null,
-  "damage_location_vi": null,
-  "template_ids": [
-    "overview_fingers",
-    "closeup_point",
-    "rotate_view"
+  "items": [
+    {
+      "item_id": "i2",
+      "group": "not_verifiable",
+      "wrong_item_kind": "size",
+      "damage_location_vi": null,
+      "product_mismatch": false,
+      "product_mismatch_note_vi": null
+    }
   ],
-  "product_mismatch": false,
-  "product_mismatch_note_vi": null,
   "source": "model",
-  "catalog_version": "catalog-2026-11-29",
   "prompt_version": "classify-v1",
   "llm_usage": [
     {

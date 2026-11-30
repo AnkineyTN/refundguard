@@ -17,7 +17,7 @@
     "damage_location": "miệng bình, phía trước",
     "view_changed": null,
     "rotation": null,
-    "same_object_as_previous": true,
+    "same_object_as_compare": true,
     "code_read": null,
     "label_text": null,
     "screen_or_print_visible": false

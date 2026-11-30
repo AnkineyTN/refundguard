@@ -1,4 +1,9 @@
 {
-  "decision": "refund",
-  "note": null
+  "items": [
+    {
+      "item_id": "i1",
+      "decision": "refund",
+      "note": null
+    }
+  ]
 }

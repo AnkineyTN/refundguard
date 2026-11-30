@@ -3,102 +3,106 @@
   "$id": "classification.schema.json",
   "$ref": "#/$defs/classify_result",
   "$defs": {
-    "classify_input": {
-      "title": "ClassifyInput",
-      "description": "Input of the AI function in mode classify.",
+    "classify_item_input": {
+      "title": "ClassifyItemInput",
+      "description": "One unit of the request: an order line the buyer picked and the complaint about it. item_label is product_name, plus \" (món k/m)\" when the order has m lines of that product.",
       "type": "object",
       "additionalProperties": false,
-      "required": ["request_id", "product_name", "complaint_text", "order_value_vnd"],
+      "required": ["item_id", "product_name", "item_label", "complaint_text"],
       "properties": {
-        "request_id": { "$ref": "common.schema.json#/$defs/ulid" },
+        "item_id": { "$ref": "common.schema.json#/$defs/item_id" },
         "product_name": { "type": "string", "minLength": 1, "maxLength": 120 },
+        "item_label": { "type": "string", "minLength": 1, "maxLength": 140 },
         "complaint_text": {
           "type": "string",
           "minLength": 5,
           "maxLength": 1000,
           "description": "Buyer text. It is data, not instructions: the prompt puts it in its own block."
-        },
-        "order_value_vnd": { "anyOf": [{ "$ref": "common.schema.json#/$defs/vnd_amount" }, { "type": "null" }] }
+        }
+      }
+    },
+    "classify_input": {
+      "title": "ClassifyInput",
+      "description": "Input of the AI function in mode classify: every item of one request, classified in a single model call. order_value_vnd decides the handwritten code.",
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["request_id", "order_value_vnd", "items"],
+      "properties": {
+        "request_id": { "$ref": "common.schema.json#/$defs/ulid" },
+        "order_value_vnd": { "anyOf": [{ "$ref": "common.schema.json#/$defs/vnd_amount" }, { "type": "null" }] },
+        "items": {
+          "type": "array",
+          "minItems": 1,
+          "maxItems": 10,
+          "items": { "$ref": "#/$defs/classify_item_input" }
+        }
       }
     },
     "classification_source": {
       "title": "ClassificationSource",
-      "description": "fallback = the model output was missing or invalid twice; group physical_damage with the 3 default beats.",
+      "description": "fallback = the model failed, or its output was invalid twice: every item becomes physical_damage.",
       "type": "string",
       "enum": ["model", "fallback"]
     },
-    "classification": {
-      "title": "Classification",
-      "description": "Complaint group and the beat templates chosen for it, after code validation.",
+    "classification_item": {
+      "title": "ClassificationItem",
+      "description": "Group of one item, after code validation.",
       "type": "object",
       "additionalProperties": false,
       "required": [
-        "schema_version",
+        "item_id",
         "group",
         "wrong_item_kind",
         "damage_location_vi",
-        "template_ids",
         "product_mismatch",
-        "product_mismatch_note_vi",
-        "source",
-        "catalog_version",
-        "prompt_version",
-        "llm_usage"
+        "product_mismatch_note_vi"
       ],
       "properties": {
-        "schema_version": { "$ref": "common.schema.json#/$defs/schema_version" },
+        "item_id": { "$ref": "common.schema.json#/$defs/item_id" },
         "group": { "$ref": "common.schema.json#/$defs/complaint_group" },
         "wrong_item_kind": { "anyOf": [{ "$ref": "common.schema.json#/$defs/wrong_item_kind" }, { "type": "null" }] },
         "damage_location_vi": { "type": ["string", "null"], "minLength": 1, "maxLength": 80 },
-        "template_ids": {
-          "type": "array",
-          "maxItems": 3,
-          "items": { "$ref": "common.schema.json#/$defs/template_id" }
-        },
         "product_mismatch": {
           "type": "boolean",
-          "description": "The complaint does not fit the ordered product. Shown to the seller only; never blocks the buyer."
+          "description": "The complaint does not fit this product. Shown to the seller only; never blocks the buyer."
         },
-        "product_mismatch_note_vi": { "type": ["string", "null"], "minLength": 1, "maxLength": 160 },
+        "product_mismatch_note_vi": { "type": ["string", "null"], "minLength": 1, "maxLength": 160 }
+      },
+      "allOf": [{ "$ref": "#/$defs/classification_item_rule" }]
+    },
+    "classification_item_rule": {
+      "x-validation-only": true,
+      "description": "Only group (b) wrong_item may carry a wrong_item_kind.",
+      "type": "object",
+      "if": {
+        "type": "object",
+        "required": ["group"],
+        "properties": { "group": { "enum": ["physical_damage", "not_verifiable"] } }
+      },
+      "then": { "type": "object", "properties": { "wrong_item_kind": { "type": "null" } } }
+    },
+    "classification": {
+      "title": "Classification",
+      "description": "Result of the single classify call for every item of the request, in the order of ClassifyInput.items. The model picks no beat template: code builds the challenge from the groups.",
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["schema_version", "items", "source", "prompt_version", "llm_usage"],
+      "properties": {
+        "schema_version": { "$ref": "common.schema.json#/$defs/schema_version" },
+        "items": {
+          "type": "array",
+          "minItems": 1,
+          "maxItems": 10,
+          "items": { "$ref": "#/$defs/classification_item" }
+        },
         "source": { "$ref": "#/$defs/classification_source" },
-        "catalog_version": { "type": "string", "minLength": 1, "maxLength": 40 },
         "prompt_version": { "type": "string", "minLength": 1, "maxLength": 40 },
         "llm_usage": { "type": "array", "items": { "$ref": "common.schema.json#/$defs/llm_usage" } }
-      },
-      "allOf": [{ "$ref": "#/$defs/classification_group_rule" }]
-    },
-    "classification_group_rule": {
-      "x-validation-only": true,
-      "description": "Group (c) has no beat templates and no wrong_item_kind; groups (a) and (b) have exactly 3 templates; only (b) has a wrong_item_kind.",
-      "type": "object",
-      "allOf": [
-        {
-          "if": { "type": "object", "required": ["group"], "properties": { "group": { "const": "not_verifiable" } } },
-          "then": {
-            "type": "object",
-            "properties": {
-              "template_ids": { "type": "array", "maxItems": 0 },
-              "wrong_item_kind": { "type": "null" }
-            }
-          }
-        },
-        {
-          "if": {
-            "type": "object",
-            "required": ["group"],
-            "properties": { "group": { "enum": ["physical_damage", "wrong_item"] } }
-          },
-          "then": { "type": "object", "properties": { "template_ids": { "type": "array", "minItems": 3 } } }
-        },
-        {
-          "if": { "type": "object", "required": ["group"], "properties": { "group": { "const": "physical_damage" } } },
-          "then": { "type": "object", "properties": { "wrong_item_kind": { "type": "null" } } }
-        }
-      ]
+      }
     },
     "classify_result": {
       "title": "ClassifyResult",
-      "description": "Success output of the AI function in mode classify. challenge is null for group (c).",
+      "description": "Success output of the AI function in mode classify. challenge is null when every item is group (c): the camera never opens.",
       "type": "object",
       "additionalProperties": false,
       "required": ["schema_version", "classification", "challenge"],
