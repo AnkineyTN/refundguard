@@ -90,14 +90,16 @@ Mọi khóa đều kiểu chuỗi (`S`).
 | `rev` | Số phiên bản để khóa lạc quan |
 | `expires_at` | 30 phút sau khi gửi yêu cầu |
 | `ttl` | `expires_at` + 1 ngày |
+| `frames_deleted` | Cờ do "Xóa ngay" (17, 27) đặt. Khi cờ bật, mọi lần ghi bản tóm tắt sau đó để `frames: []` cho các lần thử đã có trước lúc xóa |
 
 - Mọi cập nhật kèm điều kiện `rev = :rev` rồi tăng `rev`. Nhờ vậy hai lần báo xong cùng lúc chỉ có một lần được ghi.
+- **Ngoại lệ duy nhất:** endpoint 17 và 27 đặt `frames_deleted` và tăng `rev` (`ADD rev :one`) **không** kèm điều kiện. Nhờ vậy mọi lần ghi của luồng chụp đã chuẩn bị trước lúc xóa đều thua điều kiện `rev`, và không lần ghi nào đưa `s3_key` đã xóa trở lại.
 
 #### Dữ liệu chụp: nguồn và bản tóm tắt
 
 Chốt ngày 30/11, sau review C3a và C2c.
 
-- **Nguồn:** `capture_sessions.beats[].attempts[]`. Chỉ luồng chụp (C2c, C2d) ghi, luôn có điều kiện `rev`.
+- **Nguồn:** `capture_sessions.beats[].attempts[]`. Chỉ luồng chụp (C2c, C2d) ghi, luôn có điều kiện `rev`. "Xóa ngay" (C4) chỉ đặt cờ `frames_deleted` và tăng `rev`, xem ngoại lệ ở trên.
 - **Bản tóm tắt:** `requests.capture[]`, mỗi nhịp là một `CaptureBeatView`, gồm `{index, role, template_id, item_ids, status, attempts}`. Mỗi lần thử **chỉ** gồm các trường của `AttemptView`: `{attempt, instruction_vi, outcome, hint_vi, frames, issued_at, completed_at}`.
   - `frames` là danh sách `{frame_index, s3_key}`: 3 khung khi lần thử có ảnh, rỗng khi `late` hoặc sau khi đã xóa khung hình.
   - Không có trường nào khác, vì `AttemptView` đặt `additionalProperties: false`.

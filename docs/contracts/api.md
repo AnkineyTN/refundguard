@@ -128,7 +128,7 @@ Người mua không có tài khoản. Bước (20) cấp cookie `tk_buyer`; các
 |---|---|---|---|---|
 | 18 | `GET /api/buyer/shops/{shop_id}` | — | 200 `ShopPublic` | `shop_not_found` |
 | 19 | `POST /api/buyer/shops/{shop_id}/order-lookup` | `OrderLookupRequest` | 200 `OrderLookupResult` | `order_not_found`, `request_exists` (mọi món đều đã có yêu cầu), `lookup_locked` |
-| 20 | `POST /api/buyer/shops/{shop_id}/requests` | `BuyerRequestCreate` | 201 `BuyerRequestCreated`, đặt cookie | `order_not_found`, `item_not_in_order`, `request_exists`, `lookup_locked`, `daily_cap_reached`, `ai_unavailable` |
+| 20 | `POST /api/buyer/shops/{shop_id}/requests` | `BuyerRequestCreate` | 201 `BuyerRequestCreated`, đặt cookie | `order_not_found`, `item_not_in_order`, `request_exists`, `lookup_locked`, `rate_limited`, `daily_cap_reached`, `ai_unavailable` |
 | 21 | `GET /api/buyer/session` | — | 200 `BuyerSession` | `unauthenticated`, `session_expired`, `session_moved` |
 | 22 | `POST /api/buyer/session/handoff` | — | 201 `HandoffCreated` | `session_complete`, `session_expired` |
 | 23 | `POST /api/buyer/handoff/redeem` | `HandoffRedeemRequest` | 200 `BuyerSession`, đặt cookie | `handoff_invalid` |
