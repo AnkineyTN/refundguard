@@ -7,7 +7,7 @@ made at all, or whose answer cannot be read, raises `AiUnavailable`; the caller 
 
 - `FakeAiClient` answers from `contracts/examples/valid/` and counts every call, for tests and `AI_RUNTIME=fake`.
 - `LambdaAiClient` invokes `AI_FUNCTION_NAME` synchronously (`RequestResponse`).
-- `get_ai_client` picks one by `AI_RUNTIME`. The `agentcore` client arrives with C3b.
+- `get_ai_client` picks one by `AI_RUNTIME`.
 
 The request and response bodies hold complaint text and S3 keys, so nothing here logs them, and no error message
 quotes them.
@@ -379,6 +379,14 @@ def get_ai_client(settings: Settings | None = None) -> AiClient:
             lambda_client: Any = boto3.client("lambda", region_name=settings.aws_region, config=config)
             client = LambdaAiClient(settings.ai_function_name, lambda_client)
         else:
-            raise ConfigError("agentcore AiClient arrives with C3b")
+            from app.agentcore_client import AgentCoreAiClient  # here, not on top: that module imports this one
+
+            config = Config(
+                connect_timeout=3,
+                read_timeout=settings.ai_invoke_timeout_s,
+                retries={"max_attempts": 1, "mode": "standard"},
+            )
+            runtime_client: Any = boto3.client("bedrock-agentcore", region_name=settings.aws_region, config=config)
+            client = AgentCoreAiClient(settings.ai_agent_runtime_arn, runtime_client)
         _CACHE[key] = client
         return client

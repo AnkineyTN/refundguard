@@ -36,6 +36,7 @@ ENV_VARS: tuple[str, ...] = (
     "COST_EST_ASSESS_STRONG_MICROS",
     "COST_EST_ASSESS_FAST_MICROS",
     "AI_INVOKE_TIMEOUT_S",
+    "ASSESS_CONCURRENCY",
 )
 
 DEFAULT_TABLE_PREFIX = "tk-local-"
@@ -47,6 +48,7 @@ DEFAULT_COST_EST_CHECK_BEAT_MICROS = 500
 DEFAULT_COST_EST_ASSESS_STRONG_MICROS = 25_000
 DEFAULT_COST_EST_ASSESS_FAST_MICROS = 1_500
 DEFAULT_AI_INVOKE_TIMEOUT_S = 25  # inside the 29 s of API Gateway
+DEFAULT_ASSESS_CONCURRENCY = 3  # C3b: how many `assess` calls PipelineFunction runs at the same time
 
 
 class ConfigError(ValueError):
@@ -74,6 +76,7 @@ class Settings:
     cost_est_assess_strong_micros: int = DEFAULT_COST_EST_ASSESS_STRONG_MICROS
     cost_est_assess_fast_micros: int = DEFAULT_COST_EST_ASSESS_FAST_MICROS
     ai_invoke_timeout_s: int = DEFAULT_AI_INVOKE_TIMEOUT_S
+    assess_concurrency: int = DEFAULT_ASSESS_CONCURRENCY
 
     @classmethod
     def from_env(cls, env: Mapping[str, str]) -> Settings:
@@ -106,6 +109,7 @@ class Settings:
             ),
             cost_est_assess_fast_micros=_count(env, "COST_EST_ASSESS_FAST_MICROS", DEFAULT_COST_EST_ASSESS_FAST_MICROS),
             ai_invoke_timeout_s=_count(env, "AI_INVOKE_TIMEOUT_S", DEFAULT_AI_INVOKE_TIMEOUT_S, minimum=1),
+            assess_concurrency=_count(env, "ASSESS_CONCURRENCY", DEFAULT_ASSESS_CONCURRENCY, minimum=1),
         )
 
 

@@ -240,5 +240,5 @@ def test_the_client_follows_ai_runtime(monkeypatch: pytest.MonkeyPatch) -> None:
     assert isinstance(get_ai_client(get_settings()), LambdaAiClient)
 
     monkeypatch.setenv("AI_RUNTIME", "agentcore")
-    with pytest.raises(ConfigError, match="agentcore AiClient arrives with C3b"):
+    with pytest.raises(ConfigError, match="AI_AGENT_RUNTIME_ARN"):
         get_ai_client(get_settings())
