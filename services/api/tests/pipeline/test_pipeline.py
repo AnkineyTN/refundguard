@@ -30,7 +30,6 @@ from tests.capture.helpers import Started, many_lines, session_row
 from tests.contract_schema import EXAMPLES, assert_matches_schema
 from tests.pipeline.helpers import (
     CHEAP_SOFT_CAP,
-    closeup_key,
     pipeline_event,
     played,
     request_row,
@@ -114,29 +113,19 @@ def test_both_attempts_of_a_retaken_beat_are_sent(fake_ai: FakeAiClient) -> None
     assert overview.attempts[0].check is not None and overview.attempts[0].capture_meta is not None
 
 
-def test_siblings_point_at_the_closeup_of_the_other_line_of_the_same_product(fake_ai: FakeAiClient) -> None:
-    started = played(["Coc su", "Coc su", "Dia su", "Binh hoa"])  # i1 and i2 are two lines of one product
+def test_no_unit_has_a_sibling_closeup_when_every_line_is_another_product(fake_ai: FakeAiClient) -> None:
+    """An order has no two lines of one product, so the sibling list is always empty."""
+    started = played(["Coc su", "Dia su", "Binh hoa", "Chen su"])
     assert run(started) == "ready"
     sent = requests_by_item(fake_ai)
-    assert sent["i1"].input.sibling_closeup_keys == [closeup_key(started, "i2")]
-    assert sent["i2"].input.sibling_closeup_keys == [closeup_key(started, "i1")]
-    assert sent["i3"].input.sibling_closeup_keys == []
-    assert sent["i4"].input.sibling_closeup_keys == []
-    assert sent["i1"].input.reference_image_keys == sent["i2"].input.reference_image_keys
+    assert sorted(sent) == ["i1", "i2", "i3", "i4"]
+    for request in sent.values():
+        assert request.input.sibling_closeup_keys == []
 
 
-def test_at_most_three_siblings(fake_ai: FakeAiClient) -> None:
-    started = played(["Coc su"] * 5)
-    assert run(started) == "ready"
-    sent = requests_by_item(fake_ai)
-    assert len(sent["i1"].input.sibling_closeup_keys) == 3
-    assert closeup_key(started, "i1") not in sent["i1"].input.sibling_closeup_keys
-    assert sent["i1"].input.sibling_closeup_keys == [closeup_key(started, f"i{n}") for n in (2, 3, 4)]
-
-
-def test_a_sibling_that_is_not_photographed_is_not_a_sibling(fake_ai: FakeAiClient) -> None:
+def test_a_line_that_is_not_photographed_adds_no_sibling(fake_ai: FakeAiClient) -> None:
     fake_ai.groups["i2"] = ComplaintGroup.not_verifiable
-    started = played(["Coc su", "Coc su"])
+    started = played(["Coc su", "Dia su"])
     assert run(started) == "ready"
     assert fake_ai.calls[ASSESS] == 1
     assert requests_by_item(fake_ai)["i1"].input.sibling_closeup_keys == []
