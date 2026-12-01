@@ -1,6 +1,6 @@
 # Hạ tầng (quyết định cho C1)
 
-Cập nhật: 29/11/2026 (T00). Nguồn: `docs/plan.md` mục 4, 5 và việc C1, C4. Phần này chốt công cụ, tên và ràng buộc. Template cụ thể do C1b viết.
+Cập nhật: 02/12/2026 (E1: SMTP cho email quyết định; trước đó 29/11/2026, T00). Nguồn: `docs/plan.md` mục 4, 5 và việc C1, C4. Phần này chốt công cụ, tên và ràng buộc. Template cụ thể do C1b viết.
 
 ## 1. Công cụ và region
 
@@ -21,6 +21,7 @@ ApiFunction ─Event─> PipelineFunction
 ApiFunction, PipelineFunction ─invoke─> AiFunction        (AI_RUNTIME=lambda)
                               └────────> AgentCore Runtime (AI_RUNTIME=agentcore)
 ApiFunction, PipelineFunction -> DynamoDB tk-{stage}-*, S3 media
+ApiFunction ─SMTP, cổng 587─> smtp.gmail.com   (email quyết định, E1)
 AiFunction / AgentCore -> S3 media (chỉ đọc), Anthropic API (khóa trong SSM)
 Trình duyệt ─PUT ký sẵn─> S3 media (CORS)
 ```
@@ -46,6 +47,13 @@ Mọi hàm chạy Python 3.12 trên arm64.
 - `ApiFunction` đặt thêm từ tham số stack: `RATE_REQUESTS_PER_IP_DAY` (20, tham số `RateRequestsPerIpDay`) và `RATE_SESSIONS_PER_SHOP_DAY` (40, tham số `RateSessionsPerShopDay`).
 - Công tắc nhịp bổ sung P1 (cả hai hàm Lambda đều đọc): `EXTRA_BEAT_ENABLED` (`true` hoặc `false`, mặc định `false`), lấy từ tham số stack `ExtraBeatEnabled`. `EXTRA_BEAT_WINDOW_S` (600) là hằng số trong code, không phải biến môi trường (`api.md` mục 6).
 - `ApiFunction` đọc thêm `APP_VERSION`: phiên bản trả trong `GET /api/health`, mặc định `0.1.0`, tối đa 40 ký tự.
+- **Email quyết định (E1; `ApiFunction`).** Mô tả, chưa có trong template; E2 thêm các biến này vào danh sách biến môi trường ở trên cùng lúc thêm vào `config.py`, `template.yaml` và `.env.example`:
+  - `SMTP_HOST` (`smtp.gmail.com`), `SMTP_PORT` (`587`, STARTTLS);
+  - `SMTP_SENDER_PARAM` (`/thatkhong/{stage}/smtp-sender`), `SMTP_PASSWORD_PARAM` (`/thatkhong/{stage}/smtp-app-password`): tên tham số SSM, không phải giá trị;
+  - `EMAIL_SENDING_ENABLED` (`true` khi deploy; stage `local` luôn coi là tắt dù biến thế nào, khi đó bản ghi email chỉ lưu với `status: not_sent`);
+  - `RATE_EMAILS_PER_SHOP_DAY` (50), `RATE_EMAILS_PER_RECIPIENT_DAY` (5): giới hạn tần suất theo ngày UTC (`api.md` mục 2).
+  - Lambda gọi ra internet cổng 587: không cần VPC hay NAT, vì `ApiFunction` chạy ngoài VPC. Mỗi lần thử gửi có timeout 6 giây, tối đa 2 lần thử (`api.md`, "Email quyết định cho người mua"), nằm trong timeout 29 giây của `ApiFunction`.
+  - Google có thể chặn đăng nhập từ IP của AWS: khi đó email `failed` với `smtp_auth`, quyết định vẫn lưu và người bán vẫn xem được nội dung.
 - Biến tùy chọn, có giá trị mặc định trong code nên template không cần đặt: `ASSESS_CONCURRENCY` (3: số lời gọi `assess` chạy cùng lúc trong `PipelineFunction`); `COST_EST_CHECK_BEAT_MICROS` (500), `COST_EST_ASSESS_STRONG_MICROS` (25000), `COST_EST_ASSESS_FAST_MICROS` (1500): ước tính chi phí ở bước gửi yêu cầu (`api.md`). A1 chỉnh các con số này theo số đo thật. `AI_INVOKE_TIMEOUT_S` (25: số giây `ApiFunction` chờ hàm AI trả lời, nằm trong 29 giây của API Gateway; mặc định đọc từ `app/config.py`). `RATE_IMAGES_PER_SHOP_DAY` (60): giới hạn tần suất theo ngày UTC (`api.md` mục 2).
 - `AiFunction`: `LLM_PROVIDER=anthropic`, `LLM_FAST_MODEL=claude-haiku-5-5`, `LLM_STRONG_MODEL=claude-sonnet-5-5`, các biến `LLM_*` khác theo `llm.md`, `ANTHROPIC_KEY_PARAM`, `MEDIA_BUCKET`, `HIGH_VALUE_ORDER_VND` (1.000.000).
 
@@ -56,7 +64,8 @@ Mọi hàm chạy Python 3.12 trên arm64.
   - S3 `GetObject`, `PutObject`, `DeleteObject`, `ListBucket` trên bucket media;
   - `lambda:InvokeFunction` cho `AiFunction` và `PipelineFunction`;
   - `bedrock-agentcore:InvokeAgentRuntime` khi dùng AgentCore;
-  - `ssm:GetParameter` cho khóa phiên.
+  - `ssm:GetParameter` cho khóa phiên;
+  - (E1) `ssm:GetParameter` trên đúng hai ARN `/thatkhong/{stage}/smtp-app-password` và `/thatkhong/{stage}/smtp-sender`. Không cần `kms:Decrypt`, như khóa Anthropic: SecureString dùng khóa AWS managed mặc định.
 - `PipelineFunction`: giống `ApiFunction`, trừ quyền gọi chính nó.
 - `AiFunction`: S3 `GetObject` trên `frames/*` và `references/*`; `ssm:GetParameter` cho khóa Anthropic.
 
@@ -86,6 +95,8 @@ C1a tạo bằng tay; các tham số này không nằm trong template.
 | `/thatkhong/{stage}/anthropic-api-key` | SecureString | Khóa Anthropic dành riêng cho sản phẩm, đọc bởi `AiFunction` hoặc AgentCore |
 | `/thatkhong/{stage}/session-signing-key` | SecureString | Ký cookie, băm IP và số điện thoại. Giá trị là 32 byte ngẫu nhiên dạng base64, ví dụ tạo bằng `openssl rand -base64 32`; API giải mã và đòi đúng 32 byte, sai thì từ chối mọi request |
 | `/thatkhong/{stage}/origin-verify-secret` | String | CloudFront gắn header, `ApiFunction` so khớp |
+| `/thatkhong/{stage}/smtp-app-password` | SecureString | (E1) Mật khẩu ứng dụng của tài khoản Gmail riêng của sản phẩm, để `ApiFunction` gửi email quyết định qua `smtp.gmail.com:587`. Thái tự tạo |
+| `/thatkhong/{stage}/smtp-sender` | String | (E1) Địa chỉ Gmail gửi (đồng thời là tên đăng nhập SMTP). Thái tự tạo |
 
 ## 7. Build và deploy
 

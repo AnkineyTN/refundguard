@@ -1,0 +1,612 @@
+{
+  "request_id": "01KB33C5D7E9F1G3H5J7K9M1N3",
+  "created_at": "2026-11-29T08:40:00.000Z",
+  "status": "ready",
+  "label": "need_more_evidence",
+  "trust_score": 91,
+  "is_sample": false,
+  "order": {
+    "order_code": "DH-8N4P6Q",
+    "order_value_vnd": 1710000
+  },
+  "buyer": {
+    "full_name": "Phạm Thị Lan",
+    "email": "lan.pham@example.com"
+  },
+  "classification_source": "model",
+  "items": [
+    {
+      "item_id": "i1",
+      "product_id": "01KB2X9R4M7P3Q5S8T2V6W0YZA",
+      "product_name": "Bình gốm men lam",
+      "price_vnd": 950000,
+      "quantity": 1,
+      "line_value_vnd": 950000,
+      "reference_images": [
+        {
+          "image_id": "01KB2X8M1C3D5F7H9J2K4M6N8P",
+          "url": "https://tk-prod-media-123456789012.s3.ap-southeast-2.amazonaws.com/references/k7m4q2xa/01KB2X8M1C3D5F7H9J2K4M6N8P.jpg?X-Amz-Algorithm=AWS4-HMAC-SHA256&X-Amz-Credential=ASIAEXAMPLE%2F20261129%2Fap-southeast-2%2Fs3%2Faws4_request&X-Amz-Date=20261129T080000Z&X-Amz-Expires=900&X-Amz-SignedHeaders=host&X-Amz-Signature=3f1c0e9d2b7a4c6e8f0a1b2c3d4e5f60718293a4b5c6d7e8f90a1b2c3d4e5f6a"
+        },
+        {
+          "image_id": "01KB2X8M1C3D5F7H9J2K4M6N8Q",
+          "url": "https://tk-prod-media-123456789012.s3.ap-southeast-2.amazonaws.com/references/k7m4q2xa/01KB2X8M1C3D5F7H9J2K4M6N8Q.jpg?X-Amz-Algorithm=AWS4-HMAC-SHA256&X-Amz-Credential=ASIAEXAMPLE%2F20261129%2Fap-southeast-2%2Fs3%2Faws4_request&X-Amz-Date=20261129T080000Z&X-Amz-Expires=900&X-Amz-SignedHeaders=host&X-Amz-Signature=3f1c0e9d2b7a4c6e8f0a1b2c3d4e5f60718293a4b5c6d7e8f90a1b2c3d4e5f6a"
+        }
+      ],
+      "complaint_text": "Bình bị mẻ một miếng ở miệng bình.",
+      "classification": {
+        "item_id": "i1",
+        "group": "physical_damage",
+        "wrong_item_kind": null,
+        "damage_location_vi": "miệng bình",
+        "product_mismatch": false,
+        "product_mismatch_note_vi": null
+      },
+      "verdict": {
+        "schema_version": "1.0",
+        "request_id": "01KB33C5D7E9F1G3H5J7K9M1N3",
+        "item_id": "i1",
+        "label": "trusted",
+        "trust_score": 100,
+        "signals": [
+          {
+            "key": "challenge_compliance",
+            "status": "pass",
+            "weight_pct": 25,
+            "explanation_vi": "Nhịp toàn cảnh và nhịp cận cảnh của bình đều đạt ngay lần đầu.",
+            "grid_refs": []
+          },
+          {
+            "key": "same_object",
+            "status": "pass",
+            "weight_pct": 15,
+            "explanation_vi": "Cùng một chiếc bình men lam ở nhịp toàn cảnh và nhịp cận cảnh.",
+            "grid_refs": [
+              {
+                "image": "overview",
+                "cell": "B2"
+              },
+              {
+                "image": "closeup",
+                "cell": "B2"
+              }
+            ]
+          },
+          {
+            "key": "damage_consistency",
+            "status": "pass",
+            "weight_pct": 15,
+            "explanation_vi": "Vết mẻ ở miệng bình thấy được ở cả hai nhịp, mép vỡ trông tự nhiên.",
+            "grid_refs": [
+              {
+                "image": "overview",
+                "cell": "B1"
+              },
+              {
+                "image": "closeup",
+                "cell": "B1"
+              }
+            ]
+          },
+          {
+            "key": "reference_match",
+            "status": "pass",
+            "weight_pct": 15,
+            "explanation_vi": "Hoa văn trên bình khớp ảnh gốc của shop.",
+            "grid_refs": [
+              {
+                "image": "reference_1",
+                "cell": "B3"
+              }
+            ]
+          },
+          {
+            "key": "claim_match",
+            "status": "pass",
+            "weight_pct": 20,
+            "explanation_vi": "Người mua nói bình mẻ ở miệng bình, ảnh cho thấy đúng chỗ đó.",
+            "grid_refs": [
+              {
+                "image": "closeup",
+                "cell": "B1"
+              }
+            ]
+          },
+          {
+            "key": "capture_integrity",
+            "status": "pass",
+            "weight_pct": 10,
+            "explanation_vi": "Camera sau của điện thoại, không ẩn ứng dụng, không thấy viền màn hình.",
+            "grid_refs": []
+          }
+        ],
+        "hard_rules": [],
+        "suggested_action": "refund",
+        "summary_vi": "Bằng chứng nhất quán: vết mẻ ở miệng bình khớp lời khiếu nại và khớp ảnh gốc.",
+        "damage_description_vi": "Miệng bình mẻ một miếng nhỏ.",
+        "evidence_images": [
+          {
+            "slot": "overview",
+            "s3_key": "frames/k7m4q2xa/01KB33C5D7E9F1G3H5J7K9M1N3/b1-a1-f1.jpg"
+          },
+          {
+            "slot": "closeup",
+            "s3_key": "frames/k7m4q2xa/01KB33C5D7E9F1G3H5J7K9M1N3/b2-a1-f2.jpg"
+          },
+          {
+            "slot": "reference_1",
+            "s3_key": "references/k7m4q2xa/01KB2X8M1C3D5F7H9J2K4M6N8P.jpg"
+          },
+          {
+            "slot": "reference_2",
+            "s3_key": "references/k7m4q2xa/01KB2X8M1C3D5F7H9J2K4M6N8Q.jpg"
+          }
+        ],
+        "reply_drafts": {
+          "refund": "Shop đã xem ảnh bạn chụp và đồng ý hoàn tiền cho Bình gốm men lam trong đơn DH-8N4P6Q.",
+          "reject": "Shop đã xem ảnh bạn chụp nhưng chưa đủ căn cứ để hoàn tiền cho Bình gốm men lam trong đơn DH-8N4P6Q. Bạn nhắn shop nếu cần trao đổi thêm.",
+          "request_more_evidence": "Shop cần thêm ảnh của Bình gốm men lam để xử lý đơn DH-8N4P6Q. Bạn mở lại link của shop và chụp thêm giúp shop nhé."
+        },
+        "model_tier": "strong",
+        "scoring_version": "scoring-v3",
+        "prompt_version": "assess-v3",
+        "llm_usage": [
+          {
+            "task": "assess",
+            "tier": "strong",
+            "provider": "anthropic",
+            "model": "claude-sonnet-5-5",
+            "attempt": 1,
+            "input_tokens": 5200,
+            "output_tokens": 820,
+            "latency_ms": 8700,
+            "cost_usd_micros": 18600,
+            "ok": true,
+            "error_code": null
+          }
+        ]
+      },
+      "label": "trusted",
+      "trust_score": 100,
+      "evidence_images": [
+        {
+          "slot": "overview",
+          "url": "https://tk-prod-media-123456789012.s3.ap-southeast-2.amazonaws.com/frames/k7m4q2xa/01KB33C5D7E9F1G3H5J7K9M1N3/b1-a1-f1.jpg?X-Amz-Algorithm=AWS4-HMAC-SHA256&X-Amz-Credential=ASIAEXAMPLE%2F20261129%2Fap-southeast-2%2Fs3%2Faws4_request&X-Amz-Date=20261129T080000Z&X-Amz-Expires=900&X-Amz-SignedHeaders=host&X-Amz-Signature=3f1c0e9d2b7a4c6e8f0a1b2c3d4e5f60718293a4b5c6d7e8f90a1b2c3d4e5f6a"
+        },
+        {
+          "slot": "closeup",
+          "url": "https://tk-prod-media-123456789012.s3.ap-southeast-2.amazonaws.com/frames/k7m4q2xa/01KB33C5D7E9F1G3H5J7K9M1N3/b2-a1-f2.jpg?X-Amz-Algorithm=AWS4-HMAC-SHA256&X-Amz-Credential=ASIAEXAMPLE%2F20261129%2Fap-southeast-2%2Fs3%2Faws4_request&X-Amz-Date=20261129T080000Z&X-Amz-Expires=900&X-Amz-SignedHeaders=host&X-Amz-Signature=3f1c0e9d2b7a4c6e8f0a1b2c3d4e5f60718293a4b5c6d7e8f90a1b2c3d4e5f6a"
+        },
+        {
+          "slot": "reference_1",
+          "url": "https://tk-prod-media-123456789012.s3.ap-southeast-2.amazonaws.com/references/k7m4q2xa/01KB2X8M1C3D5F7H9J2K4M6N8P.jpg?X-Amz-Algorithm=AWS4-HMAC-SHA256&X-Amz-Credential=ASIAEXAMPLE%2F20261129%2Fap-southeast-2%2Fs3%2Faws4_request&X-Amz-Date=20261129T080000Z&X-Amz-Expires=900&X-Amz-SignedHeaders=host&X-Amz-Signature=3f1c0e9d2b7a4c6e8f0a1b2c3d4e5f60718293a4b5c6d7e8f90a1b2c3d4e5f6a"
+        },
+        {
+          "slot": "reference_2",
+          "url": "https://tk-prod-media-123456789012.s3.ap-southeast-2.amazonaws.com/references/k7m4q2xa/01KB2X8M1C3D5F7H9J2K4M6N8Q.jpg?X-Amz-Algorithm=AWS4-HMAC-SHA256&X-Amz-Credential=ASIAEXAMPLE%2F20261129%2Fap-southeast-2%2Fs3%2Faws4_request&X-Amz-Date=20261129T080000Z&X-Amz-Expires=900&X-Amz-SignedHeaders=host&X-Amz-Signature=3f1c0e9d2b7a4c6e8f0a1b2c3d4e5f60718293a4b5c6d7e8f90a1b2c3d4e5f6a"
+        }
+      ],
+      "decision": {
+        "decision": "refund",
+        "note": null,
+        "decided_at": "2026-11-29T09:35:00.000Z"
+      }
+    },
+    {
+      "item_id": "i2",
+      "product_id": "01KB2XB4D6F8H0K2M4P6R8T0VW",
+      "product_name": "Đĩa gốm men lam",
+      "price_vnd": 400000,
+      "quantity": 1,
+      "line_value_vnd": 400000,
+      "reference_images": [
+        {
+          "image_id": "01KB2XB2A4C6E8G0J2M4N6Q8S0",
+          "url": "https://tk-prod-media-123456789012.s3.ap-southeast-2.amazonaws.com/references/k7m4q2xa/01KB2XB2A4C6E8G0J2M4N6Q8S0.jpg?X-Amz-Algorithm=AWS4-HMAC-SHA256&X-Amz-Credential=ASIAEXAMPLE%2F20261129%2Fap-southeast-2%2Fs3%2Faws4_request&X-Amz-Date=20261129T080000Z&X-Amz-Expires=900&X-Amz-SignedHeaders=host&X-Amz-Signature=3f1c0e9d2b7a4c6e8f0a1b2c3d4e5f60718293a4b5c6d7e8f90a1b2c3d4e5f6a"
+        }
+      ],
+      "complaint_text": "Đĩa giao tới có men xanh nhạt, không phải xanh đậm như ảnh của shop.",
+      "classification": {
+        "item_id": "i2",
+        "group": "wrong_item",
+        "wrong_item_kind": "color",
+        "damage_location_vi": "màu men của đĩa",
+        "product_mismatch": false,
+        "product_mismatch_note_vi": null
+      },
+      "verdict": {
+        "schema_version": "1.0",
+        "request_id": "01KB33C5D7E9F1G3H5J7K9M1N3",
+        "item_id": "i2",
+        "label": "need_more_evidence",
+        "trust_score": 91,
+        "signals": [
+          {
+            "key": "challenge_compliance",
+            "status": "pass",
+            "weight_pct": 25,
+            "explanation_vi": "Nhịp toàn cảnh, cận cảnh và đổi góc của đĩa đều đạt ngay lần đầu.",
+            "grid_refs": []
+          },
+          {
+            "key": "same_object",
+            "status": "pass",
+            "weight_pct": 15,
+            "explanation_vi": "Cùng một chiếc đĩa ở cả ba nhịp: vành đĩa và hoa văn trùng nhau.",
+            "grid_refs": [
+              {
+                "image": "overview",
+                "cell": "C2"
+              },
+              {
+                "image": "closeup",
+                "cell": "B2"
+              },
+              {
+                "image": "rotate",
+                "cell": "B2"
+              }
+            ]
+          },
+          {
+            "key": "damage_consistency",
+            "status": "not_applicable",
+            "weight_pct": 15,
+            "explanation_vi": "Khiếu nại về màu, không có vết hỏng để so.",
+            "grid_refs": []
+          },
+          {
+            "key": "reference_match",
+            "status": "unclear",
+            "weight_pct": 15,
+            "explanation_vi": "Men đĩa trong ảnh nhạt hơn ảnh gốc, nhưng ánh đèn vàng có thể làm lệch màu.",
+            "grid_refs": [
+              {
+                "image": "closeup",
+                "cell": "B2"
+              },
+              {
+                "image": "reference_1",
+                "cell": "B2"
+              }
+            ]
+          },
+          {
+            "key": "claim_match",
+            "status": "pass",
+            "weight_pct": 20,
+            "explanation_vi": "Đĩa trong ảnh có men xanh nhạt như người mua nói.",
+            "grid_refs": [
+              {
+                "image": "closeup",
+                "cell": "B2"
+              }
+            ]
+          },
+          {
+            "key": "capture_integrity",
+            "status": "pass",
+            "weight_pct": 10,
+            "explanation_vi": "Camera sau của điện thoại, không ẩn ứng dụng, không thấy viền màn hình.",
+            "grid_refs": []
+          }
+        ],
+        "hard_rules": [],
+        "suggested_action": "request_more_evidence",
+        "summary_vi": "Màu đĩa có vẻ nhạt hơn ảnh gốc, nhưng ánh sáng có thể là nguyên nhân; nên xin thêm ảnh chụp dưới ánh sáng tự nhiên.",
+        "damage_description_vi": "Men đĩa xanh nhạt hơn ảnh gốc.",
+        "evidence_images": [
+          {
+            "slot": "overview",
+            "s3_key": "frames/k7m4q2xa/01KB33C5D7E9F1G3H5J7K9M1N3/b1-a1-f1.jpg"
+          },
+          {
+            "slot": "closeup",
+            "s3_key": "frames/k7m4q2xa/01KB33C5D7E9F1G3H5J7K9M1N3/b3-a1-f1.jpg"
+          },
+          {
+            "slot": "rotate",
+            "s3_key": "frames/k7m4q2xa/01KB33C5D7E9F1G3H5J7K9M1N3/b4-a1-f0.jpg"
+          },
+          {
+            "slot": "reference_1",
+            "s3_key": "references/k7m4q2xa/01KB2XB2A4C6E8G0J2M4N6Q8S0.jpg"
+          }
+        ],
+        "reply_drafts": {
+          "refund": "Shop đã xem ảnh bạn chụp và đồng ý hoàn tiền cho Đĩa gốm men lam trong đơn DH-8N4P6Q.",
+          "reject": "Shop đã xem ảnh bạn chụp nhưng chưa đủ căn cứ để hoàn tiền cho Đĩa gốm men lam trong đơn DH-8N4P6Q. Bạn nhắn shop nếu cần trao đổi thêm.",
+          "request_more_evidence": "Shop cần thêm ảnh của Đĩa gốm men lam để xử lý đơn DH-8N4P6Q. Bạn mở lại link của shop và chụp thêm giúp shop nhé."
+        },
+        "model_tier": "strong",
+        "scoring_version": "scoring-v3",
+        "prompt_version": "assess-v3",
+        "llm_usage": [
+          {
+            "task": "assess",
+            "tier": "strong",
+            "provider": "anthropic",
+            "model": "claude-sonnet-5-5",
+            "attempt": 1,
+            "input_tokens": 6100,
+            "output_tokens": 870,
+            "latency_ms": 9300,
+            "cost_usd_micros": 20900,
+            "ok": true,
+            "error_code": null
+          }
+        ]
+      },
+      "label": "need_more_evidence",
+      "trust_score": 91,
+      "evidence_images": [
+        {
+          "slot": "overview",
+          "url": "https://tk-prod-media-123456789012.s3.ap-southeast-2.amazonaws.com/frames/k7m4q2xa/01KB33C5D7E9F1G3H5J7K9M1N3/b1-a1-f1.jpg?X-Amz-Algorithm=AWS4-HMAC-SHA256&X-Amz-Credential=ASIAEXAMPLE%2F20261129%2Fap-southeast-2%2Fs3%2Faws4_request&X-Amz-Date=20261129T080000Z&X-Amz-Expires=900&X-Amz-SignedHeaders=host&X-Amz-Signature=3f1c0e9d2b7a4c6e8f0a1b2c3d4e5f60718293a4b5c6d7e8f90a1b2c3d4e5f6a"
+        },
+        {
+          "slot": "closeup",
+          "url": "https://tk-prod-media-123456789012.s3.ap-southeast-2.amazonaws.com/frames/k7m4q2xa/01KB33C5D7E9F1G3H5J7K9M1N3/b3-a1-f1.jpg?X-Amz-Algorithm=AWS4-HMAC-SHA256&X-Amz-Credential=ASIAEXAMPLE%2F20261129%2Fap-southeast-2%2Fs3%2Faws4_request&X-Amz-Date=20261129T080000Z&X-Amz-Expires=900&X-Amz-SignedHeaders=host&X-Amz-Signature=3f1c0e9d2b7a4c6e8f0a1b2c3d4e5f60718293a4b5c6d7e8f90a1b2c3d4e5f6a"
+        },
+        {
+          "slot": "rotate",
+          "url": "https://tk-prod-media-123456789012.s3.ap-southeast-2.amazonaws.com/frames/k7m4q2xa/01KB33C5D7E9F1G3H5J7K9M1N3/b4-a1-f0.jpg?X-Amz-Algorithm=AWS4-HMAC-SHA256&X-Amz-Credential=ASIAEXAMPLE%2F20261129%2Fap-southeast-2%2Fs3%2Faws4_request&X-Amz-Date=20261129T080000Z&X-Amz-Expires=900&X-Amz-SignedHeaders=host&X-Amz-Signature=3f1c0e9d2b7a4c6e8f0a1b2c3d4e5f60718293a4b5c6d7e8f90a1b2c3d4e5f6a"
+        },
+        {
+          "slot": "reference_1",
+          "url": "https://tk-prod-media-123456789012.s3.ap-southeast-2.amazonaws.com/references/k7m4q2xa/01KB2XB2A4C6E8G0J2M4N6Q8S0.jpg?X-Amz-Algorithm=AWS4-HMAC-SHA256&X-Amz-Credential=ASIAEXAMPLE%2F20261129%2Fap-southeast-2%2Fs3%2Faws4_request&X-Amz-Date=20261129T080000Z&X-Amz-Expires=900&X-Amz-SignedHeaders=host&X-Amz-Signature=3f1c0e9d2b7a4c6e8f0a1b2c3d4e5f60718293a4b5c6d7e8f90a1b2c3d4e5f6a"
+        }
+      ],
+      "decision": {
+        "decision": "request_more_evidence",
+        "note": "Cần ảnh rõ phần men ở đáy đĩa.",
+        "decided_at": "2026-11-29T09:35:00.000Z"
+      }
+    },
+    {
+      "item_id": "i3",
+      "product_id": "01KB2W7N3P5R7T9V1X3Z5B7D9F",
+      "product_name": "Cốc sứ trắng",
+      "price_vnd": 120000,
+      "quantity": 3,
+      "line_value_vnd": 360000,
+      "reference_images": [],
+      "complaint_text": "Trong hộp không có chiếc cốc nào, đáng lẽ phải có 3 chiếc.",
+      "classification": {
+        "item_id": "i3",
+        "group": "not_verifiable",
+        "wrong_item_kind": null,
+        "damage_location_vi": null,
+        "product_mismatch": false,
+        "product_mismatch_note_vi": null
+      },
+      "verdict": null,
+      "label": "not_photo_verified",
+      "trust_score": null,
+      "evidence_images": [],
+      "decision": {
+        "decision": "refund",
+        "note": "Shop gửi bù 3 chiếc cốc còn thiếu.",
+        "decided_at": "2026-11-29T09:20:00.000Z"
+      }
+    }
+  ],
+  "capture": [
+    {
+      "index": 1,
+      "role": "overview",
+      "template_id": "overview_fingers",
+      "item_ids": [
+        "i1",
+        "i2"
+      ],
+      "status": "passed",
+      "attempts": [
+        {
+          "attempt": 1,
+          "instruction_vi": "Đặt Bình gốm men lam và Đĩa gốm men lam trong khung, giơ 2 ngón tay ở bên phải. Viết số 529 lên một tờ giấy và đặt tờ giấy trong khung.",
+          "outcome": "pass",
+          "hint_vi": null,
+          "frames": [
+            {
+              "frame_index": 0,
+              "url": "https://tk-prod-media-123456789012.s3.ap-southeast-2.amazonaws.com/frames/k7m4q2xa/01KB33C5D7E9F1G3H5J7K9M1N3/b1-a1-f0.jpg?X-Amz-Algorithm=AWS4-HMAC-SHA256&X-Amz-Credential=ASIAEXAMPLE%2F20261129%2Fap-southeast-2%2Fs3%2Faws4_request&X-Amz-Date=20261129T080000Z&X-Amz-Expires=900&X-Amz-SignedHeaders=host&X-Amz-Signature=3f1c0e9d2b7a4c6e8f0a1b2c3d4e5f60718293a4b5c6d7e8f90a1b2c3d4e5f6a"
+            },
+            {
+              "frame_index": 1,
+              "url": "https://tk-prod-media-123456789012.s3.ap-southeast-2.amazonaws.com/frames/k7m4q2xa/01KB33C5D7E9F1G3H5J7K9M1N3/b1-a1-f1.jpg?X-Amz-Algorithm=AWS4-HMAC-SHA256&X-Amz-Credential=ASIAEXAMPLE%2F20261129%2Fap-southeast-2%2Fs3%2Faws4_request&X-Amz-Date=20261129T080000Z&X-Amz-Expires=900&X-Amz-SignedHeaders=host&X-Amz-Signature=3f1c0e9d2b7a4c6e8f0a1b2c3d4e5f60718293a4b5c6d7e8f90a1b2c3d4e5f6a"
+            },
+            {
+              "frame_index": 2,
+              "url": "https://tk-prod-media-123456789012.s3.ap-southeast-2.amazonaws.com/frames/k7m4q2xa/01KB33C5D7E9F1G3H5J7K9M1N3/b1-a1-f2.jpg?X-Amz-Algorithm=AWS4-HMAC-SHA256&X-Amz-Credential=ASIAEXAMPLE%2F20261129%2Fap-southeast-2%2Fs3%2Faws4_request&X-Amz-Date=20261129T080000Z&X-Amz-Expires=900&X-Amz-SignedHeaders=host&X-Amz-Signature=3f1c0e9d2b7a4c6e8f0a1b2c3d4e5f60718293a4b5c6d7e8f90a1b2c3d4e5f6a"
+            }
+          ],
+          "issued_at": "2026-11-29T08:41:10.000Z",
+          "completed_at": "2026-11-29T08:41:26.300Z"
+        }
+      ]
+    },
+    {
+      "index": 2,
+      "role": "closeup",
+      "template_id": "closeup_point",
+      "item_ids": [
+        "i1"
+      ],
+      "status": "passed",
+      "attempts": [
+        {
+          "attempt": 1,
+          "instruction_vi": "Đưa máy lại gần Bình gốm men lam, dùng ngón trỏ chỉ vào miệng bình từ phía trên.",
+          "outcome": "pass",
+          "hint_vi": null,
+          "frames": [
+            {
+              "frame_index": 0,
+              "url": "https://tk-prod-media-123456789012.s3.ap-southeast-2.amazonaws.com/frames/k7m4q2xa/01KB33C5D7E9F1G3H5J7K9M1N3/b2-a1-f0.jpg?X-Amz-Algorithm=AWS4-HMAC-SHA256&X-Amz-Credential=ASIAEXAMPLE%2F20261129%2Fap-southeast-2%2Fs3%2Faws4_request&X-Amz-Date=20261129T080000Z&X-Amz-Expires=900&X-Amz-SignedHeaders=host&X-Amz-Signature=3f1c0e9d2b7a4c6e8f0a1b2c3d4e5f60718293a4b5c6d7e8f90a1b2c3d4e5f6a"
+            },
+            {
+              "frame_index": 1,
+              "url": "https://tk-prod-media-123456789012.s3.ap-southeast-2.amazonaws.com/frames/k7m4q2xa/01KB33C5D7E9F1G3H5J7K9M1N3/b2-a1-f1.jpg?X-Amz-Algorithm=AWS4-HMAC-SHA256&X-Amz-Credential=ASIAEXAMPLE%2F20261129%2Fap-southeast-2%2Fs3%2Faws4_request&X-Amz-Date=20261129T080000Z&X-Amz-Expires=900&X-Amz-SignedHeaders=host&X-Amz-Signature=3f1c0e9d2b7a4c6e8f0a1b2c3d4e5f60718293a4b5c6d7e8f90a1b2c3d4e5f6a"
+            },
+            {
+              "frame_index": 2,
+              "url": "https://tk-prod-media-123456789012.s3.ap-southeast-2.amazonaws.com/frames/k7m4q2xa/01KB33C5D7E9F1G3H5J7K9M1N3/b2-a1-f2.jpg?X-Amz-Algorithm=AWS4-HMAC-SHA256&X-Amz-Credential=ASIAEXAMPLE%2F20261129%2Fap-southeast-2%2Fs3%2Faws4_request&X-Amz-Date=20261129T080000Z&X-Amz-Expires=900&X-Amz-SignedHeaders=host&X-Amz-Signature=3f1c0e9d2b7a4c6e8f0a1b2c3d4e5f60718293a4b5c6d7e8f90a1b2c3d4e5f6a"
+            }
+          ],
+          "issued_at": "2026-11-29T08:41:45.000Z",
+          "completed_at": "2026-11-29T08:42:01.800Z"
+        }
+      ]
+    },
+    {
+      "index": 3,
+      "role": "closeup",
+      "template_id": "closeup_point",
+      "item_ids": [
+        "i2"
+      ],
+      "status": "passed",
+      "attempts": [
+        {
+          "attempt": 1,
+          "instruction_vi": "Đưa máy lại gần Đĩa gốm men lam, dùng ngón trỏ chỉ vào màu men của đĩa từ bên trái.",
+          "outcome": "pass",
+          "hint_vi": null,
+          "frames": [
+            {
+              "frame_index": 0,
+              "url": "https://tk-prod-media-123456789012.s3.ap-southeast-2.amazonaws.com/frames/k7m4q2xa/01KB33C5D7E9F1G3H5J7K9M1N3/b3-a1-f0.jpg?X-Amz-Algorithm=AWS4-HMAC-SHA256&X-Amz-Credential=ASIAEXAMPLE%2F20261129%2Fap-southeast-2%2Fs3%2Faws4_request&X-Amz-Date=20261129T080000Z&X-Amz-Expires=900&X-Amz-SignedHeaders=host&X-Amz-Signature=3f1c0e9d2b7a4c6e8f0a1b2c3d4e5f60718293a4b5c6d7e8f90a1b2c3d4e5f6a"
+            },
+            {
+              "frame_index": 1,
+              "url": "https://tk-prod-media-123456789012.s3.ap-southeast-2.amazonaws.com/frames/k7m4q2xa/01KB33C5D7E9F1G3H5J7K9M1N3/b3-a1-f1.jpg?X-Amz-Algorithm=AWS4-HMAC-SHA256&X-Amz-Credential=ASIAEXAMPLE%2F20261129%2Fap-southeast-2%2Fs3%2Faws4_request&X-Amz-Date=20261129T080000Z&X-Amz-Expires=900&X-Amz-SignedHeaders=host&X-Amz-Signature=3f1c0e9d2b7a4c6e8f0a1b2c3d4e5f60718293a4b5c6d7e8f90a1b2c3d4e5f6a"
+            },
+            {
+              "frame_index": 2,
+              "url": "https://tk-prod-media-123456789012.s3.ap-southeast-2.amazonaws.com/frames/k7m4q2xa/01KB33C5D7E9F1G3H5J7K9M1N3/b3-a1-f2.jpg?X-Amz-Algorithm=AWS4-HMAC-SHA256&X-Amz-Credential=ASIAEXAMPLE%2F20261129%2Fap-southeast-2%2Fs3%2Faws4_request&X-Amz-Date=20261129T080000Z&X-Amz-Expires=900&X-Amz-SignedHeaders=host&X-Amz-Signature=3f1c0e9d2b7a4c6e8f0a1b2c3d4e5f60718293a4b5c6d7e8f90a1b2c3d4e5f6a"
+            }
+          ],
+          "issued_at": "2026-11-29T08:42:20.000Z",
+          "completed_at": "2026-11-29T08:42:36.900Z"
+        }
+      ]
+    },
+    {
+      "index": 4,
+      "role": "rotate",
+      "template_id": "rotate_view",
+      "item_ids": [
+        "i2"
+      ],
+      "status": "passed",
+      "attempts": [
+        {
+          "attempt": 1,
+          "instruction_vi": "Xoay Đĩa gốm men lam sang trái để thấy mặt bên, vẫn giữ màu men của đĩa trong khung.",
+          "outcome": "pass",
+          "hint_vi": null,
+          "frames": [
+            {
+              "frame_index": 0,
+              "url": "https://tk-prod-media-123456789012.s3.ap-southeast-2.amazonaws.com/frames/k7m4q2xa/01KB33C5D7E9F1G3H5J7K9M1N3/b4-a1-f0.jpg?X-Amz-Algorithm=AWS4-HMAC-SHA256&X-Amz-Credential=ASIAEXAMPLE%2F20261129%2Fap-southeast-2%2Fs3%2Faws4_request&X-Amz-Date=20261129T080000Z&X-Amz-Expires=900&X-Amz-SignedHeaders=host&X-Amz-Signature=3f1c0e9d2b7a4c6e8f0a1b2c3d4e5f60718293a4b5c6d7e8f90a1b2c3d4e5f6a"
+            },
+            {
+              "frame_index": 1,
+              "url": "https://tk-prod-media-123456789012.s3.ap-southeast-2.amazonaws.com/frames/k7m4q2xa/01KB33C5D7E9F1G3H5J7K9M1N3/b4-a1-f1.jpg?X-Amz-Algorithm=AWS4-HMAC-SHA256&X-Amz-Credential=ASIAEXAMPLE%2F20261129%2Fap-southeast-2%2Fs3%2Faws4_request&X-Amz-Date=20261129T080000Z&X-Amz-Expires=900&X-Amz-SignedHeaders=host&X-Amz-Signature=3f1c0e9d2b7a4c6e8f0a1b2c3d4e5f60718293a4b5c6d7e8f90a1b2c3d4e5f6a"
+            },
+            {
+              "frame_index": 2,
+              "url": "https://tk-prod-media-123456789012.s3.ap-southeast-2.amazonaws.com/frames/k7m4q2xa/01KB33C5D7E9F1G3H5J7K9M1N3/b4-a1-f2.jpg?X-Amz-Algorithm=AWS4-HMAC-SHA256&X-Amz-Credential=ASIAEXAMPLE%2F20261129%2Fap-southeast-2%2Fs3%2Faws4_request&X-Amz-Date=20261129T080000Z&X-Amz-Expires=900&X-Amz-SignedHeaders=host&X-Amz-Signature=3f1c0e9d2b7a4c6e8f0a1b2c3d4e5f60718293a4b5c6d7e8f90a1b2c3d4e5f6a"
+            }
+          ],
+          "issued_at": "2026-11-29T08:42:55.000Z",
+          "completed_at": "2026-11-29T08:43:11.200Z"
+        }
+      ]
+    }
+  ],
+  "frames_deleted": false,
+  "log": [
+    {
+      "at": "2026-11-29T08:40:00.000Z",
+      "actor": "buyer",
+      "action": "request_created",
+      "detail_vi": "Người mua gửi yêu cầu cho 3 món của đơn DH-8N4P6Q."
+    },
+    {
+      "at": "2026-11-29T08:40:01.100Z",
+      "actor": "system",
+      "action": "request_classified",
+      "detail_vi": "Phân loại: 2 món cần chụp, 1 món chưa xác thực bằng ảnh."
+    },
+    {
+      "at": "2026-11-29T08:43:11.200Z",
+      "actor": "buyer",
+      "action": "capture_completed",
+      "detail_vi": "Chụp xong 4 nhịp."
+    },
+    {
+      "at": "2026-11-29T08:43:33.000Z",
+      "actor": "system",
+      "action": "assessment_ready",
+      "detail_vi": "Kết luận: Bình gốm men lam Đáng tin, 100 điểm; Đĩa gốm men lam Cần thêm bằng chứng, 91 điểm."
+    },
+    {
+      "at": "2026-11-29T09:20:00.000Z",
+      "actor": "seller",
+      "action": "decision_recorded",
+      "detail_vi": "Người bán chọn Hoàn tiền cho Cốc sứ trắng."
+    },
+    {
+      "at": "2026-11-29T09:20:00.200Z",
+      "actor": "system",
+      "action": "email_sent",
+      "detail_vi": "Đã gửi email quyết định cho 1 sản phẩm."
+    },
+    {
+      "at": "2026-11-29T09:35:00.000Z",
+      "actor": "seller",
+      "action": "decision_recorded",
+      "detail_vi": "Người bán chọn Hoàn tiền cho Bình gốm men lam."
+    },
+    {
+      "at": "2026-11-29T09:35:00.000Z",
+      "actor": "seller",
+      "action": "decision_recorded",
+      "detail_vi": "Người bán chọn Yêu cầu thêm bằng chứng cho Đĩa gốm men lam."
+    },
+    {
+      "at": "2026-11-29T09:35:13.000Z",
+      "actor": "system",
+      "action": "email_failed",
+      "detail_vi": "Chưa gửi được email quyết định cho 2 sản phẩm."
+    }
+  ],
+  "emails": [
+    {
+      "email_id": "01KB33C5D7E9F1G3H5J7K9M1N3-1",
+      "created_at": "2026-11-29T09:20:00.000Z",
+      "item_ids": [
+        "i3"
+      ],
+      "status": "sent",
+      "error_vi": null,
+      "subject": "Gốm Lan Bát Tràng đã xử lý yêu cầu hoàn hàng của bạn",
+      "body_text": "Chào bạn,\n\nCốc sứ trắng (số lượng 3): shop đồng ý hoàn tiền 360.000 ₫.\n\nTổng tiền hoàn: 360.000 ₫.\n\nEmail này được gửi tự động theo quyết định của shop Gốm Lan Bát Tràng.",
+      "sent_at": "2026-11-29T09:20:00.200Z"
+    },
+    {
+      "email_id": "01KB33C5D7E9F1G3H5J7K9M1N3-2",
+      "created_at": "2026-11-29T09:35:00.000Z",
+      "item_ids": [
+        "i1",
+        "i2"
+      ],
+      "status": "failed",
+      "error_vi": "Chưa gửi được email. Nội dung vẫn lưu ở đây.",
+      "subject": "Gốm Lan Bát Tràng đã cập nhật quyết định cho yêu cầu hoàn hàng của bạn",
+      "body_text": "Chào bạn,\n\nBình gốm men lam (số lượng 1): shop đồng ý hoàn tiền 950.000 ₫.\n\nĐĩa gốm men lam: shop cần thêm ảnh. Bạn mở https://d1abcd2efgh3ij.cloudfront.net/s/k7m4q2xa, nhập lại mã đơn của bạn và chụp lại sản phẩm này.\n\nTổng tiền hoàn: 950.000 ₫.\n\nEmail này được gửi tự động theo quyết định của shop Gốm Lan Bát Tràng.",
+      "sent_at": null
+    }
+  ]
+}

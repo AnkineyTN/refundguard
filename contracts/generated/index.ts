@@ -388,6 +388,21 @@ export type CaptureSessionStatus = "open" | "assessing" | "extra_pending" | "com
  */
 export type ClassificationSource = "model" | "fallback";
 /**
+ * Why a decision email is failed, as stored on the record (docs/contracts/data.md, table requests). Not returned by the API: DecisionEmailView carries error_vi instead.
+ *
+ * This interface was referenced by `RefundGuardContracts`'s JSON-Schema
+ * via the `definition` "decision_email_error_code".
+ */
+export type DecisionEmailErrorCode =
+  "rate_limited_shop" | "rate_limited_recipient" | "smtp_auth" | "smtp_unavailable" | "smtp_rejected";
+/**
+ * State of the email written for one decision round. pending: composed and saved with the decision, not yet sent (a record still pending after 2 minutes is read as failed). not_sent: stage local, or sending is switched off; the text is kept.
+ *
+ * This interface was referenced by `RefundGuardContracts`'s JSON-Schema
+ * via the `definition` "decision_email_status".
+ */
+export type DecisionEmailStatus = "pending" | "sent" | "failed" | "not_sent";
+/**
  * Why mode extra_beat did, or did not, give a beat. ok = a beat is given. label_not_eligible = the verdict label is not need_more_evidence. hard_rule = the verdict has a hard rule, so another beat cannot change the label. no_weak_signal = no signal is fail or unclear. no_template = the catalog has no extra template for the weakest signal.
  *
  * This interface was referenced by `RefundGuardContracts`'s JSON-Schema
@@ -413,7 +428,9 @@ export type LogAction =
   | "handoff_redeemed"
   | "extra_beat_requested"
   | "extra_beat_expired"
-  | "extra_beat_cancelled";
+  | "extra_beat_cancelled"
+  | "email_sent"
+  | "email_failed";
 /**
  * This interface was referenced by `RefundGuardContracts`'s JSON-Schema
  * via the `definition` "log_actor".
@@ -1671,6 +1688,31 @@ export interface ClassifyResult {
   challenge: Challenge | null;
 }
 /**
+ * The email composed for one decision round of the request (the seller pressed 'Gửi quyết định' once). The buyer address and the sender are never returned. subject and body_text are what was or would be sent; they hold no order code, phone number or internal note. error_vi is null unless the email did not go out; for not_sent it explains the test mode.
+ *
+ * This interface was referenced by `RefundGuardContracts`'s JSON-Schema
+ * via the `definition` "decision_email_view".
+ */
+export interface DecisionEmailView {
+  /**
+   * {request_id}-{round}: the key that stops a round from being sent twice.
+   */
+  email_id: string;
+  created_at: string;
+  /**
+   * The order lines of that decision round.
+   *
+   * @minItems 1
+   * @maxItems 10
+   */
+  item_ids: ItemId[];
+  status: DecisionEmailStatus;
+  error_vi: string | null;
+  subject: string;
+  body_text: string;
+  sent_at: string | null;
+}
+/**
  * This interface was referenced by `RefundGuardContracts`'s JSON-Schema
  * via the `definition` "decision_item".
  */
@@ -1985,7 +2027,7 @@ export interface ProductUpdateRequest {
   image_ids?: Ulid[];
 }
 /**
- * Response of GET /api/seller/requests/{request_id} and of the decision, reopen and delete-frames endpoints. label and trust_score follow the rule of RequestSummary. capture is empty when every item is group (c). extra_deadline_at is (P1) the end of the invitation to photograph an extra beat, shown while status is awaiting_extra; it is null or absent when there is none. Items have extra_beat; capture holds the extra beats too (role extra).
+ * Response of GET /api/seller/requests/{request_id} and of the decision, reopen and delete-frames endpoints. label and trust_score follow the rule of RequestSummary. capture is empty when every item is group (c). extra_deadline_at is (P1) the end of the invitation to photograph an extra beat, shown while status is awaiting_extra; it is null or absent when there is none. Items have extra_beat; capture holds the extra beats too (role extra). emails lists the decision emails sent to the buyer, newest last.
  *
  * This interface was referenced by `RefundGuardContracts`'s JSON-Schema
  * via the `definition` "request_detail".
@@ -2012,6 +2054,12 @@ export interface RequestDetail {
   frames_deleted: boolean;
   log: LogEntry[];
   extra_deadline_at?: string | null;
+  /**
+   * The emails of the decision rounds, oldest first, at most 20 (the oldest is dropped beyond that). Absent or null when no decision has been sent.
+   *
+   * @maxItems 20
+   */
+  emails?: DecisionEmailView[] | null;
 }
 /**
  * This interface was referenced by `RefundGuardContracts`'s JSON-Schema
