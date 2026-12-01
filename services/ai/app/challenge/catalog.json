@@ -1,5 +1,5 @@
 {
-  "catalog_version": "catalog-2026-11-30",
+  "catalog_version": "catalog-2026-12-01",
   "code_instruction_vi": "Viết số {code} lên một tờ giấy và đặt tờ giấy trong khung.",
   "templates": [
     {
@@ -37,6 +37,46 @@
       "instruction_vi": "Xoay {product_name} sang {rotate_vi} để thấy mặt bên, vẫn giữ {damage_location_vi} trong khung.",
       "must_see_en": "Change of angle. The item is turned toward the requested side so the view differs clearly from the closeup, it is still the same object, and the spot the buyer complains about stays in the frame.",
       "measured_accuracy_pct": null
+    },
+    {
+      "id": "extra_same_object",
+      "role": "extra",
+      "wrong_item_kind": null,
+      "random_params": ["fingers", "hand_side"],
+      "instruction_vi": "Để cả {product_name} trong khung, thấy rõ {damage_location_vi}, giơ {fingers} ngón tay bên {hand_side_vi}.",
+      "must_see_en": "Extra shot in one continuous scene. The whole item is inside the frame, none of it cut by the edge. For a damage complaint, the damaged spot is also clearly visible on the item in the same frame. A hand next to the item shows exactly the requested number of fingers, on the requested side of the item: left or right as seen from the camera (the left of the image is left). It must be the same physical object as in the closeup.",
+      "measured_accuracy_pct": null,
+      "target_signal": "same_object"
+    },
+    {
+      "id": "extra_damage_angle",
+      "role": "extra",
+      "wrong_item_kind": null,
+      "random_params": ["rotate"],
+      "instruction_vi": "Nghiêng {product_name} sang {rotate_vi} để thấy {damage_location_vi} từ một góc khác, vẫn giữ vật trong khung.",
+      "must_see_en": "Extra shot of the damage from another angle. The item is tilted or turned toward the requested side so the view differs clearly from the closeup, it is still the same physical object, and the spot the buyer complains about stays in the frame.",
+      "measured_accuracy_pct": null,
+      "target_signal": "damage_consistency"
+    },
+    {
+      "id": "extra_reference_view",
+      "role": "extra",
+      "wrong_item_kind": null,
+      "random_params": ["fingers", "hand_side"],
+      "instruction_vi": "Quay mặt có logo hoặc nhãn của {product_name} về phía máy, để cả món trong khung, giơ {fingers} ngón tay bên {hand_side_vi}.",
+      "must_see_en": "Extra shot of the item with the side that has its logo or label turned toward the camera. A hand next to the item shows exactly the requested number of fingers, on the requested side of the item: left or right as seen from the camera (the left of the image is left).",
+      "measured_accuracy_pct": null,
+      "target_signal": "reference_match"
+    },
+    {
+      "id": "extra_claim_point",
+      "role": "extra",
+      "wrong_item_kind": null,
+      "random_params": ["point_from"],
+      "instruction_vi": "Dùng ngón trỏ chỉ thẳng vào {damage_location_vi} của {product_name} từ {point_from_vi}, giữ máy gần cho rõ nét.",
+      "must_see_en": "Extra close shot. One index finger points straight at the exact spot the buyer names in the complaint (the damage, or the part that differs from the order), coming from the requested direction, and that spot is sharp and clearly visible.",
+      "measured_accuracy_pct": null,
+      "target_signal": "claim_match"
     }
   ]
 }

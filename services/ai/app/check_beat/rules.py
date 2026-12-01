@@ -12,15 +12,17 @@
 
 from __future__ import annotations
 
-from collections.abc import Callable, Sequence
+from collections.abc import Callable, Collection, Sequence
 from dataclasses import dataclass
 
-from app.challenge import SIZE_LABEL_TEMPLATE_ID
+from app.challenge import EXTRA_SAME_OBJECT_TEMPLATE_ID, SIZE_LABEL_TEMPLATE_ID
 from app.schemas.generated import (
     BeatCheckInput,
     BeatCheckOutcome,
     BeatObservations,
+    BeatParamKey,
     BeatRole,
+    ComplaintGroup,
     HintCode,
     ImageQuality,
 )
@@ -45,8 +47,18 @@ PASS = Decision(BeatCheckOutcome.pass_, None)
 Check = Callable[[], bool | None]
 
 
-def decide(beat_input: BeatCheckInput, observed: BeatObservations, *, sent_frames: int) -> Decision:
-    """The outcome and the hint code for one attempt. ``sent_frames`` is how many frames the model was given."""
+def decide(
+    beat_input: BeatCheckInput,
+    observed: BeatObservations,
+    *,
+    sent_frames: int,
+    random_params: Collection[BeatParamKey] = (),
+) -> Decision:
+    """The outcome and the hint code for one attempt. ``sent_frames`` is how many frames the model was given.
+
+    ``random_params`` are the parameters of the template of the beat. Only an ``extra`` beat reads them: its checks
+    follow the parameters its template draws (``docs/contracts/ai.md`` section 5).
+    """
     qualities = observed.frame_quality
     if len(qualities) != sent_frames or not qualities:
         # ``check_beat`` turns a model that skips a frame into an error before it gets here.
@@ -57,7 +69,7 @@ def decide(beat_input: BeatCheckInput, observed: BeatObservations, *, sent_frame
         return Decision(BeatCheckOutcome.fail, HintCode.screen_detected)
 
     first_unclear: HintCode | None = None
-    for hint, check in _checks(beat_input, observed):
+    for hint, check in _checks(beat_input, observed, frozenset(random_params)):
         result = check()
         if result is False:
             return Decision(BeatCheckOutcome.fail, hint)
@@ -82,7 +94,9 @@ def best_frame(qualities: Sequence[ImageQuality], frame_indexes: Sequence[int]) 
     return frame_indexes[best_position]
 
 
-def _checks(beat_input: BeatCheckInput, seen: BeatObservations) -> list[tuple[HintCode, Check]]:
+def _checks(
+    beat_input: BeatCheckInput, seen: BeatObservations, random_params: frozenset[BeatParamKey]
+) -> list[tuple[HintCode, Check]]:
     role = beat_input.role
     params = beat_input.params
     if role is BeatRole.overview:
@@ -118,7 +132,45 @@ def _checks(beat_input: BeatCheckInput, seen: BeatObservations) -> list[tuple[Hi
             (HintCode.wrong_rotation, lambda: _equals(seen.rotation, params.rotate)),
             (HintCode.different_object, lambda: _false_only(seen.same_object_as_compare)),
         ]
+    if role is BeatRole.extra:
+        return _extra_checks(beat_input, seen, random_params)
     raise ValueError(f"no rule for role {role.value}")
+
+
+def _extra_checks(
+    beat_input: BeatCheckInput, seen: BeatObservations, random_params: frozenset[BeatParamKey]
+) -> list[tuple[HintCode, Check]]:
+    """The checks of an extra beat: the item, then one group of checks per parameter its template draws.
+
+    The same hints as the other roles. The item and the "same object as the closeup" check always apply; a
+    spot of damage is only asked for a group (a) item, since a group (b) item has no damage to see. The template
+    ``extra_same_object`` also asks for the whole item (and the damage of a group (a) item) in the frame.
+    """
+    params = beat_input.params
+    checks: list[tuple[HintCode, Check]] = [(HintCode.product_not_visible, lambda: seen.product_visible)]
+    has_damage_to_see = not all(item.group is ComplaintGroup.wrong_item for item in beat_input.items)
+    if beat_input.template_id == EXTRA_SAME_OBJECT_TEMPLATE_ID:
+        # This template shows the whole item with its damage in one frame, which is what ties the shot to the closeup.
+        checks.append((HintCode.whole_product_not_visible, lambda: seen.whole_product_visible))
+        if has_damage_to_see:
+            checks.append((HintCode.damage_not_visible, lambda: seen.damage_visible))
+    points = BeatParamKey.point_from in random_params
+    if random_params & {BeatParamKey.fingers, BeatParamKey.hand_side} or points:
+        checks.append((HintCode.hand_not_visible, lambda: seen.hand_visible))
+    if BeatParamKey.fingers in random_params:
+        checks.append((HintCode.finger_count_mismatch, lambda: _equals(seen.finger_count, params.fingers)))
+    if BeatParamKey.hand_side in random_params:
+        checks.append((HintCode.wrong_hand_side, lambda: _equals(seen.hand_side, params.hand_side)))
+    if points:
+        checks.append((HintCode.not_pointing, lambda: seen.points_at_damage))
+        checks.append((HintCode.wrong_point_direction, lambda: _equals(seen.pointing_from, params.point_from)))
+        if has_damage_to_see:
+            checks.append((HintCode.damage_not_visible, lambda: seen.damage_visible))
+    if BeatParamKey.rotate in random_params:
+        checks.append((HintCode.view_not_changed, lambda: seen.view_changed))
+        checks.append((HintCode.wrong_rotation, lambda: _equals(seen.rotation, params.rotate)))
+    checks.append((HintCode.different_object, lambda: _false_only(seen.same_object_as_compare)))
+    return checks
 
 
 def _equals(seen: object | None, wanted: object) -> bool | None:

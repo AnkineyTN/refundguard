@@ -22,6 +22,7 @@ _BEAT_SLOTS: dict[str, ImageSlot] = {
     "overview": ImageSlot.overview,
     "closeup": ImageSlot.closeup,
     "rotate": ImageSlot.rotate,
+    "extra": ImageSlot.extra,
 }
 _REFERENCE_SLOTS = (ImageSlot.reference_1, ImageSlot.reference_2, ImageSlot.reference_3)
 _SIBLING_SLOTS = (ImageSlot.sibling_1, ImageSlot.sibling_2, ImageSlot.sibling_3)
@@ -81,7 +82,7 @@ def choose_frame(beat: AssessBeat) -> ChosenFrame | None:
 
 
 def choose_frames(assess_input: AssessInput) -> list[ChosenFrame]:
-    """One frame per beat, in the order overview, closeup, rotate."""
+    """One frame per beat, in the order overview, closeup, rotate, extra."""
     by_role: dict[str, AssessBeat] = {}
     for beat in assess_input.beats:
         if beat.role.value in by_role:

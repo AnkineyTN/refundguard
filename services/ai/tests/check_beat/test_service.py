@@ -250,25 +250,11 @@ def test_any_llm_error_keeps_its_code(make_error: Callable[[], Exception], code:
 # input problems, found before the model is paid for ----------------------------------------------------------------
 
 
-def test_the_extra_role_is_bad_input() -> None:
+def test_the_extra_role_with_a_template_of_another_role_is_bad_input() -> None:
     beat_input = make_input("closeup").model_copy(update={"role": BeatRole.extra})
     runner, client = runner_for(FakeJSON(passing("closeup")))
     with pytest.raises(BeatCheckError) as raised:
         check_beat(beat_input, runner, images=frames_for(beat_input))
-    assert raised.value.code is AiErrorCode.bad_input
-    assert client.calls == []
-
-
-def test_the_extra_role_is_bad_input_even_with_an_extra_template_in_the_catalog() -> None:
-    base = load_catalog()
-    template = next(t for t in base.templates if t.role is BeatRole.closeup).model_copy(
-        update={"id": "extra_test", "role": BeatRole.extra}
-    )
-    catalog = base.model_copy(update={"templates": [*base.templates, template]})
-    beat_input = make_input("closeup").model_copy(update={"role": BeatRole.extra, "template_id": "extra_test"})
-    runner, client = runner_for(FakeJSON(passing("closeup")))
-    with pytest.raises(BeatCheckError) as raised:
-        check_beat(beat_input, runner, images=frames_for(beat_input), catalog=catalog)
     assert raised.value.code is AiErrorCode.bad_input
     assert client.calls == []
 

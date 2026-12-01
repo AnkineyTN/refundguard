@@ -26,10 +26,9 @@ from app.schemas.generated import (
     BeatCheckResult,
     BeatObservations,
     BeatRole,
+    BeatTemplate,
     LlmTask,
 )
-
-CHECKED_ROLES = (BeatRole.overview, BeatRole.closeup, BeatRole.rotate)
 
 
 def check_beat(
@@ -41,12 +40,12 @@ def check_beat(
 ) -> BeatCheckResult:
     """Check one attempt. ``catalog`` defaults to ``catalog.json``.
 
-    Raises ``BeatCheckError`` for a role that is not checked yet (``extra``), an input that does not fit its role,
+    Raises ``BeatCheckError`` for an unknown template or one of another role, an input that does not fit its role,
     a frame that cannot be read, or a model error (``code`` and ``usages`` are those of the model error).
     All of these but the last are found before the model is paid for.
     """
-    must_see = _must_see(beat_input, catalog if catalog is not None else load_catalog())
-    _check_input(beat_input)
+    template = _template(beat_input, catalog if catalog is not None else load_catalog())
+    _check_input(beat_input, template)
     frames = load_images(beat_input, images)
 
     try:
@@ -54,7 +53,7 @@ def check_beat(
             task=LlmTask.check_beat,
             output_model=BeatObservations,
             system=build_system_prompt(),
-            user_text=build_user_text(beat_input, must_see, frames.names),
+            user_text=build_user_text(beat_input, template.must_see_en, frames.names),
             images=frames.images,
         )
     except LLMError as error:
@@ -71,7 +70,7 @@ def check_beat(
             "the model did not describe the quality of every frame",
             usages=answer.usages,
         )
-    decision = decide(beat_input, observed, sent_frames=sent)
+    decision = decide(beat_input, observed, sent_frames=sent, random_params=template.random_params)
     return BeatCheckResult(
         schema_version="1.0",
         outcome=decision.outcome,
@@ -84,9 +83,7 @@ def check_beat(
     )
 
 
-def _must_see(beat_input: BeatCheckInput, catalog: BeatCatalog) -> str:
-    if beat_input.role not in CHECKED_ROLES:
-        raise BeatCheckError(AiErrorCode.bad_input, f"role {beat_input.role.value} is not checked by check_beat")
+def _template(beat_input: BeatCheckInput, catalog: BeatCatalog) -> BeatTemplate:
     for template in catalog.templates:
         if template.id == beat_input.template_id:
             if template.role is not beat_input.role:
@@ -94,11 +91,11 @@ def _must_see(beat_input: BeatCheckInput, catalog: BeatCatalog) -> str:
                     AiErrorCode.bad_input,
                     f"template {template.id} is for role {template.role.value}, not {beat_input.role.value}",
                 )
-            return template.must_see_en
+            return template
     raise BeatCheckError(AiErrorCode.bad_input, f"unknown template_id {beat_input.template_id}")
 
 
-def _check_input(beat_input: BeatCheckInput) -> None:
+def _check_input(beat_input: BeatCheckInput, template: BeatTemplate) -> None:
     """The parameters and units the role needs; a missing one is a bug of the caller, found before any model call."""
     params = beat_input.params
     missing: list[str] = []
@@ -110,6 +107,9 @@ def _check_input(beat_input: BeatCheckInput) -> None:
         missing = ["point_from"] if params.point_from is None else []
     elif beat_input.role is BeatRole.rotate:
         missing = ["rotate"] if params.rotate is None else []
+    elif beat_input.role is BeatRole.extra:
+        # The checks follow what the template draws, so each of those parameters must have come with the attempt.
+        missing = [key.value for key in template.random_params if getattr(params, key.value) is None]
     if missing:
         raise BeatCheckError(
             AiErrorCode.bad_input, f"params of a {beat_input.role.value} beat lack: {', '.join(missing)}"
