@@ -78,7 +78,7 @@
     },
     "beat_role": {
       "title": "BeatRole",
-      "description": "overview = up to 4 items in one frame, with the finger gesture; closeup = one item, pointing at the damage or showing its size label; rotate = one item picked at random by the server, seen from another angle; extra = (P1) one more beat for an item whose verdict needs more evidence, issued after the assessment. The server never issues an extra beat until P1 is turned on.",
+      "description": "overview = up to 4 items in one frame, with the finger gesture; closeup = one item, pointing at the damage or showing its size label; rotate = one item picked at random by the server, seen from another angle; extra = (P1) one more beat for one item whose verdict needs more evidence, aimed at that verdict's weakest signal and issued after the first assessment (docs/contracts/ai.md, mode extra_beat). The server never issues an extra beat until P1 is turned on (EXTRA_BEAT_ENABLED).",
       "type": "string",
       "enum": ["overview", "closeup", "rotate", "extra"]
     },
@@ -174,9 +174,9 @@
     },
     "image_slot": {
       "title": "ImageSlot",
-      "description": "Image the assessment model saw for one item: the best frame of the item's overview beat, of its closeup beat and, when the server picked this item, of the rotate beat; then the item's reference images; then the closeups of up to 3 other lines of the same product in the request (sibling_1..3). Since T03 an order has no two lines of the same product, so the server never sends these slots; they stay in the contract.",
+      "description": "Image the assessment model saw for one item: the best frame of the item's overview beat, of its closeup beat and, when the server picked this item, of the rotate beat and, (P1) when the item has one, of its extra beat; then the item's reference images; then the closeups of up to 3 other lines of the same product in the request (sibling_1..3). Since T03 an order has no two lines of the same product, so the server never sends these slots; they stay in the contract.",
       "type": "string",
-      "enum": ["overview", "closeup", "rotate", "reference_1", "reference_2", "reference_3", "sibling_1", "sibling_2", "sibling_3"]
+      "enum": ["overview", "closeup", "rotate", "extra", "reference_1", "reference_2", "reference_3", "sibling_1", "sibling_2", "sibling_3"]
     },
     "grid_cell": {
       "title": "GridCell",

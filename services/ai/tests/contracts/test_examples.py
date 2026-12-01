@@ -26,6 +26,12 @@ AJV_ONLY = {
     "verdict.trusted-with-challenge-failed",
     # minProperties is not carried over to Pydantic: the route of PATCH /api/seller/products checks it (C2e).
     "product_update_request.empty",
+    # The rules of the extra beat (A7a1) are cross-field rules in x-validation-only defs: ExtraBeatResult -> A7a2,
+    # BeatTemplate (catalog) -> A7a2.
+    "extra_beat_result.ok-without-beat",
+    "extra_beat_result.not-ok-with-beat",
+    "beat_template.extra-without-target-signal",
+    "beat_template.closeup-with-target-signal",
 }
 
 # Invalid examples whose rule Pydantic does enforce (range, extra="forbid"): both validators reject them.

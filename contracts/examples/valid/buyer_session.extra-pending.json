@@ -25,5 +25,13 @@
       "status": "pending"
     }
   ],
-  "current_beat": null
+  "current_beat": null,
+  "extra_expires_at": "2026-11-29T08:13:37.900Z",
+  "extra_items": [
+    {
+      "item_label": "Bình gốm men lam",
+      "quantity": 3
+    }
+  ],
+  "server_now": "2026-11-29T08:05:12.340Z"
 }

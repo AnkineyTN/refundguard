@@ -1,6 +1,6 @@
 # Hợp đồng hàm AI
 
-Cập nhật: 01/12/2026 (T03). Nguồn: `docs/plan.md` mục 3.4, 3.4.1, 3.6 và việc A2–A5. Schema nằm ở các file `contracts/{ai-envelope,classification,catalog,challenge,beat-check,verdict,capture-meta,common}.schema.json`. Lớp gọi mô hình xem `llm.md`.
+Cập nhật: 01/12/2026 (T03, A7a1). Nguồn: `docs/plan.md` mục 3.4, 3.4.1, 3.6, việc A2–A5 và `tasks/P1-design.md` mục A7a. Schema nằm ở các file `contracts/{ai-envelope,classification,catalog,challenge,beat-check,verdict,extra-beat,capture-meta,common}.schema.json`. Lớp gọi mô hình xem `llm.md`.
 
 ## 1. Vai trò
 
@@ -16,16 +16,19 @@ Cập nhật: 01/12/2026 (T03). Nguồn: `docs/plan.md` mục 3.4, 3.4.1, 3.6 v�
 | `classify` | `AiClassifyRequest` (`input`: `ClassifyInput`) | `ClassifyResult` | `fast` |
 | `check_beat` | `AiCheckBeatRequest` (`input`: `BeatCheckInput`) | `BeatCheckResult` | `fast` |
 | `assess` | `AiAssessRequest` (`input`: `AssessInput` của một món) | `Verdict` của món đó | `input.tier`: `assess_tier` của yêu cầu (`strong`, hoặc `fast` khi ngân sách không đủ) |
+| `extra_beat` (P1) | `AiExtraBeatRequest` (`input`: `ExtraBeatInput` của một món) | `ExtraBeatResult` | Không gọi mô hình |
 
-- Mọi request có `schema_version: "1.0"`. `AiRequest` là hợp của 3 loại request.
+- Mọi request có `schema_version: "1.0"`. `AiRequest` là hợp của 4 loại request. `extra_beat` chỉ được gọi khi P1 bật (`EXTRA_BEAT_ENABLED`, `api.md` mục 6); khi tắt thì không ai gọi và hàm AI chạy như trước.
 - Thất bại trả `AiErrorResponse`: `{"schema_version", "error": {"code", "message", "llm_usage"}}`. `message` bằng tiếng Anh, chỉ để ghi log. `llm_usage` liệt kê mọi lần gọi mô hình trước khi lỗi, để API vẫn cộng chi phí vào bộ đếm ngày.
 - Khi nhận lỗi, API xử lý như sau:
 
-  | `error.code` | `classify` | `check_beat` | `assess` |
-  |---|---|---|---|
-  | Lỗi mô hình: `llm_timeout`, `llm_rate_limited`, `llm_unavailable`, `llm_bad_output` (sai JSON hoặc schema 2 lần), `llm_refused`, `llm_bad_request`, `llm_config` | Không trả lỗi: gói AI tự lùi, mọi món thành `physical_damage` (`source: "fallback"`) | `unclear` + hint `service_busy`, không tính lần thử | Món đó không có kết luận; yêu cầu `needs_human` |
-  | `bad_input`, `internal_error` | API trả `502 ai_unavailable` | Như trên | `needs_human` |
-  | Không gọi được chính hàm AI (lỗi Lambda, quá thời gian) | API trả `502 ai_unavailable` | Như trên | `needs_human` |
+  | `error.code` | `classify` | `check_beat` | `assess` | `extra_beat` |
+  |---|---|---|---|---|
+  | Lỗi mô hình: `llm_timeout`, `llm_rate_limited`, `llm_unavailable`, `llm_bad_output` (sai JSON hoặc schema 2 lần), `llm_refused`, `llm_bad_request`, `llm_config` | Không trả lỗi: gói AI tự lùi, mọi món thành `physical_damage` (`source: "fallback"`) | `unclear` + hint `service_busy`, không tính lần thử | Món đó không có kết luận; yêu cầu `needs_human` | Không xảy ra: chế độ này không gọi mô hình |
+  | `bad_input`, `internal_error` | API trả `502 ai_unavailable` | Như trên | `needs_human` | Món đó coi như không có nhịp bổ sung |
+  | Không gọi được chính hàm AI (lỗi Lambda, quá thời gian) | API trả `502 ai_unavailable` | Như trên | `needs_human` | Món đó coi như không có nhịp bổ sung |
+
+  Lỗi của `extra_beat` không bao giờ làm hỏng yêu cầu: kết luận vòng đầu đã có, nên API chỉ bỏ nhịp bổ sung của món đó (`api.md` mục 7).
 
 ## 3. Phân loại khiếu nại (`classify`)
 
@@ -69,8 +72,23 @@ Cập nhật: 01/12/2026 (T03). Nguồn: `docs/plan.md` mục 3.4, 3.4.1, 3.6 v�
 - Kho mẫu (`catalog.schema.json`) có tối đa 10 mẫu. Mỗi mẫu gồm `id`, `role`, `wrong_item_kind`, `random_params`, `instruction_vi`, `must_see_en`, `measured_accuracy_pct`. Mẫu nào A1 đo dưới 90% thì không vào kho.
 - `instruction_vi` dùng các chỗ trống `{fingers}`, `{hand_side_vi}`, `{point_from_vi}`, `{rotate_vi}`, `{damage_location_vi}`, `{product_name}` (cận cảnh, đổi góc) và `{product_names}` (toàn cảnh); hai chỗ trống này nhận `item_label` của đơn vị, nay bằng tên sản phẩm. `code_instruction_vi` là phần nối thêm, có chỗ trống `{code}`.
 - Bộ sinh (A2) bảo đảm thứ tự: nhịp toàn cảnh của một nhóm đứng ngay trước các nhịp cận cảnh của nhóm đó, và nhịp đổi góc đứng cuối. Luật ajv ở mục 8 chỉ kiểm được một phần.
-- `beat_role: extra` là nhịp bổ sung (P1), không nằm trong thử thách ban đầu; kho chưa có mẫu cho vai này.
-- Nội dung kho do A2 viết, ở `services/ai/app/challenge/catalog.json`.
+- `beat_role: extra` là nhịp bổ sung (P1), không nằm trong thử thách ban đầu. Mẫu của vai này nằm trong cùng kho, mỗi mẫu có thêm `target_signal` (xem dưới và mục **Nhịp bổ sung**).
+- Nội dung kho do A2 viết, ở `services/ai/app/challenge/catalog.json`; các mẫu `extra` do A7a2 viết.
+
+**Mẫu nhịp bổ sung (P1).** `BeatTemplate` có thêm `target_signal` (`signal_key`), **không bắt buộc**:
+
+- Mẫu `role: extra` phải có `target_signal`; mẫu vai khác không được có (luật ajv, mục 8). Mỗi `target_signal` có tối đa một mẫu `extra` mặc định (`wrong_item_kind: null`), và có thể có thêm mẫu theo `wrong_item_kind`. Kho vẫn tối đa 10 mẫu: 4 mẫu vai ban đầu hiện có, cộng 4 mẫu `extra` dưới đây là 8.
+- Bảng ánh xạ dự kiến (A7a2 viết nội dung; thẻ hợp đồng chỉ chốt id và tín hiệu):
+
+  | Tín hiệu yếu nhất | Mẫu | Nhắm vào |
+  |---|---|---|
+  | `same_object` | `extra_same_object` | Một cảnh liền: thấy cả món và chỗ hỏng trong cùng lượt quay, kèm cử chỉ tay |
+  | `damage_consistency` | `extra_damage_angle` | Chỗ hỏng nhìn từ góc khác, nghiêng món theo hướng ngẫu nhiên |
+  | `reference_match` | `extra_reference_view` | Cả món ở mặt giống ảnh gốc (logo, nhãn, màu), kèm cử chỉ tay |
+  | `claim_match` | `extra_claim_point` | Chỉ thẳng vào đúng chỗ người mua nêu trong khiếu nại |
+  | `challenge_compliance`, `capture_integrity` | không có mẫu | Trượt thử thách đã là luật cứng; chụp thêm không sửa được toàn vẹn phiên |
+
+- Câu `instruction_vi`, `must_see_en` và `random_params` của 4 mẫu do A7a2 viết. `instruction_vi` dùng các chỗ trống như mẫu cận cảnh.
 
 ## 5. Kiểm tra nhịp (`check_beat`)
 
@@ -81,15 +99,16 @@ Cập nhật: 01/12/2026 (T03). Nguồn: `docs/plan.md` mục 3.4, 3.4.1, 3.6 v�
 - **Gọi Haiku** với tối đa 2 khung của lần thử, cộng khung để so khi có. Mô hình trả `BeatObservations`: chất lượng từng khung, có thấy mọi món không, có thấy tay, số ngón, bên, hướng chỉ, chỗ hỏng, góc đã đổi chưa, có cùng vật với khung để so không (`same_object_as_compare`), mã đọc được, nhãn cỡ, dấu hiệu chụp lại màn hình. Trường nào không áp dụng thì là `null`.
 - **Code quyết định** `outcome` (`pass` | `fail` | `unclear`), `hint_code` và `hint_vi` (câu cố định theo `hint_code`, không do mô hình viết), và `best_frame_index` (chỉ số 0–2 của khung rõ nhất).
 - `late` không bao giờ đến từ gói AI: API tự ghi khi quá giờ.
+- **Nhịp bổ sung (P1):** nhịp `role: extra` đi qua đúng đường này, không đổi schema `beat-check`. `items` là đúng một món; `compare_frame_key` là khung tốt nhất của nhịp cận cảnh của món đó. Nhịp có 2 lần thử như mọi nhịp.
 
 ## 6. Thẩm định (`assess`) và kết luận (`Verdict`)
 
 - **Mỗi đơn vị nhóm (a) hoặc (b) có một lần gọi `assess` riêng**, với `AssessInput` của đơn vị đó. Đơn vị là một dòng đơn (một sản phẩm); ảnh chụp là một chiếc của sản phẩm, và `Verdict` áp cho cả dòng, tức cả `quantity`:
   - đơn vị: `item_id`, `product_name`, `item_label`, nhóm, loại sai mẫu, vị trí hỏng, lời khiếu nại; cộng mã đơn, để soạn tin nhắn;
-  - 2–3 nhịp của món: nhịp toàn cảnh của nhóm chứa món, nhịp cận cảnh của món, và nhịp đổi góc nếu server chọn món đó. Mỗi nhịp có mọi lần thử: tham số, kết quả, S3 key, kết quả kiểm tra nhịp, `capture_meta`, giờ phát và giờ xong theo server;
+  - 2–4 nhịp của món: nhịp toàn cảnh của nhóm chứa món, nhịp cận cảnh của món, nhịp đổi góc nếu server chọn món đó, và (P1, khi thẩm định lại) nhịp bổ sung của món. Mỗi nhịp có mọi lần thử: tham số, kết quả, S3 key, kết quả kiểm tra nhịp, `capture_meta`, giờ phát và giờ xong theo server;
   - 1–3 ảnh gốc của sản phẩm;
   - `sibling_closeup_keys`: khung cận cảnh tốt nhất của tối đa 3 đơn vị khác cùng sản phẩm trong yêu cầu. Trường này **giữ trong hợp đồng nhưng từ T03 luôn là `[]`**, vì một đơn không còn hai dòng cùng sản phẩm; người mua chỉ chụp một chiếc cho cả dòng, nên không còn trường hợp chụp một vật hai lần để đòi hoàn hai chiếc. Khi `sibling_closeup_keys` rỗng, ảnh `sibling_*` không có và luật `duplicate_unit` không bao giờ bật.
-- Gói AI chọn khung tốt nhất của mỗi nhịp, phủ lưới 4×4, rồi gọi Sonnet với các ảnh có tên `overview`, `closeup`, `rotate` (khi có), `reference_1`–`reference_3` và `sibling_1`–`sibling_3` (khi có). `evidence_images` ghi tên ảnh nào ứng với S3 key nào.
+- Gói AI chọn khung tốt nhất của mỗi nhịp, phủ lưới 4×4, rồi gọi Sonnet với các ảnh có tên `overview`, `closeup`, `rotate` (khi có), `extra` (khi có, P1), `reference_1`–`reference_3` và `sibling_1`–`sibling_3` (khi có). `evidence_images` ghi tên ảnh nào ứng với S3 key nào.
 - Kết quả là một `Verdict` cho đơn vị đó (có `item_id`); mọi đơn vị dùng cùng schema. Món nhóm (c) không có `Verdict`: API ghi thẳng nhãn `not_photo_verified` cho món.
 - **6 tín hiệu.** Mỗi tín hiệu có `status`, `weight_pct` (6 trọng số cộng lại bằng 100), `explanation_vi` tối đa 2 câu, và `grid_refs` (ảnh + ô `A1`–`D4`; cột A–D từ trái sang, hàng 1–4 từ trên xuống):
 
@@ -116,7 +135,7 @@ Cập nhật: 01/12/2026 (T03). Nguồn: `docs/plan.md` mục 3.4, 3.4.1, 3.6 v�
 
   - Mỗi tín hiệu được tính theo tỷ lệ trọng số: `pass` 100%, `unclear` 50%, `fail` 0%. Tín hiệu `not_applicable` bỏ khỏi cả tử số lẫn mẫu số, nên các trọng số còn lại tự quy về 100; `weight_pct` vẫn ghi trọng số công khai của nó.
   - `trust_score` = tổng (trọng số × tỷ lệ) / tổng trọng số của các tín hiệu được tính, làm tròn nửa lên. Không có tín hiệu nào được tính thì điểm là 0.
-  - `challenge_compliance` (code): `pass` khi mọi nhịp của món có ít nhất một lần thử `pass`; ngược lại `fail`. Không có `unclear`.
+  - `challenge_compliance` (code): `pass` khi mọi nhịp của món có ít nhất một lần thử `pass`; ngược lại `fail`. Không có `unclear`. Nhịp bổ sung (P1) là một nhịp của món như mọi nhịp khác: trượt cả 2 lần thì `challenge_compliance` là `fail` và có luật cứng `challenge_failed` (quy tắc 3 của `AGENTS.md`). Công thức điểm không đổi, nên `scoring_version` giữ `scoring-v3`.
   - `capture_integrity` (code): `fail` khi nhãn camera khớp danh sách camera ảo (`VIRTUAL_CAMERA_PATTERNS`, so khớp không phân biệt hoa thường: `obs`, `manycam`, `xsplit`, `splitcam`, `snap camera`, `camo`, `ndi`, `droidcam`, `iriun`, `epoccam`, `vcam`, `mmhmm`, `streamlabs`, `webcamoid`, `v4l2loopback`, `unity video capture`, `virtual cam`, `virtual camera`, `virtual webcam`; mỗi mẫu khớp theo từ nguyên vẹn, nên "Virtual Reality Headset" không khớp), hoặc có dấu hiệu chụp lại màn hình hay ảnh in (quan sát `screen_or_print_visible` của lời gọi `assess`, hoặc của kiểm tra nhịp ở lần thử có khung hình). Còn lại là `unclear` khi có một trong: từ 2 lần thử quá giờ trở lên, tổng `hidden_count` từ 2 trở lên, `camera_restarted`, giờ máy lệch giờ server quá 60 giây (so `beat_shown_at_client` với `issued_at`), lần thử có khung hình mà thiếu `capture_meta`. Không có điều nào thì `pass`.
   - `same_object` là `not_applicable` khi món có đúng 1 ảnh chụp. `damage_consistency` là `not_applicable` với nhóm (b). Không có ảnh chụp nào thì không gọi mô hình: `same_object`, `reference_match`, `claim_match` và (nhóm (a)) `damage_consistency` là `unclear`, với lời giải thích "Chưa có ảnh chụp nào để đối chiếu".
   - Nhóm (b) đọc ngược `reference_match`: mô hình trả "giống ảnh gốc ở điểm người mua nêu" (`yes`) thì tín hiệu là `fail`, "khác" (`no`) thì là `pass`. Nhóm (a) đọc xuôi.
@@ -143,6 +162,34 @@ Cập nhật: 01/12/2026 (T03). Nguồn: `docs/plan.md` mục 3.4, 3.4.1, 3.6 v�
 - **Tin nhắn trả lời:** `reply_drafts` của từng món có sẵn 3 câu theo 3 quyết định (`refund`, `reject`, `request_more_evidence`). Code soạn từ mẫu cố định, điền mã đơn và tên món.
 - Nhãn của cả yêu cầu là nhãn tệ nhất trong các món, do API tính (`api.md` mục 5).
 
+## 6a. Nhịp bổ sung (`extra_beat`, P1)
+
+Chế độ này chọn nhịp bổ sung của **một món** có kết luận `need_more_evidence`. **Không gọi mô hình** (quy tắc 3 của `AGENTS.md`: code quyết định), nên `llm_usage` của kết quả luôn là `[]` và hạng mô hình không áp dụng. Phần ngẫu nhiên do code rút bằng `secrets` (quy tắc 4). Mỗi món tối đa một nhịp bổ sung. Chỉ gọi khi P1 bật; ai gọi, khi nào và thời hạn xem `api.md` mục 6, 7 và `data.md`.
+
+- **Đầu vào** (`ExtraBeatInput`, `extra-beat.schema.json`):
+  - `request_id`, `item_id`, `index` (`beat_index`: số thứ tự API gán cho nhịp bổ sung này, tiếp sau các nhịp ban đầu của phiên);
+  - `product_name`, `item_label`, `group` (chỉ `physical_damage` hoặc `wrong_item`), `wrong_item_kind`, `damage_location_vi`;
+  - `verdict`: `Verdict` của món, tức kết luận vòng đầu.
+- **Kết quả** (`ExtraBeatResult`): `schema_version`, `item_id`, `catalog_version`, `reason`, `target_signal` (`signal_key` hoặc `null`), `beat` (`ChallengeBeat` hoặc `null`), `llm_usage` (luôn `[]`, để API cộng chi phí như mọi chế độ).
+- **Chọn nhịp**, xét theo thứ tự, dừng ở bước đầu tiên thỏa:
+
+  | Bước | Điều kiện | `reason` | `target_signal` | `beat` |
+  |---|---|---|---|---|
+  | 1 | `verdict.label` khác `need_more_evidence` | `label_not_eligible` | `null` | `null` |
+  | 2 | `verdict.hard_rules` không rỗng (bất kỳ luật nào: trượt thử thách, camera ảo, màn hình, ...) | `hard_rule` | `null` | `null` |
+  | 3 | Không có tín hiệu nào `fail` hoặc `unclear` | `no_weak_signal` | `null` | `null` |
+  | 4 | Kho không có mẫu `role: extra` cho tín hiệu yếu nhất | `no_template` | tín hiệu yếu nhất | `null` |
+  | 5 | Còn lại | `ok` | tín hiệu yếu nhất | nhịp `role: extra` |
+
+  - Bước 2: chụp thêm không đổi được nhãn, vì thẩm định lại vẫn thấy các nhịp cũ. Cùng lý do, `challenge_compliance` `fail` đã đi kèm luật cứng `challenge_failed`.
+  - **Tín hiệu yếu nhất** (bước 3): trong các tín hiệu có `status` `fail` hoặc `unclear`, lấy tín hiệu làm mất nhiều điểm nhất, tức `weight_pct` × 1 với `fail`, × 0,5 với `unclear` (tính bằng số nguyên: `weight_pct` × 2 hoặc × 1). Bằng nhau thì `fail` trước `unclear`; vẫn bằng thì theo thứ tự bảng 6 tín hiệu ở mục 6 (`challenge_compliance` đứng đầu, `capture_integrity` đứng cuối). Tín hiệu `pass` và `not_applicable` không được xét.
+  - Bước 4: `challenge_compliance` và `capture_integrity` không có mẫu (mục 4), nên khi một trong hai là tín hiệu yếu nhất thì kết quả là `no_template` (vẫn trả `target_signal`).
+  - Bước 5: chọn mẫu như nhịp cận cảnh (mục 4): mẫu `extra` có `target_signal` đúng và `wrong_item_kind` khớp món; không có thì mẫu `extra` của tín hiệu đó với `wrong_item_kind: null`. Dựng `ChallengeBeat` với `index` lấy từ đầu vào, `role: extra`, `template_id` của mẫu, `item_ids: [item_id]`, `time_limit_s: 20` và đúng 2 biến thể (lần đầu, lần chụp lại), mỗi biến thể rút tham số riêng bằng `secrets`.
+- **Luật của kết quả** (ajv, mục 8): `reason: ok` thì `beat` khác `null`, `beat.role` là `extra` và `beat.item_ids` đúng một phần tử; `reason` khác `ok` thì `beat` là `null`. Luật về `target_signal` ở bảng trên (`null` ở ba lý do đầu, có giá trị ở `ok` và `no_template`) do code bảo đảm.
+- **Lỗi:** `bad_input` và `internal_error` như các chế độ khác. API xử lý bằng cách coi như món đó không có nhịp bổ sung (mục 2).
+- **Sau khi người mua chụp:** nhịp được kiểm bằng `check_beat` (mục 5), rồi API thẩm định lại đúng món đó bằng `assess` với `AssessInput.beats` có thêm nhịp bổ sung (mục 6).
+- **Ví dụ:** `contracts/examples/valid/ai_extra_beat_request.docs.json`, `extra_beat_result.ok.json`, `extra_beat_result.no-template.json`. Với `AI_RUNTIME=fake`, API dùng thẳng `extra_beat_result.ok.json`.
+
 ## 7. Bảng đối chiếu nhãn
 
 | Giá trị gửi đi | Trong `docs/plan.md` | Hiển thị cho người bán |
@@ -165,6 +212,8 @@ TS và Pydantic không biểu diễn được các luật dưới đây, nên co
 | `challenge_beats_rule` | Nhịp đánh số 1..n theo thứ tự; nhịp 1 là toàn cảnh; đúng một nhịp đổi góc; nhịp cận cảnh và đổi góc chỉ có một món; biến thể 1 rồi biến thể 2 | A2 |
 | `verdict_signals_rule` | Đủ 6 tín hiệu, mỗi key đúng một lần | A4 |
 | `verdict_hard_rules_rule` | Có `challenge_failed`, `virtual_camera`, `screen_detected` hoặc `duplicate_unit` thì không `trusted` | A4 |
+| `extra_beat_result_rule` | `ExtraBeatResult`: `reason: ok` thì `beat` khác null, `role: extra`, `item_ids` đúng một phần tử; `reason` khác `ok` thì `beat` là null | A7a2 |
+| `beat_template_target_rule` | Mẫu `role: extra` phải có `target_signal`; mẫu vai khác không được có | A7a2 |
 
 Có các luật mà cả schema cũng không diễn tả được, nên chỉ code bảo đảm:
 

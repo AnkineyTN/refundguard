@@ -1,6 +1,6 @@
 # Dữ liệu: DynamoDB và S3
 
-Cập nhật: 01/12/2026 (T03: số lượng theo dòng, sửa và xóa sản phẩm, đơn). Nguồn: `docs/plan.md` mục 3.8, 4 và việc C2, C4. Endpoint xem `api.md`; payload AI xem `ai.md`.
+Cập nhật: 01/12/2026 (T03: số lượng theo dòng, sửa và xóa sản phẩm, đơn; A7a1: nhịp bổ sung). Nguồn: `docs/plan.md` mục 3.8, 4, việc C2, C4 và `tasks/P1-design.md` mục A7a. Endpoint xem `api.md`; payload AI xem `ai.md`.
 
 ## 1. Quy ước
 
@@ -71,20 +71,21 @@ Mọi khóa đều kiểu chuỗi (`S`).
 | `order_code` | Mã đơn |
 | `buyer_name`, `buyer_email` | Dữ liệu cá nhân, chỉ shop này đọc |
 | `client_ip_hash` | IP đã băm |
-| `items` | Danh sách 1–10 map, mỗi dòng đơn: `item_id`, `product_id`, `product_name`, `price_vnd`, `quantity`, `line_value_vnd` (chép lúc gửi), `complaint_text`, `classification` (JSON `ClassificationItem`), `verdict` (JSON `Verdict`, chỉ đơn vị nhóm a, b sau khi thẩm định), `label`, `trust_score`, `decision` (`{decision, note, decided_at}`) |
+| `items` | Danh sách 1–10 map, mỗi dòng đơn: `item_id`, `product_id`, `product_name`, `price_vnd`, `quantity`, `line_value_vnd` (chép lúc gửi), `complaint_text`, `classification` (JSON `ClassificationItem`), `verdict` (JSON `Verdict`, chỉ đơn vị nhóm a, b sau khi thẩm định), `label`, `trust_score`, `decision` (`{decision, note, decided_at}`), và (P1) `extra` (JSON `ExtraBeatView`: `{status, target_signal, beat_index}`; xem "Nhịp bổ sung" dưới bảng `capture_sessions`) |
 | `classification_source`, `prompt_version` | Nguồn (`model` \| `fallback`) và phiên bản prompt của lần phân loại |
-| `status`, `label`, `trust_score` | Trạng thái; nhãn tệ nhất và điểm thấp nhất trong các món, dùng để xếp hộp yêu cầu |
+| `status`, `label`, `trust_score` | Trạng thái (`RequestStatus`; `awaiting_extra` chỉ có khi P1 bật); nhãn tệ nhất và điểm thấp nhất trong các món, dùng để xếp hộp yêu cầu. Khi `awaiting_extra`, nhãn và điểm là của kết luận vòng đầu |
 | `assess_tier`, `cost_estimate_micros` | Hạng thẩm định và ước tính chi phí, chốt lúc gửi yêu cầu (`api.md`, bước gửi yêu cầu) |
 | `llm_cost_micros`, `llm_calls` | Chi phí thật (micro-USD) và số lần gọi mô hình của riêng yêu cầu này, cộng dồn mọi lần gọi hàm AI: `classify`, `check_beat` (kể cả lần thử không được tính) và `assess`, kể cả lần gọi lỗi có `llm_usage`. Xem bên dưới bảng |
-| `capture` | Bản tóm tắt các nhịp (3–15) cho trang kết luận (14), dạng `CaptureBeatView`, với khung hình `{frame_index, s3_key}` thay cho `{frame_index, url}`. Không phải nguồn: xem "Dữ liệu chụp" dưới bảng `capture_sessions` |
+| `capture` | Bản tóm tắt các nhịp (3–15, cộng nhịp bổ sung khi P1 bật: tối đa 24) cho trang kết luận (14), dạng `CaptureBeatView`, với khung hình `{frame_index, s3_key}` thay cho `{frame_index, url}`. Không phải nguồn: xem "Dữ liệu chụp" dưới bảng `capture_sessions` |
 | `frames_deleted`, `is_sample` | Cờ |
 | `created_at`, `updated_at`, `capture_expires_at`, `assessed_at` | Thời điểm |
+| `extra_deadline_at` | (P1) Hạn của lời mời chụp thêm, cùng giá trị với `capture_sessions.extra_deadline_at`. Chỉ có khi yêu cầu từng vào `awaiting_extra` |
 
 - Tạo yêu cầu: một `TransactWriteItems` gồm 3 thao tác:
   1. Update `orders` để khóa mọi món của yêu cầu trong một thao tác, như mô tả ở trên.
   2. Put `requests` với `attribute_not_exists(request_id)`.
   3. Put `capture_sessions`, chỉ khi có món nhóm (a) hoặc (b).
-- Item lớn nhất (10 món, 14 nhịp) khoảng 150 KB, dưới giới hạn 400 KB của DynamoDB.
+- Item lớn nhất (10 món, 14 nhịp) khoảng 150 KB, dưới giới hạn 400 KB của DynamoDB. Khi P1 bật, mỗi món có thể thêm một nhịp bổ sung (tối đa 24 nhịp) và một kết luận thẩm định lại; A7a3 phải kiểm bằng test với 10 món để item vẫn dưới giới hạn.
 - **Chi phí theo yêu cầu (A6b2):** mỗi lần gọi hàm AI, ngoài `ADD` vào `cost#<ngày>` (bảng `counters`), API còn `ADD llm_cost_micros :c, llm_calls :n` vào hàng `requests` của yêu cầu, với điều kiện `attribute_exists(request_id)` để không tạo hàng nửa vời.
   - `classify` chạy trước khi có hàng, nên chi phí của nó là giá trị ban đầu của `llm_cost_micros` và `llm_calls` trong Put của giao dịch tạo yêu cầu. Lần `classify` lỗi không tạo yêu cầu nên chỉ vào bộ đếm ngày.
   - Lỗi khi ghi chi phí theo yêu cầu chỉ được ghi log `cost_per_request_failed`, không làm hỏng luồng chính. Hàng cũ (và hàng mẫu của C5) không có hai thuộc tính này: coi là 0.
@@ -96,12 +97,14 @@ Mọi khóa đều kiểu chuỗi (`S`).
 |---|---|
 | `request_id`, `shop_id` | Khóa và shop |
 | `challenge` | JSON `Challenge`: 3–15 nhịp, mỗi nhịp 2 biến thể. **Bí mật**: chỉ API đọc |
-| `beats` | **Nguồn** của dữ liệu chụp. Mỗi nhịp gồm `{index, status, attempts[]}`; lần thử đang mở và hạn giờ của nhịp lấy từ lần thử cuối. Mỗi lần thử gồm `attempt`, `params`, `instruction_vi`, `outcome`, `hint_vi`, `frame_keys`, `best_frame_index`, `check`, `capture_meta`, `issued_at`, `deadline_at`, `completed_at` |
+| `beats` | **Nguồn** của dữ liệu chụp. (P1: mỗi nhịp bổ sung thêm một phần tử, đánh số tiếp sau các nhịp ban đầu theo thứ tự `extra`.) Mỗi nhịp gồm `{index, status, attempts[]}`; lần thử đang mở và hạn giờ của nhịp lấy từ lần thử cuối. Mỗi lần thử gồm `attempt`, `params`, `instruction_vi`, `outcome`, `hint_vi`, `frame_keys`, `best_frame_index`, `check`, `capture_meta`, `issued_at`, `deadline_at`, `completed_at` |
 | `current_index` | Nhịp đang chụp |
 | `started` | Đã ghi `capture_started` vào nhật ký hay chưa, để dòng này chỉ ghi một lần |
 | `device_nonce` | Khớp với `dev` trong cookie `tk_buyer` |
-| `status` | `open` \| `complete` \| `expired` |
+| `status` | `open` \| `assessing` \| `extra_pending` \| `complete` \| `expired`; hai giá trị giữa chỉ có khi P1 bật. Chuyển trạng thái xem "Nhịp bổ sung" dưới bảng |
 | `rev` | Số phiên bản để khóa lạc quan |
+| `extra` | (P1) Danh sách `{item_id, target_signal, beat}`, mỗi món có nhịp bổ sung một phần tử; `beat` là `ChallengeBeat` vai `extra`. **Bí mật** như `challenge`: chỉ API đọc. Không có thuộc tính này khi không có nhịp bổ sung |
+| `extra_deadline_at` | (P1) Hạn của lời mời chụp thêm: min(lúc ghi kết luận vòng đầu + `EXTRA_BEAT_WINDOW_S` (600 giây, hằng số trong code), `expires_at`). Theo đồng hồ server |
 | `expires_at` | 30 phút sau khi gửi yêu cầu |
 | `ttl` | `expires_at` + 1 ngày |
 | `frames_deleted` | Cờ do "Xóa ngay" (17, 27) đặt. Khi cờ bật, mọi lần ghi bản tóm tắt sau đó để `frames: []` cho **mọi** lần thử, kể cả lần thử chụp sau lúc xóa; khung hình mới đó vẫn nằm trên S3 tới khi gọi xóa lại hoặc lifecycle 7 ngày xóa |
@@ -121,6 +124,34 @@ Chốt ngày 30/11, sau review C3a và C2c.
   - Trang kết luận (14) đọc bản này, rồi thay `s3_key` bằng URL ký sẵn hạn 15 phút.
 - **Pipeline (C3b)** đọc nguồn (`frame_keys`, `best_frame_index`, `check`, `capture_meta`, `params`) để dựng `AssessInput`. Pipeline không ghi vào `requests.capture`.
 - **Hạn của nguồn:** `capture_sessions` hết TTL lúc `expires_at` + 1 ngày; sau đó chỉ còn bản tóm tắt. Việc nào cần dữ liệu gốc của lần thử (ví dụ xuất `AssessInput` cho A6) phải chạy trong khoảng đó.
+
+#### Nhịp bổ sung (P1)
+
+Chỉ có khi `EXTRA_BEAT_ENABLED` bật (`api.md` mục 6). Tắt thì phiên đi `open` → `complete` và yêu cầu `assessing` → `ready` hoặc `needs_human` như trước, và không thuộc tính nào ở đây xuất hiện. Cách chọn nhịp: `ai.md` mục 6a. Thứ tự dịch vụ: `api.md` mục 7.
+
+**Trạng thái.**
+
+- Phiên: `open` → `assessing` (đã xong mọi nhịp ban đầu, chờ thẩm định) → `extra_pending` (có nhịp bổ sung chờ chụp) → `complete`, hoặc `assessing` → `complete` (không có nhịp bổ sung nào). `expired` chỉ áp cho phiên còn `open`: phiên đã xong mọi nhịp ban đầu luôn kết thúc ở `complete`, kể cả khi hết hạn chụp thêm.
+- Yêu cầu: `capturing` → `assessing` (thẩm định vòng đầu) → `awaiting_extra` (kèm kết luận, nhãn và điểm vòng đầu) → `assessing` (thẩm định lại) → `ready` hoặc `needs_human`. `awaiting_extra` còn có lối ra thẳng về `ready` (ba lối ra dưới đây).
+- `requests.items[].extra.status`: `pending` (chờ chụp) \| `done` (nhịp đã đóng, đạt hay trượt) \| `expired` (hết hạn chưa chụp) \| `cancelled` (người bán đã quyết định). Món không có nhịp bổ sung thì không có `extra`.
+
+**Hạn 10 phút theo đồng hồ server.** `extra_deadline_at` = min(lúc ghi kết luận vòng đầu + `EXTRA_BEAT_WINDOW_S` (600 giây, hằng số trong code), `expires_at` của phiên), nên lời mời không bao giờ dài hơn hạn 30 phút của phiên. Không có job chạy nền. **Mọi** đường đọc của yêu cầu hoặc phiên (13, 14, 15, 21–26) kiểm hạn trước khi trả: quá hạn thì ghi kết thúc (có điều kiện, như `_mark_expired` hiện có, nên chỉ một đường đọc thắng), rồi mới trả kết quả. Không người đọc nào thấy `awaiting_extra` hay `extra_pending` sau hạn. Lý do: cùng cách phiên 30 phút đang hết hạn, không thêm hạ tầng và không dựa vào việc trang còn mở.
+
+**Ba lối ra.** Giai đoạn chụp thêm kết thúc khi không còn món `pending`; một yêu cầu không bao giờ kẹt ở `awaiting_extra`:
+
+| Lối ra | Món `pending` thành | Khi nào |
+|---|---|---|
+| (a) Nhịp bổ sung cuối cùng đóng | — (nhịp cuối vừa thành `done`) | Người mua chụp đạt, hoặc trượt cả 2 lần (nhịp vẫn đóng, `done`) |
+| (b) Hết hạn | `expired` | `now` ≥ `extra_deadline_at`, phát hiện ở bất kỳ đường đọc nào |
+| (c) Người bán quyết định | `cancelled` | Endpoint 15 nhận quyết định, hoặc endpoint 16 mở lại, khi yêu cầu còn `awaiting_extra`; việc kết thúc nằm trong cùng giao dịch với việc ghi quyết định hoặc mở lại |
+
+Khi kết thúc, phiên thành `complete` (cùng một ghi có điều kiện `rev`), rồi:
+
+- có món `done` (trường hợp a, và b khi người mua đã chụp xong một số món): yêu cầu về `assessing` và API giao `PipelineFunction` thẩm định lại đúng các món đó (`reassess_item_ids`, `api.md` mục 7);
+- không có món `done` (b), hoặc lối (c) dù có món `done` hay không: yêu cầu về `ready`, giữ nguyên kết luận vòng đầu. Với (c) thì quyết định của người bán (hoặc việc mở lại) được ghi trong cùng giao dịch; món `done` chưa thẩm định lại cũng giữ kết luận cũ. Với mở lại (16), yêu cầu thành `reopened` thay vì `ready`.
+- **Thẩm định lại:** kết quả chỉ được ghi với điều kiện `status = assessing`; yêu cầu đã `reopened` thì bỏ kết quả. Dòng thẩm định lại bị lỗi thì giữ kết luận vòng đầu của dòng đó, ghi `assessment_failed`, và yêu cầu về `ready`; cả lần chạy hỏng (đường `_hand_to_seller` của `pipeline.py`) thì `needs_human` như hiện nay.
+
+Ghi nhật ký (`audit_log`): `extra_beat_requested` cho từng món khi mời chụp, `extra_beat_expired` khi hết hạn, `extra_beat_cancelled` khi người bán quyết định.
 
 ### `handoffs`
 

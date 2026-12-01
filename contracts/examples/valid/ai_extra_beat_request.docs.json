@@ -1,0 +1,142 @@
+{
+  "schema_version": "1.0",
+  "mode": "extra_beat",
+  "input": {
+    "request_id": "01KB2Y3J6Q8W4N5T7V9XAC0DEF",
+    "item_id": "i1",
+    "index": 4,
+    "product_name": "Bình gốm men lam",
+    "item_label": "Bình gốm men lam",
+    "group": "physical_damage",
+    "wrong_item_kind": null,
+    "damage_location_vi": "miệng bình",
+    "verdict": {
+      "schema_version": "1.0",
+      "request_id": "01KB2Y3J6Q8W4N5T7V9XAC0DEF",
+      "item_id": "i1",
+      "label": "need_more_evidence",
+      "trust_score": 78,
+      "signals": [
+        {
+          "key": "challenge_compliance",
+          "status": "pass",
+          "weight_pct": 25,
+          "explanation_vi": "Cả 3 nhịp đạt; nhịp 1 đạt ở lần chụp lại, nhịp 3 lần đầu quá giờ.",
+          "grid_refs": []
+        },
+        {
+          "key": "same_object",
+          "status": "pass",
+          "weight_pct": 15,
+          "explanation_vi": "Cùng một chiếc bình men lam ở cả 3 nhịp: hoa văn và vết mẻ trùng nhau.",
+          "grid_refs": [
+            {
+              "image": "overview",
+              "cell": "B2"
+            },
+            {
+              "image": "rotate",
+              "cell": "C2"
+            }
+          ]
+        },
+        {
+          "key": "damage_consistency",
+          "status": "fail",
+          "weight_pct": 15,
+          "explanation_vi": "Vết mẻ ở nhịp 2 nằm ở mép miệng bình, nhưng ở nhịp 3 chỗ đó không thấy vết mẻ nào.",
+          "grid_refs": [
+            {
+              "image": "closeup",
+              "cell": "B1"
+            },
+            {
+              "image": "rotate",
+              "cell": "B1"
+            }
+          ]
+        },
+        {
+          "key": "reference_match",
+          "status": "unclear",
+          "weight_pct": 15,
+          "explanation_vi": "Hoa văn khớp ảnh gốc; chưa thấy đáy bình nên chưa so được nhãn.",
+          "grid_refs": [
+            {
+              "image": "reference_1",
+              "cell": "B3"
+            }
+          ]
+        },
+        {
+          "key": "claim_match",
+          "status": "pass",
+          "weight_pct": 20,
+          "explanation_vi": "Lời khiếu nại nói mẻ ở miệng bình, ảnh cho thấy đúng vị trí đó.",
+          "grid_refs": [
+            {
+              "image": "closeup",
+              "cell": "B1"
+            }
+          ]
+        },
+        {
+          "key": "capture_integrity",
+          "status": "pass",
+          "weight_pct": 10,
+          "explanation_vi": "Camera sau của điện thoại, không ẩn ứng dụng, không thấy viền màn hình.",
+          "grid_refs": []
+        }
+      ],
+      "hard_rules": [],
+      "suggested_action": "request_more_evidence",
+      "summary_vi": "Chưa đủ căn cứ: vết mẻ ở miệng bình không nhất quán giữa nhịp cận cảnh và nhịp đổi góc, các tín hiệu còn lại ổn.",
+      "damage_description_vi": "Miệng bình có vết mẻ ở nhịp cận cảnh, nhưng không thấy lại ở nhịp đổi góc.",
+      "evidence_images": [
+        {
+          "slot": "overview",
+          "s3_key": "frames/k7m4q2xa/01KB2Y3J6Q8W4N5T7V9XAC0DEF/b1-a2-f1.jpg"
+        },
+        {
+          "slot": "closeup",
+          "s3_key": "frames/k7m4q2xa/01KB2Y3J6Q8W4N5T7V9XAC0DEF/b2-a1-f2.jpg"
+        },
+        {
+          "slot": "rotate",
+          "s3_key": "frames/k7m4q2xa/01KB2Y3J6Q8W4N5T7V9XAC0DEF/b3-a2-f0.jpg"
+        },
+        {
+          "slot": "reference_1",
+          "s3_key": "references/k7m4q2xa/01KB2X8M1C3D5F7H9J2K4M6N8P.jpg"
+        },
+        {
+          "slot": "reference_2",
+          "s3_key": "references/k7m4q2xa/01KB2X8M1C3D5F7H9J2K4M6N8Q.jpg"
+        }
+      ],
+      "reply_drafts": {
+        "refund": "Shop đã xem ảnh bạn chụp và đồng ý hoàn tiền cho đơn DH-7K2Q9M. Shop xin lỗi vì sự cố với chiếc bình.",
+        "reject": "Shop đã xem ảnh bạn chụp nhưng chưa đủ căn cứ để hoàn tiền cho đơn DH-7K2Q9M. Bạn nhắn shop nếu cần trao đổi thêm.",
+        "request_more_evidence": "Shop cần thêm ảnh để xử lý đơn DH-7K2Q9M. Bạn mở lại link của shop và chụp thêm giúp shop nhé."
+      },
+      "model_tier": "strong",
+      "scoring_version": "scoring-v3",
+      "prompt_version": "assess-v3",
+      "llm_usage": [
+        {
+          "task": "assess",
+          "tier": "strong",
+          "provider": "anthropic",
+          "model": "claude-sonnet-5-5",
+          "attempt": 1,
+          "input_tokens": 7180,
+          "output_tokens": 905,
+          "latency_ms": 9400,
+          "cost_usd_micros": 23410,
+          "ok": true,
+          "error_code": null
+        }
+      ]
+    }
+  }
+}

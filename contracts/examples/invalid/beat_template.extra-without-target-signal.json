@@ -1,0 +1,11 @@
+{
+  "id": "extra_damage_angle",
+  "role": "extra",
+  "wrong_item_kind": null,
+  "random_params": [
+    "rotate"
+  ],
+  "instruction_vi": "Nghiêng {product_name} sang {rotate_vi} để thấy {damage_location_vi} ở một góc khác.",
+  "must_see_en": "The damage is visible from a different angle than the closeup, and it is the same object.",
+  "measured_accuracy_pct": null
+}

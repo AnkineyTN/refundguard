@@ -2,7 +2,7 @@
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "$id": "ai-envelope.schema.json",
   "title": "AiEnvelope",
-  "description": "Payloads of the AI function (Lambda invoke or AgentCore). A success response is ClassifyResult, BeatCheckResult or Verdict, depending on mode; a failure is AiErrorResponse.",
+  "description": "Payloads of the AI function (Lambda invoke or AgentCore). A success response is ClassifyResult, BeatCheckResult, Verdict or ExtraBeatResult, depending on mode; a failure is AiErrorResponse.",
   "$defs": {
     "ai_classify_request": {
       "title": "AiClassifyRequest",
@@ -37,13 +37,26 @@
         "input": { "$ref": "verdict.schema.json#/$defs/assess_input" }
       }
     },
+    "ai_extra_beat_request": {
+      "title": "AiExtraBeatRequest",
+      "description": "(P1) Picks the extra beat of one item with code. No model call; the success response is ExtraBeatResult.",
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["schema_version", "mode", "input"],
+      "properties": {
+        "schema_version": { "$ref": "common.schema.json#/$defs/schema_version" },
+        "mode": { "type": "string", "const": "extra_beat" },
+        "input": { "$ref": "extra-beat.schema.json#/$defs/extra_beat_input" }
+      }
+    },
     "ai_request": {
       "title": "AiRequest",
       "description": "Any request to the AI function; mode selects the input type.",
       "oneOf": [
         { "$ref": "#/$defs/ai_classify_request" },
         { "$ref": "#/$defs/ai_check_beat_request" },
-        { "$ref": "#/$defs/ai_assess_request" }
+        { "$ref": "#/$defs/ai_assess_request" },
+        { "$ref": "#/$defs/ai_extra_beat_request" }
       ]
     },
     "ai_error": {

@@ -1,0 +1,12 @@
+{
+  "id": "closeup_point",
+  "role": "closeup",
+  "wrong_item_kind": null,
+  "random_params": [
+    "point_from"
+  ],
+  "instruction_vi": "Đưa máy lại gần {product_name}, dùng ngón trỏ chỉ vào {damage_location_vi} từ {point_from_vi}.",
+  "must_see_en": "A finger points at the damage.",
+  "measured_accuracy_pct": 96,
+  "target_signal": "damage_consistency"
+}

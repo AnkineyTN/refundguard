@@ -11,6 +11,7 @@
     },
     "beat_template": {
       "title": "BeatTemplate",
+      "description": "One beat template. target_signal (P1) is for role extra only: the weakest signal the template is meant to settle; code maps the weakest signal of a verdict to the extra template with the same target_signal. It is required for an extra template and not allowed on any other role.",
       "type": "object",
       "additionalProperties": false,
       "required": [
@@ -22,6 +23,7 @@
         "must_see_en",
         "measured_accuracy_pct"
       ],
+      "allOf": [{ "$ref": "#/$defs/beat_template_target_rule" }],
       "properties": {
         "id": { "$ref": "common.schema.json#/$defs/template_id" },
         "role": { "$ref": "common.schema.json#/$defs/beat_role" },
@@ -51,12 +53,25 @@
           "minimum": 0,
           "maximum": 100,
           "description": "Accuracy measured in task A1. A template under 90 does not go into the catalog."
-        }
+        },
+        "target_signal": { "$ref": "common.schema.json#/$defs/signal_key" }
       }
+    },
+    "beat_template_target_rule": {
+      "x-validation-only": true,
+      "description": "A template of role extra has a target_signal; a template of any other role does not.",
+      "type": "object",
+      "if": {
+        "type": "object",
+        "required": ["role"],
+        "properties": { "role": { "const": "extra" } }
+      },
+      "then": { "type": "object", "required": ["target_signal"] },
+      "else": { "type": "object", "not": { "required": ["target_signal"] } }
     },
     "beat_catalog": {
       "title": "BeatCatalog",
-      "description": "The fixed beat templates (at most 10). For each beat, code takes the template of its role whose wrong_item_kind matches the item, else the default of that role (wrong_item_kind null). The model never picks a template. Content is written in task A2.",
+      "description": "The fixed beat templates (at most 10). For each beat, code takes the template of its role whose wrong_item_kind matches the item, else the default of that role (wrong_item_kind null). The model never picks a template. Content is written in task A2; the templates of role extra (P1), one per target_signal, in task A7a2.",
       "type": "object",
       "additionalProperties": false,
       "required": ["catalog_version", "code_instruction_vi", "templates"],

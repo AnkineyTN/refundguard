@@ -113,7 +113,7 @@
     },
     "capture_session_status": {
       "title": "CaptureSessionStatus",
-      "description": "assessing and extra_pending are P1 (extra beat, docs/10-web-guide.md section 5.5): the server never returns them until P1 is turned on. Without P1 the session goes from open straight to complete.",
+      "description": "assessing and extra_pending are P1 (extra beat, docs/contracts/api.md and docs/10-web-guide.md section 5.5): the server never returns them until P1 is turned on (EXTRA_BEAT_ENABLED). assessing = every first beat is done and the assessment runs; extra_pending = at least one extra beat waits to be photographed. The order is open, assessing, extra_pending, complete, or assessing, complete; without P1 the session goes from open straight to complete.",
       "type": "string",
       "enum": ["open", "assessing", "extra_pending", "complete", "expired"]
     },
@@ -194,7 +194,7 @@
     },
     "buyer_session": {
       "title": "BuyerSession",
-      "description": "Response of GET /api/buyer/session and POST /api/buyer/handoff/redeem. beats has one entry per beat: ceil(n/4) + n + 1 for n items to photograph, so 3 for 1 item and 14 for 10, plus (P1) one extra beat per item that needs more evidence. current_beat is the beat in progress, if any.",
+      "description": "Response of GET /api/buyer/session and POST /api/buyer/handoff/redeem. beats has one entry per beat: ceil(n/4) + n + 1 for n items to photograph, so 3 for 1 item and 14 for 10, plus (P1) one extra beat per item that needs more evidence. current_beat is the beat in progress, if any. The three extra_* and server_now fields are optional and exist for P1: extra_expires_at is the end of the invitation to photograph more (null or absent when there is none), extra_items lists the lines still waiting for an extra beat, and server_now is the server time of this answer, for the countdown to extra_expires_at. They never name the signal an extra beat aims at, nor any label or score.",
       "type": "object",
       "additionalProperties": false,
       "required": ["status", "capture_expires_at", "items", "beats", "current_beat"],
@@ -214,7 +214,14 @@
           "maxItems": 25,
           "items": { "$ref": "#/$defs/buyer_beat_state" }
         },
-        "current_beat": { "anyOf": [{ "$ref": "#/$defs/beat_view" }, { "type": "null" }] }
+        "current_beat": { "anyOf": [{ "$ref": "#/$defs/beat_view" }, { "type": "null" }] },
+        "extra_expires_at": { "type": ["string", "null"], "format": "date-time" },
+        "extra_items": {
+          "type": "array",
+          "maxItems": 10,
+          "items": { "$ref": "#/$defs/buyer_session_item" }
+        },
+        "server_now": { "type": "string", "format": "date-time" }
       }
     },
     "next_beat_request": {

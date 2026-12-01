@@ -131,6 +131,29 @@
         }
       }
     },
+    "ai_extra_beat_request": {
+      "title": "AiExtraBeatRequest",
+      "description": "(P1) Picks the extra beat of one item with code. No model call; the success response is ExtraBeatResult.",
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "schema_version",
+        "mode",
+        "input"
+      ],
+      "properties": {
+        "schema_version": {
+          "$ref": "#/$defs/schema_version"
+        },
+        "mode": {
+          "type": "string",
+          "const": "extra_beat"
+        },
+        "input": {
+          "$ref": "#/$defs/extra_beat_input"
+        }
+      }
+    },
     "ai_request": {
       "title": "AiRequest",
       "description": "Any request to the AI function; mode selects the input type.",
@@ -143,6 +166,9 @@
         },
         {
           "$ref": "#/$defs/ai_assess_request"
+        },
+        {
+          "$ref": "#/$defs/ai_extra_beat_request"
         }
       ]
     },
@@ -363,7 +389,7 @@
     },
     "assess_input": {
       "title": "AssessInput",
-      "description": "Input of the AI function in mode assess, for one unit (order line) of group (a) or (b): the pipeline calls assess once per such unit. beats holds only the beats of this item: the overview beat of its group, its closeup, and the rotate beat when the server picked this item. tier is strong, or fast once the daily soft cost cap is passed.",
+      "description": "Input of the AI function in mode assess, for one unit (order line) of group (a) or (b): the pipeline calls assess once per such unit. beats holds only the beats of this item: the overview beat of its group, its closeup, the rotate beat when the server picked this item and, (P1) in a reassessment, its extra beat. tier is strong, or fast once the daily soft cost cap is passed.",
       "type": "object",
       "additionalProperties": false,
       "required": [
@@ -446,7 +472,7 @@
         "beats": {
           "type": "array",
           "minItems": 2,
-          "maxItems": 3,
+          "maxItems": 4,
           "items": {
             "$ref": "#/$defs/assess_beat"
           }
@@ -537,7 +563,7 @@
     },
     "beat_catalog": {
       "title": "BeatCatalog",
-      "description": "The fixed beat templates (at most 10). For each beat, code takes the template of its role whose wrong_item_kind matches the item, else the default of that role (wrong_item_kind null). The model never picks a template. Content is written in task A2.",
+      "description": "The fixed beat templates (at most 10). For each beat, code takes the template of its role whose wrong_item_kind matches the item, else the default of that role (wrong_item_kind null). The model never picks a template. Content is written in task A2; the templates of role extra (P1), one per target_signal, in task A7a2.",
       "type": "object",
       "additionalProperties": false,
       "required": [
@@ -1017,7 +1043,7 @@
     },
     "beat_role": {
       "title": "BeatRole",
-      "description": "overview = up to 4 items in one frame, with the finger gesture; closeup = one item, pointing at the damage or showing its size label; rotate = one item picked at random by the server, seen from another angle; extra = (P1) one more beat for an item whose verdict needs more evidence, issued after the assessment. The server never issues an extra beat until P1 is turned on.",
+      "description": "overview = up to 4 items in one frame, with the finger gesture; closeup = one item, pointing at the damage or showing its size label; rotate = one item picked at random by the server, seen from another angle; extra = (P1) one more beat for one item whose verdict needs more evidence, aimed at that verdict's weakest signal and issued after the first assessment (docs/contracts/ai.md, mode extra_beat). The server never issues an extra beat until P1 is turned on (EXTRA_BEAT_ENABLED).",
       "type": "string",
       "enum": [
         "overview",
@@ -1038,6 +1064,7 @@
     },
     "beat_template": {
       "title": "BeatTemplate",
+      "description": "One beat template. target_signal (P1) is for role extra only: the weakest signal the template is meant to settle; code maps the weakest signal of a verdict to the extra template with the same target_signal. It is required for an extra template and not allowed on any other role.",
       "type": "object",
       "additionalProperties": false,
       "required": [
@@ -1048,6 +1075,11 @@
         "instruction_vi",
         "must_see_en",
         "measured_accuracy_pct"
+      ],
+      "allOf": [
+        {
+          "$ref": "#/$defs/beat_template_target_rule"
+        }
       ],
       "properties": {
         "id": {
@@ -1094,6 +1126,38 @@
           "minimum": 0,
           "maximum": 100,
           "description": "Accuracy measured in task A1. A template under 90 does not go into the catalog."
+        },
+        "target_signal": {
+          "$ref": "#/$defs/signal_key"
+        }
+      }
+    },
+    "beat_template_target_rule": {
+      "description": "A template of role extra has a target_signal; a template of any other role does not.",
+      "type": "object",
+      "if": {
+        "type": "object",
+        "required": [
+          "role"
+        ],
+        "properties": {
+          "role": {
+            "const": "extra"
+          }
+        }
+      },
+      "then": {
+        "type": "object",
+        "required": [
+          "target_signal"
+        ]
+      },
+      "else": {
+        "type": "object",
+        "not": {
+          "required": [
+            "target_signal"
+          ]
         }
       }
     },
@@ -1428,7 +1492,7 @@
     },
     "buyer_session": {
       "title": "BuyerSession",
-      "description": "Response of GET /api/buyer/session and POST /api/buyer/handoff/redeem. beats has one entry per beat: ceil(n/4) + n + 1 for n items to photograph, so 3 for 1 item and 14 for 10, plus (P1) one extra beat per item that needs more evidence. current_beat is the beat in progress, if any.",
+      "description": "Response of GET /api/buyer/session and POST /api/buyer/handoff/redeem. beats has one entry per beat: ceil(n/4) + n + 1 for n items to photograph, so 3 for 1 item and 14 for 10, plus (P1) one extra beat per item that needs more evidence. current_beat is the beat in progress, if any. The three extra_* and server_now fields are optional and exist for P1: extra_expires_at is the end of the invitation to photograph more (null or absent when there is none), extra_items lists the lines still waiting for an extra beat, and server_now is the server time of this answer, for the countdown to extra_expires_at. They never name the signal an extra beat aims at, nor any label or score.",
       "type": "object",
       "additionalProperties": false,
       "required": [
@@ -1472,6 +1536,24 @@
               "type": "null"
             }
           ]
+        },
+        "extra_expires_at": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "format": "date-time"
+        },
+        "extra_items": {
+          "type": "array",
+          "maxItems": 10,
+          "items": {
+            "$ref": "#/$defs/buyer_session_item"
+          }
+        },
+        "server_now": {
+          "type": "string",
+          "format": "date-time"
         }
       }
     },
@@ -1604,7 +1686,7 @@
     },
     "capture_session_status": {
       "title": "CaptureSessionStatus",
-      "description": "assessing and extra_pending are P1 (extra beat, docs/10-web-guide.md section 5.5): the server never returns them until P1 is turned on. Without P1 the session goes from open straight to complete.",
+      "description": "assessing and extra_pending are P1 (extra beat, docs/contracts/api.md and docs/10-web-guide.md section 5.5): the server never returns them until P1 is turned on (EXTRA_BEAT_ENABLED). assessing = every first beat is done and the assessment runs; extra_pending = at least one extra beat waits to be photographed. The order is open, assessing, extra_pending, complete, or assessing, complete; without P1 the session goes from open straight to complete.",
       "type": "string",
       "enum": [
         "open",
@@ -2309,6 +2391,233 @@
         }
       }
     },
+    "extra_beat_group": {
+      "title": "ExtraBeatGroup",
+      "description": "Only the groups that go into the challenge can get an extra beat; group (c) never has a verdict.",
+      "type": "string",
+      "enum": [
+        "physical_damage",
+        "wrong_item"
+      ]
+    },
+    "extra_beat_input": {
+      "title": "ExtraBeatInput",
+      "description": "Input of the AI function in mode extra_beat, for one item whose verdict is need_more_evidence. index is the beat_index the API gives the extra beat. verdict is the item's verdict of the first assessment.",
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "request_id",
+        "item_id",
+        "index",
+        "product_name",
+        "item_label",
+        "group",
+        "wrong_item_kind",
+        "damage_location_vi",
+        "verdict"
+      ],
+      "properties": {
+        "request_id": {
+          "$ref": "#/$defs/ulid"
+        },
+        "item_id": {
+          "$ref": "#/$defs/item_id"
+        },
+        "index": {
+          "$ref": "#/$defs/beat_index"
+        },
+        "product_name": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 120
+        },
+        "item_label": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 140
+        },
+        "group": {
+          "$ref": "#/$defs/extra_beat_group"
+        },
+        "wrong_item_kind": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/wrong_item_kind"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "damage_location_vi": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "minLength": 1,
+          "maxLength": 80
+        },
+        "verdict": {
+          "$ref": "#/$defs/verdict"
+        }
+      }
+    },
+    "extra_beat_reason": {
+      "title": "ExtraBeatReason",
+      "description": "Why mode extra_beat did, or did not, give a beat. ok = a beat is given. label_not_eligible = the verdict label is not need_more_evidence. hard_rule = the verdict has a hard rule, so another beat cannot change the label. no_weak_signal = no signal is fail or unclear. no_template = the catalog has no extra template for the weakest signal.",
+      "type": "string",
+      "enum": [
+        "ok",
+        "label_not_eligible",
+        "hard_rule",
+        "no_weak_signal",
+        "no_template"
+      ]
+    },
+    "extra_beat_result": {
+      "title": "ExtraBeatResult",
+      "description": "Success output of the AI function in mode extra_beat. reason ok comes with a beat of role extra for exactly one item; any other reason comes with beat null. target_signal is the weakest signal, or null when none was looked for or found; with no_template it is still given. llm_usage is always empty (no model call); it is there so the API adds the cost of every mode in the same way.",
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "schema_version",
+        "item_id",
+        "catalog_version",
+        "reason",
+        "target_signal",
+        "beat",
+        "llm_usage"
+      ],
+      "properties": {
+        "schema_version": {
+          "$ref": "#/$defs/schema_version"
+        },
+        "item_id": {
+          "$ref": "#/$defs/item_id"
+        },
+        "catalog_version": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 40
+        },
+        "reason": {
+          "$ref": "#/$defs/extra_beat_reason"
+        },
+        "target_signal": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/signal_key"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "beat": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/challenge_beat"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "llm_usage": {
+          "type": "array",
+          "maxItems": 0,
+          "items": {
+            "$ref": "#/$defs/llm_usage"
+          }
+        }
+      },
+      "allOf": [
+        {
+          "$ref": "#/$defs/extra_beat_result_rule"
+        }
+      ]
+    },
+    "extra_beat_result_rule": {
+      "description": "reason ok: beat is not null, its role is extra and it names exactly one item. Any other reason: beat is null.",
+      "type": "object",
+      "if": {
+        "type": "object",
+        "required": [
+          "reason"
+        ],
+        "properties": {
+          "reason": {
+            "const": "ok"
+          }
+        }
+      },
+      "then": {
+        "type": "object",
+        "required": [
+          "beat"
+        ],
+        "properties": {
+          "beat": {
+            "type": "object",
+            "required": [
+              "role",
+              "item_ids"
+            ],
+            "properties": {
+              "role": {
+                "const": "extra"
+              },
+              "item_ids": {
+                "type": "array",
+                "minItems": 1,
+                "maxItems": 1
+              }
+            }
+          }
+        }
+      },
+      "else": {
+        "type": "object",
+        "properties": {
+          "beat": {
+            "type": "null"
+          }
+        }
+      }
+    },
+    "extra_beat_status": {
+      "title": "ExtraBeatStatus",
+      "description": "State of the extra beat of one item: pending = waiting for the buyer to photograph it; done = the beat is closed, passed or failed; expired = the invitation timed out before the buyer photographed it; cancelled = the seller decided first.",
+      "type": "string",
+      "enum": [
+        "pending",
+        "done",
+        "expired",
+        "cancelled"
+      ]
+    },
+    "extra_beat_view": {
+      "title": "ExtraBeatView",
+      "description": "The extra beat of one order line as the seller sees it (RequestItemView.extra_beat) and as the API stores it (requests.items[].extra). beat_index is the index the API gave the beat in the capture session. target_signal is for the seller only: the buyer never sees it.",
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "status",
+        "target_signal",
+        "beat_index"
+      ],
+      "properties": {
+        "status": {
+          "$ref": "#/$defs/extra_beat_status"
+        },
+        "target_signal": {
+          "$ref": "#/$defs/signal_key"
+        },
+        "beat_index": {
+          "$ref": "#/$defs/beat_index"
+        }
+      }
+    },
     "facing_mode": {
       "title": "FacingMode",
       "type": "string",
@@ -2512,12 +2821,13 @@
     },
     "image_slot": {
       "title": "ImageSlot",
-      "description": "Image the assessment model saw for one item: the best frame of the item's overview beat, of its closeup beat and, when the server picked this item, of the rotate beat; then the item's reference images; then the closeups of up to 3 other lines of the same product in the request (sibling_1..3). Since T03 an order has no two lines of the same product, so the server never sends these slots; they stay in the contract.",
+      "description": "Image the assessment model saw for one item: the best frame of the item's overview beat, of its closeup beat and, when the server picked this item, of the rotate beat and, (P1) when the item has one, of its extra beat; then the item's reference images; then the closeups of up to 3 other lines of the same product in the request (sibling_1..3). Since T03 an order has no two lines of the same product, so the server never sends these slots; they stay in the contract.",
       "type": "string",
       "enum": [
         "overview",
         "closeup",
         "rotate",
+        "extra",
         "reference_1",
         "reference_2",
         "reference_3",
@@ -2641,7 +2951,10 @@
         "decision_recorded",
         "request_reopened",
         "frames_deleted",
-        "handoff_redeemed"
+        "handoff_redeemed",
+        "extra_beat_requested",
+        "extra_beat_expired",
+        "extra_beat_cancelled"
       ]
     },
     "log_actor": {
@@ -3176,7 +3489,7 @@
     },
     "request_detail": {
       "title": "RequestDetail",
-      "description": "Response of GET /api/seller/requests/{request_id} and of the decision, reopen and delete-frames endpoints. label and trust_score follow the rule of RequestSummary. capture is empty when every item is group (c).",
+      "description": "Response of GET /api/seller/requests/{request_id} and of the decision, reopen and delete-frames endpoints. label and trust_score follow the rule of RequestSummary. capture is empty when every item is group (c). extra_deadline_at is (P1) the end of the invitation to photograph an extra beat, shown while status is awaiting_extra; it is null or absent when there is none. Items have extra_beat; capture holds the extra beats too (role extra).",
       "type": "object",
       "additionalProperties": false,
       "required": [
@@ -3258,6 +3571,13 @@
           "items": {
             "$ref": "#/$defs/log_entry"
           }
+        },
+        "extra_deadline_at": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "format": "date-time"
         }
       }
     },
@@ -3419,7 +3739,7 @@
         },
         "evidence_images": {
           "type": "array",
-          "maxItems": 9,
+          "maxItems": 10,
           "items": {
             "$ref": "#/$defs/evidence_image_view"
           }
@@ -3428,6 +3748,17 @@
           "anyOf": [
             {
               "$ref": "#/$defs/decision_view"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "extra_beat": {
+          "description": "(P1) The extra beat of this line: null or absent when it has none. Its target_signal is for the seller only.",
+          "anyOf": [
+            {
+              "$ref": "#/$defs/extra_beat_view"
             },
             {
               "type": "null"
@@ -3885,7 +4216,7 @@
         "evidence_images": {
           "type": "array",
           "minItems": 1,
-          "maxItems": 9,
+          "maxItems": 10,
           "items": {
             "$ref": "#/$defs/evidence_image"
           }

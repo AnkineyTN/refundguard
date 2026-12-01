@@ -1,0 +1,33 @@
+{
+  "schema_version": "1.0",
+  "item_id": "i1",
+  "catalog_version": "catalog-2026-11-30",
+  "reason": "no_template",
+  "target_signal": "capture_integrity",
+  "beat": {
+    "index": 4,
+    "role": "extra",
+    "template_id": "extra_damage_angle",
+    "item_ids": [
+      "i1"
+    ],
+    "time_limit_s": 20,
+    "variants": [
+      {
+        "attempt": 1,
+        "params": {
+          "rotate": "left"
+        },
+        "instruction_vi": "Nghiêng Bình gốm men lam sang trái để thấy miệng bình ở một góc khác, giữ vết mẻ trong khung."
+      },
+      {
+        "attempt": 2,
+        "params": {
+          "rotate": "right"
+        },
+        "instruction_vi": "Nghiêng Bình gốm men lam sang phải để thấy miệng bình ở một góc khác, giữ vết mẻ trong khung."
+      }
+    ]
+  },
+  "llm_usage": []
+}
