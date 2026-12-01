@@ -148,7 +148,7 @@ def test_the_classify_prompt_version_of_the_row_is_the_one_of_services_ai() -> N
     found = re.search(r'^PROMPT_VERSION\s*=\s*"([^"]+)"', source, re.MULTILINE)
     if found is None:
         pytest.fail("PROMPT_VERSION not found in services/ai/app/classify/prompt.py")
-    assert seed_demo.CLASSIFY_PROMPT_VERSION == found.group(1) == "classify-v2"
+    assert seed_demo.CLASSIFY_PROMPT_VERSION == found.group(1) == "classify-v3"
 
 
 def test_the_reply_drafts_of_every_line_name_the_order_code_of_that_line() -> None:

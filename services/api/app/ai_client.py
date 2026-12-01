@@ -267,10 +267,10 @@ class FakeAiClient:
         variants: list[tuple[dict[str, Any], str]] = []
         for fingers, side, side_vi, number in ((2, "left", "trái", "305"), (4, "right", "phải", "718")):
             params: dict[str, Any] = {"fingers": fingers, "hand_side": side}
-            text = f"Đặt {names} cạnh nhau trong khung, giơ {fingers} ngón tay bên {side_vi} các món."
+            text = f"Đặt {names} cạnh nhau trong khung, giơ {fingers} ngón tay bên {side_vi} các sản phẩm."
             if code:
                 params["code"] = number
-                text += f" Đặt cạnh các món tờ giấy ghi số {number}."
+                text += f" Đặt cạnh các sản phẩm tờ giấy ghi số {number}."
             variants.append((params, text))
         return self._beat(index, "overview", "overview_fingers", [member["item_id"] for member in members], variants)
 

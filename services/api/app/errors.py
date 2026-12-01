@@ -196,13 +196,13 @@ def fields_from_validation_error(error: ValidationError) -> list[ApiFieldError]:
 def item_not_in_order() -> HttpError:
     """422: an `item_id` that is not a line of the order. Not counted as a wrong order code."""
     return HttpError(
-        422, ApiErrorCode.item_not_in_order, "Có món không thuộc đơn hàng này. Bạn tải lại trang rồi chọn lại."
+        422, ApiErrorCode.item_not_in_order, "Có sản phẩm không thuộc đơn hàng này. Bạn tải lại trang rồi chọn lại."
     )
 
 
 def request_exists() -> HttpError:
     """409 at the submit: a chosen line is already in an open request."""
-    return HttpError(409, ApiErrorCode.request_exists, "Món này đã gửi yêu cầu.")
+    return HttpError(409, ApiErrorCode.request_exists, "Sản phẩm này đã gửi yêu cầu.")
 
 
 def beat_not_ready() -> HttpError:

@@ -42,7 +42,7 @@ MIN_NAME_CHARS = 8
 """The shortest a product name is cut to when a sentence is too long."""
 MAX_OVERVIEW_ITEMS = 4
 
-DEFAULT_NAME_VI = "món này"
+DEFAULT_NAME_VI = "sản phẩm này"
 """Said instead of a product name that is empty once its spaces are cut ("this item")."""
 DEFAULT_LOCATION_VI = "chỗ bạn khiếu nại"
 """Said instead of the damage location when the classifier found none ("the spot you complained about")."""

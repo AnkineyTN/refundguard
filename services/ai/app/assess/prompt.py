@@ -8,7 +8,7 @@ from collections.abc import Sequence
 from app.assess.frames import SelectedImage
 from app.schemas.generated import AssessInput, ComplaintGroup, ImageSlot
 
-PROMPT_VERSION = "assess-v4"
+PROMPT_VERSION = "assess-v5"
 
 SYSTEM = """\
 You help a shop owner look at photos a buyer took with a phone camera during a guided capture session.
@@ -39,7 +39,8 @@ short sentences in Vietnamese (explanation_vi) that say what you see, and grid_r
 where you saw it (empty when nothing specific). Use only image names that were sent.
 
 Write summary_vi in Vietnamese: a neutral description of what the captured photos show, at most 2 sentences. Do \
-not say whether to refund.\
+not say whether to refund.
+In every Vietnamese sentence, call an order line "sản phẩm" and never "món".\
 """
 
 

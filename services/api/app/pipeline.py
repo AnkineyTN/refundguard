@@ -85,10 +85,10 @@ AWAITING_EXTRA = "awaiting_extra"  # (P1) the first round is done and the buyer 
 _INVITE_ROUNDS = 3  # tries of the invitation when the session changed between the read and the write
 _ITEM_ID = re.compile(r"i([1-9]|10)")
 
-_FAILED_VI = "Thẩm định chưa xong ở {failed} trong {total} món. Người bán xem và quyết định."
-_READY_VI = "Đã thẩm định xong {total} món."
-_REASSESSED_VI = "Đã thẩm định lại {total} món sau nhịp chụp thêm."
-_REASSESS_FAILED_VI = "Thẩm định lại chưa xong ở {failed} trong {total} món. Giữ kết luận lần đầu của các món đó."
+_FAILED_VI = "Thẩm định chưa xong ở {failed} trong {total} sản phẩm. Người bán xem và quyết định."
+_READY_VI = "Đã thẩm định xong {total} sản phẩm."
+_REASSESSED_VI = "Đã thẩm định lại {total} sản phẩm sau nhịp chụp thêm."
+_REASSESS_FAILED_VI = "Thẩm định lại chưa xong ở {failed} trong {total} sản phẩm. Giữ kết luận lần đầu của các sản phẩm đó."
 _CRASHED_VI = "Bước thẩm định gặp lỗi. Người bán xem và quyết định."
 
 

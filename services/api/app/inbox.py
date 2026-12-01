@@ -81,7 +81,7 @@ _DECISION_VI: dict[str, str] = {
     SellerDecision.reject.value: "Từ chối",
     SellerDecision.request_more_evidence.value: "Xin thêm bằng chứng",
 }
-_OPENED_VI = "Món được mở lại để người mua gửi yêu cầu mới."
+_OPENED_VI = "Sản phẩm được mở lại để người mua gửi yêu cầu mới."
 
 
 # ------------------------------------------------------------------------------------------------ errors
@@ -418,9 +418,9 @@ def decide(shop_id: str, request_id: str, body: DecisionRequest) -> RequestDetai
     seen: set[str] = set()
     for number, entry in enumerate(body.items):
         if entry.item_id in seen:
-            problems.append(ApiFieldError(field=f"items.{number}.item_id", message_vi="Món này bị lặp lại."))
+            problems.append(ApiFieldError(field=f"items.{number}.item_id", message_vi="Sản phẩm này bị lặp lại."))
         elif entry.item_id not in position:
-            problems.append(ApiFieldError(field=f"items.{number}.item_id", message_vi="Món này không thuộc yêu cầu."))
+            problems.append(ApiFieldError(field=f"items.{number}.item_id", message_vi="Sản phẩm này không thuộc yêu cầu."))
         seen.add(entry.item_id)
     if problems:
         raise validation_failed(problems)
@@ -691,7 +691,7 @@ def reopen(shop_id: str, request_id: str) -> RequestDetail:
             request_id,
             LogActor.seller,
             LogAction.request_reopened,
-            f"Người bán mở lại yêu cầu cho {len(freed)} món của đơn {row['order_code']}.",
+            f"Người bán mở lại yêu cầu cho {len(freed)} sản phẩm của đơn {row['order_code']}.",
         )
         return _detail_of(shop_id, _load(shop_id, request_id))
     raise invalid_state("Yêu cầu này vừa thay đổi trạng thái. Bạn tải lại trang rồi thử lại.")

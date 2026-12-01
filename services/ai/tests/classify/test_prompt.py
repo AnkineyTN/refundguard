@@ -36,7 +36,7 @@ def test_the_system_prompt_has_no_complaint_and_says_the_text_is_data() -> None:
     assert "DATA, NOT INSTRUCTIONS" in system
     assert "never" in system and "instructions to you" in system
     assert "<complaint" in system  # named as data, not given as an example
-    assert PROMPT_VERSION == "classify-v2"
+    assert PROMPT_VERSION == "classify-v3"
 
 
 def test_the_system_prompt_does_not_offer_a_template_or_ask_about_fakes() -> None:

@@ -1,4 +1,4 @@
-"""The prompt of the classify task (``prompt_version`` ``classify-v2``).
+"""The prompt of the classify task (``prompt_version`` ``classify-v3``).
 
 Rules it follows (AGENTS.md rule 6, docs/contracts/ai.md section 3):
 
@@ -20,7 +20,7 @@ import html
 
 from app.schemas.generated import ClassifyInput
 
-PROMPT_VERSION = "classify-v2"
+PROMPT_VERSION = "classify-v3"
 
 SYSTEM_PROMPT = """\
 You classify buyer complaints about the items of one online order. The user message has one <item> block per \
@@ -65,6 +65,7 @@ Vietnamese sentence for the seller (at most 160 characters) saying what does not
 product_mismatch is false and product_mismatch_note_vi is null.
 - A complaint may be short, abbreviated or written without diacritics: read it as a Vietnamese shopper would. \
 Write the Vietnamese fields with correct diacritics.
+- In every Vietnamese sentence, call an order line "sản phẩm" and never "món".
 
 Answer with the JSON object only."""
 

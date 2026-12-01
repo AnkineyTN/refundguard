@@ -30,7 +30,7 @@ from tests.extra_beat.helpers import (
 
 pytestmark = pytest.mark.usefixtures("_moto")
 
-OPENED = "Món được mở lại để người mua gửi yêu cầu mới."
+OPENED = "Sản phẩm được mở lại để người mua gửi yêu cầu mới."
 
 
 def _buyer_is_told_it_is_over(started: Started) -> None:

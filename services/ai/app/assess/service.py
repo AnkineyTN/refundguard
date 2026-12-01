@@ -41,7 +41,7 @@ from app.schemas.generated import (
     Verdict,
 )
 
-NO_FRAMES_SUMMARY = "Chưa có khung hình nào được chụp cho món này nên chưa thẩm định được."
+NO_FRAMES_SUMMARY = "Chưa có khung hình nào được chụp cho sản phẩm này nên chưa thẩm định được."
 NO_MODEL_SUMMARY = "Mô hình không mô tả thêm về ảnh chụp."
 MAX_SUMMARY_CHARS = 400
 MAX_DAMAGE_CHARS = 300
