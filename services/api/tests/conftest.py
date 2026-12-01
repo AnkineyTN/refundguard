@@ -17,11 +17,12 @@ import boto3
 import pytest
 from moto import mock_aws
 
-from app import clock, db, media, signing_key
+from app import clock, db, mailer, media, signing_key
 from app.config import ENV_VARS, get_settings
 from app.tables import create_tables
 from tests import offline
 from tests.fake_clock import FakeClock
+from tests.mail_helpers import MailSetup, Outbox
 
 if TYPE_CHECKING:
     from mypy_boto3_s3.literals import BucketLocationConstraintType
@@ -117,3 +118,22 @@ def fake_clock(monkeypatch: pytest.MonkeyPatch) -> FakeClock:
     fake = FakeClock()
     monkeypatch.setattr(clock, "now", fake.now)
     return fake
+
+
+@pytest.fixture
+def outbox(monkeypatch: pytest.MonkeyPatch) -> Iterator[Outbox]:
+    """A pretend SMTP server in place of `smtplib.SMTP`, and a fake monotonic clock for the mailer (E2)."""
+    box = Outbox()
+    monkeypatch.setattr(mailer, "smtp_factory", box.factory)
+    monkeypatch.setattr(mailer, "monotonic", box.mono.now)
+    mailer.reset_cache()
+    yield box
+    mailer.reset_cache()
+
+
+@pytest.fixture
+def mail_on(outbox: Outbox, monkeypatch: pytest.MonkeyPatch, aws: None) -> MailSetup:
+    """The decision email switched on: stage `dev` for the mailer only, and the two SMTP parameters in moto SSM."""
+    setup = MailSetup(monkeypatch.setattr, outbox)
+    setup.ssm(setup.set())
+    return setup
