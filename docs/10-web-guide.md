@@ -38,7 +38,7 @@ Tài liệu này mô tả luồng mà nhóm đã chốt và cách web gọi API 
 5. Có món nhóm (a) hoặc (b): server chèn phần ngẫu nhiên, tạo phiên chụp, và chỉ phát nhịp đầu tiên khi camera đã chạy. Số nhịp tăng theo số món cần chụp (mục 5.4): 1 món là 3 nhịp, 10 món là 14 nhịp.
 6. Sau mỗi nhịp, web tải 3 khung hình lên S3. API gọi AI kiểm tra nhịp (Haiku 5.5) và trả kết quả trong vài giây.
 7. Chụp xong mọi nhịp, API thẩm định từng món cần chụp bằng Sonnet 5.5, dựa trên khung hình tốt nhất của các nhịp liên quan tới món đó, ảnh gốc, nhóm khiếu nại và kết quả từng nhịp. Code tính điểm từ 6 tín hiệu, ghi kết luận vào DynamoDB, và yêu cầu hiện trong hộp của người bán.
-8. **(P1)** Món nào có kết luận "Cần thêm bằng chứng" thì code (không dùng mô hình) chọn một nhịp bổ sung nhắm vào tín hiệu yếu nhất, trừ khi luật cứng đã chặn món đó (trượt thử thách, camera ảo, màn hình). Người mua được mời chụp thêm ngay trong phiên, ở trang chờ hoặc ở `/done` (mục 5.5 và 5.6), trong 10 phút kể từ lúc có kết luận. Người bán thấy yêu cầu ngay, với nhãn tạm "Cần thêm bằng chứng", và vẫn quyết định được; quyết định thì hủy nhịp bổ sung (mục 4.4). Người mua không chụp thì hết hạn, yêu cầu về trạng thái cuối với kết luận cũ.
+8. **(P1)** Món nào có kết luận "Cần thêm bằng chứng" thì code (không dùng mô hình) chọn một nhịp bổ sung nhắm vào tín hiệu yếu nhất, trừ khi luật cứng đã chặn món đó (trượt thử thách, camera ảo, màn hình). Người mua được mời chụp thêm ngay trong phiên, ở trang chờ hoặc ở `/done` (mục 5.5 và 5.6), trong 10 phút kể từ lúc có kết luận. Người bán thấy yêu cầu ngay, với kết luận và nhãn vòng đầu, và vẫn quyết định được; quyết định thì hủy nhịp bổ sung (mục 4.4). Người mua không chụp thì hết hạn, yêu cầu về trạng thái cuối với kết luận cũ.
 9. Người bán xem căn cứ và quyết định từng món. Quyết định được ghi vào nhật ký.
 10. Đơn còn món chưa gửi yêu cầu thì người mua nhập lại cùng mã đơn và chọn các món còn lại. Không có giới hạn "mỗi mã đơn một lần".
 
@@ -140,19 +140,20 @@ Số endpoint theo bảng ở `docs/contracts/api.md`.
   | Cần người xem | `status=needs_human` |
 
 - Yêu cầu dữ liệu mẫu (`is_sample`) có nhãn "Mẫu".
-- (P1) Yêu cầu `awaiting_extra` đã có nhãn tạm "Cần thêm bằng chứng" và điểm của vòng đầu, nên hiện ngay ở tab "Cần thêm bằng chứng", với trạng thái "Đang chờ người mua chụp thêm".
+- (P1) Yêu cầu `awaiting_extra` đã có kết luận, nhãn và điểm của vòng đầu, nên hiện ngay và xếp theo nhãn như yêu cầu `ready` (hiện ở tab "Cần thêm bằng chứng" khi có món mang nhãn đó). Cột trạng thái giữ chữ có sẵn "Chờ chụp bổ sung" (`REQUEST_STATUS_VI`).
 
 **Trang kết luận (14).**
 - **Đầu trang:** mã đơn, thông tin người mua (họ tên, email), trạng thái.
   - Khi `status` là `assessing`: hiện "Đang thẩm định" và gọi lại (14) mỗi 2 giây. Yêu cầu cũng về `assessing` khi đang thẩm định lại sau nhịp bổ sung.
-  - (P1) Khi là `awaiting_extra`: hiện "Đang chờ người mua chụp thêm", kèm thời gian còn lại tới `extra_deadline_at` (đếm theo đồng hồ máy chỉ để hiển thị; về 0 thì gọi lại (14) ngay, vì server kiểm hạn và đã đưa yêu cầu về trạng thái cuối), nhãn tạm và điểm của vòng đầu. Gọi lại (14) mỗi **5 giây** (không phải 2). Người bán **vẫn quyết định được** (quy tắc 11 của `AGENTS.md`); nút quyết định có dòng nhắc "Quyết định bây giờ sẽ hủy nhịp chụp thêm".
+  - (P1) Khi là `awaiting_extra`: hiện dải "Đang chờ người mua chụp thêm", kèm thời gian còn lại tới `extra_deadline_at` (đếm theo đồng hồ máy chỉ để hiển thị; về 0 thì gọi lại (14) ngay, vì server kiểm hạn và đã đưa yêu cầu về trạng thái cuối), kết luận, nhãn và điểm của vòng đầu. Gọi lại (14) mỗi **5 giây** (không phải 2). Người bán **vẫn quyết định được** (quy tắc 11 của `AGENTS.md`); nút quyết định có dòng nhắc "Quyết định bây giờ sẽ hủy nhịp chụp thêm".
+  - (P1) Quyết định đụng lúc hết hạn có thể nhận `409 invalid_state` (yêu cầu vừa về `assessing` để thẩm định lại món đã chụp). Web gọi lại (14), báo "Đang thẩm định lại, vui lòng quyết định sau" và giữ nguyên ghi chú đã nhập, không mất.
   - Khi là `needs_human`: hiện "Cần người xem" và cho quyết định tay.
 - **Mỗi món một thẻ**, gồm:
   - tên, giá, ảnh gốc, lời khiếu nại;
   - nhóm khiếu nại; cờ `product_mismatch` hiện như cảnh báo nhẹ;
   - nhãn: Đáng tin, Cần thêm bằng chứng, Nghi giả, hoặc Chưa xác thực bằng ảnh (với món nhóm c);
   - điểm 0–100;
-  - (P1) khi món có `extra_beat`: tín hiệu được nhắm (`extra_beat.target_signal`, hiện bằng tên tín hiệu) và trạng thái nhịp bổ sung: `pending` "Chờ người mua chụp", `done` "Đã chụp", `expired` "Hết hạn, người mua chưa chụp", `cancelled` "Đã hủy vì bạn quyết định". Tín hiệu này chỉ người bán thấy;
+  - (P1) khi món có `extra_beat`: dòng "Đã mời chụp thêm để làm rõ: {tên tín hiệu}" (`extra_beat.target_signal`, hiện bằng tên tín hiệu) và trạng thái nhịp bổ sung: `pending` "Đang chờ", `done` "Đã chụp", `expired` "Hết hạn, người mua không chụp", `cancelled` "Đã hủy vì bạn đã quyết định". Tín hiệu này chỉ người bán thấy;
   - bảng 6 tín hiệu: trạng thái, câu giải thích, và ô lưới liên quan;
   - ảnh căn cứ (`overview`, `closeup`, `rotate`, `extra` khi có, `reference_1..3`), phủ lưới 4 × 4 (A1–D4) và tô các ô trong `grid_refs` khi người bán bấm vào một tín hiệu;
   - hành động đề xuất;

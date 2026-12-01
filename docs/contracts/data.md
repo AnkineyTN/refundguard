@@ -104,7 +104,7 @@ Mọi khóa đều kiểu chuỗi (`S`).
 | `status` | `open` \| `assessing` \| `extra_pending` \| `complete` \| `expired`; hai giá trị giữa chỉ có khi P1 bật. Chuyển trạng thái xem "Nhịp bổ sung" dưới bảng |
 | `rev` | Số phiên bản để khóa lạc quan |
 | `extra` | (P1) Danh sách `{item_id, target_signal, beat}`, mỗi món có nhịp bổ sung một phần tử; `beat` là `ChallengeBeat` vai `extra`. **Bí mật** như `challenge`: chỉ API đọc. Không có thuộc tính này khi không có nhịp bổ sung |
-| `extra_deadline_at` | (P1) Hạn của lời mời chụp thêm: min(lúc ghi kết luận vòng đầu + `EXTRA_BEAT_WINDOW_S` (600 giây), `expires_at`). Theo đồng hồ server |
+| `extra_deadline_at` | (P1) Hạn của lời mời chụp thêm: min(lúc ghi kết luận vòng đầu + `EXTRA_BEAT_WINDOW_S` (600 giây, hằng số trong code), `expires_at`). Theo đồng hồ server |
 | `expires_at` | 30 phút sau khi gửi yêu cầu |
 | `ttl` | `expires_at` + 1 ngày |
 | `frames_deleted` | Cờ do "Xóa ngay" (17, 27) đặt. Khi cờ bật, mọi lần ghi bản tóm tắt sau đó để `frames: []` cho **mọi** lần thử, kể cả lần thử chụp sau lúc xóa; khung hình mới đó vẫn nằm trên S3 tới khi gọi xóa lại hoặc lifecycle 7 ngày xóa |
@@ -135,7 +135,7 @@ Chỉ có khi `EXTRA_BEAT_ENABLED` bật (`api.md` mục 6). Tắt thì phiên �
 - Yêu cầu: `capturing` → `assessing` (thẩm định vòng đầu) → `awaiting_extra` (kèm kết luận, nhãn và điểm vòng đầu) → `assessing` (thẩm định lại) → `ready` hoặc `needs_human`. `awaiting_extra` còn có lối ra thẳng về `ready` (ba lối ra dưới đây).
 - `requests.items[].extra.status`: `pending` (chờ chụp) \| `done` (nhịp đã đóng, đạt hay trượt) \| `expired` (hết hạn chưa chụp) \| `cancelled` (người bán đã quyết định). Món không có nhịp bổ sung thì không có `extra`.
 
-**Hạn 10 phút theo đồng hồ server.** `extra_deadline_at` = min(lúc ghi kết luận vòng đầu + `EXTRA_BEAT_WINDOW_S` (600 giây), `expires_at` của phiên), nên lời mời không bao giờ dài hơn hạn 30 phút của phiên. Không có job chạy nền. **Mọi** đường đọc của yêu cầu hoặc phiên (13, 14, 15, 21–26) kiểm hạn trước khi trả: quá hạn thì ghi kết thúc (có điều kiện, như `_mark_expired` hiện có, nên chỉ một đường đọc thắng), rồi mới trả kết quả. Không người đọc nào thấy `awaiting_extra` hay `extra_pending` sau hạn. Lý do: cùng cách phiên 30 phút đang hết hạn, không thêm hạ tầng và không dựa vào việc trang còn mở.
+**Hạn 10 phút theo đồng hồ server.** `extra_deadline_at` = min(lúc ghi kết luận vòng đầu + `EXTRA_BEAT_WINDOW_S` (600 giây, hằng số trong code), `expires_at` của phiên), nên lời mời không bao giờ dài hơn hạn 30 phút của phiên. Không có job chạy nền. **Mọi** đường đọc của yêu cầu hoặc phiên (13, 14, 15, 21–26) kiểm hạn trước khi trả: quá hạn thì ghi kết thúc (có điều kiện, như `_mark_expired` hiện có, nên chỉ một đường đọc thắng), rồi mới trả kết quả. Không người đọc nào thấy `awaiting_extra` hay `extra_pending` sau hạn. Lý do: cùng cách phiên 30 phút đang hết hạn, không thêm hạ tầng và không dựa vào việc trang còn mở.
 
 **Ba lối ra.** Giai đoạn chụp thêm kết thúc khi không còn món `pending`; một yêu cầu không bao giờ kẹt ở `awaiting_extra`:
 
@@ -143,12 +143,13 @@ Chỉ có khi `EXTRA_BEAT_ENABLED` bật (`api.md` mục 6). Tắt thì phiên �
 |---|---|---|
 | (a) Nhịp bổ sung cuối cùng đóng | — (nhịp cuối vừa thành `done`) | Người mua chụp đạt, hoặc trượt cả 2 lần (nhịp vẫn đóng, `done`) |
 | (b) Hết hạn | `expired` | `now` ≥ `extra_deadline_at`, phát hiện ở bất kỳ đường đọc nào |
-| (c) Người bán quyết định | `cancelled` | Endpoint 15 nhận quyết định khi yêu cầu còn `awaiting_extra` |
+| (c) Người bán quyết định | `cancelled` | Endpoint 15 nhận quyết định, hoặc endpoint 16 mở lại, khi yêu cầu còn `awaiting_extra`; việc kết thúc nằm trong cùng giao dịch với việc ghi quyết định hoặc mở lại |
 
 Khi kết thúc, phiên thành `complete` (cùng một ghi có điều kiện `rev`), rồi:
 
 - có món `done` (trường hợp a, và b khi người mua đã chụp xong một số món): yêu cầu về `assessing` và API giao `PipelineFunction` thẩm định lại đúng các món đó (`reassess_item_ids`, `api.md` mục 7);
-- không có món `done` (b, c): yêu cầu về `ready`, giữ nguyên kết luận vòng đầu (nhãn "Cần thêm bằng chứng"). Với (c) thì quyết định của người bán được ghi như thường; món `done` chưa thẩm định lại cũng giữ kết luận cũ.
+- không có món `done` (b), hoặc lối (c) dù có món `done` hay không: yêu cầu về `ready`, giữ nguyên kết luận vòng đầu. Với (c) thì quyết định của người bán (hoặc việc mở lại) được ghi trong cùng giao dịch; món `done` chưa thẩm định lại cũng giữ kết luận cũ. Với mở lại (16), yêu cầu thành `reopened` thay vì `ready`.
+- **Thẩm định lại:** kết quả chỉ được ghi với điều kiện `status = assessing`; yêu cầu đã `reopened` thì bỏ kết quả. Dòng thẩm định lại bị lỗi thì giữ kết luận vòng đầu của dòng đó, ghi `assessment_failed`, và yêu cầu về `ready`; cả lần chạy hỏng (đường `_hand_to_seller` của `pipeline.py`) thì `needs_human` như hiện nay.
 
 Ghi nhật ký (`audit_log`): `extra_beat_requested` cho từng món khi mời chụp, `extra_beat_expired` khi hết hạn, `extra_beat_cancelled` khi người bán quyết định.
 
