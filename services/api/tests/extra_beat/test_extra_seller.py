@@ -2,7 +2,10 @@
 
 from __future__ import annotations
 
+from typing import Any
+
 import pytest
+from boto3.dynamodb.conditions import Key
 
 from app import db
 from app.ai_client import FakeAiClient
@@ -26,6 +29,8 @@ from tests.extra_beat.helpers import (
 )
 
 pytestmark = pytest.mark.usefixtures("_moto")
+
+OPENED = "Món được mở lại để người mua gửi yêu cầu mới."
 
 
 def _buyer_is_told_it_is_over(started: Started) -> None:
@@ -121,6 +126,41 @@ def test_extra_beat_decision_that_names_a_wrong_line_changes_nothing(
     assert answer["statusCode"] == 400 and error_code(answer) == "validation_failed"
     assert request_row(started)["status"] == "awaiting_extra"
     assert session_row(started)["status"] == "extra_pending"
+
+
+def test_extra_beat_decision_request_more_evidence_also_opens_the_line_in_the_same_transaction(
+    monkeypatch: pytest.MonkeyPatch, fake_ai: FakeAiClient
+) -> None:
+    """C2h: the phase ends as way (c) and the line is opened, both in one `TransactWriteItems`."""
+    aw = to_awaiting(monkeypatch, fake_ai, ("Coc su", "Dia su"), needs=("i1",), others={"i2": TRUSTED})
+    started = aw.started
+    assert order_row(started.shop)["active_requests"] == {"i1": started.request_id, "i2": started.request_id}
+    client = db.dynamodb_client()
+    sent: list[int] = []
+
+    class Spy:
+        def transact_write_items(self, **kwargs: Any) -> Any:
+            sent.append(len(kwargs["TransactItems"]))
+            return client.transact_write_items(**kwargs)
+
+        def __getattr__(self, name: str) -> Any:
+            return getattr(client, name)
+
+    monkeypatch.setattr(db, "dynamodb_client", lambda: Spy())
+    response = decide(started, "i1", "request_more_evidence")
+    assert response["statusCode"] == 200, response["body"]
+    body = json_body(response)
+    assert body["status"] == "ready"  # not `reopened`
+    assert body["items"][0]["extra_beat"]["status"] == "cancelled"
+    assert session_row(started)["status"] == "complete"
+    assert order_row(started.shop)["active_requests"] == {"i2": started.request_id}
+    assert sent == [3]  # session, request and order in one transaction
+    assert sum(OPENED in line for line in _decision_lines(started)) == 1
+
+
+def _decision_lines(started: Started) -> list[str]:
+    page = db.table("audit_log").query(KeyConditionExpression=Key("request_id").eq(started.request_id))
+    return [str(row["detail_vi"]) for row in page["Items"] if row["action"] == "decision_recorded"]
 
 
 def test_extra_beat_reopen_while_waiting_ends_the_phase(

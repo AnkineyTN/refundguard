@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import threading
+import time
 from collections.abc import Callable, Mapping, Sequence
 from datetime import datetime
 from typing import Any
@@ -189,15 +190,24 @@ class SerialTransactions:
     """A DynamoDB client whose `transact_write_items` waits for the rival thread, then runs one at a time. Real
     DynamoDB runs transactions on one item one after the other; moto restores a snapshot when one is cancelled and so
     erases a concurrent one. The barrier keeps the race (both threads have read before either writes), the lock keeps
-    moto sane (the same device as the C2d and Q01 tests)."""
+    moto sane (the same device as the C2d and Q01 tests). Only the first transaction of each thread waits at the
+    barrier: a retry after a cancelled transaction has no rival left to wait for, and goes straight to the lock.
+    `delay_here` makes the current thread sleep after its first barrier, so a test can pick who wins the lock."""
 
     def __init__(self, client: Any, parties: int) -> None:
         self._client = client
         self._barrier = threading.Barrier(parties)
         self._lock = threading.Lock()
+        self._thread = threading.local()
+
+    def delay_here(self, seconds: float) -> None:
+        self._thread.delay = seconds
 
     def transact_write_items(self, **kwargs: Any) -> Any:
-        self._barrier.wait(timeout=30)
+        if not getattr(self._thread, "passed", False):
+            self._thread.passed = True
+            self._barrier.wait(timeout=30)
+            time.sleep(getattr(self._thread, "delay", 0.0))
         with self._lock:
             return self._client.transact_write_items(**kwargs)
 

@@ -61,7 +61,8 @@ Mọi khóa đều kiểu chuỗi (`S`).
 - `active_requests`: map `item_id → request_id` của các yêu cầu đang giữ khóa, mỗi dòng tối đa 1. Tạo sẵn `{}` lúc tạo đơn, vì DynamoDB chỉ cho `SET` một đường dẫn lồng khi map cha đã có.
 - Tạo đơn: Put với `attribute_not_exists(order_code)`. Mã đơn nhờ vậy là duy nhất trong shop; hai shop vẫn có thể dùng trùng mã.
 - **Mỗi dòng một yêu cầu đang mở:** khi gửi yêu cầu, khóa mọi dòng của yêu cầu bằng **một** `UPDATE SET has_requests = :true, active_requests.#i0 = :rid, active_requests.#i1 = :rid, ...`, điều kiện `attribute_exists(order_code) AND attribute_not_exists(active_requests.#i0) AND attribute_not_exists(active_requests.#i1) ...`, với `ExpressionAttributeNames` `{"#i0": <item_id>, ...}`. Phải là một thao tác, vì `TransactWriteItems` không cho hai thao tác trên cùng một item. Dòng thuộc đơn hay không thì code kiểm trên `items` trước khi ghi; `items` chỉ đổi khi đơn chưa có yêu cầu nào (sửa đơn ở trên).
-- Mở lại: một `REMOVE active_requests.#i0, active_requests.#i1, ...` cho mọi dòng của yêu cầu, điều kiện `active_requests.#i0 = :rid AND ...`. Dòng của các yêu cầu khác giữ nguyên. `has_requests` giữ nguyên `true`.
+- Mở lại (16): một `REMOVE active_requests.#i0, active_requests.#i1, ...` cho các dòng của yêu cầu **còn trỏ vào yêu cầu này** (đọc đơn trước), điều kiện `active_requests.#i0 = :rid AND ...`. Không dòng nào còn khóa thì không có thao tác trên `orders`. Dòng của các yêu cầu khác giữ nguyên. `has_requests` giữ nguyên `true`.
+- Quyết định `request_more_evidence` (15, C2h): cùng dạng `REMOVE` và điều kiện như trên, chỉ cho các dòng được quyết định đó và còn trỏ vào yêu cầu này, trong cùng `TransactWriteItems` với việc ghi quyết định lên `requests`. Trạng thái yêu cầu không đổi. Đổi quyết định sau đó không khóa lại dòng; chỉ (20) mới đặt khóa.
 
 ### `requests`
 
