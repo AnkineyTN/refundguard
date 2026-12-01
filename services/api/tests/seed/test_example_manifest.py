@@ -122,7 +122,7 @@ def test_each_verdict_has_the_score_and_label_the_formula_gives() -> None:
             assert verdict["label"] == expected, where
             action = {"trusted": "refund", "need_more_evidence": "request_more_evidence"}
             assert verdict["suggested_action"] == action.get(expected, "human_review"), where
-    assert seen == 4
+    assert seen == 5
 
 
 def test_the_example_covers_the_three_labels() -> None:
@@ -161,7 +161,7 @@ def test_the_reply_drafts_of_every_line_name_the_order_code_of_that_line() -> No
                 others = {other["order_code"] for other in _lines()} - {line["order_code"]}
                 assert not any(code in text for code in others), f"{line['order_code']} {kind}"
                 assert "DH-" not in text, f"{line['order_code']} {kind}"
-    assert drafts == 12
+    assert drafts == 15
 
 
 def test_a_line_with_a_quantity_above_one_has_a_request() -> None:

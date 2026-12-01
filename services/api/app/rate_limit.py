@@ -1,12 +1,13 @@
 """Daily rate limits (docs/contracts/api.md section 2 "Giới hạn tần suất", data.md `counters`).
 
-Three limits, each a counter item `<kind>#<scope>#<YYYY-MM-DD>` (UTC day) with `count` and `ttl` (2 days):
+Four limits, each a counter item `<kind>#<scope>#<YYYY-MM-DD>` (UTC day) with `count` and `ttl` (2 days):
 
-| kind       | scope        | where                                          | limit                        |
-|------------|--------------|------------------------------------------------|------------------------------|
-| `requests` | IP hash      | endpoint 20, before `classify`                 | `RATE_REQUESTS_PER_IP_DAY`   |
-| `sessions` | shop id      | endpoint 20, when the request has a capture    | `RATE_SESSIONS_PER_SHOP_DAY` |
-| `images`   | shop id      | endpoint 6                                     | `RATE_IMAGES_PER_SHOP_DAY`   |
+| kind        | scope        | where                                          | limit                         |
+|-------------|--------------|------------------------------------------------|-------------------------------|
+| `requests`  | IP hash      | endpoint 20, before `classify`                 | `RATE_REQUESTS_PER_IP_DAY`    |
+| `sessions`  | shop id      | endpoint 20, when the request has a capture    | `RATE_SESSIONS_PER_SHOP_DAY`  |
+| `images`    | shop id      | endpoint 6                                     | `RATE_IMAGES_PER_SHOP_DAY`    |
+| `assistant` | shop id      | endpoint 32, before the first round            | `RATE_ASSISTANT_PER_SHOP_DAY` |
 
 A place is taken by one atomic conditional `ADD` (`attribute_not_exists(#c) OR #c < :max`), the same way
 `lookup_guard.reserve` does it, so N calls at once never take more than N places. Past the limit the answer is
@@ -36,6 +37,7 @@ _DAY_S = 24 * 60 * 60
 REQUESTS = "requests"
 SESSIONS = "sessions"
 IMAGES = "images"
+ASSISTANT = "assistant"
 
 
 def _day(now_s: int) -> str:

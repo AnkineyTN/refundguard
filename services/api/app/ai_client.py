@@ -20,6 +20,7 @@ import math
 import secrets
 import threading
 from collections import Counter, deque
+from collections.abc import Callable
 from copy import deepcopy
 from pathlib import Path
 from typing import Any, Protocol
@@ -33,10 +34,12 @@ from app.config import ConfigError, Settings, get_settings
 from app.schemas.contract_json import to_contract_json
 from app.schemas.generated import (
     AiAssessRequest,
+    AiAssistantRequest,
     AiCheckBeatRequest,
     AiClassifyRequest,
     AiErrorResponse,
     AiExtraBeatRequest,
+    AssistantStep,
     BeatCheckOutcome,
     BeatCheckResult,
     ClassifyResult,
@@ -56,6 +59,7 @@ CLASSIFY = "classify"
 CHECK_BEAT = "check_beat"
 ASSESS = "assess"
 EXTRA_BEAT = "extra_beat"
+ASSISTANT = "assistant"
 
 
 class AiUnavailable(Exception):
@@ -73,6 +77,8 @@ class AiClient(Protocol):
     def assess(self, request: AiAssessRequest) -> Verdict | AiErrorResponse: ...
 
     def extra_beat(self, request: AiExtraBeatRequest) -> ExtraBeatResult | AiErrorResponse: ...
+
+    def assistant(self, request: AiAssistantRequest) -> AssistantStep | AiErrorResponse: ...
 
 
 # ------------------------------------------------------------------------------------------------ the fake
@@ -93,6 +99,11 @@ _FAIL_HINT_VI = "Số ngón tay chưa đúng yêu cầu. Giơ lại đúng số 
 _UNCLEAR_HINT_VI = "Ảnh chưa rõ. Giữ máy thật vững và chụp lại."
 _MAX_INSTRUCTION = 300
 
+# One entry of `FakeAiClient.assistant_script`.
+type AssistantScript = (
+    AssistantStep | AiErrorResponse | Exception | Callable[[AiAssistantRequest], AssistantStep | AiErrorResponse]
+)
+
 
 class FakeAiClient:
     """An `AiClient` that calls nothing. Its content is built from `contracts/examples/valid/`.
@@ -106,7 +117,12 @@ class FakeAiClient:
       returns it (an `AiErrorResponse`);
     - `extra_beat_reasons[item_id]`: the `reason` of the `extra_beat` answer for a unit (default `ok`; `no_template`
       answers `extra_beat_result.no-template.json`, the others a result without a beat);
-    - `cost_micros[mode]`: the cost each answer reports in its `llm_usage`.
+    - `cost_micros[mode]`: the cost each answer reports in its `llm_usage`;
+    - `assistant_script` (B6a3): a queue for the `assistant` mode. Each call pops one entry: an `AssistantStep` or an
+      `AiErrorResponse` to return, an exception to raise, or a function of the request that gives one of those (a test
+      can move its clock inside it). With the queue empty, the answer follows `ai.md` section 6b: the example of
+      `assistant_step.tools.json` while `steps` is empty and `rounds_left` is above 0, `assistant_step.answer.json`
+      otherwise. `cost_micros["assistant"]`, when set, is the cost of those two examples.
 
     `calls[mode]` counts the calls and `requests[mode]` keeps the request models, for assertions.
     """
@@ -114,7 +130,8 @@ class FakeAiClient:
     def __init__(self) -> None:
         self._lock = threading.Lock()
         self.calls: Counter[str] = Counter()
-        self.requests: dict[str, list[Any]] = {CLASSIFY: [], CHECK_BEAT: [], ASSESS: [], EXTRA_BEAT: []}
+        self.requests: dict[str, list[Any]] = {CLASSIFY: [], CHECK_BEAT: [], ASSESS: [], EXTRA_BEAT: [], ASSISTANT: []}
+        self.assistant_script: deque[AssistantScript] = deque()
         self.groups: dict[str, ComplaintGroup] = {}
         self.wrong_item_kinds: dict[str, WrongItemKind] = {}
         self.rotate_item_id: str | None = None
@@ -126,6 +143,7 @@ class FakeAiClient:
             CHECK_BEAT: deque(),
             ASSESS: deque(),
             EXTRA_BEAT: deque(),
+            ASSISTANT: deque(),
         }
 
     # ---- steering
@@ -316,6 +334,25 @@ class FakeAiClient:
         result["item_id"] = request.input.item_id
         return ExtraBeatResult.model_validate(result)
 
+    def assistant(self, request: AiAssistantRequest) -> AssistantStep | AiErrorResponse:
+        """One round of the seller's assistant: the next entry of `assistant_script`, or the example of the round."""
+        failure = self._enter(ASSISTANT, request)
+        if failure is not None:
+            return self._raise_or_return(failure)
+        with self._lock:
+            scripted = self.assistant_script.popleft() if self.assistant_script else None
+        if isinstance(scripted, Exception):
+            raise scripted
+        if scripted is not None:
+            return scripted if isinstance(scripted, AssistantStep | AiErrorResponse) else scripted(request)
+        first = not request.input.steps and request.input.rounds_left > 0
+        step = _example("assistant_step.tools.json" if first else "assistant_step.answer.json")
+        cost_micros = self.cost_micros.get(ASSISTANT)
+        if cost_micros is not None:
+            for entry in step["llm_usage"]:
+                entry["cost_usd_micros"] = cost_micros
+        return AssistantStep.model_validate(step)
+
 
 # ------------------------------------------------------------------------------------------- the real one
 
@@ -376,6 +413,9 @@ class LambdaAiClient:
 
     def extra_beat(self, request: AiExtraBeatRequest) -> ExtraBeatResult | AiErrorResponse:
         return self._parse(request, ExtraBeatResult)
+
+    def assistant(self, request: AiAssistantRequest) -> AssistantStep | AiErrorResponse:
+        return self._parse(request, AssistantStep)
 
 
 # --------------------------------------------------------------------------------------------- choosing

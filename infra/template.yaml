@@ -66,6 +66,14 @@ Parameters:
     Description: >-
       Buyer sessions allowed per shop per UTC day. Raise it only for the evaluation run and set it back to 40
       before 04/12.
+  RateAssistantPerShopDay:
+    Type: String
+    Default: "30"
+    AllowedPattern: ^[1-9][0-9]*$
+    ConstraintDescription: A positive integer such as 30.
+    Description: >-
+      Questions a shop may ask the seller assistant (api.md endpoint 32) per UTC day. Raise it only for the
+      evaluation run and set it back to 30 before 04/12.
   ExtraBeatEnabled:
     Type: String
     Default: "true"
@@ -324,6 +332,7 @@ Resources:
           DAILY_COST_HARD_USD: !Ref DailyCostHardUsd
           RATE_REQUESTS_PER_IP_DAY: !Ref RateRequestsPerIpDay
           RATE_SESSIONS_PER_SHOP_DAY: !Ref RateSessionsPerShopDay
+          RATE_ASSISTANT_PER_SHOP_DAY: !Ref RateAssistantPerShopDay
           EXTRA_BEAT_ENABLED: !Ref ExtraBeatEnabled
           APP_VERSION: !Ref AppVersion
       Policies:
