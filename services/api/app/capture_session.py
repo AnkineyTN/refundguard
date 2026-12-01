@@ -296,12 +296,20 @@ def _expire_session_only(row: dict[str, Any]) -> None:
 # -------------------------------------------------------------------------------------------- views
 
 
+def _quantities(state: dict[str, Any]) -> dict[str, int]:
+    """`item_id` -> quantity of the request's lines. A line made before the quantity existed has none: one unit."""
+    request_row = db.get_item("requests", {"shop_id": state["shop_id"], "request_id": state["request_id"]})
+    lines = [] if request_row is None else request_row["items"]
+    return {line["item_id"]: int(line.get("quantity", 1)) for line in lines}
+
+
 def _beat_view(state: dict[str, Any], beat: dict[str, Any], attempt: dict[str, Any], now: datetime) -> BeatView:
     """The `BeatView` of an issued attempt. This is the only place the units of a beat are named for the buyer."""
     challenge_beat = state["challenge"]["beats"][beat["index"] - 1]
     units = {unit["item_id"]: unit for unit in state["units"]}
     members = [units[item_id] for item_id in challenge_beat["item_ids"]]
     variant = challenge_beat["variants"][attempt["attempt"] - 1]
+    quantities = _quantities(state)
     return BeatView.model_validate(
         {
             "index": beat["index"],
@@ -311,6 +319,7 @@ def _beat_view(state: dict[str, Any], beat: dict[str, Any], attempt: dict[str, A
             "template_id": challenge_beat["template_id"],
             "product_names": [member["product_name"] for member in members],
             "item_labels": [member["item_label"] for member in members],
+            "item_quantities": [quantities.get(member["item_id"], 1) for member in members],
             "instruction_vi": variant["instruction_vi"],
             "time_limit_s": BEAT_LIMIT_S,
             "issued_at": attempt["issued_at"],
@@ -329,10 +338,16 @@ def session_view(loaded: LoadedSession) -> BuyerSession:
         attempt = _open_attempt(beat)
         if attempt is not None:
             current = _beat_view(state, beat, attempt, loaded.now)
+    quantities = _quantities(state)
     return BuyerSession.model_validate(
         {
             "status": state["status"],
             "capture_expires_at": state["expires_at"],
+            # Every photographed line (group a or b), never only the one a beat names: no hint of the rotate beat.
+            "items": [
+                {"item_label": unit["item_label"], "quantity": quantities.get(unit["item_id"], 1)}
+                for unit in state["units"]
+            ],
             "beats": [{"index": beat["index"], "status": beat["status"]} for beat in state["beats"]],
             "current_beat": current,
         }

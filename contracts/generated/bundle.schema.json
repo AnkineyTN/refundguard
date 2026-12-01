@@ -1171,6 +1171,7 @@
         "template_id",
         "product_names",
         "item_labels",
+        "item_quantities",
         "instruction_vi",
         "time_limit_s",
         "issued_at",
@@ -1214,6 +1215,15 @@
             "type": "string",
             "minLength": 1,
             "maxLength": 140
+          }
+        },
+        "item_quantities": {
+          "description": "The quantity of each order line in item_labels, same order and same length. The buyer photographs one unit; the verdict covers the whole quantity.",
+          "type": "array",
+          "minItems": 1,
+          "maxItems": 4,
+          "items": {
+            "$ref": "#/$defs/quantity"
           }
         },
         "instruction_vi": {
@@ -1424,6 +1434,7 @@
       "required": [
         "status",
         "capture_expires_at",
+        "items",
         "beats",
         "current_beat"
       ],
@@ -1434,6 +1445,15 @@
         "capture_expires_at": {
           "type": "string",
           "format": "date-time"
+        },
+        "items": {
+          "description": "The lines to photograph (group a or b), in the order of the request, each with its quantity. The same list for the whole session; it never names the line of the rotate beat.",
+          "type": "array",
+          "minItems": 1,
+          "maxItems": 10,
+          "items": {
+            "$ref": "#/$defs/buyer_session_item"
+          }
         },
         "beats": {
           "type": "array",
@@ -1452,6 +1472,26 @@
               "type": "null"
             }
           ]
+        }
+      }
+    },
+    "buyer_session_item": {
+      "title": "BuyerSessionItem",
+      "description": "One order line the buyer has to photograph, with its quantity. Every line of group (a) or (b) is listed, so this does not say which line gets the rotate beat.",
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "item_label",
+        "quantity"
+      ],
+      "properties": {
+        "item_label": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 140
+        },
+        "quantity": {
+          "$ref": "#/$defs/quantity"
         }
       }
     },

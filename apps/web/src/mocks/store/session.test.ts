@@ -193,12 +193,19 @@ describe("multi-item session", () => {
       ],
     });
     const g = { ...f, rid, dev };
-    expect(getSession(f.state, f.ctx, rid, dev).beats).toHaveLength(4);
+    const session = getSession(f.state, f.ctx, rid, dev);
+    expect(session.beats).toHaveLength(4);
+    expect(contractErrors("buyer_session", session)).toEqual([]);
+    expect(session.items).toEqual([
+      { item_label: "Cốc gốm men lam", quantity: 2 },
+      { item_label: "Tai nghe không dây", quantity: 1 },
+    ]);
     const seen: { role: string; labels: string[] }[] = [];
     for (let i = 1; i <= 4; i++) {
       const v = nextBeat(f.state, f.ctx, rid, dev, { camera_ready: true });
       expect(contractErrors("beat_view", v)).toEqual([]);
       seen.push({ role: v.role, labels: v.item_labels });
+      expect(v.item_quantities).toEqual(v.item_labels.map((l) => (l === "Cốc gốm men lam" ? 2 : 1)));
       expect(v.instruction_vi).toContain(v.item_labels[0]!);
       shoot(g, i);
     }

@@ -8,7 +8,7 @@ import type {
 } from "@refundguard/contracts/types";
 import { isVirtualCameraLabel } from "@/camera/metaCollector";
 import { drawParams, FAIL_HINT_VI, renderInstruction } from "./catalog";
-import { addLog, iso, LIMITS, MockError, type Ctx, type MockAttempt, type MockBeat, type MockRequestItem, type MockSession, type MockState } from "./state";
+import { addLog, iso, LIMITS, MockError, photoItems, type Ctx, type MockAttempt, type MockBeat, type MockRequestItem, type MockSession, type MockState } from "./state";
 
 const BUSY_HINT_VI = "Hệ thống đang bận";
 const LATE_HINT_VI = "Đã quá thời gian cho nhịp này. Chụp lại nhanh hơn nhé.";
@@ -56,6 +56,7 @@ function view(state: MockState, s: MockSession, beat: MockBeat, a: MockAttempt, 
     template_id: beat.template_id,
     product_names: units.map((u) => u.product_name),
     item_labels: units.map((u) => u.item_label),
+    item_quantities: units.map((u) => u.quantity),
     instruction_vi: a.instruction_vi,
     time_limit_s: LIMITS.beatTimeLimitS,
     issued_at: iso(a.issued_at),
@@ -247,6 +248,8 @@ export function getSession(state: MockState, ctx: Ctx, requestId: string, dev: s
   return {
     status: isComplete(s) ? "complete" : "open",
     capture_expires_at: iso(s.expires_at),
+    // Every photographed line in request order: nothing here says which one gets the rotate beat.
+    items: photoItems(state.requests[requestId]!).map((i) => ({ item_label: i.item_label, quantity: i.quantity })),
     beats: s.beats.map((b) => ({ index: b.index, status: b.status })),
     current_beat: open ? view(state, s, beat, last, ctx) : null,
   };
