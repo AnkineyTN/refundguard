@@ -50,17 +50,19 @@
 
 - Không có. Lưu ý: `export-eval.yml` có CRLF trong worktree này (test `eval_export` đỏ), nên kiểm lại trên `main`.
 
-## V?ng 2
+## Vòng 2
 
-?? s?a:
-- `app/inbox.py`: d?ng nh?t k? c?a `reopen` ??m `len(freed)` (s? m?n th?c s? ???c g? kh?a), kh?ng ??m `len(item_ids)`.
-- `tests/extra_beat/helpers.py`: barrier c?a `SerialTransactions` ch? ch?n l?n ghi ??u c?a m?i lu?ng (l?n th? l?i sau khi giao d?ch b? h?y kh?ng c?n ??i th? ?? ch?). Th?m `delay_here(seconds)` ?? m?t lu?ng ng? sau barrier, test ch?n ???c lu?ng n?o gi? kh?a tr??c.
-- `tests/capture/test_decision_opens_item.py`: `test_a_decision_and_a_reopen_at_once_end_in_one_consistent_state` tham s? h?a c? hai th? t?. Quy?t ??nh tr??c: `200` v? `200`. M? l?i tr??c: quy?t ??nh `409 invalid_state`, m? l?i `200`. C? hai: y?u c?u `reopened`, kh?ng c?n kh?a.
+Đã sửa:
+- `app/inbox.py`: dòng nhật ký của `reopen` đếm `len(freed)` (số món thực sự được gỡ khóa), không đếm `len(item_ids)`.
+- `tests/extra_beat/helpers.py`: barrier của `SerialTransactions` chỉ chặn lần ghi đầu của mỗi luồng (lần thử lại sau khi giao dịch bị hủy không còn đối thủ để chờ). Thêm `delay_here(seconds)` để một luồng ngủ sau barrier, test chọn được luồng nào giữ khóa trước.
+- `tests/capture/test_decision_opens_item.py`: `test_a_decision_and_a_reopen_at_once_end_in_one_consistent_state` tham số hóa cả hai thứ tự. Quyết định trước: `200` và `200`. Mở lại trước: quyết định `409 invalid_state`, mở lại `200`. Cả hai: yêu cầu `reopened`, không còn khóa.
 
-K?t qu?:
-- `uv run pytest -q tests/capture/test_decision_opens_item.py tests/inbox tests/extra_beat`: 168 passed. C?c test ?ua c?a A7a3 trong `tests/extra_beat` v?n xanh.
-- Test ?ua ch?y 10 l?n li?n (`-k "reopen_at_once or at_once"`): 10/10 xanh (3 passed m?i l?n).
-- `ruff check .`, `ruff format --check .`, `mypy app tests`: s?ch. `tests/extra_beat/helpers.py` ?? ??i v? LF.
-- Kh?ng ch?y to?n b? `pytest` (kho?ng 20 ph?t; CI ch?y).
+Kết quả:
+- `uv run pytest -q tests/capture/test_decision_opens_item.py tests/inbox tests/extra_beat`: 168 passed. Các test đua của A7a3 trong `tests/extra_beat` vẫn xanh.
+- Test đua chạy 10 lần liền (`-k "reopen_at_once or at_once"`): 10/10 xanh (3 passed mỗi lần).
+- `ruff check .`, `ruff format --check .`, `mypy app tests`: sạch. `tests/extra_beat/helpers.py` đã đổi về LF.
+- Không chạy toàn bộ `pytest` (khoảng 20 phút; CI chạy).
 
-V? sao test ?ua gi?a quy?t ??nh v? (20) gi? l?p b?ng c?ch thay `_still_locked`: (20) tr? `409` ngay ? b??c ??c, tr??c khi t?i `transact_write_items`, n?n kh?ng th? ch?y hai lu?ng th?t qua barrier.
+Vì sao test đua giữa quyết định và (20) giả lập bằng cách thay `_still_locked`: (20) trả `409` ngay ở bước đọc, trước khi tới `transact_write_items`, nên không thể chạy hai luồng thật qua barrier.
+
+Ghi chú của điều phối: đoạn "Vòng 2" do Kiro ghi bị hỏng dấu tiếng Việt (ghi qua PowerShell); điều phối viết lại nguyên nội dung. Mã không bị ảnh hưởng.
