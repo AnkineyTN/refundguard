@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import threading
 from concurrent.futures import ThreadPoolExecutor
 from typing import Any
 
@@ -97,11 +98,33 @@ def test_the_counter_holds_a_hash_and_never_the_address(monkeypatch: pytest.Monk
 def test_n_concurrent_requests_from_one_ip_create_at_most_n(monkeypatch: pytest.MonkeyPatch) -> None:
     settings_env(monkeypatch, RATE_REQUESTS_PER_IP_DAY=3)
     shop = make_shop(many_lines(8))
+    lock = threading.Lock()
+    real_client = db.dynamodb_client()
+
+    class AtomicClient:
+        """Real DynamoDB applies a conditional write to one item atomically. moto does not when threads write at
+        once: two `ADD ... IF count < max` both pass the check and the counter goes past the limit (seen in about
+        1 of 50 runs). The lock gives moto the atomicity of the real service, as in the C2d handoff test."""
+
+        def __getattr__(self, name: str) -> Any:
+            return getattr(real_client, name)
+
+        def update_item(self, **kwargs: Any) -> Any:
+            with lock:
+                return real_client.update_item(**kwargs)
+
+        def transact_write_items(self, **kwargs: Any) -> Any:
+            with lock:
+                return real_client.transact_write_items(**kwargs)
+
+    monkeypatch.setattr(db, "dynamodb_client", lambda: AtomicClient())
     with ThreadPoolExecutor(max_workers=8) as pool:
         responses = list(pool.map(lambda item_id: submit(shop, [item_id]), shop.item_ids))
-    codes = sorted(response["statusCode"] for response in responses)
-    assert codes == [201, 201, 201, 429, 429, 429, 429, 429]
+    codes = [response["statusCode"] for response in responses]
+    assert codes.count(201) == 3
+    assert codes.count(429) == 5
     assert len(db.query_by_shop("requests", shop.shop_id)) == 3
+    assert counts("requests") == [3]
 
 
 def test_the_counter_starts_again_on_the_next_day(
