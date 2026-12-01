@@ -219,7 +219,7 @@ export default function VerdictPage() {
             <Button variant="outline" onClick={() => setDrafts({})} disabled={decide.isPending}>
               Bỏ chọn
             </Button>
-            <Button onClick={send} disabled={decide.isPending}>
+            <Button onClick={send} disabled={decide.isPending || d.status === "assessing"}>
               {decide.isPending ? "Đang lưu…" : `Gửi quyết định cho ${picked.length} món`}
             </Button>
           </span>

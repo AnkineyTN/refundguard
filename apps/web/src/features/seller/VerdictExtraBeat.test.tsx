@@ -1,8 +1,8 @@
-import { screen, waitFor, within } from "@testing-library/react";
+import { act, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { http, HttpResponse } from "msw";
 import { setupServer } from "msw/node";
-import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it } from "vitest";
+import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 import { sellerHandlers } from "@/mocks/handlers/seller";
 import { clearJar, setSellerCookie } from "@/mocks/jar";
 import { getState, resetStore, transact, updateSettings } from "@/mocks/store";
@@ -20,7 +20,11 @@ beforeEach(() => {
   updateSettings({ latency: "fast", scenario: "extra_beat" });
   setSellerCookie({ shop_id: "k7m4q2xa" });
 });
-afterEach(() => server.resetHandlers());
+afterEach(() => {
+  server.resetHandlers();
+  server.events.removeAllListeners();
+  vi.useRealTimers();
+});
 afterAll(() => server.close());
 
 /** A one-item request whose first verdict is need_more_evidence and that waits for one extra beat (P1). */
@@ -89,6 +93,46 @@ describe("VerdictPage while awaiting_extra (P1)", () => {
     expect(await screen.findByText("Đang thẩm định lại, vui lòng quyết định sau")).toBeInTheDocument();
     expect(within(card).getByLabelText("Ghi chú nội bộ")).toHaveValue("Ảnh chưa rõ");
     await waitFor(() => expect(detailReads).toBeGreaterThan(before));
+  });
+
+  it("after 409 invalid_state the request is assessing again: the send button is locked, the note is kept", async () => {
+    const id = awaitingExtra();
+    server.use(
+      http.post("*/api/seller/requests/:id/decision", () => {
+        // The buyer's extra beat landed first: the line is reassessed.
+        transact((s, c) => {
+          const r = s.requests[id]!;
+          r.status = "assessing";
+          r.assess_ready_at = c.now + 3_600_000;
+        });
+        return HttpResponse.json({ error: { code: "invalid_state", message_vi: "Yêu cầu chưa có kết luận để quyết định.", details: {} } }, { status: 409 });
+      }),
+    );
+    renderVerdict(id);
+    const card = await screen.findByTestId("item-card-i1");
+    await userEvent.click(within(card).getByRole("button", { name: "Từ chối" }));
+    await userEvent.type(within(card).getByLabelText("Ghi chú nội bộ"), "Ảnh chưa rõ");
+    const send = screen.getByRole("button", { name: "Gửi quyết định cho 1 món" });
+    await userEvent.click(send);
+    expect(await screen.findByText("Đang thẩm định lại, vui lòng quyết định sau")).toBeInTheDocument();
+    await waitFor(() => expect(send).toBeDisabled());
+    expect(screen.getByTestId("decision-bar")).toBeInTheDocument();
+  });
+
+  it("reads endpoint 14 again every 5 s while awaiting_extra", async () => {
+    vi.useFakeTimers({ shouldAdvanceTime: true });
+    const id = awaitingExtra();
+    const reads = { n: 0 };
+    server.events.on("request:start", ({ request }) => {
+      if (request.method === "GET" && request.url.endsWith(`/api/seller/requests/${id}`)) reads.n++;
+    });
+    renderVerdict(id);
+    await screen.findByTestId("awaiting-extra-banner");
+    const first = reads.n;
+    await act(() => vi.advanceTimersByTimeAsync(4000));
+    expect(reads.n).toBe(first);
+    await act(() => vi.advanceTimersByTimeAsync(1200));
+    await waitFor(() => expect(reads.n).toBe(first + 1));
   });
 
   it("reads endpoint 14 every 5 s while awaiting_extra and every 2 s while assessing", () => {
