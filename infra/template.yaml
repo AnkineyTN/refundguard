@@ -80,6 +80,13 @@ Parameters:
     AllowedValues: ["true", "false"]
     Description: >-
       P1 extra beat (api.md section 6). On by default since the web app supports it (A7a4); "false" turns it off.
+  EmailSendingEnabled:
+    Type: String
+    Default: "true"
+    AllowedValues: ["true", "false"]
+    Description: >-
+      Whether the decision email (api.md, "Email quyết định cho người mua") is really sent. "false" saves the
+      record with status not_sent and opens no SMTP connection.
 
 Conditions:
   HasPublicBaseUrl: !Not [!Equals [!Ref PublicBaseUrl, ""]]
@@ -334,6 +341,13 @@ Resources:
           RATE_SESSIONS_PER_SHOP_DAY: !Ref RateSessionsPerShopDay
           RATE_ASSISTANT_PER_SHOP_DAY: !Ref RateAssistantPerShopDay
           EXTRA_BEAT_ENABLED: !Ref ExtraBeatEnabled
+          SMTP_HOST: smtp.gmail.com
+          SMTP_PORT: "587"
+          SMTP_SENDER_PARAM: !Sub /thatkhong/${Stage}/smtp-sender
+          SMTP_PASSWORD_PARAM: !Sub /thatkhong/${Stage}/smtp-app-password
+          EMAIL_SENDING_ENABLED: !Ref EmailSendingEnabled
+          RATE_EMAILS_PER_SHOP_DAY: "50"
+          RATE_EMAILS_PER_RECIPIENT_DAY: "5"
           APP_VERSION: !Ref AppVersion
       Policies:
         - Version: "2012-10-17"
@@ -370,6 +384,12 @@ Resources:
               Effect: Allow
               Action: ssm:GetParameter
               Resource: !Sub arn:${AWS::Partition}:ssm:${AWS::Region}:${AWS::AccountId}:parameter/thatkhong/${Stage}/session-signing-key
+            - Sid: ReadSmtpParameters
+              Effect: Allow
+              Action: ssm:GetParameter
+              Resource:
+                - !Sub arn:${AWS::Partition}:ssm:${AWS::Region}:${AWS::AccountId}:parameter/thatkhong/${Stage}/smtp-sender
+                - !Sub arn:${AWS::Partition}:ssm:${AWS::Region}:${AWS::AccountId}:parameter/thatkhong/${Stage}/smtp-app-password
         - !If
           - HasAgentRuntime
           - Version: "2012-10-17"

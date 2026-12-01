@@ -1,6 +1,6 @@
 """Daily rate limits (docs/contracts/api.md section 2 "Giới hạn tần suất", data.md `counters`).
 
-Four limits, each a counter item `<kind>#<scope>#<YYYY-MM-DD>` (UTC day) with `count` and `ttl` (2 days):
+Six limits, each a counter item `<kind>#<scope>#<YYYY-MM-DD>` (UTC day) with `count` and `ttl` (2 days):
 
 | kind        | scope        | where                                          | limit                         |
 |-------------|--------------|------------------------------------------------|-------------------------------|
@@ -8,6 +8,11 @@ Four limits, each a counter item `<kind>#<scope>#<YYYY-MM-DD>` (UTC day) with `c
 | `sessions`  | shop id      | endpoint 20, when the request has a capture    | `RATE_SESSIONS_PER_SHOP_DAY`  |
 | `images`    | shop id      | endpoint 6                                     | `RATE_IMAGES_PER_SHOP_DAY`    |
 | `assistant` | shop id      | endpoint 32, before the first round            | `RATE_ASSISTANT_PER_SHOP_DAY` |
+| `emails`    | shop id      | endpoint 15, after the decision is saved       | `RATE_EMAILS_PER_SHOP_DAY`    |
+| `email_to`  | address hash | endpoint 15, after the `emails` place          | `RATE_EMAILS_PER_RECIPIENT_DAY` |
+
+The two `emails` limits (E2) differ from the others: a place is never given back (not even when SMTP fails), and a used
+up limit is not a `429` but a decision email that is `failed`; the decision itself is already saved.
 
 A place is taken by one atomic conditional `ADD` (`attribute_not_exists(#c) OR #c < :max`), the same way
 `lookup_guard.reserve` does it, so N calls at once never take more than N places. Past the limit the answer is
@@ -38,6 +43,8 @@ REQUESTS = "requests"
 SESSIONS = "sessions"
 IMAGES = "images"
 ASSISTANT = "assistant"
+EMAILS = "emails"  # E2: decision emails per shop (scope: shop id)
+EMAIL_TO = "email_to"  # E2: decision emails per recipient (scope: keyed hash of the normalized address)
 
 
 def _day(now_s: int) -> str:

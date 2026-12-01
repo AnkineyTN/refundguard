@@ -42,6 +42,13 @@ ENV_VARS: tuple[str, ...] = (
     "RATE_IMAGES_PER_SHOP_DAY",
     "RATE_ASSISTANT_PER_SHOP_DAY",
     "EXTRA_BEAT_ENABLED",
+    "SMTP_HOST",
+    "SMTP_PORT",
+    "SMTP_SENDER_PARAM",
+    "SMTP_PASSWORD_PARAM",
+    "EMAIL_SENDING_ENABLED",
+    "RATE_EMAILS_PER_SHOP_DAY",
+    "RATE_EMAILS_PER_RECIPIENT_DAY",
 )
 
 DEFAULT_TABLE_PREFIX = "tk-local-"
@@ -59,6 +66,13 @@ DEFAULT_RATE_REQUESTS_PER_IP_DAY = 20
 DEFAULT_RATE_SESSIONS_PER_SHOP_DAY = 40
 DEFAULT_RATE_IMAGES_PER_SHOP_DAY = 60
 DEFAULT_RATE_ASSISTANT_PER_SHOP_DAY = 30  # B6a3: questions to the seller's assistant per shop per day (endpoint 32)
+# E2: the decision email (api.md "Email quyết định cho người mua"): Gmail over STARTTLS, and two daily limits that only
+# turn an email into `failed`, never into a 429.
+DEFAULT_SMTP_HOST = "smtp.gmail.com"
+DEFAULT_SMTP_PORT = 587
+DEFAULT_RATE_EMAILS_PER_SHOP_DAY = 50
+DEFAULT_RATE_EMAILS_PER_RECIPIENT_DAY = 5
+LOCAL_STAGE = "local"
 
 
 class ConfigError(ValueError):
@@ -94,6 +108,19 @@ class Settings:
     rate_assistant_per_shop_day: int = DEFAULT_RATE_ASSISTANT_PER_SHOP_DAY
     # A7a3: the P1 extra beat (api.md section 6). Off by default, so a deploy without it behaves as before.
     extra_beat_enabled: bool = False
+    # E2: where the decision email goes out (infra.md section 3). The two parameters are SSM names, not values.
+    smtp_host: str = DEFAULT_SMTP_HOST
+    smtp_port: int = DEFAULT_SMTP_PORT
+    smtp_sender_param: str = "/thatkhong/local/smtp-sender"
+    smtp_password_param: str = "/thatkhong/local/smtp-app-password"
+    email_sending_enabled: bool = True
+    rate_emails_per_shop_day: int = DEFAULT_RATE_EMAILS_PER_SHOP_DAY
+    rate_emails_per_recipient_day: int = DEFAULT_RATE_EMAILS_PER_RECIPIENT_DAY
+
+    @property
+    def sends_email(self) -> bool:
+        """Whether a decision email is really sent. The local stage never sends, whatever the switch says."""
+        return self.email_sending_enabled and self.stage != LOCAL_STAGE
 
     @classmethod
     def from_env(cls, env: Mapping[str, str]) -> Settings:
@@ -140,6 +167,17 @@ class Settings:
                 env, "RATE_ASSISTANT_PER_SHOP_DAY", DEFAULT_RATE_ASSISTANT_PER_SHOP_DAY, minimum=1
             ),
             extra_beat_enabled=_flag(env, "EXTRA_BEAT_ENABLED"),
+            smtp_host=text("SMTP_HOST", DEFAULT_SMTP_HOST),
+            smtp_port=_count(env, "SMTP_PORT", DEFAULT_SMTP_PORT, minimum=1),
+            smtp_sender_param=text("SMTP_SENDER_PARAM", f"/thatkhong/{stage}/smtp-sender"),
+            smtp_password_param=text("SMTP_PASSWORD_PARAM", f"/thatkhong/{stage}/smtp-app-password"),
+            email_sending_enabled=_flag(env, "EMAIL_SENDING_ENABLED", default=True),
+            rate_emails_per_shop_day=_count(
+                env, "RATE_EMAILS_PER_SHOP_DAY", DEFAULT_RATE_EMAILS_PER_SHOP_DAY, minimum=1
+            ),
+            rate_emails_per_recipient_day=_count(
+                env, "RATE_EMAILS_PER_RECIPIENT_DAY", DEFAULT_RATE_EMAILS_PER_RECIPIENT_DAY, minimum=1
+            ),
         )
 
 
@@ -154,10 +192,12 @@ def _usd(env: Mapping[str, str], name: str, default: str) -> Decimal:
     return value
 
 
-def _flag(env: Mapping[str, str], name: str) -> bool:
-    """`true` or `false` (any case); empty or unset is `false`."""
+def _flag(env: Mapping[str, str], name: str, *, default: bool = False) -> bool:
+    """`true` or `false` (any case); empty or unset is `default` (`false` unless the caller says otherwise)."""
     raw = env.get(name, "").strip().lower()
-    if raw in ("", "false"):
+    if raw == "":
+        return default
+    if raw == "false":
         return False
     if raw == "true":
         return True

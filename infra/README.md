@@ -60,6 +60,15 @@ Cost and rate limits are stack parameters too (`String`, so they can be changed 
 | `RateRequestsPerIpDay` | `20` | `RATE_REQUESTS_PER_IP_DAY` (`ApiFunction`) | `rate_requests_per_ip_day` |
 | `RateSessionsPerShopDay` | `40` | `RATE_SESSIONS_PER_SHOP_DAY` (`ApiFunction`) | `rate_sessions_per_shop_day` |
 | `ExtraBeatEnabled` | `true` | `EXTRA_BEAT_ENABLED` (`ApiFunction`, `PipelineFunction`) | `extra_beat_enabled` |
+| `EmailSendingEnabled` | `true` | `EMAIL_SENDING_ENABLED` (`ApiFunction`) | none yet (the workflow does not pass it, so the default applies) |
+
+`EmailSendingEnabled` (`"true"` or `"false"`) decides whether the decision email is really sent (`docs/contracts/api.md`,
+"Email quyết định cho người mua"). With `"false"` the record is saved as `not_sent` and no SMTP connection is opened.
+Two more SSM parameters must exist before an email can go out, created by hand like the three above:
+`/thatkhong/{stage}/smtp-sender` (the Gmail address) and `/thatkhong/{stage}/smtp-app-password` (SecureString, a Gmail
+app password). `ApiFunction` may read these two and nothing else new. Without them the email is `failed` with
+`smtp_auth` and the decision is still saved. The other `SMTP_*` and `RATE_EMAILS_*` variables are fixed in the template
+(`smtp.gmail.com`, `587`, 50 per shop and 5 per recipient per UTC day).
 
 On the days of the evaluation run (about 70 requests) deploy with 3 / 4 / 100 / 100. **Deploy again with the defaults
 before 04/12.** The `deploy` workflow always passes all four, so every run resets them to the values you choose.

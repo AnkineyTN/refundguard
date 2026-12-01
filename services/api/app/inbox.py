@@ -16,13 +16,15 @@ view holds `{"frame_index", "url"}` (data.md: "S3 key instead of a URL").
 
 from __future__ import annotations
 
-from collections.abc import Iterable, Mapping, Sequence
+from collections.abc import Callable, Iterable, Mapping, Sequence
+from dataclasses import dataclass, field
+from datetime import datetime, timedelta
 from typing import Any
 
 from boto3.dynamodb.conditions import Key
 from botocore.exceptions import ClientError
 
-from app import audit, clock, db, extra_beat, ids, media, orders, products
+from app import accounts, audit, clock, db, decision_email, extra_beat, ids, mailer, media, orders, products
 from app.errors import HttpError, validation_failed
 from app.replies import drafts_for_seller
 from app.schemas.generated import (
@@ -31,6 +33,9 @@ from app.schemas.generated import (
     BuyerContact,
     CaptureBeatView,
     ClassificationSource,
+    DecisionEmailErrorCode,
+    DecisionEmailStatus,
+    DecisionEmailView,
     DecisionRequest,
     DecisionView,
     EvidenceImageView,
@@ -377,6 +382,7 @@ def _detail_of(shop_id: str, row: dict[str, Any]) -> RequestDetail:
         frames_deleted=frames_deleted,
         log=_log_entries(request_id),
         **({"extra_deadline_at": row.get("extra_deadline_at")} if awaiting else {}),
+        **({"emails": emails} if (emails := _email_views(row)) else {}),
     )
 
 
@@ -392,6 +398,130 @@ def detail(shop_id: str, request_id: str) -> RequestDetail:
 
 def _conditional_failed(error: ClientError) -> bool:
     return error.response.get("Error", {}).get("Code") == "ConditionalCheckFailedException"
+
+
+# ------------------------------------------------------------------------------ decision emails (E2)
+
+MAX_EMAILS = 20  # data.md: the item stays under 400 KB; the oldest record is dropped beyond this
+_LIMIT_VI = "Đã chạm giới hạn email hôm nay."
+_UNSENT_VI = "Chưa gửi được email. Nội dung vẫn lưu ở đây."
+_NOT_SENT_VI = "Chế độ thử: email không được gửi."
+_ERROR_VI: dict[str, str] = {
+    DecisionEmailErrorCode.rate_limited_shop.value: _LIMIT_VI,
+    DecisionEmailErrorCode.rate_limited_recipient.value: _LIMIT_VI,
+    DecisionEmailErrorCode.smtp_auth.value: _UNSENT_VI,
+    DecisionEmailErrorCode.smtp_unavailable.value: _UNSENT_VI,
+    DecisionEmailErrorCode.smtp_rejected.value: _UNSENT_VI,
+}
+
+
+@dataclass(frozen=True, slots=True)
+class _EmailWrite:
+    """What the write of a decision adds so that the email record is saved in the same write (api.md step 1)."""
+
+    record: dict[str, Any]
+    sets: list[str]
+    names: dict[str, str]
+    values: dict[str, Any]
+    conditions: list[str] = field(default_factory=list)
+
+
+def _plan_email(
+    row: Mapping[str, Any], body: DecisionRequest, shop_name: str, shop_url: str, decided_at: str
+) -> _EmailWrite:
+    """The `pending` email record of this round, composed from `row` as it was just read, and the clauses that add it.
+
+    `decision_rounds` goes up by one under a condition on the value that was read (`attribute_not_exists` when the
+    row has none), so two decisions at once never get one `round`. With 20 records the oldest is dropped; the whole
+    list is then written again, so every record still `pending` when read is a condition too: a result that is
+    arriving must not be overwritten.
+    """
+    stored_items: list[dict[str, Any]] = row["items"]
+    position = {item["item_id"]: index for index, item in enumerate(stored_items)}
+    entries = sorted(body.items, key=lambda entry: position[entry.item_id])  # the order of the order lines
+    lines = [
+        decision_email.DecidedLine(
+            product_name=str(stored_items[position[entry.item_id]]["product_name"]),
+            quantity=item_quantity(stored_items[position[entry.item_id]]),
+            line_value_vnd=item_line_value(stored_items[position[entry.item_id]]),
+            decision=entry.decision,
+        )
+        for entry in entries
+    ]
+    updated = any(stored_items[position[entry.item_id]].get("decision") for entry in entries)
+    subject, body_text = decision_email.compose(shop_name, shop_url, lines, updated=updated)
+    seen = row.get("decision_rounds")
+    round_number = (0 if seen is None else int(seen)) + 1
+    record: dict[str, Any] = {
+        "email_id": f"{row['request_id']}-{round_number}",
+        "round": round_number,
+        "created_at": decided_at,
+        "item_ids": [entry.item_id for entry in entries],
+        "subject": subject,
+        "body_text": body_text,
+        "status": DecisionEmailStatus.pending.value,
+        "error_code": None,
+        "attempts": 0,
+        "sent_at": None,
+    }
+    names = {"#dr": "decision_rounds", "#em": "emails"}
+    values: dict[str, Any] = {":em_round": round_number}
+    conditions: list[str]
+    if seen is None:
+        conditions = ["attribute_not_exists(#dr)"]
+    else:
+        conditions = ["#dr = :em_seen"]
+        values[":em_seen"] = int(seen)
+    sets = ["#dr = :em_round"]
+    stored_emails: list[dict[str, Any]] = list(row.get("emails") or [])
+    if len(stored_emails) < MAX_EMAILS:
+        sets.append("#em = list_append(if_not_exists(#em, :em_none), :em_new)")
+        values[":em_none"] = []
+        values[":em_new"] = [record]
+    else:
+        sets.append("#em = :em_all")
+        values[":em_all"] = [*stored_emails[len(stored_emails) - MAX_EMAILS + 1 :], record]
+        for index, stored in enumerate(stored_emails):
+            if stored.get("status") == DecisionEmailStatus.pending.value:
+                values[f":em_id{index}"] = stored["email_id"]
+                values[":em_pending"] = DecisionEmailStatus.pending.value
+                conditions.append(f"#em[{index}].email_id = :em_id{index} AND #em[{index}].#st = :em_pending")
+                names["#st"] = "status"
+    return _EmailWrite(record=record, sets=sets, names=names, values=values, conditions=conditions)
+
+
+def _email_views(row: Mapping[str, Any]) -> list[DecisionEmailView]:
+    """The email records of a row as the contract shows them. A record `pending` for more than 2 minutes is read as
+    `failed` with `smtp_unavailable` (the function died in between); nothing is written back (data.md)."""
+    now = clock.now()
+    views: list[DecisionEmailView] = []
+    for record in row.get("emails") or []:
+        status = str(record["status"])
+        error_code = record.get("error_code")
+        created = datetime.fromisoformat(str(record["created_at"]))
+        if status == DecisionEmailStatus.pending.value and now - created > timedelta(
+            seconds=mailer.PENDING_EXPIRES_AFTER_S
+        ):
+            status, error_code = DecisionEmailStatus.failed.value, DecisionEmailErrorCode.smtp_unavailable.value
+        if status == DecisionEmailStatus.not_sent.value:
+            error_vi: str | None = _NOT_SENT_VI
+        elif status == DecisionEmailStatus.failed.value:
+            error_vi = _ERROR_VI.get(str(error_code), _UNSENT_VI)
+        else:
+            error_vi = None
+        views.append(
+            DecisionEmailView(
+                email_id=record["email_id"],
+                created_at=record["created_at"],
+                item_ids=record["item_ids"],
+                status=DecisionEmailStatus(status),
+                error_vi=error_vi,
+                subject=record["subject"],
+                body_text=record["body_text"],
+                sent_at=record.get("sent_at"),
+            )
+        )
+    return views
 
 
 # ----------------------------------------------------------------------------------------- decide (15)
@@ -429,7 +559,14 @@ def decide(shop_id: str, request_id: str, body: DecisionRequest) -> RequestDetai
     if row["status"] not in _DECIDABLE and not awaiting:
         raise invalid_state("Yêu cầu này chưa có kết luận để quyết định. Bạn quay lại khi kết luận đã sẵn sàng.")
 
+    started_at = mailer.monotonic()
     decided_at = clock.iso_utc(clock.now())
+    # (E2) The shop name and link go into the email composed with the decision (api.md "Email quyết định").
+    profile = accounts.profile_for_shop(shop_id)
+
+    def plan_email(current: Mapping[str, Any]) -> _EmailWrite:
+        return _plan_email(current, body, profile.shop_name, profile.shop_url, decided_at)
+
     # One UpdateItem for every decision: either all of them are written or none (the request was reopened meanwhile).
     sets = ["updated_at = :now"]
     values: dict[str, Any] = {":now": decided_at}
@@ -443,10 +580,12 @@ def decide(shop_id: str, request_id: str, body: DecisionRequest) -> RequestDetai
     # (C2h) A line decided `request_more_evidence` is opened for the buyer in the same write.
     wanted = [entry.item_id for entry in body.items if entry.decision == SellerDecision.request_more_evidence]
     if awaiting:
-        row, opened = _decide_while_awaiting(shop_id, request_id, row, sets, values, conditions, wanted)
+        row, opened, email = _decide_while_awaiting(
+            shop_id, request_id, row, sets, values, conditions, wanted, plan_email
+        )
         stored_items = row["items"]
     else:
-        opened = _write_decisions(shop_id, request_id, row, sets, values, conditions, wanted)
+        opened, email = _write_decisions(shop_id, request_id, row, sets, values, conditions, wanted, plan_email)
     for entry in body.items:
         index = position[entry.item_id]
         name = stored_items[index]["product_name"]
@@ -454,6 +593,16 @@ def decide(shop_id: str, request_id: str, body: DecisionRequest) -> RequestDetai
         if entry.item_id in opened:
             text += f" {_OPENED_VI}"
         audit.record(shop_id, request_id, LogActor.seller, LogAction.decision_recorded, text)
+    # (E2) Only now, with the decision saved: send the email. It never changes the answer of this endpoint.
+    mailer.deliver(
+        shop_id=shop_id,
+        request_id=request_id,
+        buyer_email=str(row["buyer_email"]),
+        record=email.record,
+        shop_name=profile.shop_name,
+        reply_to=profile.email,
+        request_started_at=started_at,
+    )
     return _detail_of(shop_id, _load(shop_id, request_id))
 
 
@@ -465,12 +614,14 @@ def _decide_while_awaiting(
     values: dict[str, Any],
     conditions: list[str],
     wanted: Sequence[str],
-) -> tuple[dict[str, Any], set[str]]:
+    plan_email: Callable[[Mapping[str, Any]], _EmailWrite],
+) -> tuple[dict[str, Any], set[str], _EmailWrite]:
     """(P1) A decision on a request that is `awaiting_extra` ends the extra beat phase as way (c) of data.md: the
     decisions, the request going to `ready` (the first round's verdicts stay), the lines `pending` becoming
     `cancelled` and the session becoming `complete` are one `TransactWriteItems`, conditional on the status and on the
-    session's `rev`. Returns the row the decision was written against and the lines opened for the buyer (C2h: the
-    lines of `wanted` whose lock was still this request's; their `REMOVE` is in the same transaction).
+    session's `rev`. Returns the row the decision was written against, the lines opened for the buyer (C2h: the
+    lines of `wanted` whose lock was still this request's; their `REMOVE` is in the same transaction) and the email
+    record that was written with it (E2: also in that transaction, conditional on `decision_rounds`).
 
     Losing the race to the buyer's last extra beat, or to the clock, is read again: the request is then `assessing`
     (`409 invalid_state`: the web asks again when it is `ready`) or already `ready` (the decision is a plain one).
@@ -482,18 +633,26 @@ def _decide_while_awaiting(
         if session_row is not None and session_row.get("status") != extra_beat.EXTRA_PENDING:
             session_row = None  # not in the phase any more: the request alone is closed
         plan = extra_beat.plan_end(session_row, row, extra_beat.CANCELLED, final_status=RequestStatus.ready.value)
+        email = plan_email(row)
         items: list[dict[str, Any]] = [] if plan.session_item is None else [plan.session_item]
         items.append(
             {
                 "Update": {
                     "TableName": db.table_name("requests"),
                     "Key": {"shop_id": shop_id, "request_id": request_id},
-                    "UpdateExpression": "SET " + ", ".join([*sets, "#s = :xready", *plan.item_sets]),
-                    "ConditionExpression": " AND ".join(["#s = :xawaiting", *conditions]),
-                    "ExpressionAttributeNames": {"#d": "decision", "#s": "status", "#it": "items", **plan.names},
+                    "UpdateExpression": "SET " + ", ".join([*sets, *email.sets, "#s = :xready", *plan.item_sets]),
+                    "ConditionExpression": " AND ".join(["#s = :xawaiting", *conditions, *email.conditions]),
+                    "ExpressionAttributeNames": {
+                        "#d": "decision",
+                        "#s": "status",
+                        "#it": "items",
+                        **plan.names,
+                        **email.names,
+                    },
                     "ExpressionAttributeValues": {
                         **values,
                         **plan.values,
+                        **email.values,
                         ":xready": RequestStatus.ready.value,
                         ":xawaiting": RequestStatus.awaiting_extra.value,
                     },
@@ -512,9 +671,10 @@ def _decide_while_awaiting(
             row = _load(shop_id, request_id)
             continue
         extra_beat.after_end(plan)
-        return row, set(opened)
+        return row, set(opened), email
     if row["status"] in _DECIDABLE:  # the phase ended meanwhile and the request is `ready` again: a plain decision
-        return row, _write_decisions(shop_id, request_id, row, sets, values, conditions, wanted)
+        opened_plain, email = _write_decisions(shop_id, request_id, row, sets, values, conditions, wanted, plan_email)
+        return row, opened_plain, email
     raise invalid_state("Yêu cầu này vừa thay đổi trạng thái. Bạn tải lại trang rồi thử lại.")
 
 
@@ -555,58 +715,62 @@ def _write_decisions(
     values: dict[str, Any],
     conditions: list[str],
     wanted: Sequence[str],
-) -> set[str]:
+    plan_email: Callable[[Mapping[str, Any]], _EmailWrite],
+) -> tuple[set[str], _EmailWrite]:
     """The decisions of a `ready` or `needs_human` request, conditional on the status and on each position still
-    holding its `item_id`. Returns the lines opened for the buyer (C2h).
+    holding its `item_id`. Returns the lines opened for the buyer (C2h) and the email record written with them (E2).
 
     With no line to open it is one UpdateItem. Otherwise it is one `TransactWriteItems` with the decisions and the
     `REMOVE active_requests.<item_id>` of the lines of `wanted` that this request still locks. A lock that changed
     meanwhile cancels the transaction; the order is then read again and the line is left alone if it is no longer ours.
+
+    (E2) The email record is composed from the row as read and added in the same write, conditional on
+    `decision_rounds` still holding the value read. A write that loses any condition reads the row again and, while
+    the request can still be decided, composes the email again with the new `round`: up to `_DECIDE_ROUNDS` times,
+    then `409 invalid_state`.
     """
     for _ in range(_DECIDE_ROUNDS):
         opened = _still_locked(shop_id, request_id, row["order_code"], wanted)
         unlock = _unlock_update(shop_id, request_id, row["order_code"], opened)
-        names = {"#d": "decision", "#s": "status", "#it": "items"}
-        expression_values = {**values, ":ready": _DECIDABLE[0], ":human": _DECIDABLE[1]}
-        condition = " AND ".join(["#s IN (:ready, :human)", *conditions])
-        if unlock is None:
-            try:
+        email = plan_email(row)
+        names = {"#d": "decision", "#s": "status", "#it": "items", **email.names}
+        expression_values = {**values, **email.values, ":ready": _DECIDABLE[0], ":human": _DECIDABLE[1]}
+        condition = " AND ".join(["#s IN (:ready, :human)", *conditions, *email.conditions])
+        update_expression = "SET " + ", ".join([*sets, *email.sets])
+        try:
+            if unlock is None:
                 db.table("requests").update_item(
                     Key={"shop_id": shop_id, "request_id": request_id},
-                    UpdateExpression="SET " + ", ".join(sets),
+                    UpdateExpression=update_expression,
                     ConditionExpression=condition,
                     ExpressionAttributeNames=names,
                     ExpressionAttributeValues=expression_values,
                 )
-            except ClientError as error:
-                if _conditional_failed(error):
-                    raise invalid_state("Yêu cầu này vừa thay đổi trạng thái. Bạn tải lại trang rồi thử lại.") from None
-                raise
-            return set()
-        transaction: list[dict[str, Any]] = [
-            {
-                "Update": {
-                    "TableName": db.table_name("requests"),
-                    "Key": {"shop_id": shop_id, "request_id": request_id},
-                    "UpdateExpression": "SET " + ", ".join(sets),
-                    "ConditionExpression": condition,
-                    "ExpressionAttributeNames": names,
-                    "ExpressionAttributeValues": expression_values,
-                }
-            },
-            unlock,
-        ]
-        client: Any = db.dynamodb_client()
-        try:
-            client.transact_write_items(TransactItems=transaction)
+            else:
+                transaction: list[dict[str, Any]] = [
+                    {
+                        "Update": {
+                            "TableName": db.table_name("requests"),
+                            "Key": {"shop_id": shop_id, "request_id": request_id},
+                            "UpdateExpression": update_expression,
+                            "ConditionExpression": condition,
+                            "ExpressionAttributeNames": names,
+                            "ExpressionAttributeValues": expression_values,
+                        }
+                    },
+                    unlock,
+                ]
+                client: Any = db.dynamodb_client()
+                client.transact_write_items(TransactItems=transaction)
         except ClientError as error:
-            if error.response.get("Error", {}).get("Code") != "TransactionCanceledException":
+            code = error.response.get("Error", {}).get("Code")
+            if code not in ("ConditionalCheckFailedException", "TransactionCanceledException"):
                 raise
             row = _load(shop_id, request_id)
             if row["status"] not in _DECIDABLE:
                 raise invalid_state("Yêu cầu này vừa thay đổi trạng thái. Bạn tải lại trang rồi thử lại.") from None
             continue
-        return set(opened)
+        return set(opened), email
     raise invalid_state("Yêu cầu này vừa thay đổi trạng thái. Bạn tải lại trang rồi thử lại.")
 
 
