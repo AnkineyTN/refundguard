@@ -153,6 +153,26 @@ class ComplaintGroup(StrEnum):
     not_verifiable = "not_verifiable"
 
 
+class ExtraBeatGroup(StrEnum):
+    physical_damage = "physical_damage"
+    wrong_item = "wrong_item"
+
+
+class ExtraBeatReason(StrEnum):
+    ok = "ok"
+    label_not_eligible = "label_not_eligible"
+    hard_rule = "hard_rule"
+    no_weak_signal = "no_weak_signal"
+    no_template = "no_template"
+
+
+class ExtraBeatStatus(StrEnum):
+    pending = "pending"
+    done = "done"
+    expired = "expired"
+    cancelled = "cancelled"
+
+
 class FacingMode(StrEnum):
     environment = "environment"
     user = "user"
@@ -222,6 +242,7 @@ class ImageSlot(StrEnum):
     overview = "overview"
     closeup = "closeup"
     rotate = "rotate"
+    extra = "extra"
     reference_1 = "reference_1"
     reference_2 = "reference_2"
     reference_3 = "reference_3"
@@ -288,6 +309,9 @@ class LogAction(StrEnum):
     request_reopened = "request_reopened"
     frames_deleted = "frames_deleted"
     handoff_redeemed = "handoff_redeemed"
+    extra_beat_requested = "extra_beat_requested"
+    extra_beat_expired = "extra_beat_expired"
+    extra_beat_cancelled = "extra_beat_cancelled"
 
 
 class LogActor(StrEnum):
@@ -626,6 +650,7 @@ class BeatTemplate(BaseModel):
     measured_accuracy_pct: int | None = Field(
         ..., description="Accuracy measured in task A1. A template under 90 does not go into the catalog.", ge=0, le=100
     )
+    target_signal: SignalKey | None = None
 
 
 class BeatVariant(BaseModel):
@@ -856,6 +881,39 @@ class EvidenceImageView(BaseModel):
         max_length=4096,
         pattern="^https?://[^\\s]+$",
         title="WebUrl",
+    )
+
+
+class ExtraBeatResult(BaseModel):
+    model_config = ConfigDict(
+        extra="forbid",
+    )
+    schema_version: Literal["1.0"] = Field(..., title="SchemaVersion")
+    item_id: str = Field(
+        ...,
+        description="One line of an order: i1..i10 in line order. A line is one product with a quantity; an order never has two lines of the same product. Every line has its own request lock.",
+        pattern="^i([1-9]|10)$",
+        title="ItemId",
+    )
+    catalog_version: str = Field(..., max_length=40, min_length=1)
+    reason: ExtraBeatReason
+    target_signal: SignalKey | None
+    beat: ChallengeBeat | None
+    llm_usage: list[LlmUsage] = Field(..., max_length=0)
+
+
+class ExtraBeatView(BaseModel):
+    model_config = ConfigDict(
+        extra="forbid",
+    )
+    status: ExtraBeatStatus
+    target_signal: SignalKey
+    beat_index: int = Field(
+        ...,
+        description="Position of a beat in the session. Each group of at most 4 items to photograph has one overview beat followed by one closeup per item; then one beat changes the angle. Beats = ceil(n/4) + n + 1 for n items: 1 item = 3 beats, 10 items = 14 beats. (P1) Extra beats, at most one per item, come after those, so an index goes up to 24.",
+        ge=1,
+        le=25,
+        title="BeatIndex",
     )
 
 
@@ -1248,7 +1306,7 @@ class Verdict(BaseModel):
     suggested_action: SuggestedAction
     summary_vi: str = Field(..., max_length=400, min_length=1)
     damage_description_vi: str | None = Field(..., max_length=300, min_length=1)
-    evidence_images: list[EvidenceImage] = Field(..., max_length=9, min_length=1)
+    evidence_images: list[EvidenceImage] = Field(..., max_length=10, min_length=1)
     reply_drafts: ReplyDrafts
     model_tier: LlmTier
     scoring_version: str = Field(..., max_length=40, min_length=1)
@@ -1444,6 +1502,9 @@ class BuyerSession(BaseModel):
     )
     beats: list[BuyerBeatState] = Field(..., max_length=25, min_length=3)
     current_beat: BeatView | None
+    extra_expires_at: AwareDatetime | None = None
+    extra_items: list[BuyerSessionItem] | None = Field(None, max_length=10)
+    server_now: AwareDatetime | None = None
 
 
 class CaptureBeatView(BaseModel):
@@ -1508,6 +1569,37 @@ class ClassifyResult(BaseModel):
     schema_version: Literal["1.0"] = Field(..., title="SchemaVersion")
     classification: Classification
     challenge: Challenge | None
+
+
+class ExtraBeatInput(BaseModel):
+    model_config = ConfigDict(
+        extra="forbid",
+    )
+    request_id: str = Field(
+        ...,
+        description="ULID in Crockford base32; sorts by creation time.",
+        pattern="^[0-9A-HJKMNP-TV-Z]{26}$",
+        title="Ulid",
+    )
+    item_id: str = Field(
+        ...,
+        description="One line of an order: i1..i10 in line order. A line is one product with a quantity; an order never has two lines of the same product. Every line has its own request lock.",
+        pattern="^i([1-9]|10)$",
+        title="ItemId",
+    )
+    index: int = Field(
+        ...,
+        description="Position of a beat in the session. Each group of at most 4 items to photograph has one overview beat followed by one closeup per item; then one beat changes the angle. Beats = ceil(n/4) + n + 1 for n items: 1 item = 3 beats, 10 items = 14 beats. (P1) Extra beats, at most one per item, come after those, so an index goes up to 24.",
+        ge=1,
+        le=25,
+        title="BeatIndex",
+    )
+    product_name: str = Field(..., max_length=120, min_length=1)
+    item_label: str = Field(..., max_length=140, min_length=1)
+    group: ExtraBeatGroup
+    wrong_item_kind: WrongItemKind | None
+    damage_location_vi: str | None = Field(..., max_length=80, min_length=1)
+    verdict: Verdict
 
 
 class Order(BaseModel):
@@ -1617,8 +1709,12 @@ class RequestItemView(BaseModel):
     verdict: Verdict | None
     label: RequestLabel | None
     trust_score: int | None = Field(..., ge=0, le=100)
-    evidence_images: list[EvidenceImageView] = Field(..., max_length=9)
+    evidence_images: list[EvidenceImageView] = Field(..., max_length=10)
     decision: DecisionView | None
+    extra_beat: ExtraBeatView | None = Field(
+        None,
+        description="(P1) The extra beat of this line: null or absent when it has none. Its target_signal is for the seller only.",
+    )
 
 
 class RequestList(BaseModel):
@@ -1644,6 +1740,15 @@ class AiClassifyRequest(BaseModel):
     schema_version: Literal["1.0"] = Field(..., title="SchemaVersion")
     mode: Literal["classify"]
     input: ClassifyInput
+
+
+class AiExtraBeatRequest(BaseModel):
+    model_config = ConfigDict(
+        extra="forbid",
+    )
+    schema_version: Literal["1.0"] = Field(..., title="SchemaVersion")
+    mode: Literal["extra_beat"]
+    input: ExtraBeatInput
 
 
 class AssessAttempt(BaseModel):
@@ -1712,7 +1817,7 @@ class AssessInput(BaseModel):
         description="Best frame of the closeup beat of up to 3 other units of the same product in this request, so the model can tell whether two units are the same physical object (hard rule duplicate_unit). Always empty since T03: an order has no two lines of the same product. Kept in the contract.",
         max_length=3,
     )
-    beats: list[AssessBeat] = Field(..., max_length=3, min_length=2)
+    beats: list[AssessBeat] = Field(..., max_length=4, min_length=2)
     tier: LlmTier
 
 
@@ -1738,6 +1843,7 @@ class RequestDetail(BaseModel):
     capture: list[CaptureBeatView] = Field(..., max_length=25)
     frames_deleted: bool
     log: list[LogEntry]
+    extra_deadline_at: AwareDatetime | None = None
 
 
 class AiAssessRequest(BaseModel):
@@ -1750,6 +1856,6 @@ class AiAssessRequest(BaseModel):
 
 
 type AiRequest = Annotated[
-    AiClassifyRequest | AiCheckBeatRequest | AiAssessRequest,
+    AiClassifyRequest | AiCheckBeatRequest | AiAssessRequest | AiExtraBeatRequest,
     Field(..., description="Any request to the AI function; mode selects the input type.", title="AiRequest"),
 ]

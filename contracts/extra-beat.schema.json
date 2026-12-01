@@ -1,0 +1,115 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "extra-beat.schema.json",
+  "title": "ExtraBeat",
+  "description": "(P1) The extra beat: one more beat for one item whose first verdict is need_more_evidence, aimed at the weakest signal of that verdict. Mode extra_beat of the AI function picks it with code, without any model call (docs/contracts/ai.md, 'Nhịp bổ sung'). No root type.",
+  "$defs": {
+    "extra_beat_group": {
+      "title": "ExtraBeatGroup",
+      "description": "Only the groups that go into the challenge can get an extra beat; group (c) never has a verdict.",
+      "type": "string",
+      "enum": ["physical_damage", "wrong_item"]
+    },
+    "extra_beat_reason": {
+      "title": "ExtraBeatReason",
+      "description": "Why mode extra_beat did, or did not, give a beat. ok = a beat is given. label_not_eligible = the verdict label is not need_more_evidence. hard_rule = the verdict has a hard rule, so another beat cannot change the label. no_weak_signal = no signal is fail or unclear. no_template = the catalog has no extra template for the weakest signal.",
+      "type": "string",
+      "enum": ["ok", "label_not_eligible", "hard_rule", "no_weak_signal", "no_template"]
+    },
+    "extra_beat_status": {
+      "title": "ExtraBeatStatus",
+      "description": "State of the extra beat of one item: pending = waiting for the buyer to photograph it; done = the beat is closed, passed or failed; expired = the invitation timed out before the buyer photographed it; cancelled = the seller decided first.",
+      "type": "string",
+      "enum": ["pending", "done", "expired", "cancelled"]
+    },
+    "extra_beat_view": {
+      "title": "ExtraBeatView",
+      "description": "The extra beat of one order line as the seller sees it (RequestItemView.extra_beat) and as the API stores it (requests.items[].extra). beat_index is the index the API gave the beat in the capture session. target_signal is for the seller only: the buyer never sees it.",
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["status", "target_signal", "beat_index"],
+      "properties": {
+        "status": { "$ref": "#/$defs/extra_beat_status" },
+        "target_signal": { "$ref": "common.schema.json#/$defs/signal_key" },
+        "beat_index": { "$ref": "common.schema.json#/$defs/beat_index" }
+      }
+    },
+    "extra_beat_input": {
+      "title": "ExtraBeatInput",
+      "description": "Input of the AI function in mode extra_beat, for one item whose verdict is need_more_evidence. index is the beat_index the API gives the extra beat. verdict is the item's verdict of the first assessment.",
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "request_id",
+        "item_id",
+        "index",
+        "product_name",
+        "item_label",
+        "group",
+        "wrong_item_kind",
+        "damage_location_vi",
+        "verdict"
+      ],
+      "properties": {
+        "request_id": { "$ref": "common.schema.json#/$defs/ulid" },
+        "item_id": { "$ref": "common.schema.json#/$defs/item_id" },
+        "index": { "$ref": "common.schema.json#/$defs/beat_index" },
+        "product_name": { "type": "string", "minLength": 1, "maxLength": 120 },
+        "item_label": { "type": "string", "minLength": 1, "maxLength": 140 },
+        "group": { "$ref": "#/$defs/extra_beat_group" },
+        "wrong_item_kind": { "anyOf": [{ "$ref": "common.schema.json#/$defs/wrong_item_kind" }, { "type": "null" }] },
+        "damage_location_vi": { "type": ["string", "null"], "minLength": 1, "maxLength": 80 },
+        "verdict": { "$ref": "verdict.schema.json#/$defs/verdict" }
+      }
+    },
+    "extra_beat_result": {
+      "title": "ExtraBeatResult",
+      "description": "Success output of the AI function in mode extra_beat. reason ok comes with a beat of role extra for exactly one item; any other reason comes with beat null. target_signal is the weakest signal, or null when none was looked for or found; with no_template it is still given. llm_usage is always empty (no model call); it is there so the API adds the cost of every mode in the same way.",
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["schema_version", "item_id", "catalog_version", "reason", "target_signal", "beat", "llm_usage"],
+      "properties": {
+        "schema_version": { "$ref": "common.schema.json#/$defs/schema_version" },
+        "item_id": { "$ref": "common.schema.json#/$defs/item_id" },
+        "catalog_version": { "type": "string", "minLength": 1, "maxLength": 40 },
+        "reason": { "$ref": "#/$defs/extra_beat_reason" },
+        "target_signal": { "anyOf": [{ "$ref": "common.schema.json#/$defs/signal_key" }, { "type": "null" }] },
+        "beat": { "anyOf": [{ "$ref": "challenge.schema.json#/$defs/challenge_beat" }, { "type": "null" }] },
+        "llm_usage": {
+          "type": "array",
+          "maxItems": 0,
+          "items": { "$ref": "common.schema.json#/$defs/llm_usage" }
+        }
+      },
+      "allOf": [{ "$ref": "#/$defs/extra_beat_result_rule" }]
+    },
+    "extra_beat_result_rule": {
+      "x-validation-only": true,
+      "description": "reason ok: beat is not null, its role is extra and it names exactly one item. Any other reason: beat is null.",
+      "type": "object",
+      "if": {
+        "type": "object",
+        "required": ["reason"],
+        "properties": { "reason": { "const": "ok" } }
+      },
+      "then": {
+        "type": "object",
+        "required": ["beat"],
+        "properties": {
+          "beat": {
+            "type": "object",
+            "required": ["role", "item_ids"],
+            "properties": {
+              "role": { "const": "extra" },
+              "item_ids": { "type": "array", "minItems": 1, "maxItems": 1 }
+            }
+          }
+        }
+      },
+      "else": {
+        "type": "object",
+        "properties": { "beat": { "type": "null" } }
+      }
+    }
+  }
+}

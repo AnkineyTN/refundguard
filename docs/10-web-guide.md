@@ -1,6 +1,6 @@
 # 10 — Hướng dẫn xây web app (vai B)
 
-Cập nhật: 29/11/2026. Dành cho người phụ trách B và coding agent của bạn ấy.
+Cập nhật: 01/12/2026 (A7a1: nhịp bổ sung, mục 1.2, 2, 4.4, 5.5, 5.6). Dành cho người phụ trách B và coding agent của bạn ấy.
 
 Tài liệu này mô tả luồng mà nhóm đã chốt và cách web gọi API để khớp với backend. Hợp đồng chi tiết vẫn là `docs/contracts/api.md` và `contracts/*.schema.json`. Khi tài liệu này và hợp đồng lệch nhau, **hợp đồng thắng**; báo cho Thái để sửa tài liệu này.
 
@@ -38,7 +38,7 @@ Tài liệu này mô tả luồng mà nhóm đã chốt và cách web gọi API 
 5. Có món nhóm (a) hoặc (b): server chèn phần ngẫu nhiên, tạo phiên chụp, và chỉ phát nhịp đầu tiên khi camera đã chạy. Số nhịp tăng theo số món cần chụp (mục 5.4): 1 món là 3 nhịp, 10 món là 14 nhịp.
 6. Sau mỗi nhịp, web tải 3 khung hình lên S3. API gọi AI kiểm tra nhịp (Haiku 5.5) và trả kết quả trong vài giây.
 7. Chụp xong mọi nhịp, API thẩm định từng món cần chụp bằng Sonnet 5.5, dựa trên khung hình tốt nhất của các nhịp liên quan tới món đó, ảnh gốc, nhóm khiếu nại và kết quả từng nhịp. Code tính điểm từ 6 tín hiệu, ghi kết luận vào DynamoDB, và yêu cầu hiện trong hộp của người bán.
-8. **(P1)** Món nào có kết luận "Cần thêm bằng chứng" thì AI sinh một nhịp bổ sung nhắm vào điểm chưa rõ, ngay trong lúc người mua còn ở trang chờ (mục 5.5).
+8. **(P1)** Món nào có kết luận "Cần thêm bằng chứng" thì code (không dùng mô hình) chọn một nhịp bổ sung nhắm vào tín hiệu yếu nhất, trừ khi luật cứng đã chặn món đó (trượt thử thách, camera ảo, màn hình). Người mua được mời chụp thêm ngay trong phiên, ở trang chờ hoặc ở `/done` (mục 5.5 và 5.6), trong 10 phút kể từ lúc có kết luận. Người bán thấy yêu cầu ngay, với nhãn tạm "Cần thêm bằng chứng", và vẫn quyết định được; quyết định thì hủy nhịp bổ sung (mục 4.4). Người mua không chụp thì hết hạn, yêu cầu về trạng thái cuối với kết luận cũ.
 9. Người bán xem căn cứ và quyết định từng món. Quyết định được ghi vào nhật ký.
 10. Đơn còn món chưa gửi yêu cầu thì người mua nhập lại cùng mã đơn và chọn các món còn lại. Không có giới hạn "mỗi mã đơn một lần".
 
@@ -71,7 +71,7 @@ Phiên điều phối làm các thay đổi này trong một PR hợp đồng, s
 | CR-5 | Gửi yêu cầu | `buyer_phone`; `items[]`: `product_id`, `complaint_text`; lỗi `product_not_in_order` | `buyer_email` thay `buyer_phone`. `items[]`: `item_id`, `complaint_text`, không trùng `item_id`. Lỗi đổi thành `item_not_in_order` |
 | CR-6 | Yêu cầu và quyết định | Món trong `RequestDetail`, `RequestSummary`, `DecisionRequest` theo `product_id`; `buyer` gồm `full_name`, `phone` | Theo `item_id` (vẫn kèm `product_id`, `product_name`, thêm `price_vnd`). `buyer` gồm `full_name`, `email` |
 | CR-7 | Payload AI và nhịp | Món trong phân loại, thử thách, thẩm định theo `product_id`; `BeatView.product_names` | Theo `item_id`; payload AI có thêm `item_label` cho mỗi đơn vị (cùng cách đặt tên với `item_labels`). `BeatView` thêm `item_labels`: tên sản phẩm của từng dòng cần chụp (sau T03 không còn hậu tố theo đơn vị) |
-| CR-8 | Nhịp bổ sung (P1) | Chưa có | `beat_role` thêm `extra`; `capture_session_status` thêm `assessing` và `extra_pending`; `request_status` thêm `awaiting_extra`. Chi tiết ở mục 5.5 |
+| CR-8 | Nhịp bổ sung (P1) | Chưa có | `beat_role` thêm `extra`; `capture_session_status` thêm `assessing` và `extra_pending`; `request_status` thêm `awaiting_extra`; `image_slot` thêm `extra`; `LogAction` thêm `extra_beat_requested`, `extra_beat_expired`, `extra_beat_cancelled`. Thẻ A7a1 thêm: `BuyerSession.extra_expires_at`, `extra_items`, `server_now`; `RequestDetail.extra_deadline_at`; `RequestItemView.extra_beat`. Tất cả không bắt buộc, chỉ xuất hiện khi P1 bật (`EXTRA_BEAT_ENABLED`). Hạn chụp thêm 10 phút theo đồng hồ server. Chi tiết ở mục 4.4, 5.5 và 5.6; `docs/contracts/api.md` mục 6 |
 
 Ghi chú về sản phẩm có nhiều chiếc: từ T03 mỗi dòng đơn là một sản phẩm kèm số lượng, người mua chụp một chiếc và kết luận áp cho cả dòng, nên không còn thẩm định "đơn vị cùng loại". Các tên `AssessInput.sibling_closeup_keys`, ảnh căn cứ `sibling_1`–`sibling_3` và luật cứng `duplicate_unit` còn trong hợp đồng nhưng server không dùng; web không có xử lý riêng cho chúng.
 
@@ -140,18 +140,21 @@ Số endpoint theo bảng ở `docs/contracts/api.md`.
   | Cần người xem | `status=needs_human` |
 
 - Yêu cầu dữ liệu mẫu (`is_sample`) có nhãn "Mẫu".
+- (P1) Yêu cầu `awaiting_extra` đã có nhãn tạm "Cần thêm bằng chứng" và điểm của vòng đầu, nên hiện ngay ở tab "Cần thêm bằng chứng", với trạng thái "Đang chờ người mua chụp thêm".
 
 **Trang kết luận (14).**
 - **Đầu trang:** mã đơn, thông tin người mua (họ tên, email), trạng thái.
-  - Khi `status` là `assessing` hoặc `awaiting_extra` (P1): hiện "Đang thẩm định" và gọi lại (14) mỗi 2 giây.
+  - Khi `status` là `assessing`: hiện "Đang thẩm định" và gọi lại (14) mỗi 2 giây. Yêu cầu cũng về `assessing` khi đang thẩm định lại sau nhịp bổ sung.
+  - (P1) Khi là `awaiting_extra`: hiện "Đang chờ người mua chụp thêm", kèm thời gian còn lại tới `extra_deadline_at` (đếm theo đồng hồ máy chỉ để hiển thị; về 0 thì gọi lại (14) ngay, vì server kiểm hạn và đã đưa yêu cầu về trạng thái cuối), nhãn tạm và điểm của vòng đầu. Gọi lại (14) mỗi **5 giây** (không phải 2). Người bán **vẫn quyết định được** (quy tắc 11 của `AGENTS.md`); nút quyết định có dòng nhắc "Quyết định bây giờ sẽ hủy nhịp chụp thêm".
   - Khi là `needs_human`: hiện "Cần người xem" và cho quyết định tay.
 - **Mỗi món một thẻ**, gồm:
   - tên, giá, ảnh gốc, lời khiếu nại;
   - nhóm khiếu nại; cờ `product_mismatch` hiện như cảnh báo nhẹ;
   - nhãn: Đáng tin, Cần thêm bằng chứng, Nghi giả, hoặc Chưa xác thực bằng ảnh (với món nhóm c);
   - điểm 0–100;
+  - (P1) khi món có `extra_beat`: tín hiệu được nhắm (`extra_beat.target_signal`, hiện bằng tên tín hiệu) và trạng thái nhịp bổ sung: `pending` "Chờ người mua chụp", `done` "Đã chụp", `expired` "Hết hạn, người mua chưa chụp", `cancelled` "Đã hủy vì bạn quyết định". Tín hiệu này chỉ người bán thấy;
   - bảng 6 tín hiệu: trạng thái, câu giải thích, và ô lưới liên quan;
-  - ảnh căn cứ (`overview`, `closeup`, `rotate`, `reference_1..3`), phủ lưới 4 × 4 (A1–D4) và tô các ô trong `grid_refs` khi người bán bấm vào một tín hiệu;
+  - ảnh căn cứ (`overview`, `closeup`, `rotate`, `extra` khi có, `reference_1..3`), phủ lưới 4 × 4 (A1–D4) và tô các ô trong `grid_refs` khi người bán bấm vào một tín hiệu;
   - hành động đề xuất;
   - 3 tin nhắn soạn sẵn (`reply_drafts`), mỗi tin có nút sao chép;
   - 3 nút quyết định: Hoàn tiền, Từ chối, Yêu cầu thêm bằng chứng, kèm ô ghi chú.
@@ -243,20 +246,25 @@ Ví dụ: 1 món = 3 nhịp, 4 món = 6 nhịp, 10 món = 14 nhịp. Web **khôn
 
 ### 5.5 Chờ thẩm định và nhịp bổ sung (P1)
 
-Sau `next: done`:
+Sau `next: done` của nhịp ban đầu cuối cùng:
 
 - **Khi P1 chưa bật:** sang `/done` ngay.
 - **Khi P1 đã bật:**
   - Hiện "Đang thẩm định, vui lòng chờ…" và gọi lại (21) mỗi 2 giây, tối đa 90 giây.
     - `status: assessing`: chờ tiếp.
-    - `status: extra_pending`: hiện "Cần chụp thêm 1 nhịp cho {item_labels}", rồi chạy lại đúng các bước 3–7 ở mục 5.4 với nhịp `role: extra`.
-    - `status: complete`, hoặc hết 90 giây: sang `/done`.
-  - Mỗi món tối đa 1 nhịp bổ sung; người mua bỏ qua thì người bán vẫn thấy kết luận cũ.
+    - `status: extra_pending`: hiện "Cần chụp thêm 1 nhịp cho {extra_items}" (tên món lấy từ `extra_items[].item_label`, kèm "x{quantity}" khi `quantity` lớn hơn 1), rồi chạy lại đúng các bước 3–7 ở mục 5.4 với nhịp `role: extra`: mỗi món một nhịp, lần lượt. Có đồng hồ đếm tới `extra_expires_at`, tính bằng độ lệch giữa `server_now` của `BuyerSession` và đồng hồ máy (như mục 5.4 bước 4).
+    - `status: complete` hoặc `expired`, hoặc hết 90 giây: sang `/done`.
+  - Nhận `409 session_complete` ở (24) hoặc (26) (hết hạn, hoặc người bán vừa quyết định): sang `/done`, không báo lỗi.
+  - Lời mời chỉ còn hiệu lực **10 phút** kể từ lúc có kết luận (và không quá hạn 30 phút của phiên); hạn do server tính. Người mua bỏ qua hoặc để hết hạn thì người bán vẫn thấy kết luận cũ.
+  - Không bao giờ hiện cho người mua tín hiệu mà nhịp bổ sung nhắm tới, nhãn hay điểm: chỉ tên món và `instruction_vi`.
 
 ### 5.6 Đã gửi
 
 - "Đã gửi, người bán sẽ phản hồi qua email của bạn." Không hiện kết luận.
 - Nút "Xóa ảnh của tôi ngay" gọi (27), xác nhận trước khi gọi.
+- **(P1) Lời mời chụp thêm tới muộn.** Thẩm định nhiều món có thể quá 90 giây, nên lời mời phải tới được người mua ở `/done`. Khi người mua tới `/done` từ phiên chụp (không phải trường hợp `capture_required: false`, vì khi đó không có phiên):
+  - phiên còn `assessing` hoặc `extra_pending` thì gọi (21) mỗi **5 giây**; dừng khi phiên `complete` hoặc `expired`, khi quá `capture_expires_at`, hoặc khi nhận `410`;
+  - khi `extra_pending`: hiện lời mời "Người bán cần thêm 1 nhịp chụp cho {extra_items}" với đồng hồ đếm tới `extra_expires_at` (cùng cách tính bằng `server_now` ở mục 5.5) và nút "Chụp thêm", đưa người mua về `/capture` để chạy các bước 3–7 của mục 5.4 với nhịp `role: extra`. Hết đồng hồ hoặc nhận `409 session_complete` thì ẩn lời mời và giữ nguyên màn "Đã gửi".
 
 ## 6. Quy tắc web phải giữ
 

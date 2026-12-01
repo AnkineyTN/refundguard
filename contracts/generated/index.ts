@@ -52,7 +52,7 @@ export type S3Key = string;
  */
 export type BeatIndex = number;
 /**
- * overview = up to 4 items in one frame, with the finger gesture; closeup = one item, pointing at the damage or showing its size label; rotate = one item picked at random by the server, seen from another angle; extra = (P1) one more beat for an item whose verdict needs more evidence, issued after the assessment. The server never issues an extra beat until P1 is turned on.
+ * overview = up to 4 items in one frame, with the finger gesture; closeup = one item, pointing at the damage or showing its size label; rotate = one item picked at random by the server, seen from another angle; extra = (P1) one more beat for one item whose verdict needs more evidence, aimed at that verdict's weakest signal and issued after the first assessment (docs/contracts/ai.md, mode extra_beat). The server never issues an extra beat until P1 is turned on (EXTRA_BEAT_ENABLED).
  *
  * This interface was referenced by `RefundGuardContracts`'s JSON-Schema
  * via the `definition` "beat_role".
@@ -179,12 +179,76 @@ export type FacingMode = "environment" | "user" | "unknown";
  */
 export type VndAmount = number;
 /**
+ * Only the groups that go into the challenge can get an extra beat; group (c) never has a verdict.
+ *
+ * This interface was referenced by `RefundGuardContracts`'s JSON-Schema
+ * via the `definition` "extra_beat_group".
+ */
+export type ExtraBeatGroup = "physical_damage" | "wrong_item";
+/**
+ * Three-level verdict for groups (a) and (b). docs/plan.md writes them as TRUSTED, NEED_MORE_EVIDENCE, SUSPECTED_FAKE.
+ *
+ * This interface was referenced by `RefundGuardContracts`'s JSON-Schema
+ * via the `definition` "verdict_label".
+ */
+export type VerdictLabel = "trusted" | "need_more_evidence" | "suspected_fake";
+/**
+ * This interface was referenced by `RefundGuardContracts`'s JSON-Schema
+ * via the `definition` "signal_key".
+ */
+export type SignalKey =
+  | "challenge_compliance"
+  | "same_object"
+  | "damage_consistency"
+  | "reference_match"
+  | "claim_match"
+  | "capture_integrity";
+/**
+ * This interface was referenced by `RefundGuardContracts`'s JSON-Schema
+ * via the `definition` "signal_status".
+ */
+export type SignalStatus = "pass" | "fail" | "unclear" | "not_applicable";
+/**
+ * Image the assessment model saw for one item: the best frame of the item's overview beat, of its closeup beat and, when the server picked this item, of the rotate beat and, (P1) when the item has one, of its extra beat; then the item's reference images; then the closeups of up to 3 other lines of the same product in the request (sibling_1..3). Since T03 an order has no two lines of the same product, so the server never sends these slots; they stay in the contract.
+ *
+ * This interface was referenced by `RefundGuardContracts`'s JSON-Schema
+ * via the `definition` "image_slot".
+ */
+export type ImageSlot =
+  | "overview"
+  | "closeup"
+  | "rotate"
+  | "extra"
+  | "reference_1"
+  | "reference_2"
+  | "reference_3"
+  | "sibling_1"
+  | "sibling_2"
+  | "sibling_3";
+/**
+ * Cell of the 4x4 grid drawn over an image: column A-D from left to right, row 1-4 from top to bottom.
+ *
+ * This interface was referenced by `RefundGuardContracts`'s JSON-Schema
+ * via the `definition` "grid_cell".
+ */
+export type GridCell = string;
+/**
+ * This interface was referenced by `RefundGuardContracts`'s JSON-Schema
+ * via the `definition` "hard_rule_code".
+ */
+export type HardRuleCode = "challenge_failed" | "virtual_camera" | "screen_detected" | "duplicate_unit";
+/**
+ * This interface was referenced by `RefundGuardContracts`'s JSON-Schema
+ * via the `definition` "suggested_action".
+ */
+export type SuggestedAction = "refund" | "request_more_evidence" | "human_review";
+/**
  * Any request to the AI function; mode selects the input type.
  *
  * This interface was referenced by `RefundGuardContracts`'s JSON-Schema
  * via the `definition` "ai_request".
  */
-export type AiRequest = AiClassifyRequest | AiCheckBeatRequest | AiAssessRequest;
+export type AiRequest = AiClassifyRequest | AiCheckBeatRequest | AiAssessRequest | AiExtraBeatRequest;
 /**
  * This interface was referenced by `RefundGuardContracts`'s JSON-Schema
  * via the `definition` "api_error_code".
@@ -260,7 +324,7 @@ export type Email = string;
  */
 export type PriceVnd = number;
 /**
- * assessing and extra_pending are P1 (extra beat, docs/10-web-guide.md section 5.5): the server never returns them until P1 is turned on. Without P1 the session goes from open straight to complete.
+ * assessing and extra_pending are P1 (extra beat, docs/contracts/api.md and docs/10-web-guide.md section 5.5): the server never returns them until P1 is turned on (EXTRA_BEAT_ENABLED). assessing = every first beat is done and the assessment runs; extra_pending = at least one extra beat waits to be photographed. The order is open, assessing, extra_pending, complete, or assessing, complete; without P1 the session goes from open straight to complete.
  *
  * This interface was referenced by `RefundGuardContracts`'s JSON-Schema
  * via the `definition` "capture_session_status".
@@ -279,33 +343,19 @@ export type ClassificationSource = "model" | "fallback";
  */
 export type SellerDecision = "refund" | "reject" | "request_more_evidence";
 /**
- * Image the assessment model saw for one item: the best frame of the item's overview beat, of its closeup beat and, when the server picked this item, of the rotate beat; then the item's reference images; then the closeups of up to 3 other lines of the same product in the request (sibling_1..3). Since T03 an order has no two lines of the same product, so the server never sends these slots; they stay in the contract.
+ * Why mode extra_beat did, or did not, give a beat. ok = a beat is given. label_not_eligible = the verdict label is not need_more_evidence. hard_rule = the verdict has a hard rule, so another beat cannot change the label. no_weak_signal = no signal is fail or unclear. no_template = the catalog has no extra template for the weakest signal.
  *
  * This interface was referenced by `RefundGuardContracts`'s JSON-Schema
- * via the `definition` "image_slot".
+ * via the `definition` "extra_beat_reason".
  */
-export type ImageSlot =
-  | "overview"
-  | "closeup"
-  | "rotate"
-  | "reference_1"
-  | "reference_2"
-  | "reference_3"
-  | "sibling_1"
-  | "sibling_2"
-  | "sibling_3";
+export type ExtraBeatReason = "ok" | "label_not_eligible" | "hard_rule" | "no_weak_signal" | "no_template";
 /**
- * Cell of the 4x4 grid drawn over an image: column A-D from left to right, row 1-4 from top to bottom.
+ * State of the extra beat of one item: pending = waiting for the buyer to photograph it; done = the beat is closed, passed or failed; expired = the invitation timed out before the buyer photographed it; cancelled = the seller decided first.
  *
  * This interface was referenced by `RefundGuardContracts`'s JSON-Schema
- * via the `definition` "grid_cell".
+ * via the `definition` "extra_beat_status".
  */
-export type GridCell = string;
-/**
- * This interface was referenced by `RefundGuardContracts`'s JSON-Schema
- * via the `definition` "hard_rule_code".
- */
-export type HardRuleCode = "challenge_failed" | "virtual_camera" | "screen_detected" | "duplicate_unit";
+export type ExtraBeatStatus = "pending" | "done" | "expired" | "cancelled";
 /**
  * This interface was referenced by `RefundGuardContracts`'s JSON-Schema
  * via the `definition` "log_action".
@@ -322,7 +372,10 @@ export type LogAction =
   | "decision_recorded"
   | "request_reopened"
   | "frames_deleted"
-  | "handoff_redeemed";
+  | "handoff_redeemed"
+  | "extra_beat_requested"
+  | "extra_beat_expired"
+  | "extra_beat_cancelled";
 /**
  * This interface was referenced by `RefundGuardContracts`'s JSON-Schema
  * via the `definition` "log_actor".
@@ -349,34 +402,6 @@ export type RequestLabel = "trusted" | "need_more_evidence" | "suspected_fake" |
  */
 export type PhoneVn = string;
 /**
- * Three-level verdict for groups (a) and (b). docs/plan.md writes them as TRUSTED, NEED_MORE_EVIDENCE, SUSPECTED_FAKE.
- *
- * This interface was referenced by `RefundGuardContracts`'s JSON-Schema
- * via the `definition` "verdict_label".
- */
-export type VerdictLabel = "trusted" | "need_more_evidence" | "suspected_fake";
-/**
- * This interface was referenced by `RefundGuardContracts`'s JSON-Schema
- * via the `definition` "signal_key".
- */
-export type SignalKey =
-  | "challenge_compliance"
-  | "same_object"
-  | "damage_consistency"
-  | "reference_match"
-  | "claim_match"
-  | "capture_integrity";
-/**
- * This interface was referenced by `RefundGuardContracts`'s JSON-Schema
- * via the `definition` "signal_status".
- */
-export type SignalStatus = "pass" | "fail" | "unclear" | "not_applicable";
-/**
- * This interface was referenced by `RefundGuardContracts`'s JSON-Schema
- * via the `definition` "suggested_action".
- */
-export type SuggestedAction = "refund" | "request_more_evidence" | "human_review";
-/**
  * Public shop id used in the shop link /s/{shop_id}: 8 characters, no 0/1/i/l/o.
  *
  * This interface was referenced by `RefundGuardContracts`'s JSON-Schema
@@ -395,7 +420,7 @@ export interface AiAssessRequest {
   input: AssessInput;
 }
 /**
- * Input of the AI function in mode assess, for one unit (order line) of group (a) or (b): the pipeline calls assess once per such unit. beats holds only the beats of this item: the overview beat of its group, its closeup, and the rotate beat when the server picked this item. tier is strong, or fast once the daily soft cost cap is passed.
+ * Input of the AI function in mode assess, for one unit (order line) of group (a) or (b): the pipeline calls assess once per such unit. beats holds only the beats of this item: the overview beat of its group, its closeup, the rotate beat when the server picked this item and, (P1) in a reassessment, its extra beat. tier is strong, or fast once the daily soft cost cap is passed.
  *
  * This interface was referenced by `RefundGuardContracts`'s JSON-Schema
  * via the `definition` "assess_input".
@@ -423,7 +448,7 @@ export interface AssessInput {
   sibling_closeup_keys: S3Key[];
   /**
    * @minItems 2
-   * @maxItems 3
+   * @maxItems 4
    */
   beats: AssessBeat[];
   tier: LlmTier;
@@ -702,6 +727,126 @@ export interface AiErrorResponse {
   error: AiError;
 }
 /**
+ * (P1) Picks the extra beat of one item with code. No model call; the success response is ExtraBeatResult.
+ *
+ * This interface was referenced by `RefundGuardContracts`'s JSON-Schema
+ * via the `definition` "ai_extra_beat_request".
+ */
+export interface AiExtraBeatRequest {
+  schema_version: SchemaVersion;
+  mode: "extra_beat";
+  input: ExtraBeatInput;
+}
+/**
+ * Input of the AI function in mode extra_beat, for one item whose verdict is need_more_evidence. index is the beat_index the API gives the extra beat. verdict is the item's verdict of the first assessment.
+ *
+ * This interface was referenced by `RefundGuardContracts`'s JSON-Schema
+ * via the `definition` "extra_beat_input".
+ */
+export interface ExtraBeatInput {
+  request_id: Ulid;
+  item_id: ItemId;
+  index: BeatIndex;
+  product_name: string;
+  item_label: string;
+  group: ExtraBeatGroup;
+  wrong_item_kind: WrongItemKind | null;
+  damage_location_vi: string | null;
+  verdict: Verdict;
+}
+/**
+ * Success output of the AI function in mode assess: the verdict of one item of group (a) or (b). Score, label and hard rules come from code; the model only reports observations. Stored as-is in requests.items[].verdict.
+ *
+ * This interface was referenced by `RefundGuardContracts`'s JSON-Schema
+ * via the `definition` "verdict".
+ */
+export interface Verdict {
+  schema_version: SchemaVersion;
+  request_id: Ulid;
+  item_id: ItemId;
+  label: VerdictLabel;
+  trust_score: number;
+  /**
+   * @minItems 6
+   * @maxItems 6
+   */
+  signals: Signal[];
+  /**
+   * @maxItems 4
+   */
+  hard_rules: HardRule[];
+  suggested_action: SuggestedAction;
+  summary_vi: string;
+  damage_description_vi: string | null;
+  /**
+   * @minItems 1
+   * @maxItems 10
+   */
+  evidence_images: EvidenceImage[];
+  reply_drafts: ReplyDrafts;
+  model_tier: LlmTier;
+  scoring_version: string;
+  prompt_version: string;
+  llm_usage: LlmUsage[];
+}
+/**
+ * This interface was referenced by `RefundGuardContracts`'s JSON-Schema
+ * via the `definition` "signal".
+ */
+export interface Signal {
+  key: SignalKey;
+  status: SignalStatus;
+  /**
+   * Public weight used by the scoring code; the six weights add up to 100.
+   */
+  weight_pct: number;
+  /**
+   * At most 2 sentences, in Vietnamese.
+   */
+  explanation_vi: string;
+  /**
+   * @maxItems 6
+   */
+  grid_refs: GridRef[];
+}
+/**
+ * This interface was referenced by `RefundGuardContracts`'s JSON-Schema
+ * via the `definition` "grid_ref".
+ */
+export interface GridRef {
+  image: ImageSlot;
+  cell: GridCell;
+}
+/**
+ * This interface was referenced by `RefundGuardContracts`'s JSON-Schema
+ * via the `definition` "hard_rule".
+ */
+export interface HardRule {
+  code: HardRuleCode;
+  message_vi: string;
+}
+/**
+ * Which stored image each image slot of the assessment refers to.
+ *
+ * This interface was referenced by `RefundGuardContracts`'s JSON-Schema
+ * via the `definition` "evidence_image".
+ */
+export interface EvidenceImage {
+  slot: ImageSlot;
+  s3_key: S3Key;
+}
+/**
+ * Ready-to-send replies to the buyer, one per seller decision. Written from fixed templates by code.
+ *
+ * This interface was referenced by `RefundGuardContracts`'s JSON-Schema
+ * via the `definition` "reply_drafts".
+ */
+export interface ReplyDrafts {
+  refund: string;
+  reject: string;
+  request_more_evidence: string;
+}
+/**
  * This interface was referenced by `RefundGuardContracts`'s JSON-Schema
  * via the `definition` "api_error".
  */
@@ -762,7 +907,7 @@ export interface FrameView {
   url: WebUrl;
 }
 /**
- * The fixed beat templates (at most 10). For each beat, code takes the template of its role whose wrong_item_kind matches the item, else the default of that role (wrong_item_kind null). The model never picks a template. Content is written in task A2.
+ * The fixed beat templates (at most 10). For each beat, code takes the template of its role whose wrong_item_kind matches the item, else the default of that role (wrong_item_kind null). The model never picks a template. Content is written in task A2; the templates of role extra (P1), one per target_signal, in task A7a2.
  *
  * This interface was referenced by `RefundGuardContracts`'s JSON-Schema
  * via the `definition` "beat_catalog".
@@ -780,6 +925,8 @@ export interface BeatCatalog {
   templates: BeatTemplate[];
 }
 /**
+ * One beat template. target_signal (P1) is for role extra only: the weakest signal the template is meant to settle; code maps the weakest signal of a verdict to the extra template with the same target_signal. It is required for an extra template and not allowed on any other role.
+ *
  * This interface was referenced by `RefundGuardContracts`'s JSON-Schema
  * via the `definition` "beat_template".
  */
@@ -806,6 +953,7 @@ export interface BeatTemplate {
    * Accuracy measured in task A1. A template under 90 does not go into the catalog.
    */
   measured_accuracy_pct: number | null;
+  target_signal?: SignalKey;
 }
 /**
  * Body of POST /api/buyer/session/beats/{index}/complete, after the 3 frames are uploaded.
@@ -990,7 +1138,7 @@ export interface BuyerRequestCreated {
   capture_expires_at: string | null;
 }
 /**
- * Response of GET /api/buyer/session and POST /api/buyer/handoff/redeem. beats has one entry per beat: ceil(n/4) + n + 1 for n items to photograph, so 3 for 1 item and 14 for 10, plus (P1) one extra beat per item that needs more evidence. current_beat is the beat in progress, if any.
+ * Response of GET /api/buyer/session and POST /api/buyer/handoff/redeem. beats has one entry per beat: ceil(n/4) + n + 1 for n items to photograph, so 3 for 1 item and 14 for 10, plus (P1) one extra beat per item that needs more evidence. current_beat is the beat in progress, if any. The three extra_* and server_now fields are optional and exist for P1: extra_expires_at is the end of the invitation to photograph more (null or absent when there is none), extra_items lists the lines still waiting for an extra beat, and server_now is the server time of this answer, for the countdown to extra_expires_at. They never name the signal an extra beat aims at, nor any label or score.
  *
  * This interface was referenced by `RefundGuardContracts`'s JSON-Schema
  * via the `definition` "buyer_session".
@@ -1011,6 +1159,12 @@ export interface BuyerSession {
    */
   beats: BuyerBeatState[];
   current_beat: BeatView | null;
+  extra_expires_at?: string | null;
+  /**
+   * @maxItems 10
+   */
+  extra_items?: BuyerSessionItem[];
+  server_now?: string;
 }
 /**
  * One order line the buyer has to photograph, with its quantity. Every line of group (a) or (b) is listed, so this does not say which line gets the rotate beat.
@@ -1161,16 +1315,6 @@ export interface DecisionView {
   decided_at: string;
 }
 /**
- * Which stored image each image slot of the assessment refers to.
- *
- * This interface was referenced by `RefundGuardContracts`'s JSON-Schema
- * via the `definition` "evidence_image".
- */
-export interface EvidenceImage {
-  slot: ImageSlot;
-  s3_key: S3Key;
-}
-/**
  * Presigned URL for each image slot named in the item verdict's signals[].grid_refs.
  *
  * This interface was referenced by `RefundGuardContracts`'s JSON-Schema
@@ -1181,12 +1325,33 @@ export interface EvidenceImageView {
   url: WebUrl;
 }
 /**
+ * Success output of the AI function in mode extra_beat. reason ok comes with a beat of role extra for exactly one item; any other reason comes with beat null. target_signal is the weakest signal, or null when none was looked for or found; with no_template it is still given. llm_usage is always empty (no model call); it is there so the API adds the cost of every mode in the same way.
+ *
  * This interface was referenced by `RefundGuardContracts`'s JSON-Schema
- * via the `definition` "grid_ref".
+ * via the `definition` "extra_beat_result".
  */
-export interface GridRef {
-  image: ImageSlot;
-  cell: GridCell;
+export interface ExtraBeatResult {
+  schema_version: SchemaVersion;
+  item_id: ItemId;
+  catalog_version: string;
+  reason: ExtraBeatReason;
+  target_signal: SignalKey | null;
+  beat: ChallengeBeat | null;
+  /**
+   * @maxItems 0
+   */
+  llm_usage: LlmUsage[];
+}
+/**
+ * The extra beat of one order line as the seller sees it (RequestItemView.extra_beat) and as the API stores it (requests.items[].extra). beat_index is the index the API gave the beat in the capture session. target_signal is for the seller only: the buyer never sees it.
+ *
+ * This interface was referenced by `RefundGuardContracts`'s JSON-Schema
+ * via the `definition` "extra_beat_view".
+ */
+export interface ExtraBeatView {
+  status: ExtraBeatStatus;
+  target_signal: SignalKey;
+  beat_index: BeatIndex;
 }
 /**
  * Response of POST /api/buyer/session/handoff. handoff_url carries a one-time token after '#', valid 10 minutes, with no personal data.
@@ -1206,14 +1371,6 @@ export interface HandoffCreated {
  */
 export interface HandoffRedeemRequest {
   token: string;
-}
-/**
- * This interface was referenced by `RefundGuardContracts`'s JSON-Schema
- * via the `definition` "hard_rule".
- */
-export interface HardRule {
-  code: HardRuleCode;
-  message_vi: string;
 }
 /**
  * Response of GET /api/health.
@@ -1452,18 +1609,7 @@ export interface ProductUpdateRequest {
   image_ids?: Ulid[];
 }
 /**
- * Ready-to-send replies to the buyer, one per seller decision. Written from fixed templates by code.
- *
- * This interface was referenced by `RefundGuardContracts`'s JSON-Schema
- * via the `definition` "reply_drafts".
- */
-export interface ReplyDrafts {
-  refund: string;
-  reject: string;
-  request_more_evidence: string;
-}
-/**
- * Response of GET /api/seller/requests/{request_id} and of the decision, reopen and delete-frames endpoints. label and trust_score follow the rule of RequestSummary. capture is empty when every item is group (c).
+ * Response of GET /api/seller/requests/{request_id} and of the decision, reopen and delete-frames endpoints. label and trust_score follow the rule of RequestSummary. capture is empty when every item is group (c). extra_deadline_at is (P1) the end of the invitation to photograph an extra beat, shown while status is awaiting_extra; it is null or absent when there is none. Items have extra_beat; capture holds the extra beats too (role extra).
  *
  * This interface was referenced by `RefundGuardContracts`'s JSON-Schema
  * via the `definition` "request_detail".
@@ -1489,6 +1635,7 @@ export interface RequestDetail {
   capture: CaptureBeatView[];
   frames_deleted: boolean;
   log: LogEntry[];
+  extra_deadline_at?: string | null;
 }
 /**
  * This interface was referenced by `RefundGuardContracts`'s JSON-Schema
@@ -1521,65 +1668,14 @@ export interface RequestItemView {
   label: RequestLabel | null;
   trust_score: number | null;
   /**
-   * @maxItems 9
+   * @maxItems 10
    */
   evidence_images: EvidenceImageView[];
   decision: DecisionView | null;
-}
-/**
- * Success output of the AI function in mode assess: the verdict of one item of group (a) or (b). Score, label and hard rules come from code; the model only reports observations. Stored as-is in requests.items[].verdict.
- *
- * This interface was referenced by `RefundGuardContracts`'s JSON-Schema
- * via the `definition` "verdict".
- */
-export interface Verdict {
-  schema_version: SchemaVersion;
-  request_id: Ulid;
-  item_id: ItemId;
-  label: VerdictLabel;
-  trust_score: number;
   /**
-   * @minItems 6
-   * @maxItems 6
+   * (P1) The extra beat of this line: null or absent when it has none. Its target_signal is for the seller only.
    */
-  signals: Signal[];
-  /**
-   * @maxItems 4
-   */
-  hard_rules: HardRule[];
-  suggested_action: SuggestedAction;
-  summary_vi: string;
-  damage_description_vi: string | null;
-  /**
-   * @minItems 1
-   * @maxItems 9
-   */
-  evidence_images: EvidenceImage[];
-  reply_drafts: ReplyDrafts;
-  model_tier: LlmTier;
-  scoring_version: string;
-  prompt_version: string;
-  llm_usage: LlmUsage[];
-}
-/**
- * This interface was referenced by `RefundGuardContracts`'s JSON-Schema
- * via the `definition` "signal".
- */
-export interface Signal {
-  key: SignalKey;
-  status: SignalStatus;
-  /**
-   * Public weight used by the scoring code; the six weights add up to 100.
-   */
-  weight_pct: number;
-  /**
-   * At most 2 sentences, in Vietnamese.
-   */
-  explanation_vi: string;
-  /**
-   * @maxItems 6
-   */
-  grid_refs: GridRef[];
+  extra_beat?: ExtraBeatView | null;
 }
 /**
  * One order line in the inbox. quantity and line_value_vnd are copied from the line when the request is sent; the decision applies to the whole line.
