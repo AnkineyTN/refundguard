@@ -1,0 +1,13 @@
+{
+  "mcpServers": {
+    "thatkhong": {
+      "command": "uv",
+      "args": ["run", "--directory", "services/mcp", "python", "-m", "app.server"],
+      "env": {
+        "TK_BASE_URL": "",
+        "TK_SELLER_PHONE": "",
+        "TK_SELLER_PASSWORD": "<placeholder>"
+      }
+    }
+  }
+}
