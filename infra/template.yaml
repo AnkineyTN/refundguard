@@ -34,6 +34,38 @@ Parameters:
     Default: 0.1.0
     MaxLength: 40
     Description: Version string returned by GET /api/health.
+  DailyCostSoftUsd:
+    Type: String
+    Default: "0.9"
+    AllowedPattern: ^[0-9]+(\.[0-9]+)?$
+    ConstraintDescription: A decimal number such as 0.9.
+    Description: >-
+      Daily AI cost soft cap in USD. Raise it only for the days of the evaluation run and set it back to 0.9
+      before 04/12 (infra/README.md).
+  DailyCostHardUsd:
+    Type: String
+    Default: "1.2"
+    AllowedPattern: ^[0-9]+(\.[0-9]+)?$
+    ConstraintDescription: A decimal number such as 1.2.
+    Description: >-
+      Daily AI cost hard cap in USD. Raise it only for the days of the evaluation run and set it back to 1.2
+      before 04/12 (infra/README.md).
+  RateRequestsPerIpDay:
+    Type: String
+    Default: "20"
+    AllowedPattern: ^[1-9][0-9]*$
+    ConstraintDescription: A positive integer such as 20.
+    Description: >-
+      Buyer requests allowed per IP per UTC day. Raise it only for the evaluation run and set it back to 20
+      before 04/12.
+  RateSessionsPerShopDay:
+    Type: String
+    Default: "40"
+    AllowedPattern: ^[1-9][0-9]*$
+    ConstraintDescription: A positive integer such as 40.
+    Description: >-
+      Buyer sessions allowed per shop per UTC day. Raise it only for the evaluation run and set it back to 40
+      before 04/12.
 
 Conditions:
   HasPublicBaseUrl: !Not [!Equals [!Ref PublicBaseUrl, ""]]
@@ -282,8 +314,10 @@ Resources:
           AI_FUNCTION_NAME: !Sub tk-${Stage}-ai
           AI_AGENT_RUNTIME_ARN: !Ref AiAgentRuntimeArn
           PIPELINE_FUNCTION_NAME: !Sub tk-${Stage}-pipeline
-          DAILY_COST_SOFT_USD: "0.9"
-          DAILY_COST_HARD_USD: "1.2"
+          DAILY_COST_SOFT_USD: !Ref DailyCostSoftUsd
+          DAILY_COST_HARD_USD: !Ref DailyCostHardUsd
+          RATE_REQUESTS_PER_IP_DAY: !Ref RateRequestsPerIpDay
+          RATE_SESSIONS_PER_SHOP_DAY: !Ref RateSessionsPerShopDay
           APP_VERSION: !Ref AppVersion
       Policies:
         - Version: "2012-10-17"
@@ -362,8 +396,8 @@ Resources:
           AI_FUNCTION_NAME: !Sub tk-${Stage}-ai
           AI_AGENT_RUNTIME_ARN: !Ref AiAgentRuntimeArn
           PIPELINE_FUNCTION_NAME: !Sub tk-${Stage}-pipeline
-          DAILY_COST_SOFT_USD: "0.9"
-          DAILY_COST_HARD_USD: "1.2"
+          DAILY_COST_SOFT_USD: !Ref DailyCostSoftUsd
+          DAILY_COST_HARD_USD: !Ref DailyCostHardUsd
       Policies:
         - Version: "2012-10-17"
           Statement:

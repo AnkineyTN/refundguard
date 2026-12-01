@@ -175,10 +175,21 @@ def test_api_route_and_default_stage(resources: dict[str, dict[str, Any]]) -> No
 
 def test_environment_variables(resources: dict[str, dict[str, Any]]) -> None:
     config = _load_module("tk_config", "services/api/app/config.py")
-    shared = set(config.ENV_VARS) - {"APP_VERSION"}
+    # Optional variables have defaults in code, so the template does not set them (infra.md section 3).
+    optional = {
+        "COST_EST_CHECK_BEAT_MICROS",
+        "COST_EST_ASSESS_STRONG_MICROS",
+        "COST_EST_ASSESS_FAST_MICROS",
+        "AI_INVOKE_TIMEOUT_S",
+        "ASSESS_CONCURRENCY",
+        "RATE_IMAGES_PER_SHOP_DAY",
+    }
+    rate_api_only = {"RATE_REQUESTS_PER_IP_DAY", "RATE_SESSIONS_PER_SHOP_DAY"}
+    api_expected = set(config.ENV_VARS) - optional
+    shared = api_expected - {"APP_VERSION"} - rate_api_only
     api_env = set(_function(resources, "ApiFunction")["Environment"]["Variables"])
     pipeline_env = set(_function(resources, "PipelineFunction")["Environment"]["Variables"])
-    assert api_env == set(config.ENV_VARS)
+    assert api_env == api_expected
     assert pipeline_env == shared
     ai_env = _function(resources, "AiFunction")["Environment"]["Variables"]
     assert ai_env["LLM_PROVIDER"] == "anthropic"
@@ -186,7 +197,6 @@ def test_environment_variables(resources: dict[str, dict[str, Any]]) -> None:
     assert ai_env["LLM_STRONG_MODEL"] == "claude-sonnet-5-5"
     assert {"ANTHROPIC_KEY_PARAM", "MEDIA_BUCKET", "HIGH_VALUE_ORDER_VND"} <= set(ai_env)
     api_vars = _function(resources, "ApiFunction")["Environment"]["Variables"]
-    assert api_vars["DAILY_COST_SOFT_USD"] == "0.9" and api_vars["DAILY_COST_HARD_USD"] == "1.2"
     assert "origin-verify-secret" in _sub_text(api_vars["ORIGIN_VERIFY_SECRET"])
     assert "{{resolve:ssm:" in _sub_text(api_vars["ORIGIN_VERIFY_SECRET"])
 
@@ -639,3 +649,71 @@ def test_policy_wildcards_are_limited_to_the_stack_resources() -> None:
                 assert arn.endswith(":function:tk-*"), arn
             if ":s3:::" in arn:
                 assert arn.startswith(("arn:aws:s3:::tk-*-", "arn:aws:s3:::aws-sam-cli-managed-default-")), arn
+
+
+# ---------------------------------------------------------------- cost and rate parameters (A6b1)
+LIMIT_PARAMETERS = {
+    "DailyCostSoftUsd": ("0.9", "DAILY_COST_SOFT_USD", "daily_cost_soft_usd", ("ApiFunction", "PipelineFunction")),
+    "DailyCostHardUsd": ("1.2", "DAILY_COST_HARD_USD", "daily_cost_hard_usd", ("ApiFunction", "PipelineFunction")),
+    "RateRequestsPerIpDay": ("20", "RATE_REQUESTS_PER_IP_DAY", "rate_requests_per_ip_day", ("ApiFunction",)),
+    "RateSessionsPerShopDay": ("40", "RATE_SESSIONS_PER_SHOP_DAY", "rate_sessions_per_shop_day", ("ApiFunction",)),
+}
+
+
+def test_limit_parameters_have_the_right_defaults(template: dict[str, Any]) -> None:
+    for name, (default, _env, _input, _functions) in LIMIT_PARAMETERS.items():
+        parameter = template["Parameters"][name]
+        assert parameter["Type"] == "String" and parameter["Default"] == default, name
+        pattern = re.compile(parameter["AllowedPattern"])
+        assert pattern.fullmatch(default), name
+        assert not pattern.fullmatch("abc") and not pattern.fullmatch("") and not pattern.fullmatch("-1"), name
+    assert not re.compile(template["Parameters"]["RateRequestsPerIpDay"]["AllowedPattern"]).fullmatch("0")
+
+
+def test_limit_environment_variables_reference_the_parameters(resources: dict[str, dict[str, Any]]) -> None:
+    for name, (_default, env, _input, functions) in LIMIT_PARAMETERS.items():
+        for function in functions:
+            assert _function(resources, function)["Environment"]["Variables"][env] == {"Ref": name}, (function, env)
+    pipeline_env = _function(resources, "PipelineFunction")["Environment"]["Variables"]
+    assert "RATE_REQUESTS_PER_IP_DAY" not in pipeline_env and "RATE_SESSIONS_PER_SHOP_DAY" not in pipeline_env
+
+
+def test_deploy_workflow_takes_and_passes_the_four_limits() -> None:
+    workflow = yaml.safe_load(DEPLOY.read_text(encoding="utf-8"))
+    triggers = workflow.get(True, workflow.get("on"))
+    inputs = triggers["workflow_dispatch"]["inputs"]
+    steps = _deploy_steps()
+    deploy = steps[_step_index(steps, "sam deploy")]
+    for name, (default, env, input_name, _functions) in LIMIT_PARAMETERS.items():
+        assert inputs[input_name]["type"] == "string" and inputs[input_name]["default"] == default, input_name
+        assert "04/12" in inputs[input_name]["description"], input_name
+        assert deploy["env"][env] == "${{ inputs." + input_name + " }}", env
+        assert f'"{name}=${env}"' in deploy["run"], name
+    assert "${{" not in deploy["run"]
+
+
+def test_limits_are_checked_before_the_build_and_never_inlined() -> None:
+    steps = _deploy_steps()
+    check = steps[_step_index(steps, "must be at most 10")]
+    assert steps.index(check) < _step_index(steps, "sam build")
+    assert "${{" not in check["run"] and "exit 1" in check["run"]
+    for name, (_default, env, input_name, _functions) in LIMIT_PARAMETERS.items():
+        assert check["env"][env] == "${{ inputs." + input_name + " }}"
+    summary = steps[_step_index(steps, "GITHUB_STEP_SUMMARY")]
+    assert "${{" not in summary["run"]
+    for _default, env, _input, _functions in LIMIT_PARAMETERS.values():
+        assert f"${{{env}}}" in summary["run"], env
+
+
+def test_limits_are_documented_with_the_reminder() -> None:
+    for rel in ("infra/README.md", "docs/contracts/infra.md"):
+        text = (ROOT / rel).read_text(encoding="utf-8")
+        for name, (default, _env, _input, _functions) in LIMIT_PARAMETERS.items():
+            assert name in text and default in text, (rel, name)
+        assert "04/12" in text, rel
+
+
+def test_gitignore_ignores_eval_data_but_not_eval_results() -> None:
+    lines = (ROOT / ".gitignore").read_text(encoding="utf-8").splitlines()
+    assert "eval/data/" in lines
+    assert not any(line.strip().startswith("eval/results") for line in lines)

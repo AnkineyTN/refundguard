@@ -51,6 +51,18 @@ sam deploy --config-file infra/samconfig.toml --parameter-overrides "Stage=prod"
 Use `--config-env dev` for the `dev` stage. The `--parameter-overrides` list replaces the one in `samconfig.toml`,
 so repeat `Stage=...`. Optional parameters: `AiRuntime` (`lambda` or `agentcore`), `AiAgentRuntimeArn`, `AppVersion`.
 
+Cost and rate limits are stack parameters too (`String`, so they can be changed without touching code):
+
+| Parameter | Default | Environment variable | Workflow input |
+|---|---|---|---|
+| `DailyCostSoftUsd` | `0.9` | `DAILY_COST_SOFT_USD` (`ApiFunction`, `PipelineFunction`) | `daily_cost_soft_usd` |
+| `DailyCostHardUsd` | `1.2` | `DAILY_COST_HARD_USD` (`ApiFunction`, `PipelineFunction`) | `daily_cost_hard_usd` |
+| `RateRequestsPerIpDay` | `20` | `RATE_REQUESTS_PER_IP_DAY` (`ApiFunction`) | `rate_requests_per_ip_day` |
+| `RateSessionsPerShopDay` | `40` | `RATE_SESSIONS_PER_SHOP_DAY` (`ApiFunction`) | `rate_sessions_per_shop_day` |
+
+On the days of the evaluation run (about 70 requests) deploy with 3 / 4 / 100 / 100. **Deploy again with the defaults
+before 04/12.** The `deploy` workflow always passes all four, so every run resets them to the values you choose.
+
 `CodeUri` points at `services/api/` and `services/ai/`, so the packages also contain tests and `pyproject.toml`. That
 is harmless; dev dependencies are not installed.
 
@@ -127,6 +139,9 @@ Safety:
 - Delete the access key (and the user) after 11/12, when the deploys are done.
 
 The stack uses no Lambda@Edge and no WAF: neither is in the Free Tier of this account type.
+
+The workflow checks the four limits before the build: numbers only, soft cap not above hard cap, hard cap at most
+10 USD per day. The Summary step prints the values in use.
 
 The optional inputs `public_base_url` and `ai_agent_runtime_arn` are passed to SAM only when filled in. Left empty,
 the parameter keeps its default on a new stack and its previous value on an update.
