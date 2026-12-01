@@ -81,6 +81,7 @@ _DECISION_VI: dict[str, str] = {
     SellerDecision.reject.value: "Từ chối",
     SellerDecision.request_more_evidence.value: "Xin thêm bằng chứng",
 }
+_OPENED_VI = "Món được mở lại để người mua gửi yêu cầu mới."
 
 
 # ------------------------------------------------------------------------------------------------ errors
@@ -403,6 +404,10 @@ def decide(shop_id: str, request_id: str, body: DecisionRequest) -> RequestDetai
     request is `ready` or `needs_human`. All decisions are one `SET items[n].decision, ...` in a single UpdateItem,
     conditional on the status and on each position still holding its `item_id`: they are written together or not at
     all, items left out of the body keep their decision, and a request that was reopened a moment ago is not changed.
+
+    (C2h) An item decided `request_more_evidence` is opened for the buyer: its `active_requests.<item_id>` is removed
+    in the same transaction, only while it still points at this request. The status of the request does not change.
+    Changing that decision later does not lock the item again.
     """
     if not ids.is_ulid(request_id):
         raise request_not_found()
@@ -435,21 +440,20 @@ def decide(shop_id: str, request_id: str, body: DecisionRequest) -> RequestDetai
         conditions.append(f"#it[{index}].item_id = :iid{number}")
         values[f":d{number}"] = {"decision": entry.decision.value, "note": entry.note, "decided_at": decided_at}
         values[f":iid{number}"] = entry.item_id
+    # (C2h) A line decided `request_more_evidence` is opened for the buyer in the same write.
+    wanted = [entry.item_id for entry in body.items if entry.decision == SellerDecision.request_more_evidence]
     if awaiting:
-        row = _decide_while_awaiting(shop_id, request_id, row, sets, values, conditions)
+        row, opened = _decide_while_awaiting(shop_id, request_id, row, sets, values, conditions, wanted)
         stored_items = row["items"]
     else:
-        _write_decisions(shop_id, request_id, sets, values, conditions)
+        opened = _write_decisions(shop_id, request_id, row, sets, values, conditions, wanted)
     for entry in body.items:
         index = position[entry.item_id]
         name = stored_items[index]["product_name"]
-        audit.record(
-            shop_id,
-            request_id,
-            LogActor.seller,
-            LogAction.decision_recorded,
-            f"Người bán chọn {_DECISION_VI[entry.decision.value]} cho {name}.",
-        )
+        text = f"Người bán chọn {_DECISION_VI[entry.decision.value]} cho {name}."
+        if entry.item_id in opened:
+            text += f" {_OPENED_VI}"
+        audit.record(shop_id, request_id, LogActor.seller, LogAction.decision_recorded, text)
     return _detail_of(shop_id, _load(shop_id, request_id))
 
 
@@ -460,11 +464,13 @@ def _decide_while_awaiting(
     sets: list[str],
     values: dict[str, Any],
     conditions: list[str],
-) -> dict[str, Any]:
+    wanted: Sequence[str],
+) -> tuple[dict[str, Any], set[str]]:
     """(P1) A decision on a request that is `awaiting_extra` ends the extra beat phase as way (c) of data.md: the
     decisions, the request going to `ready` (the first round's verdicts stay), the lines `pending` becoming
     `cancelled` and the session becoming `complete` are one `TransactWriteItems`, conditional on the status and on the
-    session's `rev`. Returns the row the decision was written against.
+    session's `rev`. Returns the row the decision was written against and the lines opened for the buyer (C2h: the
+    lines of `wanted` whose lock was still this request's; their `REMOVE` is in the same transaction).
 
     Losing the race to the buyer's last extra beat, or to the clock, is read again: the request is then `assessing`
     (`409 invalid_state`: the web asks again when it is `ready`) or already `ready` (the decision is a plain one).
@@ -494,6 +500,10 @@ def _decide_while_awaiting(
                 }
             }
         )
+        opened = _still_locked(shop_id, request_id, row["order_code"], wanted)
+        unlock = _unlock_update(shop_id, request_id, row["order_code"], opened)
+        if unlock is not None:
+            items.append(unlock)
         try:
             db.dynamodb_client().transact_write_items(TransactItems=items)  # type: ignore[arg-type]
         except ClientError as error:
@@ -502,30 +512,102 @@ def _decide_while_awaiting(
             row = _load(shop_id, request_id)
             continue
         extra_beat.after_end(plan)
-        return row
+        return row, set(opened)
     if row["status"] in _DECIDABLE:  # the phase ended meanwhile and the request is `ready` again: a plain decision
-        _write_decisions(shop_id, request_id, sets, values, conditions)
-        return row
+        return row, _write_decisions(shop_id, request_id, row, sets, values, conditions, wanted)
     raise invalid_state("Yêu cầu này vừa thay đổi trạng thái. Bạn tải lại trang rồi thử lại.")
 
 
+def _still_locked(shop_id: str, request_id: str, order_code: str, item_ids: Sequence[str]) -> list[str]:
+    """(C2h) The lines of `item_ids` whose lock on the order still points at this request, in the order given. A line
+    whose lock was freed before, or taken by a newer request, is left out: it is not unlocked and it is no error."""
+    if not item_ids:
+        return []
+    order = db.get_item("orders", {"shop_id": shop_id, "order_code": order_code}, attributes=["active_requests"])
+    locks: Mapping[str, Any] = (order or {}).get("active_requests") or {}
+    return [item_id for item_id in item_ids if locks.get(item_id) == request_id]
+
+
+def _unlock_update(shop_id: str, request_id: str, order_code: str, item_ids: Sequence[str]) -> dict[str, Any] | None:
+    """(C2h) One `Update` of the `orders` item: `REMOVE active_requests.<item_id>` for every line, each only while it
+    still points at `request_id`. One operation for all lines (a transaction cannot hold two on one item). None when
+    there is no line."""
+    if not item_ids:
+        return None
+    names = {f"#i{number}": item_id for number, item_id in enumerate(item_ids)}
+    return {
+        "Update": {
+            "TableName": db.table_name("orders"),
+            "Key": {"shop_id": shop_id, "order_code": order_code},
+            "UpdateExpression": "REMOVE " + ", ".join(f"active_requests.{name}" for name in names),
+            "ConditionExpression": " AND ".join(f"active_requests.{name} = :rid" for name in names),
+            "ExpressionAttributeNames": names,
+            "ExpressionAttributeValues": {":rid": request_id},
+        }
+    }
+
+
 def _write_decisions(
-    shop_id: str, request_id: str, sets: list[str], values: dict[str, Any], conditions: list[str]
-) -> None:
-    """The decisions of a `ready` or `needs_human` request: one UpdateItem, conditional on the status and on each
-    position still holding its `item_id`."""
-    try:
-        db.table("requests").update_item(
-            Key={"shop_id": shop_id, "request_id": request_id},
-            UpdateExpression="SET " + ", ".join(sets),
-            ConditionExpression=" AND ".join(["#s IN (:ready, :human)", *conditions]),
-            ExpressionAttributeNames={"#d": "decision", "#s": "status", "#it": "items"},
-            ExpressionAttributeValues={**values, ":ready": _DECIDABLE[0], ":human": _DECIDABLE[1]},
-        )
-    except ClientError as error:
-        if _conditional_failed(error):
-            raise invalid_state("Yêu cầu này vừa thay đổi trạng thái. Bạn tải lại trang rồi thử lại.") from None
-        raise
+    shop_id: str,
+    request_id: str,
+    row: dict[str, Any],
+    sets: list[str],
+    values: dict[str, Any],
+    conditions: list[str],
+    wanted: Sequence[str],
+) -> set[str]:
+    """The decisions of a `ready` or `needs_human` request, conditional on the status and on each position still
+    holding its `item_id`. Returns the lines opened for the buyer (C2h).
+
+    With no line to open it is one UpdateItem. Otherwise it is one `TransactWriteItems` with the decisions and the
+    `REMOVE active_requests.<item_id>` of the lines of `wanted` that this request still locks. A lock that changed
+    meanwhile cancels the transaction; the order is then read again and the line is left alone if it is no longer ours.
+    """
+    for _ in range(_DECIDE_ROUNDS):
+        opened = _still_locked(shop_id, request_id, row["order_code"], wanted)
+        unlock = _unlock_update(shop_id, request_id, row["order_code"], opened)
+        names = {"#d": "decision", "#s": "status", "#it": "items"}
+        expression_values = {**values, ":ready": _DECIDABLE[0], ":human": _DECIDABLE[1]}
+        condition = " AND ".join(["#s IN (:ready, :human)", *conditions])
+        if unlock is None:
+            try:
+                db.table("requests").update_item(
+                    Key={"shop_id": shop_id, "request_id": request_id},
+                    UpdateExpression="SET " + ", ".join(sets),
+                    ConditionExpression=condition,
+                    ExpressionAttributeNames=names,
+                    ExpressionAttributeValues=expression_values,
+                )
+            except ClientError as error:
+                if _conditional_failed(error):
+                    raise invalid_state("Yêu cầu này vừa thay đổi trạng thái. Bạn tải lại trang rồi thử lại.") from None
+                raise
+            return set()
+        transaction: list[dict[str, Any]] = [
+            {
+                "Update": {
+                    "TableName": db.table_name("requests"),
+                    "Key": {"shop_id": shop_id, "request_id": request_id},
+                    "UpdateExpression": "SET " + ", ".join(sets),
+                    "ConditionExpression": condition,
+                    "ExpressionAttributeNames": names,
+                    "ExpressionAttributeValues": expression_values,
+                }
+            },
+            unlock,
+        ]
+        client: Any = db.dynamodb_client()
+        try:
+            client.transact_write_items(TransactItems=transaction)
+        except ClientError as error:
+            if error.response.get("Error", {}).get("Code") != "TransactionCanceledException":
+                raise
+            row = _load(shop_id, request_id)
+            if row["status"] not in _DECIDABLE:
+                raise invalid_state("Yêu cầu này vừa thay đổi trạng thái. Bạn tải lại trang rồi thử lại.") from None
+            continue
+        return set(opened)
+    raise invalid_state("Yêu cầu này vừa thay đổi trạng thái. Bạn tải lại trang rồi thử lại.")
 
 
 # ------------------------------------------------------------------------------------------ reopen (16)
@@ -535,10 +617,12 @@ def reopen(shop_id: str, request_id: str) -> RequestDetail:
     """Endpoint 16: one `TransactWriteItems`.
 
     1. Update the request to `reopened`, unless it already is.
-    2. Update the order: `REMOVE active_requests.<item_id>` for every item of the request, each only while it still
-       points at this `request_id`. Locks of other requests are not touched.
+    2. Update the order: `REMOVE active_requests.<item_id>` for the items of the request whose lock still points at
+       this `request_id` (read first; C2h). An item that a decision of `request_more_evidence` opened, and a newer
+       request took, keeps that lock. No lock left to free: the request alone becomes `reopened`.
 
-    Either condition failing cancels both and answers `409 invalid_state`.
+    A condition that fails (the lock or the status changed) is read again, up to `_DECIDE_ROUNDS` times; a request that
+    is `reopened` meanwhile answers `409 invalid_state`.
 
     (P1) A request that is `awaiting_extra` also ends the extra beat phase in the same transaction (way (c) of
     data.md): its `pending` lines become `cancelled` and the session `complete`.
@@ -550,8 +634,10 @@ def reopen(shop_id: str, request_id: str) -> RequestDetail:
         if row["status"] == RequestStatus.reopened.value:
             raise invalid_state("Yêu cầu này đã được mở lại.")
         item_ids = [item["item_id"] for item in row["items"]]
-        names = {f"#i{number}": item_id for number, item_id in enumerate(item_ids)}
-        condition = " AND ".join(f"active_requests.{name} = :rid" for name in names)
+        # (C2h) Only the lines this request still locks are freed: one may have been opened by a decision of
+        # `request_more_evidence` and taken by a newer request. A lock of another request is never touched.
+        freed = _still_locked(shop_id, request_id, row["order_code"], item_ids)
+        unlock = _unlock_update(shop_id, request_id, row["order_code"], freed)
         now = clock.iso_utc(clock.now())
         request_sets = ["#s = :reopened", "updated_at = :now"]
         request_names = {"#s": "status"}
@@ -585,28 +671,19 @@ def reopen(shop_id: str, request_id: str) -> RequestDetail:
                     "ExpressionAttributeValues": request_values,
                 }
             },
-            {
-                "Update": {
-                    "TableName": db.table_name("orders"),
-                    "Key": {"shop_id": shop_id, "order_code": row["order_code"]},
-                    "UpdateExpression": "REMOVE " + ", ".join(f"active_requests.{name}" for name in names),
-                    "ConditionExpression": condition,
-                    "ExpressionAttributeNames": names,
-                    "ExpressionAttributeValues": {":rid": request_id},
-                }
-            },
         ]
+        if unlock is not None:
+            transaction.append(unlock)
         client: Any = db.dynamodb_client()
         try:
             client.transact_write_items(TransactItems=transaction)
         except ClientError as error:
             if error.response.get("Error", {}).get("Code") != "TransactionCanceledException":
                 raise
-            fresh = _load(shop_id, request_id)
-            if plan is not None and fresh["status"] != row["status"]:
-                row = fresh  # the phase ended or the request changed under us: try again from what is there now
-                continue
-            raise invalid_state("Yêu cầu này đã được mở lại hoặc không còn giữ món nào của đơn.") from None
+            # The status or a lock changed under us (a decision opened a line, a new request took one, the phase
+            # ended): read again. A request that is `reopened` by now ends the loop with 409 at the top.
+            row = _load(shop_id, request_id)
+            continue
         if plan is not None:
             extra_beat.after_end(plan)
         audit.record(
@@ -617,4 +694,4 @@ def reopen(shop_id: str, request_id: str) -> RequestDetail:
             f"Người bán mở lại yêu cầu cho {len(item_ids)} món của đơn {row['order_code']}.",
         )
         return _detail_of(shop_id, _load(shop_id, request_id))
-    raise invalid_state("Yêu cầu này đã được mở lại hoặc không còn giữ món nào của đơn.")
+    raise invalid_state("Yêu cầu này vừa thay đổi trạng thái. Bạn tải lại trang rồi thử lại.")

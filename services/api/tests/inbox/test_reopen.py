@@ -87,8 +87,8 @@ def test_a_second_reopen_is_409_invalid_state(seller: Seller) -> None:
     assert error_code(response) == "invalid_state"
 
 
-def test_a_lock_that_now_belongs_to_another_request_cancels_the_whole_reopen(seller: Seller) -> None:
-    """The transaction is all or nothing: the status stays and the other lines keep their locks."""
+def test_a_lock_that_now_belongs_to_another_request_is_left_alone_and_the_rest_is_freed(seller: Seller) -> None:
+    """C2h: the lock of another request is never removed, and it no longer stops the reopen (it used to cancel it)."""
     built = two_items(seller)
     db.table("orders").update_item(
         Key={"shop_id": built.shop_id, "order_code": built.order_code},
@@ -97,11 +97,10 @@ def test_a_lock_that_now_belongs_to_another_request_cancels_the_whole_reopen(sel
         ExpressionAttributeValues={":rid": MISSING},
     )
     response = reopen(seller, built.request_id)
-    assert response["statusCode"] == 409
-    assert error_code(response) == "invalid_state"
-    assert request_row(built.shop_id, built.request_id)["status"] == "ready"
-    assert order_row(built.shop_id, built.order_code)["active_requests"] == {"i1": built.request_id, "i2": MISSING}
-    assert audit_actions(built.request_id) == []
+    assert response["statusCode"] == 200, response["body"]
+    assert request_row(built.shop_id, built.request_id)["status"] == "reopened"
+    assert order_row(built.shop_id, built.order_code)["active_requests"] == {"i2": MISSING}
+    assert audit_actions(built.request_id) == ["request_reopened"]
 
 
 def test_reopen_writes_one_request_reopened_line(seller: Seller) -> None:
