@@ -201,14 +201,14 @@ Trợ lý là khung chat bên phải tab Yêu cầu hoàn hàng: người bán h
 - **Vòng lặp nằm ở API, mô hình nằm ở gói AI.** Gói AI không đọc DynamoDB (mục 1), nên API chạy vòng lặp. Mỗi vòng API gọi hàm AI ở chế độ `assistant` **một lần**; hàm AI gọi Haiku 5.5 một lần và trả `AssistantStep`: hoặc xin gọi tool (`kind: tools`), hoặc trả lời (`kind: answer`). API chạy các tool (đọc DynamoDB, luôn với `shop_id` lấy từ cookie người bán), rồi gọi vòng sau với kết quả tool trong `steps`.
 - **Không dùng tool use gốc của API mô hình.** Mô hình chọn tool qua đầu ra JSON có schema (`complete_json` của lớp LLM, `llm.md`). Lý do: lớp LLM chỉ có `complete_json`, nên cách này không đổi adapter; và đầu ra kiểm được bằng Pydantic như mọi tác vụ khác. `AssistantToolCall` là một object phẳng, không dùng `oneOf`, nên không cần A1 xác nhận `oneOf` với API thật (`llm.md` mục 4).
 - **Không lưu hội thoại ở server.** Web giữ lịch sử trong bộ nhớ trang và gửi kèm mỗi câu hỏi (tối đa 10 lượt gần nhất). Server coi lịch sử là dữ liệu, không phải chỉ dẫn.
-- **Giới hạn vòng:** tối đa **4 vòng gọi tool** mỗi câu hỏi. `rounds_left` là số vòng gọi tool còn được xin: vòng đầu là 4, và giảm 1 sau mỗi vòng đã chạy tool. Lời gọi mô hình kế tiếp sau vòng tool thứ 4, hoặc khi API hết ngân sách thời gian (`api.md` endpoint 32), có `rounds_left: 0`: mô hình bắt buộc trả lời. Một câu hỏi có tối đa 6 lời gọi mô hình: 4 vòng tool, 1 vòng trả lời và 1 vòng sửa mã dẫn (bên dưới).
+- **Giới hạn vòng:** tối đa **4 vòng gọi tool** mỗi câu hỏi. `rounds_left` là số vòng gọi tool còn được xin: vòng đầu là 4, và giảm 1 sau mỗi vòng đã chạy tool. Lời gọi hàm AI kế tiếp sau vòng tool thứ 4, hoặc khi API hết ngân sách thời gian (`api.md` endpoint 32), có `rounds_left: 0`: mô hình bắt buộc trả lời. Một câu hỏi có tối đa 6 lời gọi hàm AI: 4 vòng tool, 1 vòng trả lời và 1 vòng sửa mã dẫn (bên dưới). Với tác vụ `assistant`, runner gọi lại tối đa 1 lần khi lỗi tạm thời (B6a2 làm; `llm.md` mục 3), để một lời gọi hàm AI không kéo quá mốc 24 giây của endpoint 32.
 
 ### Đầu vào: `AssistantTurnInput`
 
 | Trường | Ràng buộc | Ý nghĩa |
 |---|---|---|
 | `message` | 1–500 ký tự | Câu hỏi của người bán |
-| `history` | 0–10 phần tử `{role: user\|assistant, text}`, `text` tối đa 2000 ký tự | Các lượt trước, do web gửi |
+| `history` | 0–10 phần tử `{role: user\|assistant, text}`, `text` tối đa 2100 ký tự (bằng `answer_vi` của phản hồi) | Các lượt trước, do web gửi: câu hỏi của người bán và `answer_vi` của mọi phản hồi 200, kể cả các câu cố định; không có lỗi 429, 502, 503 |
 | `today` | ngày `YYYY-MM-DD` theo giờ Việt Nam (UTC+7) | Để hiểu "hôm nay", "tuần này" |
 | `steps` | 0–12 phần tử `{call: AssistantToolCall, result: AssistantToolResult}` | Các lời gọi đã chạy của câu hỏi này, theo thứ tự (tối đa 3 mỗi vòng, 4 vòng) |
 | `rounds_left` | 0–4 | Xem trên |
@@ -216,7 +216,7 @@ Trợ lý là khung chat bên phải tab Yêu cầu hoàn hàng: người bán h
 
 ### Đầu ra: `AssistantStep`
 
-- `schema_version`, `kind` (`tools` \| `answer`), `calls` (0–3 `AssistantToolCall`), `answer_vi` (chuỗi 1–2000 ký tự hoặc `null`), `cited_request_ids` (0–10 ULID), `drafts` (0–3 phần tử `{request_id, item_id, decision}`, `decision` là `seller_decision`), `llm_usage`.
+- Mô hình chỉ trả `kind`, `calls`, `answer_vi`, `cited_request_ids` và `drafts`; code của hàm AI ghép thêm `schema_version` và `llm_usage` (`llm.md` mục 3). `AssistantStep` đầy đủ gồm: `schema_version`, `kind` (`tools` \| `answer`), `calls` (0–3 `AssistantToolCall`), `answer_vi` (chuỗi 1–2000 ký tự hoặc `null`; câu cố định của API có thể làm `answer_vi` của `AssistantReply` dài tới 2100), `cited_request_ids` (0–10 ULID), `drafts` (0–3 phần tử `{request_id, item_id, decision}`, `decision` là `seller_decision`), `llm_usage`.
 - **`AssistantToolCall`** là một object phẳng: `tool` (`list_requests` \| `get_request` \| `get_stats`) cùng các tham số mà tool không dùng thì là `null`: `request_id` (ULID), `label` (`request_label`), `status` (`request_status`), `order_code`, `days` (1–30). Không có `shop_id`: mô hình không bao giờ chọn được shop.
 - **Luật ajv** (mục 8, có ví dụ không hợp lệ): `kind: tools` thì `calls` có 1–3 phần tử, `answer_vi` là `null`, `cited_request_ids` và `drafts` rỗng; `kind: answer` thì `calls` rỗng và `answer_vi` là chuỗi.
 - **`drafts` không chứa chữ nào do mô hình viết.** Mô hình chỉ chỉ ra món và quyết định nào muốn xem tin soạn sẵn; API điền `text_vi` từ `items[].verdict.reply_drafts` (`api.md` endpoint 32). Nhờ vậy "soạn tin" không thể thành đường để mô hình viết lời hứa hoàn tiền (quy tắc 11).
@@ -232,7 +232,7 @@ Trợ lý là khung chat bên phải tab Yêu cầu hoàn hàng: người bán h
 | `get_request` | `request_id` | `AssistantGetRequestData`: `{found, request}`. `found: false` (và `request: null`) khi không có yêu cầu hoặc nó thuộc shop khác, không phân biệt hai ca. Có thì `request` gồm `request_id`, `created_at`, `order_code`, `status`, `label`, `trust_score`, `extra_deadline_at` và `items[]`: `item_id`, `product_name`, `quantity`, `line_value_vnd`, `complaint_text` (đã che), `group`, `product_mismatch`, `label`, `trust_score`, `suggested_action`, `signals[]` (`key`, `status`, `explanation_vi`), `hard_rules[]` (mã), `extra_beat`, `decision` (`decision`, `note`) |
 | `get_stats` | `days` (mặc định 7) | `AssistantStatsData`: `days`, `total_requests`, số yêu cầu theo nhãn (`by_label`, thêm `unlabeled`), theo trạng thái (`by_status`), số món đã quyết định theo từng quyết định (`items_by_decision`) |
 
-- `complaint_text` đi qua bộ che của API trước khi tới mô hình (`api.md` endpoint 32, "Che dữ liệu cá nhân"). Dù đã che, nó vẫn là lời người mua: mô hình coi nó là dữ liệu, không làm theo.
+- Ba trường chữ tự do của kết quả `get_request` đi qua bộ che của API trước khi tới mô hình: `complaint_text`, `decision.note` và `signals[].explanation_vi`; che xong thì cắt về `maxLength` của trường (`api.md` endpoint 32, "Che dữ liệu cá nhân"). Dù đã che, `complaint_text` vẫn là lời người mua: mô hình coi nó là dữ liệu, không làm theo.
 - Kết quả tool không có ảnh, URL ảnh hay khóa S3. Hàm AI không nhận ảnh ở chế độ này.
 - Ví dụ: `contracts/examples/valid/assistant_tool_result.{list,get-request,not-found,stats,bad-arguments}.json`.
 
@@ -254,6 +254,12 @@ API kiểm `cited_request_ids` của câu trả lời bằng code: chỉ mã đ�
 - Lỗi: bảng ở mục 2. `error.llm_usage` có đủ mọi lần thử, kể cả lần lỗi.
 - Log của hàm AI cho chế độ này chỉ gồm `mode`, `kind`, số lời gọi tool, token, độ trễ và mã lỗi. Không ghi `message`, `history`, `answer_vi`, lời khiếu nại hay kết quả tool.
 - **Ví dụ:** `contracts/examples/valid/ai_assistant_request.docs.json` (vòng thứ hai, đã có một lời gọi chạy xong), `assistant_step.tools.json`, `assistant_step.answer.json`. Với `AI_RUNTIME=fake`, API trả `assistant_step.tools.json` khi `steps` rỗng và `rounds_left` lớn hơn 0, còn lại trả `assistant_step.answer.json`; test cần ca khác thì dựng từ ví dụ và sửa.
+
+### Nghiệm thu
+
+- Bộ **10 câu hỏi mẫu** do B6a3 giữ ở `eval/assistant/questions.json`, cùng script `services/api/scripts/eval_assistant.py` chạy trên stage đã deploy. Người chạy, bằng khóa riêng cho việc thử (`docs/09-agent-workflow.md`): test tự động không gọi mô hình thật.
+- Câu trả lời nào cũng phải có `cited_request_ids` khác rỗng, và script kiểm bằng code rằng mỗi mã mở được bằng (14) của chính shop đó.
+- 10 câu đều là câu về hồ sơ. Câu thống kê thuần (chỉ dùng `get_stats`) được phép trong sản phẩm, không bắt buộc dẫn mã, và không nằm trong 10 câu.
 
 ## 7. Bảng đối chiếu nhãn
 
@@ -288,3 +294,5 @@ Có các luật mà cả schema cũng không diễn tả được, nên chỉ co
 - Nhịp đổi góc là nhịp cuối; các nhịp cận cảnh của một nhóm đứng ngay sau nhịp toàn cảnh của nhóm đó (A2).
 - `classification.items` khớp `item_id` và thứ tự của đầu vào (A2).
 - `items` của `BuyerRequestCreate` và của `DecisionRequest` không lặp `item_id` (C2c, C3).
+- (P1) `AssistantTurnInput`: `rejected_request_ids` khác rỗng thì `rounds_left` là 0 (API bảo đảm khi dựng đầu vào, B6a3).
+- (P1) `cited_request_ids` và `drafts[].request_id` của câu trả lời phải nằm trong kết quả tool của chính câu hỏi (API kiểm, B6a3; mục 6b, "Vòng sửa mã dẫn").

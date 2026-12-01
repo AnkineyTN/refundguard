@@ -650,7 +650,7 @@ class AssistantHistoryItem(BaseModel):
         extra="forbid",
     )
     role: AssistantRole
-    text: str = Field(..., max_length=2000, min_length=1)
+    text: str = Field(..., max_length=2100, min_length=1)
 
 
 class AssistantListItem(BaseModel):

@@ -224,14 +224,14 @@ describe("AiAssistantRequest", () => {
     expect(isValid("ai-envelope.schema.json", "ai_request", { ...clone(request), mode: "assess" })).toBe(false);
   });
 
-  it("limits message to 500 characters, history to 10 turns of 2000, steps to 12, rounds_left to 0..4", () => {
+  it("limits message to 500 characters, history to 10 turns of 2100, steps to 12, rounds_left to 0..4", () => {
     expect(turnInput({ ...clone(input), message: "a".repeat(500) })).toBe(true);
     expect(turnInput({ ...clone(input), message: "a".repeat(501) })).toBe(false);
     expect(turnInput({ ...clone(input), message: "" })).toBe(false);
-    const turn = { role: "user", text: "a".repeat(2000) };
+    const turn = { role: "user", text: "a".repeat(2100) };
     expect(turnInput({ ...clone(input), history: Array(10).fill(turn) })).toBe(true);
     expect(turnInput({ ...clone(input), history: Array(11).fill(turn) })).toBe(false);
-    expect(turnInput({ ...clone(input), history: [{ ...turn, text: "a".repeat(2001) }] })).toBe(false);
+    expect(turnInput({ ...clone(input), history: [{ ...turn, text: "a".repeat(2101) }] })).toBe(false);
     expect(turnInput({ ...clone(input), steps: Array(12).fill(input.steps[0]) })).toBe(true);
     expect(turnInput({ ...clone(input), steps: Array(13).fill(input.steps[0]) })).toBe(false);
     expect(turnInput({ ...clone(input), rounds_left: 0 })).toBe(true);

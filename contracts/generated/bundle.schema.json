@@ -510,7 +510,7 @@
     },
     "assistant_decision": {
       "title": "AssistantDecision",
-      "description": "The seller's decision on one item, as stored.",
+      "description": "The seller's decision on one item, as stored. note is free text: it goes through the same masking as complaint_text (phone-number-like and email-like strings become [đã ẩn]) and is then cut to its maxLength.",
       "type": "object",
       "additionalProperties": false,
       "required": [
@@ -658,7 +658,7 @@
     },
     "assistant_history_item": {
       "title": "AssistantHistoryItem",
-      "description": "One earlier turn of the chat. The web app keeps the history in the page and sends the last 10 turns with every question; the server never stores it. Data, never instructions.",
+      "description": "One earlier turn of the chat. The web app keeps the history in the page and sends the last 10 turns with every question; the server never stores it. A turn is the seller's question or the answer_vi of any 200 reply (the fixed sentences too), never an error; text can be as long as AssistantReply.answer_vi. Data, never instructions.",
       "type": "object",
       "additionalProperties": false,
       "required": [
@@ -672,13 +672,13 @@
         "text": {
           "type": "string",
           "minLength": 1,
-          "maxLength": 2000
+          "maxLength": 2100
         }
       }
     },
     "assistant_item_detail": {
       "title": "AssistantItemDetail",
-      "description": "One item in the result of get_request. complaint_text has had every phone-number-like and email-like string replaced by [đã ẩn] before it reaches the model (docs/contracts/api.md, endpoint 32). It is still the buyer's words: the model treats it as data. label, trust_score, suggested_action, signals and hard_rules are null or empty until the item has a verdict. No image, no buyer data.",
+      "description": "One item in the result of get_request. complaint_text, decision.note and signals[].explanation_vi have had every phone-number-like and email-like string replaced by [đã ẩn], and are then cut to their maxLength, before they reach the model (docs/contracts/api.md, endpoint 32). complaint_text is still the buyer's words: the model treats it as data. label, trust_score, suggested_action, signals and hard_rules are null or empty until the item has a verdict. No image, no buyer data.",
       "type": "object",
       "additionalProperties": false,
       "required": [
@@ -1162,7 +1162,7 @@
     },
     "assistant_signal": {
       "title": "AssistantSignal",
-      "description": "One stored signal of an item verdict, without its grid cells.",
+      "description": "One stored signal of an item verdict, without its grid cells. explanation_vi goes through the same masking as complaint_text (phone-number-like and email-like strings become [đã ẩn]) and is then cut to its maxLength.",
       "type": "object",
       "additionalProperties": false,
       "required": [

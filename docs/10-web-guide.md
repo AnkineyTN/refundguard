@@ -178,7 +178,7 @@ Hai phần: (P1) khung chat nối với endpoint 32, và (P2) WebMCP. Hợp đ�
 
 **(P1) Khung chat.**
 - Khung chat ở cạnh phải của tab Yêu cầu hoàn hàng (4.4). Mỗi câu hỏi gọi `POST /api/seller/assistant` (32) với `{message, history}`; `message` tối đa 500 ký tự (web cắt khoảng trắng hai đầu và không gửi câu rỗng).
-- Lịch sử chỉ nằm trong bộ nhớ trang và mất khi tải lại. Web gửi tối đa **10 lượt gần nhất** (cả câu hỏi và câu trả lời) trong `history`; server không lưu gì.
+- Lịch sử chỉ nằm trong bộ nhớ trang và mất khi tải lại. Web gửi tối đa **10 lượt gần nhất** trong `history`; server không lưu gì. `history` gồm câu hỏi của người bán và `answer_vi` của mọi phản hồi 200 (kể cả các câu cố định như "Trợ lý chưa trả lời kịp, bạn thử hỏi ngắn hơn."); lỗi 429, 502, 503 không đưa vào `history`. `text` tối đa 2100 ký tự.
 - Mỗi câu trả lời hiện:
   - `steps`: những việc trợ lý đã làm (`summary_vi` của từng phần tử), để người bán thấy nó đã xem gì;
   - `answer_vi`, với mỗi mã trong `cited_request_ids` hiện thành link tới trang kết luận (14), `/seller/requests/:id`;

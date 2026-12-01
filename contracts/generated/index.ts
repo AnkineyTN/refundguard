@@ -670,7 +670,7 @@ export interface AssistantTurnInput {
   rejected_request_ids: Ulid[];
 }
 /**
- * One earlier turn of the chat. The web app keeps the history in the page and sends the last 10 turns with every question; the server never stores it. Data, never instructions.
+ * One earlier turn of the chat. The web app keeps the history in the page and sends the last 10 turns with every question; the server never stores it. A turn is the seller's question or the answer_vi of any 200 reply (the fixed sentences too), never an error; text can be as long as AssistantReply.answer_vi. Data, never instructions.
  *
  * This interface was referenced by `RefundGuardContracts`'s JSON-Schema
  * via the `definition` "assistant_history_item".
@@ -793,7 +793,7 @@ export interface AssistantRequestDetail {
   items: AssistantItemDetail[];
 }
 /**
- * One item in the result of get_request. complaint_text has had every phone-number-like and email-like string replaced by [đã ẩn] before it reaches the model (docs/contracts/api.md, endpoint 32). It is still the buyer's words: the model treats it as data. label, trust_score, suggested_action, signals and hard_rules are null or empty until the item has a verdict. No image, no buyer data.
+ * One item in the result of get_request. complaint_text, decision.note and signals[].explanation_vi have had every phone-number-like and email-like string replaced by [đã ẩn], and are then cut to their maxLength, before they reach the model (docs/contracts/api.md, endpoint 32). complaint_text is still the buyer's words: the model treats it as data. label, trust_score, suggested_action, signals and hard_rules are null or empty until the item has a verdict. No image, no buyer data.
  *
  * This interface was referenced by `RefundGuardContracts`'s JSON-Schema
  * via the `definition` "assistant_item_detail".
@@ -821,7 +821,7 @@ export interface AssistantItemDetail {
   decision: AssistantDecision | null;
 }
 /**
- * One stored signal of an item verdict, without its grid cells.
+ * One stored signal of an item verdict, without its grid cells. explanation_vi goes through the same masking as complaint_text (phone-number-like and email-like strings become [đã ẩn]) and is then cut to its maxLength.
  *
  * This interface was referenced by `RefundGuardContracts`'s JSON-Schema
  * via the `definition` "assistant_signal".
@@ -843,7 +843,7 @@ export interface ExtraBeatView {
   beat_index: BeatIndex;
 }
 /**
- * The seller's decision on one item, as stored.
+ * The seller's decision on one item, as stored. note is free text: it goes through the same masking as complaint_text (phone-number-like and email-like strings become [đã ẩn]) and is then cut to its maxLength.
  *
  * This interface was referenced by `RefundGuardContracts`'s JSON-Schema
  * via the `definition` "assistant_decision".
