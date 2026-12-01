@@ -5,6 +5,7 @@ import { Alert } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
 import { Input, Label, Select } from "@/components/ui/form";
 import { clampQuantity, formatVnd, QUANTITY_MAX, QUANTITY_MIN, validPrice } from "@/lib/items";
+import { getOrderDiscountMeta, saveOrderDiscountMeta, type OrderDiscountMeta } from "@/lib/orderDiscounts";
 
 const MAX_LINES = 10;
 
@@ -48,12 +49,17 @@ export function OrderForm({
   const orderDiscountId = useId();
   const byId = (id: string) => products.find((p) => p.product_id === id);
 
+  const existingMeta = order ? getOrderDiscountMeta(order.order_code) : null;
   const [code, setCode] = useState(order?.order_code ?? suggestedCode);
   const [nextKey, setNextKey] = useState(order ? order.items.length : 1);
-  const [orderDiscountPct, setOrderDiscountPct] = useState("0");
+  const [orderDiscountPct, setOrderDiscountPct] = useState(() => (existingMeta ? String(existingMeta.orderDiscountPct) : "0"));
   const [lines, setLines] = useState<Line[]>(() =>
     order
       ? order.items.map((i, key) => {
+          const savedLine = existingMeta?.items[i.product_id];
+          if (savedLine) {
+            return { key, product_id: i.product_id, quantity: String(i.quantity), discountPct: String(savedLine.lineDiscountPct) };
+          }
           const base = products.find((p) => p.product_id === i.product_id)?.price_vnd ?? i.price_vnd;
           const inferred = base > 0 && i.price_vnd < base ? clampPct(Math.round((1 - i.price_vnd / base) * 100)) : 0;
           return { key, product_id: i.product_id, quantity: String(i.quantity), discountPct: String(inferred) };
@@ -107,6 +113,13 @@ export function OrderForm({
       onSubmit={(e) => {
         e.preventDefault();
         if (!allValid || !normalized) return;
+        const meta: OrderDiscountMeta = {
+          orderDiscountPct: orderPct,
+          items: Object.fromEntries(
+            lines.map((l) => [l.product_id, { basePriceVnd: basePriceOf(l), lineDiscountPct: pctOf(l.discountPct) }]),
+          ),
+        };
+        saveOrderDiscountMeta(normalized, meta);
         onSubmit({
           order_code: normalized,
           items: lines.map((l): OrderCreateItem => {

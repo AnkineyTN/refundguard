@@ -11,7 +11,7 @@ import { lineLabel } from "@/lib/items";
 import { ordersByRisk } from "@/lib/orderRisk";
 import { LABEL_VI, REQUEST_STATUS_VI } from "@/lib/sellerLabels";
 import { cn } from "@/lib/utils";
-import { useOrderRequests, useOrders, useRequests } from "@/queries/seller";
+import { useOrderRequests, useOrders, useProducts, useRequests } from "@/queries/seller";
 import { OrderLines } from "./OrderLines";
 
 /** Filter tabs of docs/10-web-guide.md §4.4; a tab keeps the orders with at least one matching request. */
@@ -73,6 +73,7 @@ export default function InboxPage() {
   const [params, setParams] = useSearchParams();
   const open = params.get("order");
   const orders = useOrders(5000);
+  const products = useProducts();
   const requests = useRequests(tab.label, tab.status);
   const shown = orders.data && requests.data ? ordersByRisk(orders.data.items, requests.data.items, tab.key !== "all") : [];
   const toggle = (code: string) =>
@@ -125,7 +126,7 @@ export default function InboxPage() {
                     }}
                   >
                     <div className="flex min-w-0 flex-1 flex-col gap-1.5">
-                      <OrderLines order={o} note={(i) => lineNote(o, i.item_id)} />
+                      <OrderLines order={o} products={products.data?.items} note={(i) => lineNote(o, i.item_id)} />
                     </div>
                     <ChevronDown className={cn("mt-1 size-4 shrink-0 text-slate-500 transition-transform duration-200 dark:text-slate-400", expanded && "rotate-180")} aria-hidden />
                   </div>

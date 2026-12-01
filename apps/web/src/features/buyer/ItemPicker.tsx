@@ -1,6 +1,7 @@
 import type { BuyerOrderItem, BuyerRequestItem } from "@refundguard/contracts/types";
 import { Label, Textarea } from "@/components/ui/form";
 import { formatVnd, lineLabel } from "@/lib/items";
+import { getOrderDiscountMeta } from "@/lib/orderDiscounts";
 import { cn } from "@/lib/utils";
 
 export const COMPLAINT_MIN = 5;
@@ -22,13 +23,16 @@ export const COMPLAINT_PRESETS = [
  */
 export function ItemPicker({
   items,
+  orderCode,
   value,
   onChange,
 }: {
   items: BuyerOrderItem[];
+  orderCode?: string;
   value: Record<string, string>;
   onChange: (next: Record<string, string>) => void;
 }) {
+  const meta = orderCode ? getOrderDiscountMeta(orderCode) : null;
   const toggle = (id: string) => {
     const next = { ...value };
     if (id in next) delete next[id];
@@ -41,6 +45,10 @@ export function ItemPicker({
       {items.map((p) => {
         const picked = p.item_id in value;
         const text = value[p.item_id] ?? "";
+        const saved = meta?.items[p.product_id];
+        const baseUnit = saved?.basePriceVnd ?? p.price_vnd;
+        const linePct = saved?.lineDiscountPct ?? 0;
+        const displayUnit = saved ? Math.round(baseUnit * (1 - linePct / 100)) : p.price_vnd;
         return (
           <div
             key={p.item_id}
@@ -68,9 +76,17 @@ export function ItemPicker({
               )}
               <span className="flex flex-col">
                 <span className="font-semibold text-slate-900 dark:text-slate-100">{lineLabel(p)}</span>
-                <span className="text-sm font-medium text-indigo-600 dark:text-indigo-400">
-                  {formatVnd(p.price_vnd)}
+                <span className="flex flex-wrap items-center gap-1.5 text-sm font-medium text-indigo-600 dark:text-indigo-400">
+                  <span data-testid={`item-unit-price-${p.item_id}`}>{formatVnd(displayUnit)}</span>
                   {p.quantity > 1 && <span className="font-normal text-slate-500 dark:text-slate-400"> / chiếc</span>}
+                  {linePct > 0 && (
+                    <>
+                      <span className="text-xs font-normal text-slate-400 line-through">{formatVnd(baseUnit)}</span>
+                      <span className="rounded bg-emerald-100 px-1.5 py-0.5 text-[11px] font-semibold text-emerald-700 dark:bg-emerald-950/60 dark:text-emerald-300">
+                        -{linePct}%
+                      </span>
+                    </>
+                  )}
                 </span>
                 {p.has_active_request && <span className="text-xs text-slate-500 dark:text-slate-400">Món này đã gửi yêu cầu</span>}
               </span>

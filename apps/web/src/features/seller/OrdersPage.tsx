@@ -1,10 +1,12 @@
 import type { Order, Product } from "@refundguard/contracts/types";
 import { useState } from "react";
+import { Link } from "react-router";
 import { errorMessageVi, isApiError } from "@/api/errors";
 import { CopyButton } from "@/components/CopyButton";
 import { Alert } from "@/components/ui/alert";
-import { Button } from "@/components/ui/button";
+import { Button, buttonVariants } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
+import { deleteOrderDiscountMeta } from "@/lib/orderDiscounts";
 import { useCreateOrder, useCreateTrialOrder, useDeleteOrder, useOrderCodeSuggestion, useOrders, useProducts, useUpdateOrder } from "@/queries/seller";
 import { OrderForm } from "./OrderForm";
 import { OrderLines } from "./OrderLines";
@@ -21,7 +23,7 @@ function OrderCard({ order, products }: { order: Order; products: Product[] }) {
   return (
     <Card data-testid={`order-card-${order.order_code}`}>
       <CardContent className="flex flex-col gap-2 pt-4 text-sm">
-        <OrderLines order={order} />
+        <OrderLines order={order} products={products} />
         {editing && !locked ? (
           <OrderForm
             products={products}
@@ -33,6 +35,9 @@ function OrderCard({ order, products }: { order: Order; products: Product[] }) {
           />
         ) : (
           <div className="flex flex-wrap items-center gap-2">
+            <Link className={buttonVariants({ variant: "outline", size: "sm" })} to={`/seller/orders/${encodeURIComponent(order.order_code)}`}>
+              Xem chi tiết
+            </Link>
             <Button
               variant="outline"
               size="sm"
@@ -49,7 +54,9 @@ function OrderCard({ order, products }: { order: Order; products: Product[] }) {
               size="sm"
               disabled={locked || del.isPending}
               onClick={() => {
-                if (window.confirm("Xóa đơn này? Không hoàn tác được.")) del.mutate(order.order_code);
+                if (window.confirm("Xóa đơn này? Không hoàn tác được.")) {
+                  del.mutate(order.order_code, { onSuccess: () => deleteOrderDiscountMeta(order.order_code) });
+                }
               }}
             >
               Xóa

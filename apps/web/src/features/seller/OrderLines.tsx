@@ -1,14 +1,29 @@
-import type { Order } from "@refundguard/contracts/types";
+import type { Order, Product } from "@refundguard/contracts/types";
 import type { ReactNode } from "react";
 import { Badge } from "@/components/ui/badge";
 import { formatVnd, lineLabel } from "@/lib/items";
+import { getOrderDiscountMeta } from "@/lib/orderDiscounts";
 
 /**
  * Body of an order card shared by the "Đơn hàng" and "Yêu cầu hoàn hàng" tabs: code, trial badge and time on top, one
- * row per line ("Tên x3" with the line's value), and the order total at the bottom. `note` adds a text on the right of a line (the refund status,
- * shown on the requests tab only).
+ * row per line ("Tên x3" with the original line value), and the discounted order total at the bottom.
  */
-export function OrderLines({ order, note }: { order: Order; note?: (item: Order["items"][number]) => ReactNode }) {
+export function OrderLines({
+  order,
+  products,
+  note,
+}: {
+  order: Order;
+  products?: Product[];
+  note?: (item: Order["items"][number]) => ReactNode;
+}) {
+  const meta = getOrderDiscountMeta(order.order_code);
+  const baseLineValue = (i: Order["items"][number]) => {
+    const productPrice = products?.find((p) => p.product_id === i.product_id)?.price_vnd;
+    const savedBase = meta?.items[i.product_id]?.basePriceVnd;
+    const unit = productPrice ?? savedBase ?? i.price_vnd;
+    return unit * i.quantity;
+  };
   return (
     <>
       <div className="flex flex-wrap items-center gap-2">
@@ -22,7 +37,7 @@ export function OrderLines({ order, note }: { order: Order; note?: (item: Order[
         {order.items.map((i) => (
           <li key={i.item_id} className="flex flex-wrap justify-between gap-x-2" data-testid="order-line-row">
             <span className="text-slate-800 dark:text-slate-200">
-              {lineLabel(i)} · <span className="text-slate-500 dark:text-slate-400">{formatVnd(i.line_value_vnd)}</span>
+              {lineLabel(i)} · <span className="text-slate-500 dark:text-slate-400">{formatVnd(baseLineValue(i))}</span>
             </span>
             {note?.(i)}
           </li>
