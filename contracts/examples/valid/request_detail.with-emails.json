@@ -604,7 +604,7 @@
       ],
       "status": "failed",
       "error_vi": "Chưa gửi được email. Nội dung vẫn lưu ở đây.",
-      "subject": "Gốm Lan Bát Tràng đã cập nhật quyết định cho yêu cầu hoàn hàng của bạn",
+      "subject": "Gốm Lan Bát Tràng đã xử lý yêu cầu hoàn hàng của bạn",
       "body_text": "Chào bạn,\n\nBình gốm men lam (số lượng 1): shop đồng ý hoàn tiền 950.000 ₫.\n\nĐĩa gốm men lam: shop cần thêm ảnh. Bạn mở https://d1abcd2efgh3ij.cloudfront.net/s/k7m4q2xa, nhập lại mã đơn của bạn và chụp lại sản phẩm này.\n\nTổng tiền hoàn: 950.000 ₫.\n\nEmail này được gửi tự động theo quyết định của shop Gốm Lan Bát Tràng.",
       "sent_at": null
     }
