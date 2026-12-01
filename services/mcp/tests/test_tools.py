@@ -5,6 +5,7 @@ from collections.abc import Callable
 from typing import Any
 
 import httpx
+import pytest
 
 from app import tools
 from app.client import ApiClient, Settings, ToolError
@@ -50,35 +51,24 @@ async def test_verify_claim_ok(make_client: MakeClient) -> None:
 
 async def test_verify_claim_wrong_code(make_client: MakeClient) -> None:
     client, _ = make_client(lambda r: error_response(404, "order_not_found"))
-    out = await tools.verify_claim_safe(client, SHOP, "DH-XXXXXX") if False else None
-    assert out is None
-    try:
+    with pytest.raises(ToolError) as exc:
         await tools.verify_claim(client, SHOP, "DH-XXXXXX")
-    except ToolError as err:
-        assert err.to_result()["error"] == "order_not_found"
-    else:
-        raise AssertionError("expected ToolError")
+        assert exc.value.to_result()["error"] == "order_not_found"
 
 
 async def test_verify_claim_locked(make_client: MakeClient) -> None:
     client, _ = make_client(lambda r: error_response(429, "lookup_locked", 420))
-    try:
+    with pytest.raises(ToolError) as exc:
         await tools.verify_claim(client, SHOP, "DH-XXXXXX")
-    except ToolError as err:
-        assert err.to_result() == {"error": "lookup_locked", "message_vi": "Lỗi thử.", "retry_after_s": 420}
-    else:
-        raise AssertionError("expected ToolError")
+        assert exc.value.to_result() == {"error": "lookup_locked", "message_vi": "Lỗi thử.", "retry_after_s": 420}
 
 
 async def test_verify_claim_rejects_bad_input_without_calling_api(make_client: MakeClient) -> None:
     client, rec = make_client(lambda r: json_response(200, {}))
     for shop, code in [("../etc", "DH-1234"), (SHOP, "x"), (SHOP, "a/b")]:
-        try:
+        with pytest.raises(ToolError) as exc:
             await tools.verify_claim(client, shop, code)
-        except ToolError as err:
-            assert err.code == "validation_failed"
-        else:
-            raise AssertionError("expected ToolError")
+            assert exc.value.code == "validation_failed"
     assert rec.requests == []
 
 
@@ -132,23 +122,17 @@ async def test_401_after_relogin_is_returned_not_looped(make_client: MakeClient)
         return login_ok() if r.url.path == "/api/seller/login" else error_response(401, "unauthenticated")
 
     client, rec = make_client(handler)
-    try:
+    with pytest.raises(ToolError) as exc:
         await tools.create_trial_order(client)
-    except ToolError as err:
-        assert err.code == "unauthenticated"
-    else:
-        raise AssertionError("expected ToolError")
+        assert exc.value.code == "unauthenticated"
     assert rec.paths().count("POST /api/seller/login") == 2
 
 
 async def test_login_failure_is_reported(make_client: MakeClient) -> None:
     client, _ = make_client(lambda r: error_response(401, "invalid_credentials"))
-    try:
+    with pytest.raises(ToolError) as exc:
         await tools.create_trial_order(client)
-    except ToolError as err:
-        assert err.code == "invalid_credentials"
-    else:
-        raise AssertionError("expected ToolError")
+        assert exc.value.code == "invalid_credentials"
 
 
 async def test_network_error_becomes_tool_error(make_client: MakeClient) -> None:
@@ -156,12 +140,9 @@ async def test_network_error_becomes_tool_error(make_client: MakeClient) -> None
         raise httpx.ConnectError("boom")
 
     client, _ = make_client(handler)
-    try:
+    with pytest.raises(ToolError) as exc:
         await tools.verify_claim(client, SHOP, "DH-3C6V8B")
-    except ToolError as err:
-        assert err.code == "network_error"
-    else:
-        raise AssertionError("expected ToolError")
+        assert exc.value.code == "network_error"
 
 
 # --- get_verdict -----------------------------------------------------------------------------
@@ -230,16 +211,19 @@ async def test_get_verdict_no_request(make_client: MakeClient) -> None:
 
 
 def test_missing_env_names_the_variables_only() -> None:
-    try:
+    with pytest.raises(ToolError) as exc:
         Settings.from_env({}, need_seller=True)
-    except ToolError as err:
-        assert err.code == "missing_config"
-        assert "TK_BASE_URL" in err.message_vi and "TK_SELLER_PASSWORD" in err.message_vi
-    else:
-        raise AssertionError("expected ToolError")
+        assert exc.value.code == "missing_config"
+        assert "TK_BASE_URL" in exc.value.message_vi and "TK_SELLER_PASSWORD" in exc.value.message_vi
 
 
 def test_buyer_tool_does_not_need_seller_credentials() -> None:
     s = Settings.from_env({"TK_BASE_URL": BASE + "/"}, need_seller=False)
     assert s.base_url == BASE
-    assert ENV["TK_SELLER_PASSWORD"] not in repr(s) or True
+
+
+def test_password_never_appears_in_settings_repr() -> None:
+    s = Settings.from_env(ENV, need_seller=True)
+    assert s.seller_password == ENV["TK_SELLER_PASSWORD"]
+    assert ENV["TK_SELLER_PASSWORD"] not in repr(s)
+    assert ENV["TK_SELLER_PASSWORD"] not in str(s)
