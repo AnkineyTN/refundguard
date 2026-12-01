@@ -44,7 +44,7 @@ export async function sellerLogin(page: Page, { reset = false }: { reset?: boole
   await expect(page).toHaveURL(/\/seller\/requests/);
 }
 
-/** Orders tab: a new order with one line, Cốc gốm men lam x3 (360.000 ₫). Returns its code. */
+/** Orders tab: a new order with one line, 3 Cốc gốm men lam (360.000 ₫). Returns its code. */
 export async function createCupOrder(page: Page): Promise<string> {
   await page.getByRole("link", { name: "Đơn hàng", exact: true }).click();
   const form = page.getByTestId("order-form");
@@ -54,7 +54,7 @@ export async function createCupOrder(page: Page): Promise<string> {
   await form.getByLabel("Số lượng dòng 1", { exact: true }).fill("3");
   await expect(form.getByTestId("line-total")).toHaveText("360.000 ₫");
   await form.getByRole("button", { name: "Tạo đơn", exact: true }).click();
-  await expect(page.getByTestId(`order-card-${code}`)).toContainText("Cốc gốm men lam x3");
+  await expect(page.getByTestId(`order-card-${code}`).getByTestId("order-line-row")).toContainText("Cốc gốm men lamSL: 3");
   return code;
 }
 

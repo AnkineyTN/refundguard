@@ -30,8 +30,8 @@ test("W04 seller: order with a line of quantity 3 → edit it → delete it; an 
   await expect(edit.getByTestId("order-total")).toHaveText("520.000 ₫");
   await edit.getByRole("button", { name: "Lưu thay đổi" }).click();
   await expect(card.getByTestId("order-edit-form")).toHaveCount(0);
-  await expect(card).toContainText("Cốc gốm men lam x2");
-  await expect(card).toContainText("Đĩa gốm men ngọc x1");
+  await expect(card.getByTestId("order-line-row").nth(0)).toContainText("Cốc gốm men lamSL: 2");
+  await expect(card.getByTestId("order-line-row").nth(1)).toContainText("Đĩa gốm men ngọcSL: 1");
   await expect(card.getByTestId("order-value")).toHaveText("520.000 ₫");
   await expect(card.getByText(code, { exact: true })).toBeVisible();
 

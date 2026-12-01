@@ -40,7 +40,7 @@ test("P1 seller: a request awaiting_extra shows the banner and can be decided at
   await expect(card.getByTestId("extra-cancel-note")).toBeVisible();
   await shot(page, "p1-seller-awaiting-extra");
   await card.getByRole("button", { name: "Hoàn tiền" }).click();
-  await page.getByRole("button", { name: "Gửi quyết định cho 1 món" }).click();
+  await page.getByRole("button", { name: "Gửi quyết định cho 1 sản phẩm" }).click();
   await expect(card.getByTestId("decided")).toContainText("Hoàn tiền");
   await expect(page.getByTestId("awaiting-extra-banner")).toHaveCount(0);
   await expect(card.getByTestId("extra-beat-line")).toContainText("Đã hủy vì bạn đã quyết định");

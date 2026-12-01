@@ -83,10 +83,11 @@ describe("InboxPage (Yêu cầu hoàn hàng, by order)", () => {
     open();
     const trial = within(await screen.findByTestId("inbox-order-DH-TRIAL2"));
     const rows = trial.getAllByTestId("order-line-row");
-    expect(rows[0]).toHaveTextContent("Bình gốm men lam x1 · 850.000 ₫");
+    expect(rows[0]).toHaveTextContent("Bình gốm men lamSL: 1 · 850.000 ₫");
+    expect(within(rows[0]!).getByTestId("quantity-tag")).toHaveTextContent("SL: 1");
     expect(rows[0]).toHaveTextContent(/Đáng tin|Cần thêm bằng chứng|Nghi giả|Chưa xác thực bằng ảnh|Đã có kết luận|Cần người xem/);
-    expect(rows[1]!.textContent).toBe("Áo thun cotton xanh x1 · 189.000 ₫");
-    expect(rows[2]!.textContent).toBe("Tai nghe không dây x1 · 650.000 ₫");
+    expect(rows[1]!.textContent).toBe("Áo thun cotton xanhSL: 1 · 189.000 ₫");
+    expect(rows[2]!.textContent).toBe("Tai nghe không dâySL: 1 · 650.000 ₫");
   });
 
   it("a label tab keeps the orders with at least one matching request", async () => {
@@ -108,7 +109,8 @@ describe("InboxPage (Yêu cầu hoàn hàng, by order)", () => {
     await userEvent.click(card.getByRole("button", { name: "Đơn DH-7K2Q9M" }));
     const link = await screen.findByTestId(`submission-${id}`);
     expect(urls.some((u) => u.includes("/api/seller/requests") && u.includes("order_code=DH-7K2Q9M"))).toBe(true);
-    expect(link).toHaveTextContent("Bình gốm men lam x1");
+    expect(link).toHaveTextContent("Bình gốm men lamSL: 1");
+    expect(link).not.toHaveTextContent("x1");
     expect(router.state.location.search).toBe("?order=DH-7K2Q9M");
     // The other order stays closed.
     expect(within(screen.getByTestId("inbox-order-DH-TRIAL2")).queryByTestId(/^submission-/)).not.toBeInTheDocument();
