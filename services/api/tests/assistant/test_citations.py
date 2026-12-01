@@ -2,9 +2,12 @@
 
 from __future__ import annotations
 
+import threading
 from typing import Any
 
-from app import db
+import pytest
+
+from app import assistant, db
 from app.accounts import shop_url
 from app.ai_client import FakeAiClient
 from app.assistant import DROPPED_IDS_VI
@@ -114,6 +117,33 @@ def test_no_correction_round_opens_after_18_seconds(
     reply = ok(ask(seller))
     assert fake_ai.calls["assistant"] == 2
     assert reply["cited_request_ids"] == [] and reply["answer_vi"] == f"Muộn. {DROPPED_IDS_VI}"
+
+
+def test_a_correction_round_given_up_keeps_the_first_answer_without_its_wrong_ids(
+    seller: Seller, fake_ai: FakeAiClient, loop_clock: LoopClock, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    mine = request_with(seller)
+    release = threading.Event()
+    monkeypatch.setattr(assistant, "GIVE_UP_AFTER_S", 18.05)  # the correction round may last 0.05 s
+
+    def first_answer(_: Any) -> Any:
+        loop_clock.t = 18.0  # still allowed to open a correction round
+        return answer_step("Câu đầu.", cited=[mine.request_id, GHOST])
+
+    def hangs(_: Any) -> Any:
+        release.wait(10)
+        return answer_step("Quá muộn.", cited=[mine.request_id])
+
+    script(fake_ai, tools_step(get_call(mine.request_id)), first_answer, hangs)
+    try:
+        reply = ok(ask(seller))
+    finally:
+        release.set()
+    assert fake_ai.calls["assistant"] == 3
+    assert fake_ai.requests["assistant"][2].input.rejected_request_ids == [GHOST]
+    assert reply["answer_vi"] == f"Câu đầu. {DROPPED_IDS_VI}"
+    assert reply["cited_request_ids"] == [mine.request_id]
+    assert [step["tool"] for step in reply["steps"]] == ["get_request"]
 
 
 # ----------------------------------------------------------------------------------------------- drafts

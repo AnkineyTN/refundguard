@@ -8,7 +8,8 @@ given back) -> the loop.
 - At most 4 rounds of tools; the call after the 4th, or after 18 seconds, carries `rounds_left: 0` and must answer.
 - The clock is monotonic and starts when the request arrives. No tool round and no correction round starts after 18
   seconds; no AI call starts after 24 seconds, and an AI call is given up at the 24 seconds mark. At that point the
-  answer is a fixed sentence with the steps done so far. API Gateway cuts at 29 seconds.
+  answer is a fixed sentence with the steps done so far, or, when a correction round was running, the first answer
+  without its wrong ids and with the sentence of the contract. API Gateway cuts at 29 seconds.
 - The cost of every round, a failed one included, goes to `cost#<day>`. The cost of a call given up at 24 seconds is
   not known and is not counted.
 - `cited_request_ids` and `drafts[].request_id` must be ids that a tool result of this very question held. A wrong
@@ -131,6 +132,7 @@ class _Question:
         self.rounds_left = MAX_ROUNDS
         self.rejected: list[str] = []
         self.corrected = False
+        self.first_answer: tuple[AssistantStep, list[str]] | None = None  # kept while the correction round runs
         self.trace = _Trace()
 
     def elapsed(self) -> float:
@@ -155,7 +157,7 @@ class _Question:
         while True:
             elapsed = self.elapsed()
             if elapsed >= GIVE_UP_AFTER_S:
-                return self._fixed(TOO_SLOW_VI, "too_slow")
+                return self._too_slow()
             if self.trace.ai_calls and cost.hard_cap_reached(self.settings):  # read before every round after the first
                 return self._fixed(COST_CAP_VI, "cost_cap")
             must_answer = self.rounds_left == 0 or elapsed > NO_NEW_ROUND_AFTER_S or bool(self.rejected)
@@ -164,7 +166,7 @@ class _Question:
                 self.trace.ai_calls += 1
                 outcome = _call_ai(self.ai, request, GIVE_UP_AFTER_S - elapsed)
             except _GaveUp:
-                return self._fixed(TOO_SLOW_VI, "too_slow")
+                return self._too_slow()
             except AiUnavailable:
                 raise ai_unavailable() from None
             step = self._account(outcome)
@@ -179,6 +181,7 @@ class _Question:
             wrong = self._wrong_ids(step)
             if wrong and not self.corrected and self.elapsed() <= NO_NEW_ROUND_AFTER_S:
                 self.corrected = True
+                self.first_answer = (step, wrong)
                 self.rejected = wrong[:10]
                 continue
             return self._final(step, wrong)
@@ -216,6 +219,16 @@ class _Question:
         cited = [request_id for request_id in dict.fromkeys(step.cited_request_ids) if request_id not in dropped]
         self.trace.outcome = "answer"
         return _Answer(text, cited, self._drafts_of(step, dropped))
+
+    def _too_slow(self) -> _Answer:
+        """The 24 second mark: the first answer when a correction round was running (without its wrong ids, and with
+        the sentence of the contract), otherwise the fixed sentence."""
+        if self.first_answer is not None:
+            step, wrong = self.first_answer
+            answer = self._final(step, wrong)
+            self.trace.outcome = "too_slow"
+            return answer
+        return self._fixed(TOO_SLOW_VI, "too_slow")
 
     def _fixed(self, text: str, outcome: str) -> _Answer:
         self.trace.outcome = outcome
