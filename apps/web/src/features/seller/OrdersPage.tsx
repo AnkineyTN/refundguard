@@ -1,10 +1,12 @@
 import type { Order, Product } from "@refundguard/contracts/types";
 import { useState } from "react";
+import { Link } from "react-router";
 import { errorMessageVi, isApiError } from "@/api/errors";
 import { CopyButton } from "@/components/CopyButton";
 import { Alert } from "@/components/ui/alert";
-import { Button } from "@/components/ui/button";
+import { Button, buttonVariants } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
+import { deleteOrderDiscountMeta } from "@/lib/orderDiscounts";
 import { useCreateOrder, useCreateTrialOrder, useDeleteOrder, useOrderCodeSuggestion, useOrders, useProducts, useUpdateOrder } from "@/queries/seller";
 import { OrderForm } from "./OrderForm";
 import { OrderLines } from "./OrderLines";
@@ -21,7 +23,7 @@ function OrderCard({ order, products }: { order: Order; products: Product[] }) {
   return (
     <Card data-testid={`order-card-${order.order_code}`}>
       <CardContent className="flex flex-col gap-2 pt-4 text-sm">
-        <OrderLines order={order} />
+        <OrderLines order={order} products={products} />
         {editing && !locked ? (
           <OrderForm
             products={products}
@@ -33,6 +35,9 @@ function OrderCard({ order, products }: { order: Order; products: Product[] }) {
           />
         ) : (
           <div className="flex flex-wrap items-center gap-2">
+            <Link className={buttonVariants({ variant: "outline", size: "sm" })} to={`/seller/orders/${encodeURIComponent(order.order_code)}`}>
+              Xem chi tiết
+            </Link>
             <Button
               variant="outline"
               size="sm"
@@ -49,12 +54,14 @@ function OrderCard({ order, products }: { order: Order; products: Product[] }) {
               size="sm"
               disabled={locked || del.isPending}
               onClick={() => {
-                if (window.confirm("Xóa đơn này? Không hoàn tác được.")) del.mutate(order.order_code);
+                if (window.confirm("Xóa đơn này? Không hoàn tác được.")) {
+                  del.mutate(order.order_code, { onSuccess: () => deleteOrderDiscountMeta(order.order_code) });
+                }
               }}
             >
               Xóa
             </Button>
-            {locked && <span className="text-xs text-slate-500">{ORDER_LOCKED_VI}</span>}
+            {locked && <span className="text-xs text-slate-500 dark:text-slate-400">{ORDER_LOCKED_VI}</span>}
           </div>
         )}
         {error != null && (isApiError(error, "order_has_requests") ? <Alert tone="warning">{ORDER_LOCKED_VI}</Alert> : !editing && <Alert tone="error">{errorMessageVi(error)}</Alert>)}
@@ -72,13 +79,13 @@ export default function OrdersPage() {
   const trial = useCreateTrialOrder();
   return (
     <div className="flex flex-col gap-4">
-      <div className="flex flex-wrap items-center gap-2">
+      <div className="flex flex-wrap items-center gap-3 rounded-2xl border border-indigo-200/70 bg-indigo-50/60 p-3 dark:border-indigo-900/50 dark:bg-indigo-950/30">
         <Button onClick={() => trial.mutate()} disabled={trial.isPending}>
           Tạo đơn dùng thử
         </Button>
         {trial.data && (
-          <span className="flex items-center gap-2 text-sm">
-            Mã đơn mới: <strong className="font-mono text-lg">{trial.data.order_code}</strong>
+          <span className="animate-pop-in flex items-center gap-2 text-sm text-slate-700 dark:text-slate-300">
+            Mã đơn mới: <strong className="font-mono text-lg text-indigo-700 dark:text-indigo-300">{trial.data.order_code}</strong>
             <CopyButton text={trial.data.order_code}>Sao chép mã</CopyButton>
           </span>
         )}

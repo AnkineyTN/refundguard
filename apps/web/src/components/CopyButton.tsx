@@ -1,3 +1,4 @@
+import { Check, Copy } from "lucide-react";
 import { useState } from "react";
 import { Button, type ButtonProps } from "./ui/button";
 
@@ -18,6 +19,7 @@ export function CopyButton({ text, children = "Sao chép", ...props }: { text: s
       }}
       {...props}
     >
+      {done ? <Check className="size-3.5 text-emerald-500" aria-hidden /> : <Copy className="size-3.5" aria-hidden />}
       {done ? "Đã chép" : children}
     </Button>
   );

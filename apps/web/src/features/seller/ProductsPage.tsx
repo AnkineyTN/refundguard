@@ -174,13 +174,13 @@ function ProductCard({ product }: { product: Product }) {
         ) : (
           <>
             <div className="flex items-center gap-2">
-              <span className="font-medium">{product.name}</span>
-              <span className="text-sm text-slate-600">{formatVnd(product.price_vnd)}</span>
+              <span className="font-semibold text-slate-900 dark:text-slate-100">{product.name}</span>
+              <span className="text-sm font-medium text-indigo-600 dark:text-indigo-400">{formatVnd(product.price_vnd)}</span>
               {product.is_sample && <Badge variant="secondary">Mẫu</Badge>}
             </div>
             <div className="flex flex-wrap gap-2">
               {product.images.map((img) => (
-                <img key={img.image_id} src={img.url} alt="" className="size-20 rounded object-cover" />
+                <img key={img.image_id} src={img.url} alt="" className="size-20 rounded-xl border border-slate-200 object-cover shadow-2xs dark:border-slate-700" />
               ))}
             </div>
             <div className="flex flex-wrap items-center gap-2">
@@ -205,7 +205,7 @@ function ProductCard({ product }: { product: Product }) {
               >
                 Xóa
               </Button>
-              {locked && <span className="text-xs text-slate-500">{PRODUCT_LOCKED_VI}</span>}
+              {locked && <span className="text-xs text-slate-500 dark:text-slate-400">{PRODUCT_LOCKED_VI}</span>}
             </div>
           </>
         )}

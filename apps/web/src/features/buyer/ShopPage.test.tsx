@@ -5,7 +5,8 @@ import { useLocation } from "react-router";
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it } from "vitest";
 import { buyerHandlers } from "@/mocks/handlers/buyer";
 import { clearJar } from "@/mocks/jar";
-import { getState, resetStore, updateSettings } from "@/mocks/store";
+import { getState, resetStore, transact, updateSettings } from "@/mocks/store";
+import { saveOrderDiscountMeta } from "@/lib/orderDiscounts";
 import { renderRoutes } from "@/test/render";
 import { claimedFrom, claimedLabels } from "./claimed";
 import ShopPage from "./ShopPage";
@@ -128,5 +129,44 @@ describe("ShopPage", () => {
     await waitFor(() => expect(router.state.location.pathname).toBe("/capture"));
     expect(claimedFrom(router.state.location.state)).toEqual([{ product_name: "Cốc gốm men lam", quantity: 2 }]);
     expect(screen.getByTestId("claimed")).toHaveTextContent("Cốc gốm men lam x2");
+  });
+
+  it("fills the complaint textarea when a common preset is clicked", async () => {
+    await lookup("DH-CUP2X2");
+    await userEvent.click(await screen.findByRole("checkbox", { name: "Cốc gốm men lam" }));
+    const preset = screen.getByRole("button", { name: "Sai màu sắc" });
+    await userEvent.click(preset);
+    expect(screen.getByLabelText("Món này gặp vấn đề gì?")).toHaveValue("Sản phẩm giao sai màu so với mô tả.");
+    expect(preset).toHaveAttribute("aria-pressed", "true");
+  });
+
+  it("shows product-level price (not divided by order discount) and shows final order total in summary", async () => {
+    localStorage.clear();
+    const order = getState().orders.find((o) => o.order_code === "DH-CUP2X2")!;
+    const p1 = order.items[0]!;
+    const p2 = order.items[1]!;
+    saveOrderDiscountMeta("DH-CUP2X2", {
+      orderDiscountPct: 10,
+      items: {
+        [p1.product_id]: { basePriceVnd: 120_000, lineDiscountPct: 25 }, // 90.000 / unit
+        [p2.product_id]: { basePriceVnd: 650_000, lineDiscountPct: 0 }, // 650.000 / unit
+      },
+    });
+    // Server stores discounted unit prices after 10% order discount: 81.000 x2 + 585.000 = 747.000
+    transact((s) => {
+      const target = s.orders.find((o) => o.order_code === "DH-CUP2X2")!;
+      target.items[0]!.price_vnd = 81_000;
+      target.items[0]!.line_value_vnd = 162_000;
+      target.items[1]!.price_vnd = 585_000;
+      target.items[1]!.line_value_vnd = 585_000;
+      target.order_value_vnd = 747_000;
+    });
+
+    await lookup("DH-CUP2X2");
+    expect(await screen.findByTestId("item-unit-price-i1")).toHaveTextContent("90.000 ₫");
+    expect(screen.getByTestId("item-unit-price-i2")).toHaveTextContent("650.000 ₫");
+    expect(screen.getByTestId("buyer-order-summary")).toHaveTextContent("Khuyến mãi đơn (10%)");
+    expect(screen.getByTestId("buyer-order-total")).toHaveTextContent("747.000 ₫");
+    localStorage.clear();
   });
 });

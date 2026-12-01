@@ -239,42 +239,54 @@ function CaptureScreen() {
       {!active && <CaptureIntro claimed={claimed} items={session.data.items} beats={beatCount} onStart={onStart} pending={false} error={state.error} resuming={resuming} />}
       <section className={cn("mx-auto flex max-w-lg flex-col gap-3", !active && "hidden")} aria-label="Màn hình chụp">
         {beat && (
-          <div className="flex flex-col gap-1">
-            <div className="flex items-center justify-between text-sm text-slate-600">
-              <span>
+          <div className="flex flex-col gap-2">
+            <div className="flex items-center justify-between text-sm text-slate-600 dark:text-slate-400">
+              <span className="font-medium">
                 Nhịp {beat.index}/{beatCount} · Lần {beat.attempt}/{beat.max_attempts}
               </span>
               {clock && state.phase === "live" && <Countdown deadlineAt={beat.deadline_at} clock={clock} />}
             </div>
-            <div className="h-1.5 overflow-hidden rounded bg-slate-200" aria-hidden>
-              <div className="h-full bg-slate-900" style={{ width: `${((beat.index - 1) / beatCount) * 100}%` }} />
+            <div className="h-2 overflow-hidden rounded-full bg-slate-200 dark:bg-slate-800" aria-hidden>
+              <div
+                className="h-full rounded-full bg-gradient-to-r from-indigo-500 to-violet-500 transition-all duration-300"
+                style={{ width: `${Math.max(8, ((beat.index - 1) / beatCount) * 100)}%` }}
+              />
             </div>
-            <p className="rounded-md bg-sky-50 px-3 py-2 text-base text-sky-950" data-testid="beat-items">
+            <p
+              className="rounded-xl border border-indigo-200/70 bg-indigo-50/90 px-3.5 py-2 text-base text-indigo-950 dark:border-indigo-800/60 dark:bg-indigo-950/60 dark:text-indigo-100"
+              data-testid="beat-items"
+            >
               <span className="font-semibold">
                 {ROLE_VI[beat.role]} {beat.item_labels.length > 1 ? `${beat.item_labels.length} món` : "món"}:
               </span>{" "}
               {beat.item_labels.join(", ")}
             </p>
-            <p className="text-lg font-semibold leading-snug" data-testid="beat-instruction">
+            <p className="text-lg font-semibold leading-snug text-slate-900 dark:text-slate-50" data-testid="beat-instruction">
               {beat.instruction_vi}
             </p>
           </div>
         )}
-        <div className="relative overflow-hidden rounded-lg bg-black">
+        <div className="relative overflow-hidden rounded-2xl border-2 border-slate-200 bg-black shadow-lg dark:border-slate-800">
           <video ref={videoRef} playsInline muted autoPlay className="aspect-[3/4] w-full object-cover" />
+          <div aria-hidden className="pointer-events-none absolute inset-4">
+            <span className="absolute top-0 left-0 size-5 rounded-tl-lg border-t-2 border-l-2 border-white/70" />
+            <span className="absolute top-0 right-0 size-5 rounded-tr-lg border-t-2 border-r-2 border-white/70" />
+            <span className="absolute bottom-0 left-0 size-5 rounded-bl-lg border-b-2 border-l-2 border-white/70" />
+            <span className="absolute right-0 bottom-0 size-5 rounded-br-lg border-r-2 border-b-2 border-white/70" />
+          </div>
           {reminderFor.length > 0 && state.phase !== "result" && (
-            <p className="absolute inset-x-0 top-0 bg-black/60 px-3 py-2 text-center text-sm font-medium text-white" data-testid="beat-reminder">
+            <p className="absolute inset-x-0 top-0 bg-black/65 px-3 py-2 text-center text-sm font-medium text-white backdrop-blur-xs" data-testid="beat-reminder">
               {reminderFor.map((name) => `Chụp 1 chiếc ${name} bị lỗi`).join(". ")}
             </p>
           )}
           {(state.phase === "starting" || state.phase === "issuing" || loadingBeat) && (
-            <div className="absolute inset-0 flex items-center justify-center text-sm text-white">Đang chuẩn bị nhịp…</div>
+            <div className="absolute inset-0 flex items-center justify-center bg-black/50 text-sm font-medium text-white backdrop-blur-xs">Đang chuẩn bị nhịp…</div>
           )}
           {state.phase === "capturing" && (
-            <div className="absolute inset-0 flex items-center justify-center bg-black/30 text-sm text-white">Đang chụp 3 khung hình…</div>
+            <div className="absolute inset-0 flex items-center justify-center bg-black/35 text-sm font-medium text-white backdrop-blur-[2px]">Đang chụp 3 khung hình…</div>
           )}
           {(state.phase === "uploading" || state.phase === "checking") && (
-            <div className="absolute inset-0 flex items-center justify-center bg-black/50 text-sm text-white">Đang kiểm tra…</div>
+            <div className="absolute inset-0 flex items-center justify-center bg-black/55 text-sm font-medium text-white backdrop-blur-xs">Đang kiểm tra…</div>
           )}
         </div>
         {state.error && <Alert tone="error">{state.error}</Alert>}

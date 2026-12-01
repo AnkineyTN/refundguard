@@ -34,6 +34,7 @@ export function createRouter(mocking: boolean) {
             { path: "requests", element: page(() => import("@/features/seller/InboxPage")) },
             { path: "requests/:id", element: page(() => import("@/features/seller/VerdictPage")) },
             { path: "orders", element: page(() => import("@/features/seller/OrdersPage")) },
+            { path: "orders/:orderCode", element: page(() => import("@/features/seller/OrderDetailPage")) },
             { path: "products", element: page(() => import("@/features/seller/ProductsPage")) },
             { path: "link", element: page(() => import("@/features/seller/ShopLinkPage")) },
           ],

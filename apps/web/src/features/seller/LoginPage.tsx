@@ -1,3 +1,4 @@
+import { Store } from "lucide-react";
 import { useState } from "react";
 import { Link, useLocation, useNavigate } from "react-router";
 import { errorMessageVi, isApiError } from "@/api/errors";
@@ -21,8 +22,13 @@ export default function LoginPage() {
     login.mutate({ phone: normalizePhone(p) ?? p, password: pw }, { onSuccess: () => navigate(from, { replace: true }) });
   const err = login.error;
   return (
-    <Card className="mx-auto max-w-sm">
+    <Card className="animate-fade-in mx-auto max-w-sm overflow-hidden border-indigo-200/60 dark:border-indigo-900/40">
+      <div className="h-1.5 w-full bg-gradient-to-r from-indigo-500 via-violet-500 to-fuchsia-500" />
       <CardHeader>
+        <div className="mb-1 inline-flex w-fit items-center gap-1.5 rounded-full bg-indigo-50 px-2.5 py-0.5 text-xs font-medium text-indigo-700 dark:bg-indigo-950/60 dark:text-indigo-300">
+          <Store className="size-3.5" aria-hidden />
+          Kênh người bán
+        </div>
         <CardTitle>Đăng nhập người bán</CardTitle>
       </CardHeader>
       <CardContent>
@@ -50,7 +56,7 @@ export default function LoginPage() {
               Dùng tài khoản dùng thử
             </Button>
           )}
-          <Link to="/seller/register" className="text-center text-sm underline">
+          <Link to="/seller/register" className="text-center text-sm font-medium text-indigo-600 underline-offset-4 hover:underline dark:text-indigo-400">
             Chưa có tài khoản? Đăng ký
           </Link>
         </form>
