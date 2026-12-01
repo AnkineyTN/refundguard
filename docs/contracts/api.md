@@ -190,13 +190,15 @@ Số nhịp B = ⌈n/4⌉ + n + 1, với n là số dòng nhóm (a) và (b). M�
 
    ```json
    { "index": 3, "role": "closeup", "attempt": 1, "max_attempts": 2, "template_id": "closeup_point",
-     "product_names": ["Cốc sứ trắng"], "item_labels": ["Cốc sứ trắng"],
+     "product_names": ["Cốc sứ trắng"], "item_labels": ["Cốc sứ trắng"], "item_quantities": [3],
      "instruction_vi": "Đưa máy lại gần Cốc sứ trắng, dùng ngón trỏ chỉ vào quai cốc từ bên trái.",
      "time_limit_s": 20, "issued_at": "2026-11-29T09:46:00.000Z",
      "deadline_at": "2026-11-29T09:46:20.000Z", "server_now": "2026-11-29T09:46:00.040Z" }
    ```
 
-   Gọi lại khi nhịp đang chạy thì nhận đúng nhịp đó. Nhịp sau chỉ lộ khi nhịp trước đã xong (đạt, hoặc trượt sau 2 lần). `item_labels` cho biết nhịp này chụp dòng nào, theo cùng cách đặt tên với `item_label` ở bước gửi yêu cầu (đúng tên sản phẩm, không hậu tố): mọi dòng của nhóm với nhịp toàn cảnh, một dòng với nhịp cận cảnh và đổi góc. `product_names` giống `item_labels` về nội dung. Web nhắc "Chụp 1 chiếc [tên] bị lỗi" khi dòng có `quantity` lớn hơn 1 (lấy từ `OrderLookupResult`, không có trong `BeatView`).
+   Gọi lại khi nhịp đang chạy thì nhận đúng nhịp đó. Nhịp sau chỉ lộ khi nhịp trước đã xong (đạt, hoặc trượt sau 2 lần). `item_labels` cho biết nhịp này chụp dòng nào, theo cùng cách đặt tên với `item_label` ở bước gửi yêu cầu (đúng tên sản phẩm, không hậu tố): mọi dòng của nhóm với nhịp toàn cảnh, một dòng với nhịp cận cảnh và đổi góc. `product_names` giống `item_labels` về nội dung. `item_quantities` là số lượng của từng dòng đó, cùng thứ tự và cùng độ dài với `item_labels` (mỗi phần tử 1 đến 99; hàng `requests` cũ thiếu `quantity` thì là 1). Web nhắc "Chụp 1 chiếc [tên] bị lỗi" khi phần tử tương ứng của `item_quantities` lớn hơn 1, nên dòng nhắc vẫn đúng khi người mua chuyển sang điện thoại hoặc mở lại tab.
+
+   `BuyerSession` (21 và 23) có thêm `items`: mỗi dòng nhóm (a) hoặc (b) của yêu cầu một phần tử `{item_label, quantity}`, theo thứ tự trong yêu cầu, giống nhau trong cả phiên. Web lấy câu "Mỗi sản phẩm chỉ cần chụp một chiếc." ở màn giới thiệu từ danh sách này (có ít nhất một dòng `quantity` lớn hơn 1). Danh sách liệt kê mọi dòng cần chụp chứ không riêng dòng nào, nên không lộ dòng có nhịp đổi góc. Số lượng lấy từ `requests.items[]`.
 2. Gọi (25) để lấy 3 URL `PUT`. Các URL hết hạn ở `deadline_at` + 5 giây.
 3. Web tự lấy 3 khung hình từ camera qua canvas. Khung hình thu nhỏ để cạnh dài ≤ 1024 px và cạnh ngắn ≤ 768 px, JPEG ≤ 1,5 MB. Mỗi khung `PUT` lên URL của nó với header `Content-Type: image/jpeg`. Luồng người mua không có `<input type="file">`.
 4. Gọi (26) với `attempt` và `capture_meta`. Server kiểm đủ 3 khung trên S3 và kiểm giờ:

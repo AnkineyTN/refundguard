@@ -37,6 +37,7 @@ test("BeatView accepts a server beat and rejects unknown keys", () => {
     template_id: "closeup_point",
     product_names: ["Bình gốm men lam"],
     item_labels: ["Bình gốm men lam"],
+    item_quantities: [1],
     instruction_vi: "Đưa máy lại gần, dùng ngón trỏ chỉ vào miệng bình từ phía trên.",
     time_limit_s: 20,
     issued_at: "2026-11-29T08:02:00.000Z",
@@ -124,6 +125,7 @@ test("one request covers several items, each with its own result and decision", 
   expectTypeOf<BuyerRequestCreate["items"]>().toEqualTypeOf<BuyerRequestItem[]>();
   expectTypeOf<BuyerRequestItem["item_id"]>().toEqualTypeOf<string>();
   expectTypeOf<BeatView["item_labels"]>().toEqualTypeOf<string[]>();
+  expectTypeOf<BeatView["item_quantities"]>().toEqualTypeOf<number[]>();
   expectTypeOf<RequestDetail["items"]>().toEqualTypeOf<RequestItemView[]>();
   expectTypeOf<RequestItemView["classification"]>().toEqualTypeOf<ClassificationItem>();
   expectTypeOf<RequestItemView["verdict"]>().toEqualTypeOf<Verdict | null>();

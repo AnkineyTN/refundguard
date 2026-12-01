@@ -17,7 +17,7 @@ import { createServerClock, type Clock } from "@/lib/time";
 import { cn } from "@/lib/utils";
 import { useBuyerSession } from "@/queries/buyer";
 import { CameraGate } from "./CameraGate";
-import { claimedFrom, quantityOf, type ClaimedState } from "./claimed";
+import { claimedFrom, type ClaimedState } from "./claimed";
 import { CaptureIntro } from "./CaptureIntro";
 import { HandoffQr } from "./HandoffQr";
 import { ResultPanel } from "./ResultPanel";
@@ -231,12 +231,12 @@ function CaptureScreen() {
   const active = state.phase !== "idle";
   const resuming = session.data.beats.some((b) => b.status !== "pending");
   const beatCount = session.data.beats.length;
-  /** Closeup and rotate beats of a product bought in quantity: one unit is enough (docs/11-ui-changes.md §4.2). */
+  /** Closeup and rotate beats of a product bought in quantity: one unit is enough (docs/11-ui-changes.md §4.2). The quantities come from the server, so they survive a move to the phone. */
   const reminderFor =
-    beat && (beat.role === "closeup" || beat.role === "rotate") ? beat.item_labels.filter((name) => quantityOf(claimed, name) > 1) : [];
+    beat && (beat.role === "closeup" || beat.role === "rotate") ? beat.item_labels.filter((_, i) => (beat.item_quantities[i] ?? 1) > 1) : [];
   return (
     <>
-      {!active && <CaptureIntro claimed={claimed} beats={beatCount} onStart={onStart} pending={false} error={state.error} resuming={resuming} />}
+      {!active && <CaptureIntro claimed={claimed} items={session.data.items} beats={beatCount} onStart={onStart} pending={false} error={state.error} resuming={resuming} />}
       <section className={cn("mx-auto flex max-w-lg flex-col gap-3", !active && "hidden")} aria-label="Màn hình chụp">
         {beat && (
           <div className="flex flex-col gap-1">

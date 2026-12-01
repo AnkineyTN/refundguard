@@ -32,8 +32,3 @@ export function capturedFrom(state: unknown): boolean {
 
 /** "Bánh x3, Cốc x1" for the lines just sent. */
 export const claimedLabels = (claimed: readonly ClaimedLine[]): string[] => claimed.map(lineLabel);
-
-/** Quantity of the claimed product called `name`, or 1 when it is unknown (state lost). */
-export function quantityOf(claimed: readonly ClaimedLine[], name: string): number {
-  return claimed.find((c) => c.product_name === name)?.quantity ?? 1;
-}

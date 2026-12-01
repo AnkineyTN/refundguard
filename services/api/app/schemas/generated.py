@@ -339,6 +339,18 @@ class PointDirection(StrEnum):
     right = "right"
 
 
+type Quantity = Annotated[
+    int,
+    Field(
+        ...,
+        description="Number of units of one order line, 1 to 99. The buyer photographs one unit; the verdict applies to the whole quantity.",
+        ge=1,
+        le=99,
+        title="Quantity",
+    ),
+]
+
+
 class ReplyDrafts(BaseModel):
     model_config = ConfigDict(
         extra="forbid",
@@ -652,6 +664,12 @@ class BeatView(BaseModel):
         max_length=4,
         min_length=1,
     )
+    item_quantities: list[Quantity] = Field(
+        ...,
+        description="The quantity of each order line in item_labels, same order and same length. The buyer photographs one unit; the verdict covers the whole quantity.",
+        max_length=4,
+        min_length=1,
+    )
     instruction_vi: str = Field(..., max_length=300, min_length=1)
     time_limit_s: Literal[20]
     issued_at: AwareDatetime
@@ -700,14 +718,18 @@ class BuyerRequestItem(BaseModel):
     complaint_text: str = Field(..., max_length=1000, min_length=5)
 
 
-class BuyerSession(BaseModel):
+class BuyerSessionItem(BaseModel):
     model_config = ConfigDict(
         extra="forbid",
     )
-    status: CaptureSessionStatus
-    capture_expires_at: AwareDatetime
-    beats: list[BuyerBeatState] = Field(..., max_length=25, min_length=3)
-    current_beat: BeatView | None
+    item_label: str = Field(..., max_length=140, min_length=1)
+    quantity: int = Field(
+        ...,
+        description="Number of units of one order line, 1 to 99. The buyer photographs one unit; the verdict applies to the whole quantity.",
+        ge=1,
+        le=99,
+        title="Quantity",
+    )
 
 
 class CaptureMeta(BaseModel):
@@ -1406,6 +1428,22 @@ class BuyerRequestCreate(BaseModel):
     )
     consent: Literal[True] = Field(..., description="Buyer accepted the data and camera terms.")
     items: list[BuyerRequestItem] = Field(..., max_length=10, min_length=1)
+
+
+class BuyerSession(BaseModel):
+    model_config = ConfigDict(
+        extra="forbid",
+    )
+    status: CaptureSessionStatus
+    capture_expires_at: AwareDatetime
+    items: list[BuyerSessionItem] = Field(
+        ...,
+        description="The lines to photograph (group a or b), in the order of the request, each with its quantity. The same list for the whole session; it never names the line of the rotate beat.",
+        max_length=10,
+        min_length=1,
+    )
+    beats: list[BuyerBeatState] = Field(..., max_length=25, min_length=3)
+    current_beat: BeatView | None
 
 
 class CaptureBeatView(BaseModel):
