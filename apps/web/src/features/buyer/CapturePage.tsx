@@ -242,6 +242,10 @@ function CaptureScreen() {
   };
 
   if (session.isPending) return <p className="p-6 text-center text-sm text-slate-500">Đang tải…</p>;
+  // Past the first beats the request is already sent: an error while waiting (or when the extra beat timer ends) goes to /done.
+  // The query keeps the last good data after a failed refetch, so its status is still readable here.
+  const pastFirstBeats = waiting || session.data?.status === "assessing" || session.data?.status === "extra_pending";
+  if (session.isError && pastFirstBeats) return <Navigate to="/done" replace state={doneState} />;
   if (session.isError) {
     const reason = endReasonOf(session.error);
     return (

@@ -16,6 +16,12 @@ import { AssessmentWait, WAIT_MAX_MS } from "./AssessmentWait";
 import CapturePage from "./CapturePage";
 import SubmittedPage, { DONE_POLL_MS } from "./SubmittedPage";
 
+// jsdom cannot encode a video frame to JPEG: every grab returns a small blob.
+vi.mock("@/camera/encode", async (orig) => ({
+  ...(await orig<typeof import("@/camera/encode")>()),
+  captureJpeg: () => Promise.resolve(new Blob([new Uint8Array(1000)], { type: "image/jpeg" })),
+}));
+
 const server = setupServer(...buyerHandlers);
 
 const track = { readyState: "live", addEventListener: vi.fn(), stop: vi.fn() };
@@ -58,7 +64,7 @@ const meta = (at: string): CaptureMeta => ({
 });
 
 /** A one-item request (scenario extra_beat) with its 3 first beats done; `settled` also runs the first assessment. */
-function firstBeatsDone({ settled }: { settled: boolean }) {
+function firstBeatsDone({ settled, beats = [1, 2, 3] }: { settled: boolean; beats?: number[] }) {
   const ids = transact((s, c) => {
     const { requestId, dev } = createRequest(s, c, "k7m4q2xa", {
       order_code: "DH-7K2Q9M",
@@ -67,7 +73,7 @@ function firstBeatsDone({ settled }: { settled: boolean }) {
       consent: true,
       items: [{ item_id: "i1", complaint_text: "Bình bị mẻ ở miệng bình." }],
     });
-    for (const index of [1, 2, 3]) {
+    for (const index of beats) {
       nextBeat(s, c, requestId, dev, { camera_ready: true });
       const urls = uploadUrls(s, c, requestId, dev, index);
       urls.frames.forEach((f) => recordUpload(s, c, f.upload_url, 1000));
@@ -89,6 +95,18 @@ const sessionReply = (body: BuyerSession, calls?: { n: number }) =>
   });
 
 const example = extraPendingExample as BuyerSession;
+
+const renderCapture = () =>
+  renderRoutes(
+    [
+      { path: "/capture", element: <CapturePage /> },
+      { path: "/done", element: <p>done page</p> },
+    ],
+    "/capture",
+  );
+
+const sessionError = (status: number, code: string) =>
+  http.get("*/api/buyer/session", () => HttpResponse.json({ error: { code, message_vi: "Lỗi.", details: {} } }, { status }));
 
 describe("capture page with an extra beat (P1)", () => {
   it("waits while assessing, then offers the extra beat and shows it as 'Chụp thêm 1/1'", async () => {
@@ -112,16 +130,46 @@ describe("capture page with an extra beat (P1)", () => {
     expect(screen.getByTestId("beat-instruction").textContent).toMatch(/^Nghiêng .+ sang (trái|phải)/);
   }, 10_000);
 
-  it("goes to /done when the session is complete after the first beats (P1 off)", async () => {
-    server.use(sessionReply({ ...example, status: "complete", extra_items: [], extra_expires_at: null }));
-    renderRoutes(
-      [
-        { path: "/capture", element: <CapturePage /> },
-        { path: "/done", element: <p>done page</p> },
-      ],
-      "/capture",
-    );
+  it("P1 off: the last first beat → 'Hoàn tất' → a short wait → complete → /done", async () => {
+    updateSettings({ scenario: "all_pass" });
+    firstBeatsDone({ settled: false, beats: [1, 2] });
+    renderCapture();
+    await userEvent.click(await screen.findByRole("button", { name: "Tiếp tục chụp" }));
+    expect(await screen.findByText(/Nhịp 3\/3 · Lần 1\/2/)).toBeInTheDocument();
+    await userEvent.click(screen.getByRole("button", { name: "Chụp" }));
+    await userEvent.click(await screen.findByRole("button", { name: "Hoàn tất" }, { timeout: 10_000 }));
     expect(await screen.findByText("done page")).toBeInTheDocument();
+    expect(track.stop).toHaveBeenCalled();
+  }, 20_000);
+
+  it.each([
+    [410, "session_expired"],
+    [500, "internal"],
+  ])("goes to /done when endpoint 21 fails with %i while waiting", async (status, code) => {
+    firstBeatsDone({ settled: false });
+    renderCapture();
+    expect(await screen.findByText("Đang thẩm định, vui lòng chờ…")).toBeInTheDocument();
+    server.use(sessionError(status, code));
+    expect(await screen.findByText("done page", {}, { timeout: 5000 })).toBeInTheDocument();
+    expect(screen.queryByText(/Phiên chụp đã hết hạn|Về trang chủ/)).not.toBeInTheDocument();
+  }, 10_000);
+
+  it("goes to /done when the extra beat timer ends and endpoint 21 then says 410", async () => {
+    const now = Date.now();
+    server.use(
+      sessionReply({ ...example, server_now: new Date(now).toISOString(), extra_expires_at: new Date(now + 1000).toISOString() }),
+    );
+    renderCapture();
+    expect(await screen.findByTestId("extra-intro")).toBeInTheDocument();
+    server.use(sessionError(410, "session_expired"));
+    expect(await screen.findByText("done page", {}, { timeout: 5000 })).toBeInTheDocument();
+  }, 10_000);
+
+  it("still shows the error when the very first read of endpoint 21 fails", async () => {
+    server.use(sessionError(410, "session_expired"));
+    renderCapture();
+    expect(await screen.findByText(/hết hạn/)).toBeInTheDocument();
+    expect(screen.queryByText("done page")).not.toBeInTheDocument();
   });
 });
 
@@ -136,13 +184,6 @@ describe("AssessmentWait", () => {
     expect(onGiveUp).not.toHaveBeenCalled();
     await act(() => vi.advanceTimersByTimeAsync(2000));
     expect(onGiveUp).toHaveBeenCalled();
-  });
-
-  it("gives up at once on 410", async () => {
-    server.use(http.get("*/api/buyer/session", () => HttpResponse.json({ error: { code: "session_expired", message_vi: "Hết hạn.", details: {} } }, { status: 410 })));
-    const onGiveUp = vi.fn();
-    renderRoutes([{ path: "/", element: <AssessmentWait onGiveUp={onGiveUp} /> }], "/");
-    await waitFor(() => expect(onGiveUp).toHaveBeenCalled());
   });
 });
 
