@@ -1,4 +1,4 @@
-"""The prompt of the check_beat task (``prompt_version`` ``check-beat-v1``).
+"""The prompt of the check_beat task (``prompt_version`` ``check-beat-v2``).
 
 Rules it follows (AGENTS.md rules 2, 3 and 6, docs/contracts/ai.md section 5):
 
@@ -20,7 +20,7 @@ from collections.abc import Sequence
 
 from app.schemas.generated import BeatCheckInput
 
-PROMPT_VERSION = "check-beat-v1"
+PROMPT_VERSION = "check-beat-v2"
 
 SYSTEM_PROMPT = """\
 You look at photos taken by a buyer during one step of a photo challenge for a refund request, and you report \
@@ -57,11 +57,13 @@ of the image is "left"). null when no hand is visible or the units are not visib
 - pointing_from: the direction an index finger comes from toward the target: "top" (from above), "left" (from the \
 left of the image) or "right" (from the right of the image). null when no finger points at anything.
 - points_at_damage: an index finger points at the damaged or different spot described in <items>. null when the \
-step is not a closeup.
-- damage_visible, damage_location: for a closeup step, damage_visible is true or false, never null: true when the \
-damaged or different spot is visible and sharp, false when it is not. For other steps it is null. \
+step is not a closeup or an extra step that asks for pointing.
+- damage_visible, damage_location: for a closeup step, or an extra step that asks for pointing, damage_visible is \
+true or false, never null: true when the damaged or different spot is visible and sharp, false when it is not. For \
+other steps it is null. \
 damage_location says where the spot is, in a short phrase; null when not visible or not applicable.
-- view_changed: only for a rotate step. true when the angle of the unit clearly differs from "compare". \
+- view_changed: only for a rotate step, or an extra step that asks to turn or tilt the unit. true when the angle of \
+the unit clearly differs from "compare". \
 rotation: "left" or "right", the side the unit was turned toward compared with "compare", as seen from the camera. \
 null when not applicable.
 - same_object_as_compare: true when the unit in the frames is the same physical object as in "compare" (same \

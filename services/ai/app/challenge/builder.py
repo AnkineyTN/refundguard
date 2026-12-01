@@ -166,6 +166,35 @@ def build_challenge(
     )
 
 
+def build_beat(
+    index: int,
+    template: BeatTemplate,
+    item: ChallengeItem,
+    *,
+    catalog: BeatCatalog,
+    rng: random.Random | None = None,
+) -> ChallengeBeat:
+    """One beat of ``template`` for one item, outside a full challenge (the extra beat, ``app.extra``).
+
+    Each of the two variants draws its own parameters, like the beats of ``build_challenge``. ``rng`` defaults to
+    ``default_rng()``. Raises ``ChallengeError`` for a group (c) item or an over-long damage location.
+    """
+    _check_items([item])
+    generator = rng if rng is not None else default_rng()
+    first, second = _draw_pair(template, generator)
+    variants = [
+        _variant(attempt, template, drawn, [item], catalog) for attempt, drawn in enumerate((first, second), start=1)
+    ]
+    return ChallengeBeat(
+        index=index,
+        role=template.role,
+        template_id=template.id,
+        item_ids=[item.item_id],
+        time_limit_s=TIME_LIMIT_S,
+        variants=variants,
+    )
+
+
 def _check_items(items: Sequence[ChallengeItem]) -> None:
     if not 1 <= len(items) <= MAX_ITEMS:
         raise ChallengeError(f"a challenge needs 1 to {MAX_ITEMS} items, got {len(items)}")

@@ -15,10 +15,11 @@ from app.challenge.catalog import (
     catalog_problems,
     closeup_template,
     default_template,
+    extra_template,
     load_catalog,
 )
 from app.challenge.errors import CatalogError
-from app.schemas.generated import BeatCatalog, BeatRole, WrongItemKind
+from app.schemas.generated import BeatCatalog, BeatRole, SignalKey, WrongItemKind
 from tests.challenge.helpers import contract_errors
 
 
@@ -46,7 +47,7 @@ def test_catalog_file_is_valid_for_the_contract_and_the_loader() -> None:
 
 def test_each_role_has_exactly_one_default_and_the_size_label_exists() -> None:
     catalog = load_catalog()
-    for role in (BeatRole.overview, BeatRole.closeup, BeatRole.rotate):  # extra is P1, no template yet
+    for role in (BeatRole.overview, BeatRole.closeup, BeatRole.rotate):  # extra has one default per target_signal
         defaults = [t for t in catalog.templates if t.role is role and t.wrong_item_kind is None]
         assert len(defaults) == 1
     assert default_template(catalog, BeatRole.overview).id == "overview_fingers"
@@ -77,6 +78,102 @@ def test_instructions_use_only_the_documented_placeholders() -> None:
     for t in catalog.templates:
         if t.role is not BeatRole.overview:
             assert "{product_name}" in t.instruction_vi
+
+
+EXTRA_TEMPLATES = {
+    "extra_same_object": SignalKey.same_object,
+    "extra_damage_angle": SignalKey.damage_consistency,
+    "extra_reference_view": SignalKey.reference_match,
+    "extra_claim_point": SignalKey.claim_match,
+}
+
+
+def test_the_catalog_has_the_four_extra_templates() -> None:
+    catalog = load_catalog()
+    extra = {t.id: t for t in catalog.templates if t.role is BeatRole.extra}
+    assert {i: t.target_signal for i, t in extra.items()} == EXTRA_TEMPLATES
+    assert len(catalog.templates) <= 10
+    for t in extra.values():
+        assert t.wrong_item_kind is None
+        assert t.measured_accuracy_pct is None
+        assert t.random_params
+        assert set(t.random_params) <= {"fingers", "hand_side", "point_from", "rotate"}
+    assert [t.target_signal for t in catalog.templates if t.role is not BeatRole.extra] == [None] * 4
+
+
+def test_every_template_passes_the_contract_and_its_target_rule() -> None:
+    data = raw_catalog()
+    for t in data["templates"]:
+        assert contract_errors("beat_template", t) == []
+        assert contract_errors("beat_template_target_rule", t) == []
+    bad = template(data, "extra_claim_point").copy()
+    del bad["target_signal"]
+    assert contract_errors("beat_template_target_rule", bad) != []  # the rule is not vacuous
+    wrong_role = {**template(data, "closeup_point"), "target_signal": "claim_match"}
+    assert contract_errors("beat_template_target_rule", wrong_role) != []
+
+
+def test_extra_template_finds_the_template_of_a_signal() -> None:
+    catalog = load_catalog()
+    for name, signal in EXTRA_TEMPLATES.items():
+        found = extra_template(catalog, signal, None)
+        assert found is not None
+        assert found.id == name
+        other = extra_template(catalog, signal, WrongItemKind.size)  # no template of that kind: the default
+        assert other is not None
+        assert other.id == name
+    assert extra_template(catalog, SignalKey.capture_integrity, None) is None
+    assert extra_template(catalog, SignalKey.challenge_compliance, None) is None
+
+
+@pytest.mark.parametrize(
+    ("edit", "expected"),
+    [
+        (lambda d: template(d, "extra_claim_point").pop("target_signal"), "role extra but no target_signal"),
+        (
+            lambda d: template(d, "closeup_point").update(target_signal="claim_match"),
+            "has a target_signal but its role is closeup",
+        ),
+        (
+            lambda d: template(d, "extra_claim_point").update(target_signal="capture_integrity"),
+            "has no extra beat",
+        ),
+        (
+            lambda d: d["templates"].append({**template(d, "extra_claim_point"), "id": "extra_claim_two"}),
+            "more than one default extra template for target_signal claim_match",
+        ),
+        (
+            lambda d: template(d, "extra_claim_point").update(instruction_vi="Chỉ vào {damage_location_vi}."),
+            "does not name the product",
+        ),
+        (
+            lambda d: template(d, "extra_claim_point").update(
+                instruction_vi="Chỉ vào {damage_location_vi} của {product_names} từ {point_from_vi}."
+            ),
+            "not allowed for role extra",
+        ),
+        (
+            lambda d: template(d, "extra_damage_angle").update(random_params=["rotate", "fingers"]),
+            "random param 'fingers' is not shown",
+        ),
+    ],
+)
+def test_extra_template_edits_that_break_a_rule_are_found(edit: Any, expected: str) -> None:
+    data = raw_catalog()
+    edit(data)
+    assert any(expected in problem for problem in problems_of(data)), problems_of(data)
+
+
+def test_a_kind_specific_extra_template_is_allowed_next_to_the_default() -> None:
+    data = raw_catalog()
+    data["templates"].append(
+        {**template(data, "extra_claim_point"), "id": "extra_claim_color", "wrong_item_kind": "color"}
+    )
+    assert problems_of(data) == []
+    data["templates"].append(
+        {**template(data, "extra_claim_point"), "id": "extra_claim_color2", "wrong_item_kind": "color"}
+    )
+    assert any("more than one extra template for wrong_item_kind color" in p for p in problems_of(data))
 
 
 def test_more_than_ten_templates_is_refused() -> None:

@@ -4,9 +4,10 @@ Pydantic (``BeatCatalog``) checks the shape. ``validate_catalog`` checks what th
 catalog edit that would break the challenge fails when the file is loaded and not in front of a buyer:
 
 - ids are unique, and there are at most 10 templates;
-- each role (overview, closeup, rotate) has exactly one default template (``wrong_item_kind: null``);
-- only a closeup template may have a ``wrong_item_kind``, one template per kind, and the size-label template
-  (``size_label``, closeup, kind ``size``) exists;
+- each role (overview, closeup, rotate) has exactly one default template (``wrong_item_kind: null``); the extra
+  role (P1) has at most one default template per ``target_signal``, and only extra templates have a ``target_signal``;
+- only a closeup or an extra template may have a ``wrong_item_kind``, one template per kind (and signal), and the
+  size-label template (``size_label``, closeup, kind ``size``) exists;
 - every template draws at least one random parameter and shows each of them in its instruction;
 - instructions only use the placeholders their role allows, and fit in 300 characters in the worst case;
 - a template that A1 measured under 90% is not in the catalog.
@@ -36,9 +37,12 @@ from app.challenge.wording import (
     join_names,
     render_template,
 )
-from app.schemas.generated import BeatCatalog, BeatParamKey, BeatRole, BeatTemplate, WrongItemKind
+from app.schemas.generated import BeatCatalog, BeatParamKey, BeatRole, BeatTemplate, SignalKey, WrongItemKind
 
 CATALOG_PATH = Path(__file__).with_name("catalog.json")
+
+NO_EXTRA_TEMPLATE_SIGNALS = frozenset({SignalKey.challenge_compliance, SignalKey.capture_integrity})
+"""Signals an extra beat cannot fix (docs/contracts/ai.md section 4): the catalog has no template for them."""
 
 SIZE_LABEL_TEMPLATE_ID = "size_label"
 """The template that photographs the size label; a size complaint (b) uses it (docs/contracts/ai.md section 4)."""
@@ -119,6 +123,25 @@ def closeup_template(catalog: BeatCatalog, wrong_item_kind: WrongItemKind | None
     return default_template(catalog, BeatRole.closeup)
 
 
+def extra_template(
+    catalog: BeatCatalog, target_signal: SignalKey, wrong_item_kind: WrongItemKind | None
+) -> BeatTemplate | None:
+    """The ``extra`` template for a weak signal, chosen like the closeup one (docs/contracts/ai.md section 4).
+
+    The template of ``target_signal`` whose ``wrong_item_kind`` is the item's, when the catalog has one; else the
+    template of that signal with ``wrong_item_kind: null``; else ``None`` (the signal has no extra beat).
+    """
+    candidates = [t for t in catalog.templates if t.role is BeatRole.extra and t.target_signal is target_signal]
+    if wrong_item_kind is not None:
+        for template in candidates:
+            if template.wrong_item_kind is wrong_item_kind:
+                return template
+    for template in candidates:
+        if template.wrong_item_kind is None:
+            return template
+    return None
+
+
 def _worst_case_values() -> dict[str, str]:
     """The longest text each placeholder can take once names have been shortened, to prove an instruction fits."""
     name = "x" * MIN_NAME_CHARS
@@ -136,8 +159,17 @@ def _worst_case_values() -> dict[str, str]:
 def _template_problems(template: BeatTemplate, code_instruction_vi: str) -> list[str]:
     name = template.id
     problems: list[str] = []
-    if template.wrong_item_kind is not None and template.role is not BeatRole.closeup:
-        problems.append(f"template {name!r} has a wrong_item_kind but its role is {template.role.value}, not closeup")
+    if template.wrong_item_kind is not None and template.role not in (BeatRole.closeup, BeatRole.extra):
+        problems.append(
+            f"template {name!r} has a wrong_item_kind but its role is {template.role.value}, not closeup or extra"
+        )
+    if template.role is BeatRole.extra:
+        if template.target_signal is None:
+            problems.append(f"template {name!r} has role extra but no target_signal")
+        elif template.target_signal in NO_EXTRA_TEMPLATE_SIGNALS:
+            problems.append(f"template {name!r} targets {template.target_signal.value}, which has no extra beat")
+    elif template.target_signal is not None:
+        problems.append(f"template {name!r} has a target_signal but its role is {template.role.value}, not extra")
     if not template.random_params:
         problems.append(f"template {name!r} has no random param, so its instruction would be the same every time")
     if len(set(template.random_params)) != len(template.random_params):
@@ -190,16 +222,26 @@ def _template_problems(template: BeatTemplate, code_instruction_vi: str) -> list
 def _role_problems(catalog: BeatCatalog) -> list[str]:
     problems: list[str] = []
     for role in BeatRole:
+        if role is BeatRole.extra:
+            continue  # an extra beat has one default template per target_signal, checked below
         defaults = [t.id for t in catalog.templates if t.role is role and t.wrong_item_kind is None]
-        # The extra beat is P1 (docs/contracts/ai.md section 4): the catalog may have no template for it yet.
-        allowed = (0, 1) if role is BeatRole.extra else (1,)
-        if len(defaults) not in allowed:
+        if len(defaults) != 1:
             problems.append(
                 f"role {role.value} needs exactly one default template (wrong_item_kind null), has {len(defaults)}"
             )
-    kinds = [(t.role, t.wrong_item_kind) for t in catalog.templates if t.wrong_item_kind is not None]
-    for role, kind in sorted({k for k in kinds if kinds.count(k) > 1}, key=lambda k: (k[0].value, str(k[1]))):
-        problems.append(f"more than one {role.value} template for wrong_item_kind {kind.value if kind else None}")
+    kinds = [(t.role, t.wrong_item_kind, t.target_signal) for t in catalog.templates if t.wrong_item_kind is not None]
+    for role, kind, signal in sorted(
+        {k for k in kinds if kinds.count(k) > 1}, key=lambda k: (k[0].value, str(k[1]), str(k[2]))
+    ):
+        target = f" and target_signal {signal.value}" if signal else ""
+        problems.append(
+            f"more than one {role.value} template for wrong_item_kind {kind.value if kind else None}{target}"
+        )
+    extra_defaults = [
+        t.target_signal for t in catalog.templates if t.role is BeatRole.extra and t.wrong_item_kind is None
+    ]
+    for signal in sorted({s for s in extra_defaults if s and extra_defaults.count(s) > 1}, key=lambda s: s.value):
+        problems.append(f"more than one default extra template for target_signal {signal.value}")
     size = [t for t in catalog.templates if t.id == SIZE_LABEL_TEMPLATE_ID]
     if not size:
         problems.append(f"the catalog has no {SIZE_LABEL_TEMPLATE_ID!r} template")

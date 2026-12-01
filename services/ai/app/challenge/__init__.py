@@ -10,12 +10,13 @@ from app.challenge.builder import (
     TIME_LIMIT_S,
     ChallengeItem,
     beat_count,
+    build_beat,
     build_challenge,
     default_rng,
     high_value_threshold_vnd,
     split_groups,
 )
-from app.challenge.catalog import SIZE_LABEL_TEMPLATE_ID, load_catalog, validate_catalog
+from app.challenge.catalog import SIZE_LABEL_TEMPLATE_ID, extra_template, load_catalog, validate_catalog
 from app.challenge.errors import CatalogError, ChallengeError
 from app.challenge.wording import MAX_LOCATION_CHARS, render_instruction
 
@@ -29,8 +30,10 @@ __all__ = [
     "ChallengeError",
     "ChallengeItem",
     "beat_count",
+    "build_beat",
     "build_challenge",
     "default_rng",
+    "extra_template",
     "high_value_threshold_vnd",
     "load_catalog",
     "render_instruction",

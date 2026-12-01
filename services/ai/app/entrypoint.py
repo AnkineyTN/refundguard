@@ -2,8 +2,8 @@
 
 The same code answers in Lambda (``handler``, for ``AiFunction``) and on AgentCore Runtime
 (``app.agentcore_app``). A request is the envelope of ``ai.md`` section 2; ``mode`` picks ``classify``,
-``check_beat`` or ``assess``. This module only routes, validates and wraps: scores, labels and rules stay in the
-three packages.
+``check_beat``, ``assess`` or ``extra_beat`` (P1; it calls no model). This module only routes, validates and wraps: scores, labels and rules stay in the
+four packages.
 
 ``handle`` is pure: it takes the runner and the frame reader as arguments, reads no environment variable and calls
 no AWS service. It never raises. Every failure is an ``AiErrorResponse`` whose message names the kind of error and
@@ -25,6 +25,7 @@ from app.assess import AssessError, assess
 from app.challenge import ChallengeError
 from app.check_beat import BeatCheckError, FrameReader, check_beat
 from app.classify import classify
+from app.extra import ExtraBeatError, extra_beat
 from app.llm.runner import LLMRunner
 from app.runtime import AiRuntime, LazyRuntime, start
 from app.schemas.contract_json import to_contract_json
@@ -35,6 +36,7 @@ from app.schemas.generated import (
     AiError,
     AiErrorCode,
     AiErrorResponse,
+    AiExtraBeatRequest,
     LlmUsage,
 )
 
@@ -103,10 +105,24 @@ def _run_assess(request: AiAssessRequest, runner: LLMRunner, frames: FrameReader
     return result, list(result.llm_usage)
 
 
+def _run_extra_beat(
+    request: AiExtraBeatRequest, runner: LLMRunner, frames: FrameReader
+) -> tuple[BaseModel, list[LlmUsage]]:
+    """No model, no image, no table: the runner and the frame reader are not used."""
+    try:
+        result = extra_beat(request.input)
+    except ExtraBeatError as error:
+        raise _Failure(AiErrorCode.bad_input, f"extra_beat: {error.message}") from error
+    except ChallengeError as error:
+        raise _Failure(AiErrorCode.bad_input, "extra_beat: the item cannot be turned into a beat") from error
+    return result, []
+
+
 _MODES: dict[str, tuple[type[BaseModel], Callable[..., tuple[BaseModel, list[LlmUsage]]]]] = {
     "classify": (AiClassifyRequest, _run_classify),
     "check_beat": (AiCheckBeatRequest, _run_check_beat),
     "assess": (AiAssessRequest, _run_assess),
+    "extra_beat": (AiExtraBeatRequest, _run_extra_beat),
 }
 
 
@@ -133,7 +149,9 @@ def _dispatch(payload: object, runner: LLMRunner, frames: FrameReader) -> tuple[
             raise _Failure(AiErrorCode.bad_input, "the request is not a JSON object")
         raw_mode = payload.get("mode")
         if not isinstance(raw_mode, str) or raw_mode not in _MODES:
-            raise _Failure(AiErrorCode.bad_input, "mode is missing or not one of classify, check_beat, assess")
+            raise _Failure(
+                AiErrorCode.bad_input, "mode is missing or not one of classify, check_beat, assess, extra_beat"
+            )
         mode = raw_mode
         request_model, run = _MODES[mode]
         try:
