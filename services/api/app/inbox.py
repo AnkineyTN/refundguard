@@ -413,9 +413,8 @@ def decide(shop_id: str, request_id: str, body: DecisionRequest) -> RequestDetai
         seen.add(entry.item_id)
     if problems:
         raise validation_failed(problems)
-    awaiting = (
-        row["status"] == RequestStatus.awaiting_extra.value and extra_beat.enabled()
-    )  # (P1) only with the switch on
+    # (P1) By the row, not by the switch: a phase that already began (`extra_deadline_at` is set) always ends.
+    awaiting = row["status"] == RequestStatus.awaiting_extra.value and bool(row.get("extra_deadline_at"))
     if row["status"] not in _DECIDABLE and not awaiting:
         raise invalid_state("Yêu cầu này chưa có kết luận để quyết định. Bạn quay lại khi kết luận đã sẵn sàng.")
 

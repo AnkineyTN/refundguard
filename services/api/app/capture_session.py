@@ -604,20 +604,52 @@ def _after_save(loaded: LoadedSession, events: list[Event], *, finished: bool) -
 def hand_to_seller(shop_id: str, request_id: str) -> None:
     """The pipeline could not be started: the request goes from `assessing` to `needs_human` (conditional, so a
     pipeline that did start is never overwritten) and the seller decides without a verdict."""
-    try:
-        db.table("requests").update_item(
-            Key={"shop_id": shop_id, "request_id": request_id},
-            UpdateExpression="SET #s = :needs_human, updated_at = :now",
-            ConditionExpression="#s = :assessing",
-            ExpressionAttributeNames={"#s": "status"},
-            ExpressionAttributeValues={
-                ":needs_human": "needs_human",
-                ":assessing": "assessing",
-                ":now": _iso(clock.now()),
-            },
-        )
-    except ClientError:
-        return  # the request already moved on
+    for _attempt in range(3):
+        session = db.get_item("capture_sessions", {"request_id": request_id}, attributes=["status", "rev"])
+        items: list[dict[str, Any]] = [
+            {
+                "Update": {
+                    "TableName": db.table_name("requests"),
+                    "Key": {"shop_id": shop_id, "request_id": request_id},
+                    "UpdateExpression": "SET #s = :needs_human, updated_at = :now",
+                    "ConditionExpression": "#s = :assessing",
+                    "ExpressionAttributeNames": {"#s": "status"},
+                    "ExpressionAttributeValues": {
+                        ":needs_human": "needs_human",
+                        ":assessing": "assessing",
+                        ":now": _iso(clock.now()),
+                    },
+                }
+            }
+        ]
+        if session is not None and session.get("status") == "assessing":
+            # (P1) The session is `assessing` while the first round runs: it ends with the request, like the pipeline.
+            items.append(
+                {
+                    "Update": {
+                        "TableName": db.table_name("capture_sessions"),
+                        "Key": {"request_id": request_id},
+                        "UpdateExpression": "SET #s = :complete ADD rev :one",
+                        "ConditionExpression": "#s = :assessing AND rev = :rev",
+                        "ExpressionAttributeNames": {"#s": "status"},
+                        "ExpressionAttributeValues": {
+                            ":complete": "complete",
+                            ":assessing": "assessing",
+                            ":rev": session["rev"],
+                            ":one": 1,
+                        },
+                    }
+                }
+            )
+        try:
+            db.dynamodb_client().transact_write_items(TransactItems=items)  # type: ignore[arg-type]
+            break
+        except ClientError:
+            current = db.get_item("requests", {"shop_id": shop_id, "request_id": request_id}, attributes=["status"])
+            if current is None or current.get("status") != "assessing":
+                return  # the request already moved on
+    else:
+        return
     audit.record_best_effort(
         shop_id,
         request_id,

@@ -98,6 +98,20 @@ def test_extra_beat_decision_after_the_buyer_finished_waits_for_the_new_verdict(
     assert decide(started)["statusCode"] == 200  # an ordinary decision on a `ready` request
 
 
+def test_extra_beat_decision_is_taken_by_the_row_when_the_switch_was_turned_off(
+    monkeypatch: pytest.MonkeyPatch, fake_ai: FakeAiClient
+) -> None:
+    aw = to_awaiting(monkeypatch, fake_ai)
+    started = aw.started
+    monkeypatch.setenv("EXTRA_BEAT_ENABLED", "false")  # a phase that began always ends
+    response = decide(started, "i1", "reject")
+    assert response["statusCode"] == 200, response["body"]
+    row = request_row(started)
+    assert row["status"] == "ready"
+    assert row["items"][0]["extra"]["status"] == "cancelled"
+    assert session_row(started)["status"] == "complete"
+
+
 def test_extra_beat_decision_that_names_a_wrong_line_changes_nothing(
     monkeypatch: pytest.MonkeyPatch, fake_ai: FakeAiClient
 ) -> None:

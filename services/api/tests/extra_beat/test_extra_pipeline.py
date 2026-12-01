@@ -325,19 +325,85 @@ def test_extra_beat_reassessment_input_holds_the_extra_beat_and_the_closeup_it_i
     assert check.frame_keys[0].startswith(f"frames/{started.shop.shop_id}/{started.request_id}/b4-a1-")
 
 
-def test_extra_beat_bad_reassess_ids_in_the_event_are_ignored(
+def test_extra_beat_bad_reassess_ids_in_the_event_go_to_the_seller_without_an_assessment(
     monkeypatch: pytest.MonkeyPatch, fake_ai: FakeAiClient
 ) -> None:
+    from app import pipeline
+
     aw = to_awaiting(monkeypatch, fake_ai)
     started = aw.started
-    set_status(started, "assessing")
     calls = fake_ai.calls[ASSESS]
     for bad in ([], ["i11"], "i1", [1]):
+        set_status(started, "assessing")
         event = {**pipeline_event(started), "reassess_item_ids": bad}
-        from app import pipeline
-
-        assert pipeline.handler(event, None)["result"] == "skipped"
+        assert pipeline.handler(event, None)["result"] == "needs_human"
+        assert request_row(started)["status"] == "needs_human"  # not left in `assessing`
     assert fake_ai.calls[ASSESS] == calls
+
+
+def test_extra_beat_bad_reassess_ids_leave_a_request_that_is_not_assessing_alone(
+    monkeypatch: pytest.MonkeyPatch, fake_ai: FakeAiClient
+) -> None:
+    from app import pipeline
+
+    aw = to_awaiting(monkeypatch, fake_ai)
+    started = aw.started
+    event = {**pipeline_event(started), "reassess_item_ids": ["i11"]}
+    assert pipeline.handler(event, None)["result"] == "stopped"
+    assert request_row(started)["status"] == "awaiting_extra"
+
+
+def test_extra_beat_closing_the_first_round_retries_when_the_session_moved_meanwhile(
+    monkeypatch: pytest.MonkeyPatch, fake_ai: FakeAiClient
+) -> None:
+    """The write of the session carries `rev`: a write that lost the race is tried again, not forced over it."""
+    real = db.dynamodb_client
+    state = {"bumped": False}
+    box: list[Started] = []
+
+    class Bumping:
+        def __init__(self, client: Any) -> None:
+            self._client = client
+
+        def transact_write_items(self, **kwargs: Any) -> Any:
+            tables = {entry["Update"]["TableName"] for entry in kwargs["TransactItems"]}
+            if not state["bumped"] and db.table_name("capture_sessions") in tables:
+                state["bumped"] = True
+                db.table("capture_sessions").update_item(
+                    Key={"request_id": box[0].request_id},
+                    UpdateExpression="ADD rev :one",
+                    ExpressionAttributeValues={":one": 1},
+                )
+            return self._client.transact_write_items(**kwargs)
+
+        def __getattr__(self, name: str) -> Any:
+            return getattr(self._client, name)
+
+    def install(started: Started) -> None:
+        box.append(started)
+        monkeypatch.setattr(db, "dynamodb_client", lambda: Bumping(real()))
+
+    aw, result = first_round(monkeypatch, fake_ai, needs=(), others={"i1": TRUSTED}, before_pipeline=install)
+    assert result == "ready" and state["bumped"]
+    assert request_row(aw.started)["status"] == "ready"
+    assert session_row(aw.started)["status"] == "complete"
+
+
+def test_extra_beat_a_failed_start_after_the_last_first_beat_completes_the_session(
+    monkeypatch: pytest.MonkeyPatch, fake_ai: FakeAiClient
+) -> None:
+    from app import capture_session
+    from tests.capture.helpers import make_shop, play_all, start
+
+    class Broken:
+        def start(self, shop_id: str, request_id: str) -> None:
+            raise RuntimeError("boom")
+
+    monkeypatch.setattr(capture_session, "get_pipeline_trigger", lambda *_: Broken())
+    started = start(make_shop(("Coc su",)))
+    assert play_all(started)[-1]["next"] == "done"
+    assert request_row(started)["status"] == "needs_human"
+    assert session_row(started)["status"] == "complete"  # not left in `assessing`
 
 
 def test_extra_beat_buyer_session_while_the_first_round_runs(

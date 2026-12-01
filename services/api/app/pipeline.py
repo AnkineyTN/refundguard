@@ -275,7 +275,13 @@ def _write_verdict(shop_id: str, request_id: str, position: int, verdict: Verdic
 
 
 def _close_request(
-    shop_id: str, request_id: str, items: list[dict[str, Any]], *, ready: bool, complete_session: bool = False
+    shop_id: str,
+    request_id: str,
+    items: list[dict[str, Any]],
+    *,
+    ready: bool,
+    complete_session: bool = False,
+    attempts: int = 3,
 ) -> bool:
     """Move the request out of `assessing`. False when it was no longer `assessing` (nothing is written then).
 
@@ -292,6 +298,13 @@ def _close_request(
     else:
         sets = "SET #s = :human, updated_at = :now"
         values[":human"] = NEEDS_HUMAN
+    session_rev: Any = None
+    if complete_session:
+        session_now = db.get_item("capture_sessions", {"request_id": request_id}, attributes=["status", "rev"])
+        if session_now is None or session_now.get("status") != extra_beat.ASSESSING:
+            complete_session = False  # the session was not `assessing`: leave it be
+        else:
+            session_rev = session_now["rev"]
     try:
         if complete_session:
             db.dynamodb_client().transact_write_items(
@@ -311,11 +324,12 @@ def _close_request(
                             "TableName": db.table_name("capture_sessions"),
                             "Key": {"request_id": request_id},
                             "UpdateExpression": "SET #s = :complete ADD rev :one",
-                            "ConditionExpression": "#s = :assessing",
+                            "ConditionExpression": "#s = :assessing AND rev = :rev",
                             "ExpressionAttributeNames": {"#s": "status"},
                             "ExpressionAttributeValues": {
                                 ":complete": extra_beat.COMPLETE,
                                 ":assessing": extra_beat.ASSESSING,
+                                ":rev": session_rev,
                                 ":one": 1,
                             },
                         }
@@ -334,8 +348,10 @@ def _close_request(
         if _conditional_failed(error) or error.response.get("Error", {}).get("Code") == "TransactionCanceledException":
             if complete_session:
                 row = db.get_item("requests", {"shop_id": shop_id, "request_id": request_id}, attributes=["status"])
-                if row is not None and row.get("status") == ASSESSING:  # the session was not `assessing`: leave it be
-                    return _close_request(shop_id, request_id, items, ready=ready)
+                if row is not None and row.get("status") == ASSESSING and attempts > 1:  # the session moved (rev)
+                    return _close_request(
+                        shop_id, request_id, items, ready=ready, complete_session=True, attempts=attempts - 1
+                    )
             return False
         raise
     return True
@@ -649,7 +665,7 @@ def handler(event: Mapping[str, Any], context: Any) -> dict[str, str]:
         reassess = _reassess_ids(event)
     except ValueError:
         logger.error("pipeline_bad_event")
-        return {"result": SKIPPED}
+        return {"result": _hand_to_seller(shop_id, request_id)}  # not left in `assessing`; the seller decides
     try:
         result = _run(shop_id, request_id, context, reassess)
     except Exception as error:  # noqa: BLE001
