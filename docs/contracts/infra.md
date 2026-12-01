@@ -94,7 +94,7 @@ C1a tạo bằng tay; các tham số này không nằm trong template.
   - `sam build --use-container -t infra/template.yaml`: dùng image build của SAM cho Python 3.12 arm64, cần Docker.
 - **Gói Python** lấy từ `uv.lock` của từng service, ví dụ `uv export --frozen --no-dev --no-emit-project -o requirements.txt` ngay lúc build. C1b chọn cách nối với SAM: `requirements.txt` sinh lúc build, hoặc `BuildMethod: makefile`.
 - **Tham số chi phí và tần suất** (`Type: String`, workflow `deploy` luôn truyền cả bốn): `DailyCostSoftUsd` (`"0.9"`), `DailyCostHardUsd` (`"1.2"`), `RateRequestsPerIpDay` (`"20"`), `RateSessionsPerShopDay` (`"40"`). Ngày chụp bộ kiểm thử, deploy với 3 / 4 / 100 / 100 (workflow từ chối trần cứng trên 10 USD hoặc trần mềm cao hơn trần cứng). **Phải deploy lại với giá trị mặc định trước 04/12.**
-- **Tham số nhịp bổ sung:** `ExtraBeatEnabled` (`Type: String`, `AllowedValues: ["true", "false"]`, mặc định `"false"`), input `extra_beat_enabled` của workflow `deploy` (boolean, mặc định `false`); workflow luôn truyền tham số này và in giá trị trong summary. Chỉ bật khi web (A7a4) đã hỗ trợ nhịp bổ sung.
+- **Tham số nhịp bổ sung:** `ExtraBeatEnabled` (`Type: String`, `AllowedValues: ["true", "false"]`, mặc định `"true"`), input `extra_beat_enabled` của workflow `deploy` (boolean, mặc định `true`); workflow luôn truyền tham số này và in giá trị trong summary. Web đã hỗ trợ nhịp bổ sung (A7a4, PR #30), nên bật mặc định; bỏ chọn input khi deploy để tắt.
 - **Kiểm template:** `sam validate --lint -t infra/template.yaml`.
 - **Deploy do người làm** (`docs/09-agent-workflow.md`): `sam deploy --config-file infra/samconfig.toml`. Agent không chạy `sam deploy` hay các lệnh `aws`.
 

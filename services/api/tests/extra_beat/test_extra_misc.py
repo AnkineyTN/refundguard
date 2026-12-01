@@ -203,7 +203,7 @@ def _template() -> dict[str, Any]:
 def test_extra_beat_template_has_the_parameter_and_gives_it_to_both_functions() -> None:
     template = _template()
     parameter = template["Parameters"]["ExtraBeatEnabled"]
-    assert parameter["Type"] == "String" and parameter["Default"] == "false"
+    assert parameter["Type"] == "String" and parameter["Default"] == "true"  # on since the web app supports it (A7a4)
     assert parameter["AllowedValues"] == ["true", "false"]
     for name in ("ApiFunction", "PipelineFunction"):
         variables = template["Resources"][name]["Properties"]["Environment"]["Variables"]
@@ -216,7 +216,7 @@ def test_extra_beat_deploy_workflow_passes_the_input_to_the_template_parameter()
     workflow = yaml.safe_load((REPO_ROOT / ".github" / "workflows" / "deploy.yml").read_text(encoding="utf-8"))
     triggers = workflow.get("on", workflow.get(True))
     given = triggers["workflow_dispatch"]["inputs"]["extra_beat_enabled"]
-    assert given["type"] == "boolean" and given["default"] is False
+    assert given["type"] == "boolean" and given["default"] is True  # on since A7a4
     steps = {step.get("name"): step for step in workflow["jobs"]["deploy"]["steps"]}
     deploy = steps["Deploy"]
     assert deploy["env"]["EXTRA_BEAT_ENABLED"] == "${{ inputs.extra_beat_enabled }}"
@@ -228,7 +228,7 @@ def test_extra_beat_deploy_workflow_passes_the_input_to_the_template_parameter()
 
 def test_extra_beat_infra_readme_lists_the_parameter() -> None:
     text = (REPO_ROOT / "infra" / "README.md").read_text(encoding="utf-8")
-    assert "| `ExtraBeatEnabled` | `false` | `EXTRA_BEAT_ENABLED`" in text and "`extra_beat_enabled`" in text
+    assert "| `ExtraBeatEnabled` | `true` | `EXTRA_BEAT_ENABLED`" in text and "`extra_beat_enabled`" in text
 
 
 # ------------------------------------------------------------------------------------ the trigger payload
