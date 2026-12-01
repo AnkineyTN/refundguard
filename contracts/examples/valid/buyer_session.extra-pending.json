@@ -1,6 +1,12 @@
 {
   "status": "extra_pending",
   "capture_expires_at": "2026-11-29T08:30:05.120Z",
+  "items": [
+    {
+      "item_label": "Bình gốm men lam",
+      "quantity": 3
+    }
+  ],
   "beats": [
     {
       "index": 1,

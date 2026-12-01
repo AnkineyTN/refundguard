@@ -239,6 +239,13 @@ export type BeatParamKey = "fingers" | "hand_side" | "point_from" | "rotate";
  */
 export type BeatNextStep = "next_beat" | "retry" | "done";
 /**
+ * Number of units of one order line, 1 to 99. The buyer photographs one unit; the verdict applies to the whole quantity.
+ *
+ * This interface was referenced by `RefundGuardContracts`'s JSON-Schema
+ * via the `definition` "quantity".
+ */
+export type Quantity = number;
+/**
  * Email address, trimmed and in lower case (the web app lowercases it before sending). Personal data: never in a URL, QR code or log.
  *
  * This interface was referenced by `RefundGuardContracts`'s JSON-Schema
@@ -252,13 +259,6 @@ export type Email = string;
  * via the `definition` "price_vnd".
  */
 export type PriceVnd = number;
-/**
- * Number of units of one order line, 1 to 99. The buyer photographs one unit; the verdict applies to the whole quantity.
- *
- * This interface was referenced by `RefundGuardContracts`'s JSON-Schema
- * via the `definition` "quantity".
- */
-export type Quantity = number;
 /**
  * assessing and extra_pending are P1 (extra beat, docs/10-web-guide.md section 5.5): the server never returns them until P1 is turned on. Without P1 the session goes from open straight to complete.
  *
@@ -893,6 +893,13 @@ export interface BeatView {
    * @maxItems 4
    */
   item_labels: string[];
+  /**
+   * The quantity of each order line in item_labels, same order and same length. The buyer photographs one unit; the verdict covers the whole quantity.
+   *
+   * @minItems 1
+   * @maxItems 4
+   */
+  item_quantities: Quantity[];
   instruction_vi: string;
   time_limit_s: 20;
   issued_at: string;
@@ -992,11 +999,28 @@ export interface BuyerSession {
   status: CaptureSessionStatus;
   capture_expires_at: string;
   /**
+   * The lines to photograph (group a or b), in the order of the request, each with its quantity. The same list for the whole session; it never names the line of the rotate beat.
+   *
+   * @minItems 1
+   * @maxItems 10
+   */
+  items: BuyerSessionItem[];
+  /**
    * @minItems 3
    * @maxItems 25
    */
   beats: BuyerBeatState[];
   current_beat: BeatView | null;
+}
+/**
+ * One order line the buyer has to photograph, with its quantity. Every line of group (a) or (b) is listed, so this does not say which line gets the rotate beat.
+ *
+ * This interface was referenced by `RefundGuardContracts`'s JSON-Schema
+ * via the `definition` "buyer_session_item".
+ */
+export interface BuyerSessionItem {
+  item_label: string;
+  quantity: Quantity;
 }
 /**
  * One beat of the capture session; item_ids are the order lines it shows (one unit of each is photographed).

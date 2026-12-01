@@ -10,6 +10,9 @@
   "item_labels": [
     "Cốc sứ trắng"
   ],
+  "item_quantities": [
+    3
+  ],
   "instruction_vi": "Đưa máy lại gần Cốc sứ trắng, dùng ngón trỏ chỉ vào quai cốc từ bên trái.",
   "time_limit_s": 20,
   "issued_at": "2026-11-29T09:46:00.000Z",

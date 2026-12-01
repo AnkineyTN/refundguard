@@ -10,6 +10,7 @@ const beat = (index: number, attempt = 1): BeatView => ({
   template_id: "overview_fingers",
   product_names: ["Bình gốm men lam"],
   item_labels: ["Bình gốm men lam"],
+  item_quantities: [1],
   instruction_vi: "Giơ 3 ngón tay bên trái sản phẩm.",
   time_limit_s: 20,
   issued_at: "2026-11-29T08:00:00.000Z",
