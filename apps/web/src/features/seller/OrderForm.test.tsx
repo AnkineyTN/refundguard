@@ -20,35 +20,62 @@ const form = (over: Partial<Parameters<typeof OrderForm>[0]> = {}) => (
 );
 
 const qty = (n: number) => screen.getByLabelText(`Số lượng dòng ${n}`);
+const lineDiscount = (n: number) => screen.getByLabelText(`Giảm giá dòng ${n} (%)`);
 
 describe("OrderForm", () => {
-  it("each line is a different product with a quantity; the price is of one unit; line totals and the order total follow", async () => {
+  it("each line uses fixed product price with optional per-line discount % and order-level discount %", async () => {
     const onSubmit = vi.fn();
     render(form({ onSubmit }));
     expect(screen.getByLabelText("Mã đơn")).toHaveValue("DH-ABC234");
     expect(screen.getAllByTestId("order-line")).toHaveLength(1);
+    expect(lineDiscount(1)).toHaveValue("0");
+    expect(screen.getByLabelText("Giảm giá đơn (%)")).toHaveValue("0");
+
     await userEvent.click(screen.getByRole("button", { name: "Thêm sản phẩm" }));
     await userEvent.click(screen.getByRole("button", { name: "Thêm sản phẩm" }));
-    // The next free product is picked for a new line, so the three lines are products 1, 2, 3.
     expect(screen.getByLabelText("Sản phẩm dòng 2")).toHaveValue(products[1]!.product_id);
     expect(screen.getByLabelText("Sản phẩm dòng 3")).toHaveValue(products[2]!.product_id);
+
     await userEvent.click(screen.getByRole("button", { name: "Tăng số lượng dòng 3" }));
     await userEvent.click(screen.getByRole("button", { name: "Tăng số lượng dòng 3" }));
     expect(qty(3)).toHaveValue("3");
     expect(within(screen.getAllByTestId("order-line")[2]!).getByTestId("line-total")).toHaveTextContent("900.000 ₫");
-    const price2 = screen.getByLabelText("Giá dòng 2");
-    await userEvent.clear(price2);
-    await userEvent.type(price2, "80000");
-    // 100.000 x 1 + 80.000 x 1 + 300.000 x 3
-    expect(screen.getByTestId("order-total")).toHaveTextContent("1.080.000 ₫");
+
+    // Line 2: 200.000 with 25% discount = 150.000
+    await userEvent.clear(lineDiscount(2));
+    await userEvent.type(lineDiscount(2), "25");
+    expect(within(screen.getAllByTestId("order-line")[1]!).getByTestId("line-total")).toHaveTextContent("150.000 ₫");
+
+    // Subtotal = 100.000 + 150.000 + 900.000 = 1.150.000
+    expect(screen.getByTestId("order-subtotal")).toHaveTextContent("1.150.000 ₫");
+
+    // Order discount 10%:
+    // Line 1: 90.000 x 1
+    // Line 2: 135.000 x 1
+    // Line 3: 270.000 x 3 = 810.000
+    // Total: 1.035.000
+    await userEvent.clear(screen.getByLabelText("Giảm giá đơn (%)"));
+    await userEvent.type(screen.getByLabelText("Giảm giá đơn (%)"), "10");
+    expect(screen.getByTestId("order-total")).toHaveTextContent("1.035.000 ₫");
+
     await userEvent.click(screen.getByRole("button", { name: "Tạo đơn" }));
     expect(onSubmit).toHaveBeenCalledWith({
       order_code: "DH-ABC234",
       items: [
-        { product_id: products[0]!.product_id, quantity: 1 },
-        { product_id: products[1]!.product_id, quantity: 1, price_vnd: 80_000 },
-        { product_id: products[2]!.product_id, quantity: 3 },
+        { product_id: products[0]!.product_id, quantity: 1, price_vnd: 90_000 },
+        { product_id: products[1]!.product_id, quantity: 1, price_vnd: 135_000 },
+        { product_id: products[2]!.product_id, quantity: 3, price_vnd: 270_000 },
       ],
+    });
+  });
+
+  it("omits price_vnd when both line and order discounts are 0%", async () => {
+    const onSubmit = vi.fn();
+    render(form({ onSubmit }));
+    await userEvent.click(screen.getByRole("button", { name: "Tạo đơn" }));
+    expect(onSubmit).toHaveBeenCalledWith({
+      order_code: "DH-ABC234",
+      items: [{ product_id: products[0]!.product_id, quantity: 1 }],
     });
   });
 
@@ -66,7 +93,7 @@ describe("OrderForm", () => {
     // Dropping line 3 frees product 3; moving line 1 to it frees product 1 for line 2.
     await userEvent.click(screen.getByRole("button", { name: "Bỏ dòng 3" }));
     await userEvent.selectOptions(screen.getByLabelText("Sản phẩm dòng 1"), "Sản phẩm 3");
-    expect(screen.getByLabelText("Giá dòng 1")).toHaveValue("300000");
+    expect(within(screen.getAllByTestId("order-line")[0]!).getByTestId("line-unit-price")).toHaveTextContent("300.000 ₫");
     expect(within(screen.getByLabelText("Sản phẩm dòng 2")).getAllByRole("option").map((o) => o.textContent)).toEqual(["Sản phẩm 1", "Sản phẩm 2"]);
   });
 
@@ -99,11 +126,10 @@ describe("OrderForm", () => {
     expect(screen.getByRole("button", { name: "Tạo đơn" })).toBeDisabled();
     await userEvent.tab();
     expect(qty(1)).toHaveValue("1");
-    await userEvent.type(screen.getByLabelText("Giá dòng 1"), "0");
     await userEvent.clear(qty(1));
     await userEvent.type(qty(1), "7x");
     expect(qty(1)).toHaveValue("7");
-    expect(screen.getByTestId("order-total")).toHaveTextContent("7.000.000 ₫");
+    expect(screen.getByTestId("order-total")).toHaveTextContent("700.000 ₫");
   });
 
   it("needs at least one line and stops at 10", async () => {
@@ -117,19 +143,20 @@ describe("OrderForm", () => {
     expect(screen.getByText("Tối đa 10 sản phẩm mỗi đơn.")).toBeInTheDocument();
   });
 
-  it("a price of 0 blocks the submit", async () => {
+  it("100% discount resulting in 0 VND blocks the submit", async () => {
     render(form());
-    await userEvent.clear(screen.getByLabelText("Giá dòng 1"));
-    await userEvent.type(screen.getByLabelText("Giá dòng 1"), "0");
+    await userEvent.clear(lineDiscount(1));
+    await userEvent.type(lineDiscount(1), "100");
+    expect(screen.getByText("Giá sau giảm phải từ 1 ₫ tới 1.000.000.000 ₫.")).toBeInTheDocument();
     expect(screen.getByRole("button", { name: "Tạo đơn" })).toBeDisabled();
   });
 
   it("order_code_taken shows a field error", () => {
-    render(form({ suggestedCode: "DH-7K2Q9M", error: new ApiError(409, "order_code_taken", "Mã đơn này đã có trong shop.") }));
+    render(form({ suggestedCode: "DH-7K2Q9M", error: new ApiError(409, "order_code_taken", "Mã đơn đã có trong shop.") }));
     expect(screen.getByText("Mã đơn đã có trong shop.")).toBeInTheDocument();
   });
 
-  it("edit mode starts from the order's lines, keeps the code fixed and sends the new lines", async () => {
+  it("edit mode starts from the order's lines, infers line discount, keeps the code fixed and sends the new lines", async () => {
     const order: Order = {
       order_code: "DH-EDIT01",
       items: [
@@ -147,7 +174,7 @@ describe("OrderForm", () => {
     expect(screen.getByLabelText("Mã đơn")).toHaveValue("DH-EDIT01");
     expect(screen.getByLabelText("Mã đơn")).toHaveAttribute("readonly");
     expect(qty(1)).toHaveValue("3");
-    expect(screen.getByLabelText("Giá dòng 1")).toHaveValue("90000");
+    expect(lineDiscount(1)).toHaveValue("10");
     expect(screen.getByTestId("order-total")).toHaveTextContent("470.000 ₫");
     await userEvent.click(screen.getByRole("button", { name: "Tăng số lượng dòng 2" }));
     await userEvent.click(screen.getByRole("button", { name: "Lưu thay đổi" }));

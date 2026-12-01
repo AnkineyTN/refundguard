@@ -6,6 +6,15 @@ import { cn } from "@/lib/utils";
 export const COMPLAINT_MIN = 5;
 export const COMPLAINT_MAX = 1000;
 
+export const COMPLAINT_PRESETS = [
+  { label: "Hư hỏng / vỡ / rách", text: "Sản phẩm bị hư hỏng, vỡ hoặc rách." },
+  { label: "Sai màu sắc", text: "Sản phẩm giao sai màu so với mô tả." },
+  { label: "Sai kích cỡ", text: "Sản phẩm giao sai kích cỡ." },
+  { label: "Sai mẫu", text: "Shop giao sai mẫu so với đơn đặt." },
+  { label: "Thiếu hàng / phụ kiện", text: "Shop giao thiếu sản phẩm hoặc thiếu phụ kiện." },
+  { label: "Không hoạt động", text: "Sản phẩm bị lỗi kỹ thuật, không hoạt động bình thường." },
+] as const;
+
 /**
  * The order lines as checkboxes (docs/11-ui-changes.md §4.1): one row per product with its quantity, "Bánh x3". Ticking a
  * product shows its own complaint box right under it, and, for a quantity above 1, the note that one photo covers
@@ -75,8 +84,29 @@ export function ItemPicker({
               </p>
             )}
             {picked && (
-              <div className="animate-fade-in flex flex-col gap-1">
+              <div className="animate-fade-in flex flex-col gap-1.5">
                 <Label htmlFor={`complaint-${p.item_id}`}>Món này gặp vấn đề gì?</Label>
+                <div className="flex flex-wrap gap-1.5" role="group" aria-label={`Gợi ý lỗi cho ${p.product_name}`}>
+                  {COMPLAINT_PRESETS.map((preset) => {
+                    const active = text.trim() === preset.text;
+                    return (
+                      <button
+                        key={preset.label}
+                        type="button"
+                        aria-pressed={active}
+                        onClick={() => onChange({ ...value, [p.item_id]: preset.text })}
+                        className={cn(
+                          "cursor-pointer rounded-full border px-2.5 py-1 text-xs font-medium transition-all duration-150",
+                          active
+                            ? "border-indigo-500 bg-indigo-600 text-white shadow-2xs dark:border-indigo-400 dark:bg-indigo-500"
+                            : "border-slate-200 bg-white text-slate-700 hover:border-indigo-300 hover:bg-indigo-50/70 hover:text-indigo-700 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-300 dark:hover:border-indigo-500/50 dark:hover:bg-indigo-950/50 dark:hover:text-indigo-300",
+                        )}
+                      >
+                        {preset.label}
+                      </button>
+                    );
+                  })}
+                </div>
                 <Textarea
                   id={`complaint-${p.item_id}`}
                   maxLength={COMPLAINT_MAX}

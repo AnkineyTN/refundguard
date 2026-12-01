@@ -129,4 +129,13 @@ describe("ShopPage", () => {
     expect(claimedFrom(router.state.location.state)).toEqual([{ product_name: "Cốc gốm men lam", quantity: 2 }]);
     expect(screen.getByTestId("claimed")).toHaveTextContent("Cốc gốm men lam x2");
   });
+
+  it("fills the complaint textarea when a common preset is clicked", async () => {
+    await lookup("DH-CUP2X2");
+    await userEvent.click(await screen.findByRole("checkbox", { name: "Cốc gốm men lam" }));
+    const preset = screen.getByRole("button", { name: "Sai màu sắc" });
+    await userEvent.click(preset);
+    expect(screen.getByLabelText("Món này gặp vấn đề gì?")).toHaveValue("Sản phẩm giao sai màu so với mô tả.");
+    expect(preset).toHaveAttribute("aria-pressed", "true");
+  });
 });
