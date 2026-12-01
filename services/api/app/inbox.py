@@ -24,6 +24,7 @@ from botocore.exceptions import ClientError
 
 from app import audit, clock, db, extra_beat, ids, media, orders, products
 from app.errors import HttpError, validation_failed
+from app.replies import drafts_for_seller
 from app.schemas.generated import (
     ApiErrorCode,
     ApiFieldError,
@@ -322,6 +323,11 @@ def _load(shop_id: str, request_id: str) -> dict[str, Any]:
     return extra_beat.settle_request(row)  # (P1) past `extra_deadline_at` the phase ends before the row is used
 
 
+def _verdict_for_seller(stored: dict[str, Any], shop_id: str) -> Verdict:
+    """The verdict with the shop link added to its reply drafts; the stored verdict is not changed (C2g)."""
+    return Verdict.model_validate({**stored, "reply_drafts": drafts_for_seller(stored.get("reply_drafts"), shop_id)})
+
+
 def _detail_of(shop_id: str, row: dict[str, Any]) -> RequestDetail:
     request_id: str = row["request_id"]
     frames_deleted = bool(row.get("frames_deleted", False))
@@ -333,7 +339,7 @@ def _detail_of(shop_id: str, row: dict[str, Any]) -> RequestDetail:
 
     items: list[RequestItemView] = []
     for item in stored_items:
-        verdict = Verdict.model_validate(item["verdict"]) if item.get("verdict") else None
+        verdict = _verdict_for_seller(item["verdict"], shop_id) if item.get("verdict") else None
         decision = item.get("decision")
         view = RequestItemView(
             item_id=item["item_id"],
