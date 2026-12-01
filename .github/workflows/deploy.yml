@@ -39,9 +39,9 @@ on:
         type: string
         default: "40"
       extra_beat_enabled:
-        description: "Turn on the P1 extra beat (keep off until the web app supports it)"
+        description: "P1 extra beat (on by default; uncheck to turn it off)"
         type: boolean
-        default: false
+        default: true
       deploy_web:
         description: Build apps/web and upload it (skipped when apps/web/package.json does not exist)
         type: boolean

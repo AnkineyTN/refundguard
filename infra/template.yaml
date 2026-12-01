@@ -68,10 +68,10 @@ Parameters:
       before 04/12.
   ExtraBeatEnabled:
     Type: String
-    Default: "false"
+    Default: "true"
     AllowedValues: ["true", "false"]
     Description: >-
-      P1 extra beat (api.md section 6). Keep "false" until the web app supports it (A7a4); then deploy with "true".
+      P1 extra beat (api.md section 6). On by default since the web app supports it (A7a4); "false" turns it off.
 
 Conditions:
   HasPublicBaseUrl: !Not [!Equals [!Ref PublicBaseUrl, ""]]
