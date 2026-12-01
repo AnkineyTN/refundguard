@@ -31,7 +31,7 @@ Trạng thái: `todo`, `doing`, `review`, `changes`, `merged`, `cut`.
 | B4 | Hộp "Yêu cầu hoàn hàng" + trang kết luận | Web | thành viên B | merged | vào `main` qua PR #19 (`d920322`) | T02, C3a | Bạn B tự merge lúc 18:23 ngày 30/11, CI xanh; chưa qua `reviewer`. Bật lên link thật ở lần deploy kế tiếp (C1c tự build web) |
 | B5 | Chặn đường tắt: nhãn camera, chuyển phiên bằng QR | Web | thành viên B | merged | vào `main` qua PR #19 (`d920322`) | B2, C2d | Bạn B tự merge lúc 18:23 ngày 30/11, CI xanh; chưa qua `reviewer`. Bật lên link thật ở lần deploy kế tiếp (C1c tự build web) |
 | B6a | Khung chat trợ lý (P1), gộp A7b | Web, AI, API | — | todo | — | A7a | Thứ tự 4. Tách thành B6a1–B6a3 và tài liệu UI `docs/13-ui-assistant.md` cho bạn làm web. Thiết kế đã duyệt: `tasks/P1-design.md` |
-| B6a1 | Hợp đồng trợ lý: chế độ AI `assistant`, endpoint 32, kết quả tool không có dữ liệu cá nhân, `docs/10` mục 4.6 | Chung | sonnet-dev | doing | thẻ `tasks/B6a1.md` | A7a3 | |
+| B6a1 | Hợp đồng trợ lý: chế độ AI `assistant`, endpoint 32, kết quả tool không có dữ liệu cá nhân, `docs/10` mục 4.6 | Chung | sonnet-dev | review | nhánh `worktree-agent-a28854ac63939b876` (`1966aa2`) | A7a3 | |
 | B6a2 | AI: prompt và chế độ `assistant` (Haiku, khối dữ liệu, dẫn mã) | AI | kiro | todo | — | B6a1 | Song song với B6a3 |
 | B6a3 | API: endpoint 32, vòng lặp tối đa 4 vòng tool, tool chỉ đọc theo shop, giới hạn 30 câu, kiểm mã dẫn, 10 câu hỏi mẫu | API | kiro | todo | — | B6a1 | Song song với B6a2 |
 | B6b | WebMCP (P2) | Web | — | todo | — | B6a | Thứ tự 5 |
