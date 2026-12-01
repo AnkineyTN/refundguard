@@ -60,7 +60,7 @@ Trạng thái: `todo`, `doing`, `review`, `changes`, `merged`, `cut`.
 | C2h | "Yêu cầu thêm bằng chứng" tự mở lại riêng món đó (gỡ khóa trong cùng giao dịch); (16) chỉ gỡ khóa còn thuộc yêu cầu | API | kiro | doing | `feat/C2h-kiro` | C2g | Thái quyết định 02/12. Ghi chú UI cho bạn làm web: `docs/14-ui-more-evidence.md` |
 | E1 | Hợp đồng email quyết định gửi người mua (Gmail SMTP, bản ghi `emails`, giới hạn 50/shop và 5/địa chỉ mỗi ngày, không mã đơn trong thư) | Chung | sonnet-dev | doing | thẻ `tasks/E1.md` | — | Thái quyết định 02/12: bỏ ô tin soạn sẵn, tự gửi email khi bấm Gửi quyết định. UI do bạn làm web lo |
 | E2 | API gửi email theo E1 (SMTP, SSM, giới hạn, bản ghi, nhật ký) | API, Hạ tầng | kiro | todo | — | E1 | Thái tạo `/thatkhong/{stage}/smtp-app-password` và `/thatkhong/{stage}/smtp-sender` |
-| S1 | Đổi chữ "món" thành "sản phẩm" trong mọi câu server trả cho người dùng | API, AI | kiro | todo | — | — | Thái quyết định 02/12; UI do bạn làm web lo |
+| S1 | Đổi chữ "món" thành "sản phẩm" trong mọi câu server trả cho người dùng | API, AI | kiro | todo | thẻ `tasks/S1.md` | C2h | Thái quyết định 02/12; UI do bạn làm web lo |
 | C6 | MCP tool (P1): `verify_claim`, `create_trial_order`, `get_verdict`, gói `services/mcp` | API | kiro → sonnet-dev | merged | vào `main` qua PR #22 | W04 | Thứ tự 2 (P1). 3 vòng review: Kiro trượt 2 lần (assert luôn đúng; assert nằm trong `pytest.raises`), `sonnet-dev` sửa vòng cuối, bật ruff `PT`. Job `mcp` xanh trên Linux. Người làm: chép `.kiro/settings/mcp.json.example` thành `mcp.json`, điền biến, gọi thử từ Kiro |
 | C7 | README, hướng dẫn 1 trang, nộp bài | — | Thái | todo | — | P0 xong |  |
 | C8 | Trực sản phẩm tới 11/12 | — | Thái | todo | — | C7 |  |
