@@ -104,8 +104,9 @@ export function useDeleteProduct() {
   });
 }
 
-export function useOrders() {
-  return useQuery({ queryKey: sellerKeys.orders, queryFn: () => api("seller.orders", {}) });
+/** Endpoint 12. `pollMs` refreshes the list on a timer (the requests tab, where buyers add requests while it is open). */
+export function useOrders(pollMs?: number) {
+  return useQuery({ queryKey: sellerKeys.orders, queryFn: () => api("seller.orders", {}), refetchInterval: pollMs });
 }
 
 export function useOrderCodeSuggestion() {

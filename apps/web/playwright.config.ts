@@ -6,6 +6,8 @@ export default defineConfig({
   testDir: "e2e",
   timeout: 90_000,
   retries: process.env.CI ? 1 : 0,
+  // CI uploads playwright-report/ and the traces in test-results/ when a test fails.
+  reporter: process.env.CI ? [["list"], ["html", { open: "never" }]] : "list",
   use: {
     baseURL: `http://localhost:${PORT}`,
     trace: "retain-on-failure",

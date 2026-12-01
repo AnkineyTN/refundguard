@@ -77,4 +77,29 @@ describe("VerdictPage", () => {
     expect(screen.queryByTestId("decision-bar")).not.toBeInTheDocument();
     expect(getState().requests[id]!.items.map((i) => i.decision?.decision)).toEqual(["refund", "reject"]);
   });
+
+  it("names a line 'Tên x số lượng' and shows the value that would be refunded for the whole line", async () => {
+    const id = transact((s, c) => {
+      const { requestId } = createRequest(s, c, "k7m4q2xa", {
+        order_code: "DH-CUP2X2",
+        buyer_name: "Minh",
+        buyer_email: "minh@example.com",
+        consent: true,
+        items: [{ item_id: "i1", complaint_text: "Cốc bị nứt ở quai." }],
+      });
+      const r = s.requests[requestId]!;
+      r.status = "assessing";
+      r.assess_ready_at = c.now;
+      settle(s, c);
+      return requestId;
+    });
+    renderRoutes([{ path: "/seller/requests/:id", element: <VerdictPage /> }], `/seller/requests/${id}`);
+    const summary = await screen.findByTestId("item-summary");
+    expect(within(summary).getByText("Cốc gốm men lam x2")).toBeInTheDocument();
+    expect(within(summary).getByText("240.000 ₫")).toBeInTheDocument();
+    const card = screen.getByTestId("item-card-i1");
+    expect(within(card).getByRole("heading", { name: /Cốc gốm men lam x2/ })).toBeInTheDocument();
+    expect(within(card).getByTestId("refund-value")).toHaveTextContent("Giá trị hoàn: 240.000 ₫ (120.000 ₫ x 2)");
+    expect(screen.getByRole("link", { name: "← Hộp yêu cầu" })).toHaveAttribute("href", "/seller/requests?order=DH-CUP2X2");
+  });
 });

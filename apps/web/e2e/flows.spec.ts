@@ -1,16 +1,14 @@
 import { expect, test, type Page } from "@playwright/test";
-import { buyerClaims, shootAllBeats } from "./helpers";
+import { buyerClaims, fillBuyerAndSend, openLatestSubmission, sellerLogin, shootAllBeats } from "./helpers";
 
 /** Label of the first item card on the verdict page (the inbox row also has badges). */
 const itemBadge = (page: Page) => page.getByTestId(/^item-card-/).first().getByTestId("label-badge");
 
+/** Requests tab → the order the buyer claimed on → its latest submission → the verdict page. */
 async function sellerOpensLatest(page: Page, tab: "photo" | "c" = "photo") {
-  await page.goto("/seller/login");
-  await page.getByRole("button", { name: "Dùng tài khoản dùng thử" }).click();
+  await sellerLogin(page);
   if (tab === "c") await page.getByRole("tab", { name: "Chưa xác thực bằng ảnh" }).click();
-  const row = page.getByRole("link", { name: /Bộ 6 chén men rạn/ });
-  await expect(row).toBeVisible();
-  await row.click();
+  await openLatestSubmission(page, "DH-7K2Q9M");
 }
 
 test("E-01 multi-line order: buyer claims line 2, seller refunds that item", async ({ page }) => {
@@ -58,16 +56,12 @@ test("E-01 broken + missing in one request: 3 beats, seller sees both items and 
   await page.getByLabel("Món này gặp vấn đề gì?").nth(0).fill("Bình bị vỡ ở miệng.");
   await page.getByRole("checkbox", { name: "Bộ 6 chén men rạn", exact: true }).check();
   await page.getByLabel("Món này gặp vấn đề gì?").nth(1).fill("Shop giao thiếu hàng.");
-  await page.getByLabel("Họ tên").fill("Trần Văn Minh");
-  await page.getByLabel("Email").fill("minh@example.com");
-  await page.getByRole("checkbox", { name: /Tôi đồng ý/ }).check();
-  await page.getByRole("button", { name: "Gửi yêu cầu" }).click();
+  await fillBuyerAndSend(page);
   await expect(page.getByTestId("claimed-items")).toContainText("2 món");
   await expect(page.getByText("Chụp món hàng theo 3 nhịp")).toBeVisible();
   await shootAllBeats(page);
-  await page.goto("/seller/login");
-  await page.getByRole("button", { name: "Dùng tài khoản dùng thử" }).click();
-  await page.getByRole("link", { name: /Bộ 6 chén men rạn/ }).click();
+  await sellerLogin(page);
+  await openLatestSubmission(page, "DH-7K2Q9M");
   await expect(page.getByTestId("item-summary").getByRole("listitem")).toHaveCount(2);
   await expect(itemBadge(page)).toContainText("Đáng tin", { timeout: 15_000 });
   await page.getByTestId("item-card-i1").getByRole("button", { name: "Hoàn tiền" }).click();

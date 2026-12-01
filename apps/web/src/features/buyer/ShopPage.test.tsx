@@ -7,11 +7,11 @@ import { buyerHandlers } from "@/mocks/handlers/buyer";
 import { clearJar } from "@/mocks/jar";
 import { getState, resetStore, updateSettings } from "@/mocks/store";
 import { renderRoutes } from "@/test/render";
-import { claimedFrom } from "./claimed";
+import { claimedFrom, claimedLabels } from "./claimed";
 import ShopPage from "./ShopPage";
 
 function CaptureProbe() {
-  return <p data-testid="claimed">{claimedFrom(useLocation().state).join(" | ")}</p>;
+  return <p data-testid="claimed">{claimedLabels(claimedFrom(useLocation().state)).join(" | ")}</p>;
 }
 
 const server = setupServer(...buyerHandlers);
@@ -96,9 +96,37 @@ describe("ShopPage", () => {
     await userEvent.click(screen.getByRole("checkbox", { name: /Tôi đồng ý/ }));
     await userEvent.click(screen.getByRole("button", { name: "Gửi yêu cầu" }));
     await waitFor(() => expect(router.state.location.pathname).toBe("/capture"));
-    expect(screen.getByTestId("claimed")).toHaveTextContent("Bình gốm men lam | Bộ 6 chén men rạn");
+    expect(screen.getByTestId("claimed")).toHaveTextContent("Bình gốm men lam x1 | Bộ 6 chén men rạn x1");
     const req = Object.values(getState().requests).find((r) => r.order_code === "DH-7K2Q9M")!;
     expect(req.items.map((i) => i.group)).toEqual(["physical_damage", "not_verifiable"]);
     expect(getState().sessions[req.request_id]!.beats).toHaveLength(3);
+  });
+
+  it("shows one row per product with its quantity; the one-photo note appears under a ticked product bought in quantity", async () => {
+    await lookup("DH-CUP2X2");
+    expect(await screen.findByText("Cốc gốm men lam x2")).toBeInTheDocument();
+    expect(screen.getByText("Tai nghe không dây x1")).toBeInTheDocument();
+    expect(screen.queryByText(/Bạn chỉ cần chụp 1 chiếc/)).not.toBeInTheDocument();
+    await userEvent.click(screen.getByRole("checkbox", { name: "Cốc gốm men lam" }));
+    expect(screen.getByTestId("quantity-note-i1")).toHaveTextContent(
+      "Bạn chỉ cần chụp 1 chiếc bị lỗi. Nếu được chấp nhận, cả 2 chiếc Cốc gốm men lam sẽ được hoàn.",
+    );
+    await userEvent.click(screen.getByRole("checkbox", { name: "Tai nghe không dây" }));
+    expect(screen.queryByTestId("quantity-note-i2")).not.toBeInTheDocument();
+    await userEvent.click(screen.getByRole("checkbox", { name: "Cốc gốm men lam" }));
+    expect(screen.queryByTestId("quantity-note-i1")).not.toBeInTheDocument();
+  });
+
+  it("hands the capture screen the product and quantity of every line sent", async () => {
+    const { router } = await lookup("DH-CUP2X2");
+    await userEvent.click(await screen.findByRole("checkbox", { name: "Cốc gốm men lam" }));
+    await userEvent.type(screen.getByLabelText("Món này gặp vấn đề gì?"), "Cốc bị nứt ở quai.");
+    await userEvent.type(screen.getByLabelText("Họ tên"), "Trần Minh");
+    await userEvent.type(screen.getByLabelText("Email"), "minh@example.com");
+    await userEvent.click(screen.getByRole("checkbox", { name: /Tôi đồng ý/ }));
+    await userEvent.click(screen.getByRole("button", { name: "Gửi yêu cầu" }));
+    await waitFor(() => expect(router.state.location.pathname).toBe("/capture"));
+    expect(claimedFrom(router.state.location.state)).toEqual([{ product_name: "Cốc gốm men lam", quantity: 2 }]);
+    expect(screen.getByTestId("claimed")).toHaveTextContent("Cốc gốm men lam x2");
   });
 });

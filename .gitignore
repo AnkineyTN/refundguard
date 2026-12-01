@@ -20,3 +20,7 @@ dist/
 .aws-sam/
 services/api/requirements.txt
 services/ai/requirements.txt
+
+# Playwright output (apps/web)
+test-results/
+playwright-report/

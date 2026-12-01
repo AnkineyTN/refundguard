@@ -1,4 +1,4 @@
-import type { ComplaintGroup, HardRuleCode, ImageSlot, RequestLabel, RequestStatus, SellerDecision, SignalKey, SignalStatus, SuggestedAction } from "@refundguard/contracts/types";
+import type { ComplaintGroup, ImageSlot, RequestLabel, RequestStatus, SellerDecision, SignalKey, SignalStatus, SuggestedAction } from "@refundguard/contracts/types";
 
 /** UI copy for contract enums (docs/plan.md §3.6). AI only suggests; the seller decides. */
 export const LABEL_VI: Record<RequestLabel, string> = {
@@ -52,20 +52,12 @@ export const DECISION_VI: Record<SellerDecision, string> = {
   request_more_evidence: "Yêu cầu thêm bằng chứng",
 };
 
-export const HARD_RULE_VI: Record<HardRuleCode, string> = {
-  challenge_failed: "Trượt thử thách",
-  virtual_camera: "Camera ảo",
-  screen_detected: "Chụp lại màn hình",
-  duplicate_unit: "Trùng đơn vị cùng sản phẩm",
-};
-
 const SLOT_BASE_VI = { overview: "Toàn cảnh", closeup: "Cận cảnh", rotate: "Đổi góc" } as const;
 
-/** Caption of an evidence image slot: overview, closeup, rotate, reference_1..3, sibling_1..3. */
+/** Caption of an evidence image slot: overview, closeup, rotate, reference_1..3. */
 export function slotVi(slot: ImageSlot | string): string {
   if (slot in SLOT_BASE_VI) return SLOT_BASE_VI[slot as keyof typeof SLOT_BASE_VI];
   if (slot.startsWith("reference_")) return `Ảnh gốc ${slot.slice(-1)}`;
-  if (slot.startsWith("sibling_")) return `Cận cảnh đơn vị cùng loại ${slot.slice(-1)}`;
   return slot;
 }
 

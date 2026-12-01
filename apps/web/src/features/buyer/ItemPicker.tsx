@@ -1,14 +1,15 @@
 import type { BuyerOrderItem, BuyerRequestItem } from "@refundguard/contracts/types";
 import { Label, Textarea } from "@/components/ui/form";
-import { formatVnd, shortItemLabels } from "@/lib/items";
+import { formatVnd, lineLabel } from "@/lib/items";
 import { cn } from "@/lib/utils";
 
 export const COMPLAINT_MIN = 5;
 export const COMPLAINT_MAX = 1000;
 
 /**
- * The order lines as checkboxes (docs/10-web-guide.md §5.2). Ticking a line shows its own complaint box right under
- * it; a line with has_active_request is dimmed and cannot be picked. `value` maps item_id → complaint text.
+ * The order lines as checkboxes (docs/11-ui-changes.md §4.1): one row per product with its quantity, "Bánh x3". Ticking a
+ * product shows its own complaint box right under it, and, for a quantity above 1, the note that one photo covers
+ * them all; a line with has_active_request is dimmed and cannot be picked. `value` maps item_id → complaint text.
  */
 export function ItemPicker({
   items,
@@ -19,7 +20,6 @@ export function ItemPicker({
   value: Record<string, string>;
   onChange: (next: Record<string, string>) => void;
 }) {
-  const labels = shortItemLabels(items);
   const toggle = (id: string) => {
     const next = { ...value };
     if (id in next) delete next[id];
@@ -29,7 +29,7 @@ export function ItemPicker({
   return (
     <fieldset className="flex flex-col gap-2">
       <legend className="mb-1 text-sm font-medium text-slate-700">Chọn các món bạn muốn khiếu nại</legend>
-      {items.map((p, n) => {
+      {items.map((p) => {
         const picked = p.item_id in value;
         const text = value[p.item_id] ?? "";
         return (
@@ -48,15 +48,20 @@ export function ItemPicker({
                 disabled={p.has_active_request}
                 checked={picked}
                 onChange={() => toggle(p.item_id)}
-                aria-label={labels[n]}
+                aria-label={p.product_name}
               />
               {p.images[0] ? <img src={p.images[0].url} alt="" className="size-16 rounded object-cover" /> : <div className="size-16 rounded bg-slate-100" />}
               <span className="flex flex-col">
-                <span className="font-medium">{labels[n]}</span>
-                <span className="text-sm text-slate-600">{formatVnd(p.price_vnd)}</span>
+                <span className="font-medium">{lineLabel(p)}</span>
+                <span className="text-sm text-slate-600">{formatVnd(p.price_vnd)}{p.quantity > 1 && ` / chiếc`}</span>
                 {p.has_active_request && <span className="text-xs text-slate-500">Món này đã gửi yêu cầu</span>}
               </span>
             </label>
+            {picked && p.quantity > 1 && (
+              <p className="rounded-md bg-sky-50 px-3 py-2 text-sm text-sky-950" data-testid={`quantity-note-${p.item_id}`}>
+                Bạn chỉ cần chụp 1 chiếc bị lỗi. Nếu được chấp nhận, cả {p.quantity} chiếc {p.product_name} sẽ được hoàn.
+              </p>
+            )}
             {picked && (
               <div className="flex flex-col gap-1">
                 <Label htmlFor={`complaint-${p.item_id}`}>Món này gặp vấn đề gì?</Label>

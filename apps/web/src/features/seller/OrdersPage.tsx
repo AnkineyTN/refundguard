@@ -1,14 +1,69 @@
-import { errorMessageVi } from "@/api/errors";
+import type { Order, Product } from "@refundguard/contracts/types";
+import { useState } from "react";
+import { errorMessageVi, isApiError } from "@/api/errors";
 import { CopyButton } from "@/components/CopyButton";
 import { Alert } from "@/components/ui/alert";
-import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
-import { formatVnd, shortItemLabels as labels } from "@/lib/items";
-import { LABEL_VI, REQUEST_STATUS_VI } from "@/lib/sellerLabels";
-import { useCreateOrder, useCreateTrialOrder, useOrderCodeSuggestion, useOrders, useProducts } from "@/queries/seller";
+import { useCreateOrder, useCreateTrialOrder, useDeleteOrder, useOrderCodeSuggestion, useOrders, useProducts, useUpdateOrder } from "@/queries/seller";
 import { OrderForm } from "./OrderForm";
+import { OrderLines } from "./OrderLines";
 
+export const ORDER_LOCKED_VI = "Đơn đã có yêu cầu hoàn hàng nên không sửa hay xóa được.";
+
+/** One order: its lines and totals, then Sửa and Xóa (locked once the order has had a request, docs/11-ui-changes.md §3.2). */
+function OrderCard({ order, products }: { order: Order; products: Product[] }) {
+  const [editing, setEditing] = useState(false);
+  const update = useUpdateOrder();
+  const del = useDeleteOrder();
+  const locked = order.has_requests;
+  const error = update.error ?? del.error;
+  return (
+    <Card data-testid={`order-card-${order.order_code}`}>
+      <CardContent className="flex flex-col gap-2 pt-4 text-sm">
+        <OrderLines order={order} />
+        {editing && !locked ? (
+          <OrderForm
+            products={products}
+            order={order}
+            pending={update.isPending}
+            error={update.error}
+            onCancel={() => setEditing(false)}
+            onSubmit={(body) => update.mutate({ order_code: order.order_code, body: { items: body.items } }, { onSuccess: () => setEditing(false) })}
+          />
+        ) : (
+          <div className="flex flex-wrap items-center gap-2">
+            <Button
+              variant="outline"
+              size="sm"
+              disabled={locked || del.isPending || products.length === 0}
+              onClick={() => {
+                update.reset();
+                setEditing(true);
+              }}
+            >
+              Sửa
+            </Button>
+            <Button
+              variant="outline"
+              size="sm"
+              disabled={locked || del.isPending}
+              onClick={() => {
+                if (window.confirm("Xóa đơn này? Không hoàn tác được.")) del.mutate(order.order_code);
+              }}
+            >
+              Xóa
+            </Button>
+            {locked && <span className="text-xs text-slate-500">{ORDER_LOCKED_VI}</span>}
+          </div>
+        )}
+        {error != null && (isApiError(error, "order_has_requests") ? <Alert tone="warning">{ORDER_LOCKED_VI}</Alert> : !editing && <Alert tone="error">{errorMessageVi(error)}</Alert>)}
+      </CardContent>
+    </Card>
+  );
+}
+
+/** "Đơn hàng": create orders and keep the list; refund status of the lines lives in the requests tab. */
 export default function OrdersPage() {
   const orders = useOrders();
   const products = useProducts();
@@ -47,31 +102,7 @@ export default function OrdersPage() {
         </CardContent>
       </Card>
       {orders.data?.items.map((o) => (
-        <Card key={o.order_code}>
-          <CardContent className="flex flex-col gap-1 pt-4 text-sm">
-            <div className="flex flex-wrap items-center gap-2">
-              <span className="font-mono font-medium">{o.order_code}</span>
-              {o.is_trial && <Badge variant="secondary">Đơn dùng thử</Badge>}
-              <span className="text-slate-500">{formatVnd(o.order_value_vnd)}</span>
-              <span className="ml-auto text-xs text-slate-500">{new Date(o.created_at).toLocaleString("vi-VN")}</span>
-            </div>
-            <ul className="pl-1">
-              {o.items.map((i, n) => {
-                const active = o.active_requests.find((r) => r.item_id === i.item_id);
-                return (
-                  <li key={i.item_id} className="flex justify-between gap-2">
-                    <span>
-                      {labels(o.items)[n]} · <span className="text-slate-500">{formatVnd(i.price_vnd)}</span>
-                    </span>
-                    <span className="text-slate-500">
-                      {active ? (active.label ? LABEL_VI[active.label] : REQUEST_STATUS_VI[active.status]) : "Chưa có yêu cầu"}
-                    </span>
-                  </li>
-                );
-              })}
-            </ul>
-          </CardContent>
-        </Card>
+        <OrderCard key={o.order_code} order={o} products={products.data?.items ?? []} />
       ))}
     </div>
   );

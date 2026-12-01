@@ -20,7 +20,7 @@ Tài liệu này mô tả luồng mà nhóm đã chốt và cách web gọi API 
    | Tab | Nội dung | Người bán làm được |
    |---|---|---|
    | Sản phẩm | Các sản phẩm của shop. Mỗi sản phẩm có tên, giá và 1–3 ảnh chụp | Thêm sản phẩm mới bất kỳ lúc nào |
-   | Đơn hàng | Các đơn đã bán. Mỗi đơn có mã đơn, giá đơn, các món trong đơn và giá từng món; 1–10 món, **được trùng sản phẩm** | Thêm đơn mới; tạo đơn dùng thử |
+   | Đơn hàng | Các đơn đã bán. Mỗi đơn có mã đơn, giá đơn, các món trong đơn và giá từng món; 1–10 dòng, mỗi dòng một sản phẩm khác nhau kèm số lượng (1–99) | Thêm đơn mới; tạo đơn dùng thử |
    | Yêu cầu hoàn hàng | Các yêu cầu người mua gửi tới, mỗi món đã qua AI thẩm định | Xem căn cứ, quyết định từng món, mở lại, xóa ảnh |
    | Link và mã QR | Link cố định và mã QR của shop | Sao chép link, tải ảnh QR để in hoặc gắn vào trang shop |
 
@@ -50,7 +50,7 @@ Tài liệu này mô tả luồng mà nhóm đã chốt và cách web gọi API 
 | Mật khẩu | Bắt buộc khi tạo tài khoản, tối thiểu 8 ký tự | Không có mật khẩu thì không đăng nhập được |
 | Giá đơn | Server tự tính bằng tổng giá các món. Form không có ô nhập giá đơn | Tránh giá đơn lệch với giá món |
 | Giá từng món | Mặc định lấy giá hiện tại của sản phẩm; người bán sửa được trong form tạo đơn (ví dụ giảm giá) | Giá bán thực tế có thể khác giá niêm yết |
-| Sản phẩm trùng | Mỗi đơn vị là một dòng riêng, có `item_id` riêng, và được hoàn riêng. Ví dụ đơn 2 cốc giống nhau thì có 2 dòng, người mua hoàn được 1 hoặc cả 2 | Đúng ý "tối đa 10 sản phẩm, kể cả trùng" |
+| Số lượng | Một dòng đơn là một sản phẩm kèm số lượng (1–99); một đơn không có hai dòng cùng sản phẩm. Hoàn hàng tính theo cả dòng: người mua chụp một chiếc, kết luận áp cho toàn bộ số lượng (`docs/11-ui-changes.md` mục 1) | Bỏ cách cũ "mỗi chiếc một dòng" |
 | Nhập sai mã đơn | Cho nhập lại. Sai 5 lần trong 10 phút từ một IP thì khóa tạm, hiện thời gian chờ | Chặn dò mã đơn (`docs/plan.md` mục 3.12) |
 | Liên hệ người mua | Họ tên và email. Không còn số điện thoại người mua | Theo luồng đã chốt |
 | Ô đồng ý | Vẫn bắt buộc: dữ liệu và camera dùng để làm gì, ảnh tự xóa sau 7 ngày | Cam kết dữ liệu cá nhân (`AGENTS.md` quy tắc 9) |
@@ -65,15 +65,15 @@ Phiên điều phối làm các thay đổi này trong một PR hợp đồng, s
 |---|---|---|---|
 | CR-1 | Tài khoản người bán | `SellerRegisterRequest`: `full_name`, `phone`, `shop_name`, `password` | Thêm `email` (bắt buộc, chữ thường, tối đa 254 ký tự). `SellerProfile` cũng có `email`. Đăng nhập giữ nguyên |
 | CR-2 | Sản phẩm | `name`, `image_ids` | Thêm `price_vnd` (số nguyên VND, 1 – 1.000.000.000) vào `ProductCreateRequest` và `Product` |
-| CR-3 | Tạo đơn | `product_ids` không trùng; `order_value_vnd` người bán nhập, tùy chọn | `items`: 1–10 dòng `{product_id, price_vnd?}`, **được trùng** `product_id`; thiếu `price_vnd` thì lấy giá sản phẩm. Bỏ `order_value_vnd` khỏi body |
+| CR-3 | Tạo đơn | `product_ids` không trùng; `order_value_vnd` người bán nhập, tùy chọn | `items`: 1–10 dòng `{product_id, quantity?, price_vnd?}`; `product_id` **không** được lặp (đổi ở T03, xem `docs/11-ui-changes.md`); thiếu `price_vnd` thì lấy giá sản phẩm. Bỏ `order_value_vnd` khỏi body |
 | CR-3 | Đơn | `items[]`: `product_id`, `product_name`; khóa theo `product_id` | `items[]`: `item_id`, `product_id`, `product_name`, `price_vnd`. `item_id` là `i1`–`i10` theo thứ tự dòng. `order_value_vnd` bắt buộc, bằng tổng `price_vnd`. `active_requests` khóa theo `item_id` |
 | CR-4 | Tra mã đơn | Món có `product_id`, `product_name`, `images`, `has_active_request` | Thêm `item_id` và `price_vnd` cho mỗi dòng |
 | CR-5 | Gửi yêu cầu | `buyer_phone`; `items[]`: `product_id`, `complaint_text`; lỗi `product_not_in_order` | `buyer_email` thay `buyer_phone`. `items[]`: `item_id`, `complaint_text`, không trùng `item_id`. Lỗi đổi thành `item_not_in_order` |
 | CR-6 | Yêu cầu và quyết định | Món trong `RequestDetail`, `RequestSummary`, `DecisionRequest` theo `product_id`; `buyer` gồm `full_name`, `phone` | Theo `item_id` (vẫn kèm `product_id`, `product_name`, thêm `price_vnd`). `buyer` gồm `full_name`, `email` |
-| CR-7 | Payload AI và nhịp | Món trong phân loại, thử thách, thẩm định theo `product_id`; `BeatView.product_names` | Theo `item_id`; payload AI có thêm `item_label` cho mỗi đơn vị (cùng cách đặt tên với `item_labels`). `BeatView` thêm `item_labels`, ví dụ `["Cốc gốm men lam (món 2/2)"]`, để người mua biết chụp đơn vị nào khi có món trùng |
+| CR-7 | Payload AI và nhịp | Món trong phân loại, thử thách, thẩm định theo `product_id`; `BeatView.product_names` | Theo `item_id`; payload AI có thêm `item_label` cho mỗi đơn vị (cùng cách đặt tên với `item_labels`). `BeatView` thêm `item_labels`: tên sản phẩm của từng dòng cần chụp (sau T03 không còn hậu tố theo đơn vị) |
 | CR-8 | Nhịp bổ sung (P1) | Chưa có | `beat_role` thêm `extra`; `capture_session_status` thêm `assessing` và `extra_pending`; `request_status` thêm `awaiting_extra`. Chi tiết ở mục 5.5 |
 
-Ghi chú cho backend về món trùng: với nhiều đơn vị của cùng một sản phẩm, thẩm định một đơn vị phải xem cả khung cận cảnh của các đơn vị cùng loại. Như vậy hệ thống bắt được trường hợp người mua chụp cùng một chiếc cốc vỡ hai lần để đòi hoàn hai chiếc. Trong hợp đồng: `AssessInput.sibling_closeup_keys` (tối đa 3 khung), ảnh căn cứ `sibling_1`–`sibling_3`, và luật cứng `duplicate_unit`; trang kết luận hiện luật này như các luật cứng khác.
+Ghi chú về sản phẩm có nhiều chiếc: từ T03 mỗi dòng đơn là một sản phẩm kèm số lượng, người mua chụp một chiếc và kết luận áp cho cả dòng, nên không còn thẩm định "đơn vị cùng loại". Các tên `AssessInput.sibling_closeup_keys`, ảnh căn cứ `sibling_1`–`sibling_3` và luật cứng `duplicate_unit` còn trong hợp đồng nhưng server không dùng; web không có xử lý riêng cho chúng.
 
 ## 3. Trang và route
 
@@ -115,17 +115,17 @@ Số endpoint theo bảng ở `docs/contracts/api.md`.
 
 ### 4.3 Tab Đơn hàng
 
-- **Danh sách (12):** mã đơn, ngày tạo, giá đơn, các món (tên và giá), và trạng thái yêu cầu của từng món lấy từ `active_requests`. Gắn nhãn "Dùng thử" cho đơn có `is_trial`.
+- **Danh sách (12):** mã đơn, ngày tạo, giá đơn, các món (tên và giá), và thành tiền từng dòng. Gắn nhãn "Dùng thử" cho đơn có `is_trial`. Từ T03, ghi chú trạng thái yêu cầu của từng món (lấy từ `active_requests`) nằm ở tab Yêu cầu hoàn hàng, không ở đây: xem `docs/11-ui-changes.md` mục 3.2 và 3.3.
 - **Form tạo đơn (10):**
   - Mã đơn: nút "Gợi ý mã" gọi (9).
-  - Danh sách dòng: mỗi dòng chọn một sản phẩm; giá tự điền theo giá sản phẩm và sửa được. Có nút thêm dòng và xóa dòng. Tối thiểu 1, tối đa 10 dòng; được chọn cùng một sản phẩm ở nhiều dòng.
+  - Danh sách dòng: mỗi dòng chọn một sản phẩm; giá tự điền theo giá sản phẩm và sửa được. Có nút thêm dòng và xóa dòng. Tối thiểu 1, tối đa 10 dòng; mỗi sản phẩm chỉ chọn một lần, kèm số lượng 1–99 (nút − và +). Chi tiết giao diện, kể cả sửa và xóa đơn: `docs/11-ui-changes.md` mục 3.2.
   - Giá đơn hiện là tổng các dòng, chỉ để xem; server tự tính lại.
   - Lỗi `order_code_taken`: "Mã đơn đã có trong shop".
 - **Nút "Tạo đơn dùng thử" (11):** tạo một đơn từ sản phẩm mẫu. Sau khi tạo, hiện mã đơn to, có nút sao chép, kèm link shop, để giám khảo thử ngay.
 
 ### 4.4 Tab Yêu cầu hoàn hàng
 
-**Hộp yêu cầu (13).**
+**Hộp yêu cầu (13).** Từ T03 tab này quản lý theo đơn hàng (ghép 12 và 13, mở các lần gửi bằng `order_code=`): `docs/11-ui-changes.md` mục 3.3 thắng phần dưới đây.
 - Mỗi dòng là một yêu cầu: thời gian, mã đơn, các món (tên kèm nhãn của từng món), trạng thái, nhãn và điểm của yêu cầu.
 - Server đã xếp sẵn theo rủi ro, nên web giữ nguyên thứ tự.
 - Bộ lọc dạng tab:
@@ -191,7 +191,7 @@ Chỉ làm khi mọi việc P0 đã xong và đã qua tổng duyệt.
 
 Tất cả trên một trang:
 
-- **Danh sách món** theo thứ tự trong đơn: ảnh, tên, giá. Món trùng hiện số thứ tự, ví dụ "Cốc gốm men lam (1/2)" và "(2/2)".
+- **Danh sách món** theo thứ tự trong đơn: ảnh, tên kèm số lượng (ví dụ "Cốc gốm men lam x2"), giá. Chọn theo sản phẩm; sản phẩm có số lượng lớn hơn 1 hiện chú thích "chỉ cần chụp 1 chiếc" (`docs/11-ui-changes.md` mục 4.1).
 - **Món có `has_active_request: true`:** mờ đi, checkbox bị khóa, kèm dòng "Món này đã gửi yêu cầu".
 - **Tích chọn một món:** ô khiếu nại của món đó hiện ngay bên dưới; bỏ tích thì ô ẩn đi. Khiếu nại dài 5–1000 ký tự. Gợi ý: "Mô tả lỗi: vỡ, rách, sai màu, sai cỡ, thiếu món…".
 - **Thông tin người mua:** họ tên, email.
@@ -294,7 +294,7 @@ Các quy tắc này lấy từ `AGENTS.md`. Reviewer chặn merge nếu vi phạ
 ## 9. Checklist nghiệm thu phần web
 
 - [ ] Tạo tài khoản, đăng nhập, đăng xuất chạy với API thật.
-- [ ] Tạo sản phẩm có giá và 1–3 ảnh; tạo đơn 1–10 dòng, có dòng trùng sản phẩm; giá đơn bằng tổng.
+- [ ] Tạo sản phẩm có giá và 1–3 ảnh; tạo đơn 1–10 dòng, mỗi dòng một sản phẩm khác nhau kèm số lượng; giá đơn bằng tổng thành tiền các dòng.
 - [ ] "Tạo đơn dùng thử" ra mã đơn mới, sao chép được.
 - [ ] Link và QR quét được bằng camera mặc định của iPhone và Android.
 - [ ] Người mua: mã sai báo lỗi và cho nhập lại; sai 5 lần thì hiện thời gian chờ.

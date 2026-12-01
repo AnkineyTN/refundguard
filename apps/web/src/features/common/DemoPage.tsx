@@ -18,8 +18,8 @@ export default function DemoPage() {
         <CardHeader>
           <CardTitle>Dùng thử Thật Không?</CardTitle>
           <CardDescription>
-            1. Đăng nhập tài khoản dùng thử và bấm "Tạo đơn dùng thử" để có mã đơn riêng. 2. Mở link shop trên điện thoại, nhập mã đơn, chọn một hoặc nhiều món và chụp theo hướng dẫn (1 món: 3 nhịp). 3. Quay lại
-            hộp yêu cầu để xem kết luận và ra quyết định.
+            1. Đăng nhập tài khoản dùng thử và bấm "Tạo đơn dùng thử" để có mã đơn riêng. 2. Mở link shop trên điện thoại, nhập mã đơn, chọn một hoặc nhiều sản phẩm và chụp theo hướng dẫn (chỉ cần chụp 1 chiếc mỗi sản phẩm; 1 sản phẩm: 3 nhịp). 3. Quay lại
+            tab Yêu cầu hoàn hàng để xem kết luận và ra quyết định.
           </CardDescription>
         </CardHeader>
         <CardContent className="flex flex-col items-center gap-3 sm:flex-row sm:items-start">
@@ -30,7 +30,7 @@ export default function DemoPage() {
             <Link className={buttonVariants({ variant: "outline" })} to="/seller/login">
               Đăng nhập người bán (SĐT 0912345678, mật khẩu demo1234)
             </Link>
-            <p className="text-slate-500">Mã đơn có sẵn: DH-7K2Q9M (2 món), DH-3P8XWA (1 món), DH-CUP2X2 (2 cốc giống nhau + 1 tai nghe), DH-TRIAL2 (1 món đã có yêu cầu).</p>
+            <p className="text-slate-500">Mã đơn có sẵn: DH-7K2Q9M (2 sản phẩm), DH-3P8XWA (1 sản phẩm), DH-CUP2X2 (2 cốc + 1 tai nghe), DH-TRIAL2 (1 sản phẩm đã có yêu cầu).</p>
           </div>
         </CardContent>
       </Card>
