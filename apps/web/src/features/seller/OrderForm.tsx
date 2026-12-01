@@ -167,6 +167,9 @@ export function OrderForm({
               </div>
               <div className="flex flex-wrap items-center gap-2.5 pl-8">
                 <div className="flex items-center gap-1">
+                  <span className="mr-0.5 text-xs font-medium text-slate-500 dark:text-slate-400" aria-hidden>
+                    Số lượng
+                  </span>
                   <Button type="button" variant="outline" size="icon" aria-label={`Giảm số lượng dòng ${n + 1}`} disabled={qtyOf(l) <= QUANTITY_MIN} onClick={() => step(l, -1)}>
                     −
                   </Button>

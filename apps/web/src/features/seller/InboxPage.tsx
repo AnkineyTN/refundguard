@@ -7,7 +7,7 @@ import { LabelBadge } from "@/components/LabelBadge";
 import { Alert } from "@/components/ui/alert";
 import { Badge } from "@/components/ui/badge";
 import { Card, CardContent } from "@/components/ui/card";
-import { lineLabel } from "@/lib/items";
+import { LineName } from "@/components/LineName";
 import { ordersByRisk } from "@/lib/orderRisk";
 import { LABEL_VI, REQUEST_STATUS_VI } from "@/lib/sellerLabels";
 import { cn } from "@/lib/utils";
@@ -54,7 +54,11 @@ function Submissions({ orderCode }: { orderCode: OrderCode }) {
                 <Badge variant="secondary">{REQUEST_STATUS_VI[r.status]}</Badge>
               </span>
             </span>
-            <span className="font-medium text-slate-800 dark:text-slate-200">{r.items.map(lineLabel).join(", ")}</span>
+            <span className="flex flex-wrap items-center gap-x-3 gap-y-1 font-medium text-slate-800 dark:text-slate-200">
+              {r.items.map((i) => (
+                <LineName key={i.item_id} line={i} />
+              ))}
+            </span>
             {r.product_mismatch && <span className="text-xs font-medium text-amber-700 dark:text-amber-400">Có sản phẩm không khớp lời khiếu nại</span>}
           </Link>
         </li>

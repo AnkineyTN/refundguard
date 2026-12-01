@@ -34,19 +34,15 @@ describe("DecisionPanel", () => {
     expect(onChange).toHaveBeenLastCalledWith(null);
   });
 
-  it("shows the 3 reply drafts, each one copyable", async () => {
-    const writeText = vi.fn().mockResolvedValue(undefined);
-    Object.defineProperty(navigator, "clipboard", { value: { writeText }, configurable: true });
+  it("has no canned replies to copy: the buyer gets an email built from the decisions", () => {
     render(<DecisionPanel item={trusted} status="ready" value={null} onChange={vi.fn()} />);
-    const copies = screen.getAllByRole("button", { name: "Sao chép" });
-    expect(copies).toHaveLength(3);
-    await userEvent.click(copies[0]!);
-    expect(writeText).toHaveBeenCalledWith(trusted.verdict!.reply_drafts.refund);
+    expect(screen.queryByText("Tin nhắn soạn sẵn")).not.toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "Sao chép" })).not.toBeInTheDocument();
+    expect(screen.queryByText(trusted.verdict!.reply_drafts.refund)).not.toBeInTheDocument();
   });
 
-  it("group (c) has no drafts but can still be decided", () => {
+  it("group (c) can still be decided", () => {
     render(<DecisionPanel item={groupC} status="ready" value={null} onChange={vi.fn()} />);
-    expect(screen.queryByText("Tin nhắn soạn sẵn")).not.toBeInTheDocument();
     expect(screen.getByRole("button", { name: "Hoàn tiền" })).toBeEnabled();
   });
 });

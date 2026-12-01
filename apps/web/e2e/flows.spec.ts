@@ -18,7 +18,7 @@ test("E-01 multi-line order: buyer claims line 2, seller refunds that item", asy
   await sellerOpensLatest(page);
   await expect(itemBadge(page)).toContainText("Đáng tin", { timeout: 15_000 });
   await page.getByRole("button", { name: "Hoàn tiền" }).click();
-  await page.getByRole("button", { name: "Gửi quyết định cho 1 món" }).click();
+  await page.getByRole("button", { name: "Gửi quyết định cho 1 sản phẩm" }).click();
   await expect(page.getByTestId("decided")).toContainText("Hoàn tiền");
 });
 
@@ -66,7 +66,10 @@ test("E-01 broken + missing in one request: 3 beats, seller sees both items and 
   await expect(itemBadge(page)).toContainText("Đáng tin", { timeout: 15_000 });
   await page.getByTestId("item-card-i1").getByRole("button", { name: "Hoàn tiền" }).click();
   await page.getByTestId("item-card-i2").getByRole("button", { name: "Từ chối" }).click();
-  await page.getByRole("button", { name: "Gửi quyết định cho 2 món" }).click();
+  await expect(page.getByTestId("decision-chip-i1")).toContainText("Hoàn tiền");
+  await expect(page.getByTestId("decision-chip-i2")).toContainText("Từ chối");
+  await page.getByRole("button", { name: "Gửi quyết định cho 2 sản phẩm" }).click();
+  await expect(page.getByTestId("decision-email-sent")).toContainText("Đã gửi email kết quả tới");
   await expect(page.getByTestId("item-card-i2").getByTestId("decided")).toContainText("Từ chối");
   await expect(page.getByTestId("item-card-i1").getByTestId("decided")).toContainText("Hoàn tiền");
 });

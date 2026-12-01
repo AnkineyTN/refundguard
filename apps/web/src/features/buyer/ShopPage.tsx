@@ -8,7 +8,6 @@ import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Input, Label } from "@/components/ui/form";
 import { formatVnd } from "@/lib/items";
-import { getOrderDiscountMeta } from "@/lib/orderDiscounts";
 import { useCreateRequest, useLookupMutation, useShop } from "@/queries/buyer";
 import type { ClaimedState } from "./claimed";
 import { ItemPicker, pickedItems } from "./ItemPicker";
@@ -126,15 +125,8 @@ function ClaimStep({
   const [consent, setConsent] = useState(false);
   const items = pickedItems(order.items, picked);
   const emailOk = EMAIL_RE.test(email.trim());
-  const discountMeta = getOrderDiscountMeta(order.order_code);
-  const itemsSubtotal = order.items.reduce((sum, item) => {
-    const saved = discountMeta?.items[item.product_id];
-    const unit = saved ? Math.round(saved.basePriceVnd * (1 - saved.lineDiscountPct / 100)) : item.price_vnd;
-    return sum + unit * item.quantity;
-  }, 0);
-  const orderTotalAfterDiscount = order.items.reduce((sum, item) => sum + item.price_vnd * item.quantity, 0);
-  const orderDiscountPct = discountMeta?.orderDiscountPct ?? 0;
-  const orderDiscountSavings = Math.max(0, itemsSubtotal - orderTotalAfterDiscount);
+  // Stored prices are net of every discount: each refund value comes straight from them.
+  const refundTotal = order.items.filter((i) => i.item_id in picked).reduce((sum, item) => sum + item.price_vnd * item.quantity, 0);
   const fieldErr = (f: string) =>
     isApiError(create.error, "validation_failed") ? create.error.details.fields?.find((x) => x.field === f)?.message_vi : undefined;
 
@@ -185,24 +177,12 @@ function ClaimStep({
           }}
         >
           {notice && <Alert tone="warning">{notice}</Alert>}
-          <ItemPicker items={order.items} orderCode={order.order_code} value={picked} onChange={setPicked} />
+          <ItemPicker items={order.items} value={picked} onChange={setPicked} />
           <div className="flex flex-col gap-1.5 rounded-xl border border-slate-200/80 bg-slate-50/70 p-3 text-sm dark:border-slate-800 dark:bg-slate-900/60" data-testid="buyer-order-summary">
-            {(orderDiscountPct > 0 || orderDiscountSavings > 0) && (
-              <>
-                <div className="flex justify-between text-slate-600 dark:text-slate-400">
-                  <span>Tạm tính</span>
-                  <span>{formatVnd(itemsSubtotal)}</span>
-                </div>
-                <div className="flex justify-between text-emerald-600 dark:text-emerald-400">
-                  <span>Khuyến mãi đơn {orderDiscountPct > 0 ? `(${orderDiscountPct}%)` : ""}</span>
-                  <span>-{formatVnd(orderDiscountSavings)}</span>
-                </div>
-              </>
-            )}
             <div className="flex justify-between font-semibold text-slate-900 dark:text-slate-100">
-              <span>Tổng giá trị đơn</span>
-              <span className="text-indigo-600 dark:text-indigo-400" data-testid="buyer-order-total">
-                {formatVnd(orderTotalAfterDiscount)}
+              <span>Tổng giá trị hoàn trả</span>
+              <span className="text-indigo-600 dark:text-indigo-400" data-testid="buyer-refund-total">
+                {formatVnd(refundTotal)}
               </span>
             </div>
           </div>

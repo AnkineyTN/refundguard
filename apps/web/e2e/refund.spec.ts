@@ -2,7 +2,7 @@ import { expect, test } from "@playwright/test";
 import { createCupOrder, fillBuyerAndSend, sellerLogin, shot } from "./helpers";
 
 /**
- * W04 (docs/11-ui-changes.md §3–4): the seller sells Cốc gốm men lam x3, the buyer claims that line with one photo
+ * W04 (docs/11-ui-changes.md §3–4): the seller sells 3 Cốc gốm men lam, the buyer claims that line with one photo
  * session, and the seller finds the order in "Yêu cầu hoàn hàng", opens its submission and reads the assessment.
  */
 test("W04 flow: order with quantity 3 → buyer picks it and shoots one unit → seller opens it from the requests tab", async ({ page }) => {
@@ -13,7 +13,9 @@ test("W04 flow: order with quantity 3 → buyer picks it and shoots one unit →
   await page.goto("/s/k7m4q2xa?latency=fast&scenario=all_pass");
   await page.getByLabel("Mã đơn hàng").fill(code);
   await page.getByRole("button", { name: "Xác nhận" }).click();
-  await expect(page.getByText("Cốc gốm men lam x3")).toBeVisible();
+  await expect(page.getByText("Cốc gốm men lam", { exact: true })).toBeVisible();
+  await expect(page.getByTestId("quantity-tag")).toHaveText("SL: 3");
+  await expect(page.getByTestId("item-refund-i1")).toHaveText("360.000 ₫");
   await page.getByRole("checkbox", { name: "Cốc gốm men lam", exact: true }).check();
   await expect(page.getByTestId("quantity-note-i1")).toHaveText("Bạn chỉ cần chụp 1 chiếc bị lỗi. Nếu được chấp nhận, cả 3 chiếc Cốc gốm men lam sẽ được hoàn.");
   await page.getByLabel("Món này gặp vấn đề gì?").fill("Một chiếc cốc bị nứt ở quai.");
@@ -53,14 +55,15 @@ test("W04 flow: order with quantity 3 → buyer picks it and shoots one unit →
   await card.getByRole("button", { name: `Đơn ${code}` }).click();
   const submission = card.locator('[data-testid^="submission-"]');
   await expect(submission).toHaveCount(1);
-  await expect(submission).toContainText("Cốc gốm men lam x3");
+  await expect(submission).toContainText("Cốc gốm men lam");
+  await expect(submission.getByTestId("quantity-tag")).toHaveText("SL: 3");
   await shot(page, "seller-requests");
 
   // The submission opens the assessment: value of the whole line, label, signals.
   await submission.click();
   const item = page.getByTestId("item-card-i1");
-  await expect(item.getByRole("heading", { name: /Cốc gốm men lam x3/ })).toBeVisible();
-  await expect(item.getByTestId("refund-value")).toHaveText("Giá trị hoàn: 360.000 ₫ (120.000 ₫ x 3)");
+  await expect(item.getByRole("heading", { name: /Cốc gốm men lam/ })).toBeVisible();
+  await expect(item.getByTestId("refund-value")).toHaveText("Số lượng: 3 · Giá trị hoàn: 360.000 ₫ (120.000 ₫ / chiếc)");
   await expect(item.getByTestId("label-badge")).toContainText("Đáng tin", { timeout: 15_000 });
   await expect(item.getByTestId("signal-challenge_compliance")).toBeVisible();
   await shot(page, "seller-verdict");
@@ -74,7 +77,7 @@ test("W04 flow: order with quantity 3 → buyer picks it and shoots one unit →
   // The orders tab has no refund note and the order is locked.
   await page.getByRole("link", { name: "Đơn hàng", exact: true }).click();
   const orderCard = page.getByTestId(`order-card-${code}`);
-  await expect(orderCard).toContainText("Cốc gốm men lam x3");
+  await expect(orderCard.getByTestId("order-line-row")).toContainText("Cốc gốm men lamSL: 3");
   await expect(orderCard).not.toContainText(/Đáng tin|Nghi giả|Cần thêm bằng chứng|Đã có kết luận|Đang thẩm định|Chưa có yêu cầu/);
   await expect(orderCard.getByRole("button", { name: "Sửa", exact: true })).toBeDisabled();
   await expect(orderCard.getByRole("button", { name: "Xóa", exact: true })).toBeDisabled();
