@@ -44,12 +44,18 @@ test("W04 seller: order with a line of quantity 3 → edit it → delete it; an 
 test("W04 seller: a product used by an order is locked; an unused one can be edited and deleted", async ({ page }) => {
   await sellerLogin(page, { reset: true });
   await page.getByRole("link", { name: "Sản phẩm", exact: true }).click();
-  const used = page.locator('[data-testid^="product-card-"]', { hasText: "Bình gốm men lam" });
+  // Pick a card by its own test id before touching it: once a card is in edit mode its name is only in an input's
+  // value, so a filter on text no longer finds it.
+  const cardOf = async (name: string) => {
+    const id = await page.locator('[data-testid^="product-card-"]', { hasText: name }).getAttribute("data-testid");
+    return page.getByTestId(id!);
+  };
+  const used = await cardOf("Bình gốm men lam");
   await expect(used.getByRole("button", { name: "Sửa", exact: true })).toBeDisabled();
   await expect(used.getByRole("button", { name: "Xóa", exact: true })).toBeDisabled();
   await expect(used).toContainText("Sản phẩm đã có trong đơn hàng nên không sửa hay xóa được.");
 
-  const free = page.locator('[data-testid^="product-card-"]', { hasText: "Đĩa gốm men ngọc" });
+  const free = await cardOf("Đĩa gốm men ngọc");
   await free.getByRole("button", { name: "Sửa", exact: true }).click();
   const edit = free.getByTestId("product-edit-form");
   await edit.getByLabel("Giá (VND)").fill("300000");

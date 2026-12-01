@@ -33,7 +33,12 @@ describe("OrdersPage", () => {
     const rows = cup.getAllByTestId("order-line-row");
     expect(rows[0]).toHaveTextContent("Cốc gốm men lam x2 · 240.000 ₫");
     expect(rows[1]).toHaveTextContent("Tai nghe không dây x1 · 650.000 ₫");
-    expect(cup.getByTestId("order-value")).toHaveTextContent("890.000 ₫");
+    // The total closes the card body: it follows the last line row, in the element right after the list of lines.
+    const total = cup.getByTestId("order-value");
+    expect(total).toHaveTextContent("890.000 ₫");
+    expect(rows[1]!.compareDocumentPosition(total) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    expect(rows[1]!.closest("ul")!.nextElementSibling).toContainElement(total);
+    expect(cup.getAllByTestId("order-value")).toHaveLength(1);
     // DH-TRIAL2 has an open request on its first line; the order list says nothing about it.
     const trial = await card("DH-TRIAL2");
     expect(trial.queryByText("Chưa có yêu cầu")).not.toBeInTheDocument();
