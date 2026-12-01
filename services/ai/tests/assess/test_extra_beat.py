@@ -70,14 +70,15 @@ def test_the_extra_image_is_in_the_evidence_and_in_the_prompt() -> None:
     assert schema_errors(verdict) == []
 
 
-def test_the_extra_image_follows_the_best_frame_of_its_check() -> None:
+@pytest.mark.parametrize("index", [0, 1])
+def test_the_extra_image_follows_the_best_frame_of_its_check(index: int) -> None:
     def best_frame(raw: dict[str, Any]) -> None:
         extra = beat_of(raw, "extra")
-        extra["attempts"][0]["check"]["best_frame_index"] = 2
+        extra["attempts"][0]["check"]["best_frame_index"] = index
 
     verdict, _client, _reader = verdict_of(add_extra_beat(), best_frame)
     extra = next(image for image in verdict.evidence_images if image.slot is ImageSlot.extra)
-    assert extra.s3_key.endswith("/b4-a1-f2.jpg")
+    assert extra.s3_key.endswith(f"/b4-a1-f{index}.jpg")
 
 
 def test_the_prompt_tells_the_model_what_the_extra_photo_is() -> None:

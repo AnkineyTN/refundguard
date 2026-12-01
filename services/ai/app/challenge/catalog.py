@@ -47,6 +47,9 @@ NO_EXTRA_TEMPLATE_SIGNALS = frozenset({SignalKey.challenge_compliance, SignalKey
 SIZE_LABEL_TEMPLATE_ID = "size_label"
 """The template that photographs the size label; a size complaint (b) uses it (docs/contracts/ai.md section 4)."""
 
+EXTRA_SAME_OBJECT_TEMPLATE_ID = "extra_same_object"
+"""The extra template that also asks for the whole item and, for a group (a) item, the damage in one frame."""
+
 MAX_TEMPLATES = 10
 MIN_ACCURACY_PCT = 90
 """A template that A1 measured below this does not belong in the catalog."""

@@ -97,9 +97,18 @@ def test_a_tie_goes_to_fail_before_unclear() -> None:
 def test_a_tie_between_equal_statuses_goes_to_the_first_signal_of_the_table() -> None:
     verdict = make_input({"damage_consistency": "unclear", "same_object": "unclear"}).verdict
     assert weakest_signal(verdict) is SignalKey.same_object
+
+
+def test_a_larger_loss_wins_over_a_signal_that_comes_first() -> None:
+    # claim_match fail loses 40; challenge_compliance unclear loses 25: no tie
     verdict = make_input({"claim_match": "fail", "challenge_compliance": "unclear"}).verdict
-    # claim_match fail loses 40; challenge_compliance unclear loses 25
     assert weakest_signal(verdict) is SignalKey.claim_match
+
+
+def test_an_unclear_signal_that_loses_more_points_beats_a_fail_that_loses_fewer() -> None:
+    # challenge_compliance unclear loses 25 x 1; capture_integrity fail loses 10 x 2 = 20
+    verdict = make_input({"challenge_compliance": "unclear", "capture_integrity": "fail"}).verdict
+    assert weakest_signal(verdict) is SignalKey.challenge_compliance
 
 
 def test_pass_and_not_applicable_are_not_weak() -> None:

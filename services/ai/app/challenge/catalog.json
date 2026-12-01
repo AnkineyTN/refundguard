@@ -43,8 +43,8 @@
       "role": "extra",
       "wrong_item_kind": null,
       "random_params": ["fingers", "hand_side"],
-      "instruction_vi": "Đặt {product_name} và {damage_location_vi} trong cùng một khung, giơ {fingers} ngón tay ở bên {hand_side_vi}.",
-      "must_see_en": "Extra shot in one continuous scene. The whole item is inside the frame and the spot the buyer complains about is visible on it in the same frame (the part that differs from the order, for a wrong-item complaint). A hand next to the item shows exactly the requested number of fingers, on the requested side of the item: left or right as seen from the camera (the left of the image is left). It must be the same physical object as in the closeup.",
+      "instruction_vi": "Để cả {product_name} trong khung, thấy rõ {damage_location_vi}, giơ {fingers} ngón tay bên {hand_side_vi}.",
+      "must_see_en": "Extra shot in one continuous scene. The whole item is inside the frame, none of it cut by the edge. For a damage complaint, the damaged spot is also clearly visible on the item in the same frame. A hand next to the item shows exactly the requested number of fingers, on the requested side of the item: left or right as seen from the camera (the left of the image is left). It must be the same physical object as in the closeup.",
       "measured_accuracy_pct": null,
       "target_signal": "same_object"
     },
@@ -63,8 +63,8 @@
       "role": "extra",
       "wrong_item_kind": null,
       "random_params": ["fingers", "hand_side"],
-      "instruction_vi": "Đặt cả {product_name} ở mặt giống ảnh gốc của shop (logo, nhãn, màu), giơ {fingers} ngón tay ở bên {hand_side_vi}.",
-      "must_see_en": "Extra shot of the whole item on the side that the shop's reference photo shows, so its logo, label and colour can be compared with the reference photo. A hand next to the item shows exactly the requested number of fingers, on the requested side of the item: left or right as seen from the camera (the left of the image is left).",
+      "instruction_vi": "Quay mặt có logo hoặc nhãn của {product_name} về phía máy, để cả món trong khung, giơ {fingers} ngón tay bên {hand_side_vi}.",
+      "must_see_en": "Extra shot of the item with the side that has its logo or label turned toward the camera. A hand next to the item shows exactly the requested number of fingers, on the requested side of the item: left or right as seen from the camera (the left of the image is left).",
       "measured_accuracy_pct": null,
       "target_signal": "reference_match"
     },

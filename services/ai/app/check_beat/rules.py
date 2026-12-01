@@ -15,7 +15,7 @@ from __future__ import annotations
 from collections.abc import Callable, Collection, Sequence
 from dataclasses import dataclass
 
-from app.challenge import SIZE_LABEL_TEMPLATE_ID
+from app.challenge import EXTRA_SAME_OBJECT_TEMPLATE_ID, SIZE_LABEL_TEMPLATE_ID
 from app.schemas.generated import (
     BeatCheckInput,
     BeatCheckOutcome,
@@ -143,10 +143,17 @@ def _extra_checks(
     """The checks of an extra beat: the item, then one group of checks per parameter its template draws.
 
     The same hints as the other roles. The item and the "same object as the closeup" check always apply; a
-    spot of damage is only asked for a group (a) item, since a group (b) item has no damage to see.
+    spot of damage is only asked for a group (a) item, since a group (b) item has no damage to see. The template
+    ``extra_same_object`` also asks for the whole item (and the damage of a group (a) item) in the frame.
     """
     params = beat_input.params
     checks: list[tuple[HintCode, Check]] = [(HintCode.product_not_visible, lambda: seen.product_visible)]
+    has_damage_to_see = not all(item.group is ComplaintGroup.wrong_item for item in beat_input.items)
+    if beat_input.template_id == EXTRA_SAME_OBJECT_TEMPLATE_ID:
+        # This template shows the whole item with its damage in one frame, which is what ties the shot to the closeup.
+        checks.append((HintCode.whole_product_not_visible, lambda: seen.whole_product_visible))
+        if has_damage_to_see:
+            checks.append((HintCode.damage_not_visible, lambda: seen.damage_visible))
     points = BeatParamKey.point_from in random_params
     if random_params & {BeatParamKey.fingers, BeatParamKey.hand_side} or points:
         checks.append((HintCode.hand_not_visible, lambda: seen.hand_visible))
@@ -157,7 +164,7 @@ def _extra_checks(
     if points:
         checks.append((HintCode.not_pointing, lambda: seen.points_at_damage))
         checks.append((HintCode.wrong_point_direction, lambda: _equals(seen.pointing_from, params.point_from)))
-        if not all(item.group is ComplaintGroup.wrong_item for item in beat_input.items):
+        if has_damage_to_see:
             checks.append((HintCode.damage_not_visible, lambda: seen.damage_visible))
     if BeatParamKey.rotate in random_params:
         checks.append((HintCode.view_not_changed, lambda: seen.view_changed))

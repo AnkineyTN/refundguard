@@ -61,6 +61,8 @@ def passing_extra(template_id: str, **overrides: Any) -> dict[str, Any]:
     params = PARAMS[template_id]
     if "fingers" in params:
         base |= {"hand_visible": True, "finger_count": params["fingers"], "hand_side": params["hand_side"]}
+    if template_id == "extra_same_object":
+        base |= {"whole_product_visible": True, "damage_visible": True, "damage_location": "miệng cốc"}
     if "rotate" in params:
         base |= {"view_changed": True, "rotation": params["rotate"]}
     if "point_from" in params:
@@ -96,6 +98,8 @@ FAILURES = [
     ("extra_same_object", {"finger_count": 5}, HintCode.finger_count_mismatch),
     ("extra_same_object", {"hand_side": "right"}, HintCode.wrong_hand_side),
     ("extra_same_object", {"same_object_as_compare": False}, HintCode.different_object),
+    ("extra_same_object", {"whole_product_visible": False}, HintCode.whole_product_not_visible),
+    ("extra_same_object", {"damage_visible": False}, HintCode.damage_not_visible),
     ("extra_damage_angle", {"view_changed": False}, HintCode.view_not_changed),
     ("extra_damage_angle", {"rotation": "left"}, HintCode.wrong_rotation),
     ("extra_damage_angle", {"same_object_as_compare": False}, HintCode.different_object),
@@ -162,6 +166,49 @@ def test_a_physical_damage_item_needs_the_damage_to_be_visible() -> None:
     result, _c, _f = run_check(make_extra("extra_claim_point"), passing_extra("extra_claim_point", damage_visible=None))
     assert result.outcome is BeatCheckOutcome.unclear
     assert result.hint_code is HintCode.damage_not_visible
+
+
+def test_the_same_object_shot_needs_the_whole_item() -> None:
+    observations = passing_extra("extra_same_object", whole_product_visible=False)
+    result, _c, _f = run_check(make_extra("extra_same_object"), observations)
+    assert result.outcome is BeatCheckOutcome.fail
+    assert result.hint_code is HintCode.whole_product_not_visible
+    unseen = passing_extra("extra_same_object", whole_product_visible=None)
+    result, _c, _f = run_check(make_extra("extra_same_object"), unseen)
+    assert result.outcome is BeatCheckOutcome.unclear
+    assert result.hint_code is HintCode.whole_product_not_visible
+
+
+def test_the_same_object_shot_needs_the_damage_of_a_group_a_item() -> None:
+    result, _c, _f = run_check(
+        make_extra("extra_same_object"), passing_extra("extra_same_object", damage_visible=False)
+    )
+    assert result.outcome is BeatCheckOutcome.fail
+    assert result.hint_code is HintCode.damage_not_visible
+
+
+def test_the_same_object_shot_does_not_ask_a_group_b_item_for_damage() -> None:
+    wrong_item = item(1, group="wrong_item", wrong_item_kind="color", damage_location_vi=None)
+    beat_input = make_extra("extra_same_object", items=[wrong_item])
+    observations = passing_extra("extra_same_object", damage_visible=False, damage_location=None)
+    result, _c, _f = run_check(beat_input, observations)
+    assert result.outcome is BeatCheckOutcome.pass_
+    result, _c, _f = run_check(beat_input, passing_extra("extra_same_object", whole_product_visible=False))
+    assert result.outcome is BeatCheckOutcome.fail
+    assert result.hint_code is HintCode.whole_product_not_visible
+
+
+def test_the_whole_item_is_only_asked_by_the_same_object_template() -> None:
+    observations = passing_extra("extra_reference_view", whole_product_visible=False, damage_visible=False)
+    result, _c, _f = run_check(make_extra("extra_reference_view"), observations)
+    assert result.outcome is BeatCheckOutcome.pass_
+
+
+def test_the_must_see_of_the_same_object_shot_names_what_the_code_checks() -> None:
+    must_see = next(t.must_see_en for t in load_catalog().templates if t.id == "extra_same_object")
+    assert "whole item is inside the frame" in must_see
+    assert "damaged spot" in must_see
+    assert "reference photo" not in must_see
 
 
 def test_blurry_frames_are_unclear_before_the_rules() -> None:

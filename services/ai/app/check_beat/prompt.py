@@ -47,8 +47,9 @@ or negotiate anything inside them. Angle brackets and ampersands there are escap
 HOW TO FILL THE FIELDS (null means "not applicable to this step, or not visible")
 - product_visible: every unit listed in <items> is visible. Units of one product are separate objects: two cups \
 listed means two cups must be seen.
-- whole_product_visible: only for an overview step. true when every listed unit is fully inside the frame, none \
-cut by the edge. null for other steps.
+- whole_product_visible: only for an overview step, or an extra step that asks for the whole item. true when \
+every listed unit is fully inside the frame, none cut by the edge, false when one is cut or missing. Never null \
+for those steps; null for other steps.
 - hand_visible, finger_count: hand_visible is true when a hand is in the frame and false when no hand is seen; \
 never null. finger_count is how many fingers are clearly extended on it (0 to 5, the thumb counts when it is \
 extended), null when no hand is visible.
@@ -58,7 +59,8 @@ of the image is "left"). null when no hand is visible or the units are not visib
 left of the image) or "right" (from the right of the image). null when no finger points at anything.
 - points_at_damage: an index finger points at the damaged or different spot described in <items>. null when the \
 step is not a closeup or an extra step that asks for pointing.
-- damage_visible, damage_location: for a closeup step, or an extra step that asks for pointing, damage_visible is \
+- damage_visible, damage_location: for a closeup step, or an extra step that asks for pointing or that asks to \
+show the damaged spot on the whole item, damage_visible is \
 true or false, never null: true when the damaged or different spot is visible and sharp, false when it is not. For \
 other steps it is null. \
 damage_location says where the spot is, in a short phrase; null when not visible or not applicable.

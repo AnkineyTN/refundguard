@@ -16,12 +16,19 @@ from app.challenge.builder import (
     high_value_threshold_vnd,
     split_groups,
 )
-from app.challenge.catalog import SIZE_LABEL_TEMPLATE_ID, extra_template, load_catalog, validate_catalog
+from app.challenge.catalog import (
+    EXTRA_SAME_OBJECT_TEMPLATE_ID,
+    SIZE_LABEL_TEMPLATE_ID,
+    extra_template,
+    load_catalog,
+    validate_catalog,
+)
 from app.challenge.errors import CatalogError, ChallengeError
 from app.challenge.wording import MAX_LOCATION_CHARS, render_instruction
 
 __all__ = [
     "DEFAULT_HIGH_VALUE_ORDER_VND",
+    "EXTRA_SAME_OBJECT_TEMPLATE_ID",
     "HIGH_VALUE_ENV",
     "MAX_LOCATION_CHARS",
     "SIZE_LABEL_TEMPLATE_ID",
