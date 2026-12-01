@@ -53,14 +53,14 @@ async def test_verify_claim_wrong_code(make_client: MakeClient) -> None:
     client, _ = make_client(lambda r: error_response(404, "order_not_found"))
     with pytest.raises(ToolError) as exc:
         await tools.verify_claim(client, SHOP, "DH-XXXXXX")
-        assert exc.value.to_result()["error"] == "order_not_found"
+    assert exc.value.to_result()["error"] == "order_not_found"
 
 
 async def test_verify_claim_locked(make_client: MakeClient) -> None:
     client, _ = make_client(lambda r: error_response(429, "lookup_locked", 420))
     with pytest.raises(ToolError) as exc:
         await tools.verify_claim(client, SHOP, "DH-XXXXXX")
-        assert exc.value.to_result() == {"error": "lookup_locked", "message_vi": "Lỗi thử.", "retry_after_s": 420}
+    assert exc.value.to_result() == {"error": "lookup_locked", "message_vi": "Lỗi thử.", "retry_after_s": 420}
 
 
 async def test_verify_claim_rejects_bad_input_without_calling_api(make_client: MakeClient) -> None:
@@ -68,7 +68,7 @@ async def test_verify_claim_rejects_bad_input_without_calling_api(make_client: M
     for shop, code in [("../etc", "DH-1234"), (SHOP, "x"), (SHOP, "a/b")]:
         with pytest.raises(ToolError) as exc:
             await tools.verify_claim(client, shop, code)
-            assert exc.value.code == "validation_failed"
+        assert exc.value.code == "validation_failed"
     assert rec.requests == []
 
 
@@ -124,7 +124,7 @@ async def test_401_after_relogin_is_returned_not_looped(make_client: MakeClient)
     client, rec = make_client(handler)
     with pytest.raises(ToolError) as exc:
         await tools.create_trial_order(client)
-        assert exc.value.code == "unauthenticated"
+    assert exc.value.code == "unauthenticated"
     assert rec.paths().count("POST /api/seller/login") == 2
 
 
@@ -132,7 +132,7 @@ async def test_login_failure_is_reported(make_client: MakeClient) -> None:
     client, _ = make_client(lambda r: error_response(401, "invalid_credentials"))
     with pytest.raises(ToolError) as exc:
         await tools.create_trial_order(client)
-        assert exc.value.code == "invalid_credentials"
+    assert exc.value.code == "invalid_credentials"
 
 
 async def test_network_error_becomes_tool_error(make_client: MakeClient) -> None:
@@ -142,7 +142,7 @@ async def test_network_error_becomes_tool_error(make_client: MakeClient) -> None
     client, _ = make_client(handler)
     with pytest.raises(ToolError) as exc:
         await tools.verify_claim(client, SHOP, "DH-3C6V8B")
-        assert exc.value.code == "network_error"
+    assert exc.value.code == "network_error"
 
 
 # --- get_verdict -----------------------------------------------------------------------------
@@ -166,7 +166,9 @@ async def test_get_verdict_has_no_personal_data_or_signed_urls(make_client: Make
     assert_valid("request_detail", detail)
     # The fixture really contains what must be filtered out.
     raw = json.dumps(detail, ensure_ascii=False)
-    assert detail["buyer"]["full_name"] in raw and detail["buyer"]["email"] in raw and "X-Amz-" in raw
+    assert detail["buyer"]["full_name"] in raw
+    assert detail["buyer"]["email"] in raw
+    assert "X-Amz-" in raw
 
     client, rec = make_client(_verdict_handler(listing, detail))
     out = await tools.get_verdict(client, "dh-9t3w5x")
@@ -198,7 +200,8 @@ async def test_get_verdict_item_without_verdict(make_client: MakeClient) -> None
     client, _ = make_client(_verdict_handler(listing, detail))
     out = await tools.get_verdict(client, "DH-9T3W5X")
     got = out["request"]["items"][0]
-    assert got["summary_vi"] is None and got["reply_drafts"] is None
+    assert got["summary_vi"] is None
+    assert got["reply_drafts"] is None
 
 
 async def test_get_verdict_no_request(make_client: MakeClient) -> None:
@@ -213,8 +216,9 @@ async def test_get_verdict_no_request(make_client: MakeClient) -> None:
 def test_missing_env_names_the_variables_only() -> None:
     with pytest.raises(ToolError) as exc:
         Settings.from_env({}, need_seller=True)
-        assert exc.value.code == "missing_config"
-        assert "TK_BASE_URL" in exc.value.message_vi and "TK_SELLER_PASSWORD" in exc.value.message_vi
+    assert exc.value.code == "missing_config"
+    assert "TK_BASE_URL" in exc.value.message_vi
+    assert "TK_SELLER_PASSWORD" in exc.value.message_vi
 
 
 def test_buyer_tool_does_not_need_seller_credentials() -> None:
