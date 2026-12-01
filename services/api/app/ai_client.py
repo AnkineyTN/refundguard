@@ -36,10 +36,13 @@ from app.schemas.generated import (
     AiCheckBeatRequest,
     AiClassifyRequest,
     AiErrorResponse,
+    AiExtraBeatRequest,
     BeatCheckOutcome,
     BeatCheckResult,
     ClassifyResult,
     ComplaintGroup,
+    ExtraBeatReason,
+    ExtraBeatResult,
     HintCode,
     Verdict,
     WrongItemKind,
@@ -52,6 +55,7 @@ _EXAMPLES = Path(__file__).resolve().parents[3] / "contracts" / "examples" / "va
 CLASSIFY = "classify"
 CHECK_BEAT = "check_beat"
 ASSESS = "assess"
+EXTRA_BEAT = "extra_beat"
 
 
 class AiUnavailable(Exception):
@@ -67,6 +71,8 @@ class AiClient(Protocol):
     def check_beat(self, request: AiCheckBeatRequest) -> BeatCheckResult | AiErrorResponse: ...
 
     def assess(self, request: AiAssessRequest) -> Verdict | AiErrorResponse: ...
+
+    def extra_beat(self, request: AiExtraBeatRequest) -> ExtraBeatResult | AiErrorResponse: ...
 
 
 # ------------------------------------------------------------------------------------------------ the fake
@@ -98,6 +104,8 @@ class FakeAiClient:
     - `beat_outcomes`: a queue; each `check_beat` pops one (default `pass`);
     - `fail_next(mode, failure)`: the next call of that mode raises `failure` (an exception such as `AiUnavailable`) or
       returns it (an `AiErrorResponse`);
+    - `extra_beat_reasons[item_id]`: the `reason` of the `extra_beat` answer for a unit (default `ok`; `no_template`
+      answers `extra_beat_result.no-template.json`, the others a result without a beat);
     - `cost_micros[mode]`: the cost each answer reports in its `llm_usage`.
 
     `calls[mode]` counts the calls and `requests[mode]` keeps the request models, for assertions.
@@ -106,16 +114,18 @@ class FakeAiClient:
     def __init__(self) -> None:
         self._lock = threading.Lock()
         self.calls: Counter[str] = Counter()
-        self.requests: dict[str, list[Any]] = {CLASSIFY: [], CHECK_BEAT: [], ASSESS: []}
+        self.requests: dict[str, list[Any]] = {CLASSIFY: [], CHECK_BEAT: [], ASSESS: [], EXTRA_BEAT: []}
         self.groups: dict[str, ComplaintGroup] = {}
         self.wrong_item_kinds: dict[str, WrongItemKind] = {}
         self.rotate_item_id: str | None = None
+        self.extra_beat_reasons: dict[str, ExtraBeatReason] = {}
         self.beat_outcomes: deque[BeatCheckOutcome] = deque()
         self.cost_micros: dict[str, int] = {CLASSIFY: 243, CHECK_BEAT: 341, ASSESS: 6000}
         self._failures: dict[str, deque[Exception | AiErrorResponse]] = {
             CLASSIFY: deque(),
             CHECK_BEAT: deque(),
             ASSESS: deque(),
+            EXTRA_BEAT: deque(),
         }
 
     # ---- steering
@@ -288,6 +298,24 @@ class FakeAiClient:
         verdict["llm_usage"] = self._usage(ASSESS, request.input.tier.value)
         return Verdict.model_validate(verdict)
 
+    def extra_beat(self, request: AiExtraBeatRequest) -> ExtraBeatResult | AiErrorResponse:
+        """`extra_beat_result.ok.json` with the unit, the beat index and the beat's `item_ids` of the request."""
+        failure = self._enter(EXTRA_BEAT, request)
+        if failure is not None:
+            return self._raise_or_return(failure)
+        reason = self.extra_beat_reasons.get(request.input.item_id, ExtraBeatReason.ok)
+        if reason is ExtraBeatReason.ok:
+            result = _example("extra_beat_result.ok.json")
+            result["beat"]["index"] = request.input.index
+            result["beat"]["item_ids"] = [request.input.item_id]
+        else:
+            result = _example("extra_beat_result.no-template.json")
+            result["reason"] = reason.value
+            if reason is not ExtraBeatReason.no_template:
+                result["target_signal"] = None
+        result["item_id"] = request.input.item_id
+        return ExtraBeatResult.model_validate(result)
+
 
 # ------------------------------------------------------------------------------------------- the real one
 
@@ -345,6 +373,9 @@ class LambdaAiClient:
 
     def assess(self, request: AiAssessRequest) -> Verdict | AiErrorResponse:
         return self._parse(request, Verdict)
+
+    def extra_beat(self, request: AiExtraBeatRequest) -> ExtraBeatResult | AiErrorResponse:
+        return self._parse(request, ExtraBeatResult)
 
 
 # --------------------------------------------------------------------------------------------- choosing

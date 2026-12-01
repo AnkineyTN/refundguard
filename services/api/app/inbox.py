@@ -22,7 +22,7 @@ from typing import Any
 from boto3.dynamodb.conditions import Key
 from botocore.exceptions import ClientError
 
-from app import audit, clock, db, ids, media, orders, products
+from app import audit, clock, db, extra_beat, ids, media, orders, products
 from app.errors import HttpError, validation_failed
 from app.schemas.generated import (
     ApiErrorCode,
@@ -33,6 +33,7 @@ from app.schemas.generated import (
     DecisionRequest,
     DecisionView,
     EvidenceImageView,
+    ExtraBeatView,
     LogAction,
     LogActor,
     LogEntry,
@@ -50,6 +51,7 @@ from app.schemas.generated import (
 )
 
 MAX_LISTED_REQUESTS = 500  # the inbox is not paged: the newest 500 requests that match
+_DECIDE_ROUNDS = 3  # (P1) tries of a decision on an `awaiting_extra` request that keeps losing to another writer
 _DECIDABLE = ("ready", "needs_human")
 _GROUP_C = "not_verifiable"
 _MAX_REFERENCE_IMAGES = 3
@@ -168,6 +170,9 @@ def _sort_rank(status: str, label: str | None) -> int:
     if status == RequestStatus.ready.value:
         # `ready` without a label cannot be placed by risk: it needs a person to look at it.
         return _SORT_NEEDS_HUMAN if label is None else _SORT_LABEL_BASE + _LABEL_RANK[label]
+    if status == RequestStatus.awaiting_extra.value and label is not None:
+        # (P1) It already has the label of the first assessment: it sorts by that, like a `ready` request.
+        return _SORT_LABEL_BASE + _LABEL_RANK[label]
     return _SORT_OTHER_STATUS.get(status, _SORT_LABEL_BASE + len(_LABEL_RANK))
 
 
@@ -221,6 +226,9 @@ def list_requests(
     rows = db.query_by_shop("requests", shop_id, newest_first=True)
     if code is not None:
         rows = [row for row in rows if row.get("order_code") == code]
+    now = clock.now()
+    # (P1) Every read ends an extra beat phase that ran out of time before the row is looked at.
+    rows = [extra_beat.settle_request(row, now) if extra_beat.request_due(row, now) else row for row in rows]
     matching = [row for row in rows if _matches(row, label, status, of_order=code is not None)][:MAX_LISTED_REQUESTS]
     ranked: list[tuple[dict[str, Any], str | None, int | None]] = []
     for row in matching:
@@ -311,7 +319,7 @@ def _load(shop_id: str, request_id: str) -> dict[str, Any]:
     row = db.get_item("requests", {"shop_id": shop_id, "request_id": request_id})
     if row is None:
         raise request_not_found()
-    return row
+    return extra_beat.settle_request(row)  # (P1) past `extra_deadline_at` the phase ends before the row is used
 
 
 def _detail_of(shop_id: str, row: dict[str, Any]) -> RequestDetail:
@@ -327,24 +335,26 @@ def _detail_of(shop_id: str, row: dict[str, Any]) -> RequestDetail:
     for item in stored_items:
         verdict = Verdict.model_validate(item["verdict"]) if item.get("verdict") else None
         decision = item.get("decision")
-        items.append(
-            RequestItemView(
-                item_id=item["item_id"],
-                product_id=item["product_id"],
-                product_name=item["product_name"],
-                price_vnd=item["price_vnd"],
-                quantity=item_quantity(item),
-                line_value_vnd=item_line_value(item),
-                reference_images=_reference_images(found.get(item["product_id"])),
-                complaint_text=item["complaint_text"],
-                classification=item["classification"],
-                verdict=verdict,
-                label=item_label(item),
-                trust_score=item_score(item),
-                evidence_images=_evidence_images(verdict, shop_id, request_id, frames_deleted=frames_deleted),
-                decision=DecisionView.model_validate(decision) if decision else None,
-            )
+        view = RequestItemView(
+            item_id=item["item_id"],
+            product_id=item["product_id"],
+            product_name=item["product_name"],
+            price_vnd=item["price_vnd"],
+            quantity=item_quantity(item),
+            line_value_vnd=item_line_value(item),
+            reference_images=_reference_images(found.get(item["product_id"])),
+            complaint_text=item["complaint_text"],
+            classification=item["classification"],
+            verdict=verdict,
+            label=item_label(item),
+            trust_score=item_score(item),
+            evidence_images=_evidence_images(verdict, shop_id, request_id, frames_deleted=frames_deleted),
+            decision=DecisionView.model_validate(decision) if decision else None,
+            # (P1) only a line that was asked for an extra beat has one; the field is left out of the answer otherwise
+            **({"extra_beat": ExtraBeatView.model_validate(item["extra"])} if item.get("extra") else {}),
         )
+        items.append(view)
+    awaiting = row["status"] == RequestStatus.awaiting_extra.value
     return RequestDetail(
         request_id=request_id,
         created_at=row["created_at"],
@@ -359,6 +369,7 @@ def _detail_of(shop_id: str, row: dict[str, Any]) -> RequestDetail:
         capture=_capture_views(row.get("capture", []), shop_id, request_id, frames_deleted=frames_deleted),
         frames_deleted=frames_deleted,
         log=_log_entries(request_id),
+        **({"extra_deadline_at": row.get("extra_deadline_at")} if awaiting else {}),
     )
 
 
@@ -402,32 +413,28 @@ def decide(shop_id: str, request_id: str, body: DecisionRequest) -> RequestDetai
         seen.add(entry.item_id)
     if problems:
         raise validation_failed(problems)
-    if row["status"] not in _DECIDABLE:
+    awaiting = (
+        row["status"] == RequestStatus.awaiting_extra.value and extra_beat.enabled()
+    )  # (P1) only with the switch on
+    if row["status"] not in _DECIDABLE and not awaiting:
         raise invalid_state("Yêu cầu này chưa có kết luận để quyết định. Bạn quay lại khi kết luận đã sẵn sàng.")
 
     decided_at = clock.iso_utc(clock.now())
     # One UpdateItem for every decision: either all of them are written or none (the request was reopened meanwhile).
     sets = ["updated_at = :now"]
-    values: dict[str, Any] = {":now": decided_at, ":ready": _DECIDABLE[0], ":human": _DECIDABLE[1]}
-    conditions = ["#s IN (:ready, :human)"]
+    values: dict[str, Any] = {":now": decided_at}
+    conditions: list[str] = []
     for number, entry in enumerate(body.items):
         index = position[entry.item_id]
         sets.append(f"#it[{index}].#d = :d{number}")
         conditions.append(f"#it[{index}].item_id = :iid{number}")
         values[f":d{number}"] = {"decision": entry.decision.value, "note": entry.note, "decided_at": decided_at}
         values[f":iid{number}"] = entry.item_id
-    try:
-        db.table("requests").update_item(
-            Key={"shop_id": shop_id, "request_id": request_id},
-            UpdateExpression="SET " + ", ".join(sets),
-            ConditionExpression=" AND ".join(conditions),
-            ExpressionAttributeNames={"#d": "decision", "#s": "status", "#it": "items"},
-            ExpressionAttributeValues=values,
-        )
-    except ClientError as error:
-        if _conditional_failed(error):
-            raise invalid_state("Yêu cầu này vừa thay đổi trạng thái. Bạn tải lại trang rồi thử lại.") from None
-        raise
+    if awaiting:
+        row = _decide_while_awaiting(shop_id, request_id, row, sets, values, conditions)
+        stored_items = row["items"]
+    else:
+        _write_decisions(shop_id, request_id, sets, values, conditions)
     for entry in body.items:
         index = position[entry.item_id]
         name = stored_items[index]["product_name"]
@@ -441,6 +448,81 @@ def decide(shop_id: str, request_id: str, body: DecisionRequest) -> RequestDetai
     return _detail_of(shop_id, _load(shop_id, request_id))
 
 
+def _decide_while_awaiting(
+    shop_id: str,
+    request_id: str,
+    row: dict[str, Any],
+    sets: list[str],
+    values: dict[str, Any],
+    conditions: list[str],
+) -> dict[str, Any]:
+    """(P1) A decision on a request that is `awaiting_extra` ends the extra beat phase as way (c) of data.md: the
+    decisions, the request going to `ready` (the first round's verdicts stay), the lines `pending` becoming
+    `cancelled` and the session becoming `complete` are one `TransactWriteItems`, conditional on the status and on the
+    session's `rev`. Returns the row the decision was written against.
+
+    Losing the race to the buyer's last extra beat, or to the clock, is read again: the request is then `assessing`
+    (`409 invalid_state`: the web asks again when it is `ready`) or already `ready` (the decision is a plain one).
+    """
+    for _ in range(_DECIDE_ROUNDS):
+        if row["status"] != RequestStatus.awaiting_extra.value:
+            break
+        session_row = db.get_item("capture_sessions", {"request_id": request_id})
+        if session_row is not None and session_row.get("status") != extra_beat.EXTRA_PENDING:
+            session_row = None  # not in the phase any more: the request alone is closed
+        plan = extra_beat.plan_end(session_row, row, extra_beat.CANCELLED, final_status=RequestStatus.ready.value)
+        items: list[dict[str, Any]] = [] if plan.session_item is None else [plan.session_item]
+        items.append(
+            {
+                "Update": {
+                    "TableName": db.table_name("requests"),
+                    "Key": {"shop_id": shop_id, "request_id": request_id},
+                    "UpdateExpression": "SET " + ", ".join([*sets, "#s = :xready", *plan.item_sets]),
+                    "ConditionExpression": " AND ".join(["#s = :xawaiting", *conditions]),
+                    "ExpressionAttributeNames": {"#d": "decision", "#s": "status", "#it": "items", **plan.names},
+                    "ExpressionAttributeValues": {
+                        **values,
+                        **plan.values,
+                        ":xready": RequestStatus.ready.value,
+                        ":xawaiting": RequestStatus.awaiting_extra.value,
+                    },
+                }
+            }
+        )
+        try:
+            db.dynamodb_client().transact_write_items(TransactItems=items)  # type: ignore[arg-type]
+        except ClientError as error:
+            if error.response.get("Error", {}).get("Code") != "TransactionCanceledException":
+                raise
+            row = _load(shop_id, request_id)
+            continue
+        extra_beat.after_end(plan)
+        return row
+    if row["status"] in _DECIDABLE:  # the phase ended meanwhile and the request is `ready` again: a plain decision
+        _write_decisions(shop_id, request_id, sets, values, conditions)
+        return row
+    raise invalid_state("Yêu cầu này vừa thay đổi trạng thái. Bạn tải lại trang rồi thử lại.")
+
+
+def _write_decisions(
+    shop_id: str, request_id: str, sets: list[str], values: dict[str, Any], conditions: list[str]
+) -> None:
+    """The decisions of a `ready` or `needs_human` request: one UpdateItem, conditional on the status and on each
+    position still holding its `item_id`."""
+    try:
+        db.table("requests").update_item(
+            Key={"shop_id": shop_id, "request_id": request_id},
+            UpdateExpression="SET " + ", ".join(sets),
+            ConditionExpression=" AND ".join(["#s IN (:ready, :human)", *conditions]),
+            ExpressionAttributeNames={"#d": "decision", "#s": "status", "#it": "items"},
+            ExpressionAttributeValues={**values, ":ready": _DECIDABLE[0], ":human": _DECIDABLE[1]},
+        )
+    except ClientError as error:
+        if _conditional_failed(error):
+            raise invalid_state("Yêu cầu này vừa thay đổi trạng thái. Bạn tải lại trang rồi thử lại.") from None
+        raise
+
+
 # ------------------------------------------------------------------------------------------ reopen (16)
 
 
@@ -452,51 +534,82 @@ def reopen(shop_id: str, request_id: str) -> RequestDetail:
        points at this `request_id`. Locks of other requests are not touched.
 
     Either condition failing cancels both and answers `409 invalid_state`.
+
+    (P1) A request that is `awaiting_extra` also ends the extra beat phase in the same transaction (way (c) of
+    data.md): its `pending` lines become `cancelled` and the session `complete`.
     """
     if not ids.is_ulid(request_id):
         raise request_not_found()
     row = _load(shop_id, request_id)
-    if row["status"] == RequestStatus.reopened.value:
-        raise invalid_state("Yêu cầu này đã được mở lại.")
-    item_ids = [item["item_id"] for item in row["items"]]
-    names = {f"#i{number}": item_id for number, item_id in enumerate(item_ids)}
-    condition = " AND ".join(f"active_requests.{name} = :rid" for name in names)
-    now = clock.iso_utc(clock.now())
-    client: Any = db.dynamodb_client()
-    try:
-        client.transact_write_items(
-            TransactItems=[
-                {
-                    "Update": {
-                        "TableName": db.table_name("requests"),
-                        "Key": {"shop_id": shop_id, "request_id": request_id},
-                        "UpdateExpression": "SET #s = :reopened, updated_at = :now",
-                        "ConditionExpression": "attribute_exists(request_id) AND #s <> :reopened",
-                        "ExpressionAttributeNames": {"#s": "status"},
-                        "ExpressionAttributeValues": {":reopened": RequestStatus.reopened.value, ":now": now},
-                    }
-                },
-                {
-                    "Update": {
-                        "TableName": db.table_name("orders"),
-                        "Key": {"shop_id": shop_id, "order_code": row["order_code"]},
-                        "UpdateExpression": "REMOVE " + ", ".join(f"active_requests.{name}" for name in names),
-                        "ConditionExpression": condition,
-                        "ExpressionAttributeNames": names,
-                        "ExpressionAttributeValues": {":rid": request_id},
-                    }
-                },
-            ]
-        )
-    except ClientError as error:
-        if error.response.get("Error", {}).get("Code") == "TransactionCanceledException":
+    for _ in range(_DECIDE_ROUNDS):
+        if row["status"] == RequestStatus.reopened.value:
+            raise invalid_state("Yêu cầu này đã được mở lại.")
+        item_ids = [item["item_id"] for item in row["items"]]
+        names = {f"#i{number}": item_id for number, item_id in enumerate(item_ids)}
+        condition = " AND ".join(f"active_requests.{name} = :rid" for name in names)
+        now = clock.iso_utc(clock.now())
+        request_sets = ["#s = :reopened", "updated_at = :now"]
+        request_names = {"#s": "status"}
+        request_values: dict[str, Any] = {":reopened": RequestStatus.reopened.value, ":now": now}
+        request_condition = "attribute_exists(request_id) AND #s <> :reopened"
+        plan: extra_beat.EndPlan | None = None
+        transaction: list[dict[str, Any]] = []
+        if row["status"] == RequestStatus.awaiting_extra.value:
+            # (P1) Way (c) of data.md: the extra beat phase ends in this very transaction.
+            session_row = db.get_item("capture_sessions", {"request_id": request_id})
+            if session_row is not None and session_row.get("status") != extra_beat.EXTRA_PENDING:
+                session_row = None
+            plan = extra_beat.plan_end(
+                session_row, row, extra_beat.CANCELLED, final_status=RequestStatus.reopened.value
+            )
+            request_sets += plan.item_sets
+            request_names |= plan.names
+            request_values |= plan.values
+            request_condition = "#s = :xawaiting"
+            request_values[":xawaiting"] = RequestStatus.awaiting_extra.value
+            if plan.session_item is not None:
+                transaction.append(plan.session_item)
+        transaction += [
+            {
+                "Update": {
+                    "TableName": db.table_name("requests"),
+                    "Key": {"shop_id": shop_id, "request_id": request_id},
+                    "UpdateExpression": "SET " + ", ".join(request_sets),
+                    "ConditionExpression": request_condition,
+                    "ExpressionAttributeNames": request_names,
+                    "ExpressionAttributeValues": request_values,
+                }
+            },
+            {
+                "Update": {
+                    "TableName": db.table_name("orders"),
+                    "Key": {"shop_id": shop_id, "order_code": row["order_code"]},
+                    "UpdateExpression": "REMOVE " + ", ".join(f"active_requests.{name}" for name in names),
+                    "ConditionExpression": condition,
+                    "ExpressionAttributeNames": names,
+                    "ExpressionAttributeValues": {":rid": request_id},
+                }
+            },
+        ]
+        client: Any = db.dynamodb_client()
+        try:
+            client.transact_write_items(TransactItems=transaction)
+        except ClientError as error:
+            if error.response.get("Error", {}).get("Code") != "TransactionCanceledException":
+                raise
+            fresh = _load(shop_id, request_id)
+            if plan is not None and fresh["status"] != row["status"]:
+                row = fresh  # the phase ended or the request changed under us: try again from what is there now
+                continue
             raise invalid_state("Yêu cầu này đã được mở lại hoặc không còn giữ món nào của đơn.") from None
-        raise
-    audit.record(
-        shop_id,
-        request_id,
-        LogActor.seller,
-        LogAction.request_reopened,
-        f"Người bán mở lại yêu cầu cho {len(item_ids)} món của đơn {row['order_code']}.",
-    )
-    return _detail_of(shop_id, _load(shop_id, request_id))
+        if plan is not None:
+            extra_beat.after_end(plan)
+        audit.record(
+            shop_id,
+            request_id,
+            LogActor.seller,
+            LogAction.request_reopened,
+            f"Người bán mở lại yêu cầu cho {len(item_ids)} món của đơn {row['order_code']}.",
+        )
+        return _detail_of(shop_id, _load(shop_id, request_id))
+    raise invalid_state("Yêu cầu này đã được mở lại hoặc không còn giữ món nào của đơn.")

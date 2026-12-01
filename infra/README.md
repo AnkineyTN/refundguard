@@ -59,9 +59,14 @@ Cost and rate limits are stack parameters too (`String`, so they can be changed 
 | `DailyCostHardUsd` | `1.2` | `DAILY_COST_HARD_USD` (`ApiFunction`, `PipelineFunction`) | `daily_cost_hard_usd` |
 | `RateRequestsPerIpDay` | `20` | `RATE_REQUESTS_PER_IP_DAY` (`ApiFunction`) | `rate_requests_per_ip_day` |
 | `RateSessionsPerShopDay` | `40` | `RATE_SESSIONS_PER_SHOP_DAY` (`ApiFunction`) | `rate_sessions_per_shop_day` |
+| `ExtraBeatEnabled` | `false` | `EXTRA_BEAT_ENABLED` (`ApiFunction`, `PipelineFunction`) | `extra_beat_enabled` |
 
 On the days of the evaluation run (about 70 requests) deploy with 3 / 4 / 100 / 100. **Deploy again with the defaults
 before 04/12.** The `deploy` workflow always passes all four, so every run resets them to the values you choose.
+
+`ExtraBeatEnabled` (`"true"` or `"false"`) switches the P1 extra beat on (`docs/contracts/api.md` section 6). It stays
+`false` until the web app supports the extra beat (A7a4). The workflow passes it on every run too, so a deploy with
+the input unchecked turns it off again; the summary of the run prints the value.
 
 `CodeUri` points at `services/api/` and `services/ai/`, so the packages also contain tests and `pyproject.toml`. That
 is harmless; dev dependencies are not installed.

@@ -44,6 +44,7 @@ Mọi hàm chạy Python 3.12 trên arm64.
 
 - `ApiFunction`, `PipelineFunction`: `STAGE`, `TABLE_PREFIX`, `MEDIA_BUCKET`, `PUBLIC_BASE_URL`, `SESSION_KEY_PARAM`, `ORIGIN_VERIFY_SECRET`, `AI_RUNTIME`, `AI_FUNCTION_NAME`, `AI_AGENT_RUNTIME_ARN`, `PIPELINE_FUNCTION_NAME`, `DAILY_COST_SOFT_USD` (0,9), `DAILY_COST_HARD_USD` (1,2). Hai biến này lấy từ tham số stack `DailyCostSoftUsd` và `DailyCostHardUsd`.
 - `ApiFunction` đặt thêm từ tham số stack: `RATE_REQUESTS_PER_IP_DAY` (20, tham số `RateRequestsPerIpDay`) và `RATE_SESSIONS_PER_SHOP_DAY` (40, tham số `RateSessionsPerShopDay`).
+- Công tắc nhịp bổ sung P1 (cả hai hàm Lambda đều đọc): `EXTRA_BEAT_ENABLED` (`true` hoặc `false`, mặc định `false`), lấy từ tham số stack `ExtraBeatEnabled`. `EXTRA_BEAT_WINDOW_S` (600) là hằng số trong code, không phải biến môi trường (`api.md` mục 6).
 - `ApiFunction` đọc thêm `APP_VERSION`: phiên bản trả trong `GET /api/health`, mặc định `0.1.0`, tối đa 40 ký tự.
 - Biến tùy chọn, có giá trị mặc định trong code nên template không cần đặt: `ASSESS_CONCURRENCY` (3: số lời gọi `assess` chạy cùng lúc trong `PipelineFunction`); `COST_EST_CHECK_BEAT_MICROS` (500), `COST_EST_ASSESS_STRONG_MICROS` (25000), `COST_EST_ASSESS_FAST_MICROS` (1500): ước tính chi phí ở bước gửi yêu cầu (`api.md`). A1 chỉnh các con số này theo số đo thật. `AI_INVOKE_TIMEOUT_S` (25: số giây `ApiFunction` chờ hàm AI trả lời, nằm trong 29 giây của API Gateway; mặc định đọc từ `app/config.py`). `RATE_IMAGES_PER_SHOP_DAY` (60): giới hạn tần suất theo ngày UTC (`api.md` mục 2).
 - `AiFunction`: `LLM_PROVIDER=anthropic`, `LLM_FAST_MODEL=claude-haiku-5-5`, `LLM_STRONG_MODEL=claude-sonnet-5-5`, các biến `LLM_*` khác theo `llm.md`, `ANTHROPIC_KEY_PARAM`, `MEDIA_BUCKET`, `HIGH_VALUE_ORDER_VND` (1.000.000).
@@ -93,6 +94,7 @@ C1a tạo bằng tay; các tham số này không nằm trong template.
   - `sam build --use-container -t infra/template.yaml`: dùng image build của SAM cho Python 3.12 arm64, cần Docker.
 - **Gói Python** lấy từ `uv.lock` của từng service, ví dụ `uv export --frozen --no-dev --no-emit-project -o requirements.txt` ngay lúc build. C1b chọn cách nối với SAM: `requirements.txt` sinh lúc build, hoặc `BuildMethod: makefile`.
 - **Tham số chi phí và tần suất** (`Type: String`, workflow `deploy` luôn truyền cả bốn): `DailyCostSoftUsd` (`"0.9"`), `DailyCostHardUsd` (`"1.2"`), `RateRequestsPerIpDay` (`"20"`), `RateSessionsPerShopDay` (`"40"`). Ngày chụp bộ kiểm thử, deploy với 3 / 4 / 100 / 100 (workflow từ chối trần cứng trên 10 USD hoặc trần mềm cao hơn trần cứng). **Phải deploy lại với giá trị mặc định trước 04/12.**
+- **Tham số nhịp bổ sung:** `ExtraBeatEnabled` (`Type: String`, `AllowedValues: ["true", "false"]`, mặc định `"false"`), input `extra_beat_enabled` của workflow `deploy` (boolean, mặc định `false`); workflow luôn truyền tham số này và in giá trị trong summary. Chỉ bật khi web (A7a4) đã hỗ trợ nhịp bổ sung.
 - **Kiểm template:** `sam validate --lint -t infra/template.yaml`.
 - **Deploy do người làm** (`docs/09-agent-workflow.md`): `sam deploy --config-file infra/samconfig.toml`. Agent không chạy `sam deploy` hay các lệnh `aws`.
 

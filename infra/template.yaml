@@ -66,6 +66,12 @@ Parameters:
     Description: >-
       Buyer sessions allowed per shop per UTC day. Raise it only for the evaluation run and set it back to 40
       before 04/12.
+  ExtraBeatEnabled:
+    Type: String
+    Default: "false"
+    AllowedValues: ["true", "false"]
+    Description: >-
+      P1 extra beat (api.md section 6). Keep "false" until the web app supports it (A7a4); then deploy with "true".
 
 Conditions:
   HasPublicBaseUrl: !Not [!Equals [!Ref PublicBaseUrl, ""]]
@@ -318,6 +324,7 @@ Resources:
           DAILY_COST_HARD_USD: !Ref DailyCostHardUsd
           RATE_REQUESTS_PER_IP_DAY: !Ref RateRequestsPerIpDay
           RATE_SESSIONS_PER_SHOP_DAY: !Ref RateSessionsPerShopDay
+          EXTRA_BEAT_ENABLED: !Ref ExtraBeatEnabled
           APP_VERSION: !Ref AppVersion
       Policies:
         - Version: "2012-10-17"
@@ -398,6 +405,7 @@ Resources:
           PIPELINE_FUNCTION_NAME: !Sub tk-${Stage}-pipeline
           DAILY_COST_SOFT_USD: !Ref DailyCostSoftUsd
           DAILY_COST_HARD_USD: !Ref DailyCostHardUsd
+          EXTRA_BEAT_ENABLED: !Ref ExtraBeatEnabled
       Policies:
         - Version: "2012-10-17"
           Statement:
