@@ -179,6 +179,15 @@ export interface MockRequest {
   log: LogEntry[];
 }
 
+/** An email the mock "sent" to a buyer after the seller's decisions (the real API does not send it yet). */
+export interface MockEmail {
+  request_id: string;
+  to: string;
+  subject: string;
+  body: string;
+  sent_at: number;
+}
+
 export interface MockState {
   version: 4;
   shops: MockShop[];
@@ -192,6 +201,8 @@ export interface MockState {
   /** Times of wrong order lookups from this browser (the mock has one pseudo-IP). */
   lookupMisses: number[];
   settings: { scenario: Scenario; latency: "normal" | "fast" };
+  /** Decision emails, newest last. Optional so a store saved before it still loads. */
+  outbox?: MockEmail[];
 }
 
 export const LIMITS = {

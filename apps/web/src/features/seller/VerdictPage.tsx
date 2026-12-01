@@ -1,17 +1,20 @@
 import type { RequestDetail, RequestItemView } from "@refundguard/contracts/types";
+import { X } from "lucide-react";
 import { useCallback, useEffect, useState } from "react";
 import { Link, useParams } from "react-router";
 import { errorMessageVi, isApiError } from "@/api/errors";
+import { CopyButton } from "@/components/CopyButton";
 import { GridImage } from "@/components/GridImage";
 import { Alert } from "@/components/ui/alert";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
-import { formatVnd, lineLabel } from "@/lib/items";
+import { composeDecisionEmail, decisionEmailSentByServer, type DecisionEmail } from "@/lib/decisionEmail";
+import { formatVnd } from "@/lib/items";
 import { LabelBadge } from "@/components/LabelBadge";
 import { BEAT_ROLE_VI, DECISION_VI, EXTRA_BEAT_STATUS_VI, LOG_ACTION_VI, REQUEST_STATUS_VI, SIGNAL_VI, slotVi } from "@/lib/sellerLabels";
 import { deviceClock, formatMmSs, useRemainingMs } from "@/lib/time";
-import { useDecide, useDeleteFrames, useReopen, useRequestDetail } from "@/queries/seller";
+import { useDecide, useDeleteFrames, useReopen, useRequestDetail, useSellerMe } from "@/queries/seller";
 import { DecisionPanel, type DecisionDraft } from "./DecisionPanel";
 import { VerdictSummary } from "./VerdictSummary";
 
@@ -21,6 +24,49 @@ const NoPhotoBadge = () => <Badge variant="secondary">Không cần chụp</Badge
 
 /** Answer of endpoint 15 when the request just went back to assessing for the reassessment (P1). */
 const REASSESSING_VI = "Đang thẩm định lại, vui lòng quyết định sau";
+
+/** The email of the last decisions sent, kept after the bar clears so the seller sees what the buyer got. */
+interface SentEmail extends DecisionEmail {
+  to: string;
+  /** false while the real API does not send decision emails: the seller copies it instead. */
+  delivered: boolean;
+}
+
+function EmailText({ email }: { email: DecisionEmail }) {
+  return (
+    <div className="mt-2 flex flex-col gap-1 rounded-lg border border-slate-200/80 bg-white/80 p-2.5 text-slate-700 dark:border-slate-700 dark:bg-slate-950/60 dark:text-slate-300">
+      <p className="font-semibold text-slate-900 dark:text-slate-100">{email.subject}</p>
+      <p className="whitespace-pre-wrap" data-testid="decision-email-body">
+        {email.body}
+      </p>
+    </div>
+  );
+}
+
+/** After sending: the email went to the buyer (mock), or the seller copies it (real API, until it sends emails). */
+function SentEmailNotice({ sent, onClose }: { sent: SentEmail; onClose: () => void }) {
+  return (
+    <Alert tone={sent.delivered ? "success" : "warning"}>
+      <div className="flex flex-col gap-1" data-testid="decision-email-sent">
+        <p className="font-medium">
+          {sent.delivered
+            ? `Đã gửi email kết quả tới ${sent.to}.`
+            : `Đã lưu quyết định. Hệ thống chưa tự gửi email: bạn sao chép email dưới đây và gửi tới ${sent.to}.`}
+        </p>
+        <details open={!sent.delivered}>
+          <summary className="cursor-pointer text-xs font-medium">Xem email</summary>
+          <EmailText email={sent} />
+        </details>
+        <span className="flex gap-2">
+          {!sent.delivered && <CopyButton text={`${sent.subject}\n\n${sent.body}`}>Sao chép email</CopyButton>}
+          <Button variant="ghost" size="sm" onClick={onClose}>
+            Đóng
+          </Button>
+        </span>
+      </div>
+    </Alert>
+  );
+}
 
 /**
  * (P1) Banner while the buyer may still photograph an extra beat. The countdown uses the device clock and is for show
@@ -72,8 +118,8 @@ function ItemCard({
         <CardTitle className="flex flex-wrap items-center gap-2 text-base">
           {title}
           <span className="text-sm font-normal text-slate-500 dark:text-slate-400" data-testid="refund-value">
-            Giá trị hoàn: {formatVnd(item.line_value_vnd)}
-            {item.quantity > 1 && ` (${formatVnd(item.price_vnd)} x ${item.quantity})`}
+            Số lượng: {item.quantity} · Giá trị hoàn: {formatVnd(item.line_value_vnd)}
+            {item.quantity > 1 && ` (${formatVnd(item.price_vnd)} / chiếc)`}
           </span>
           {item.classification.group === "not_verifiable" && <NoPhotoBadge />}
         </CardTitle>
@@ -126,7 +172,9 @@ export default function VerdictPage() {
   const decide = useDecide(id);
   const reopen = useReopen(id);
   const del = useDeleteFrames(id);
+  const me = useSellerMe();
   const [drafts, setDrafts] = useState<Record<string, DecisionDraft>>({});
+  const [sent, setSent] = useState<SentEmail | null>(null);
   const refetch = q.refetch;
   const reload = useCallback(() => void refetch(), [refetch]);
   if (q.isPending) return <p className="p-6 text-center text-sm text-slate-500">Đang tải…</p>;
@@ -134,19 +182,32 @@ export default function VerdictPage() {
   const d = q.data;
   const labelOf = (itemId: string) => d.items.find((i) => i.item_id === itemId)?.product_name ?? itemId;
   const picked = d.items.filter((i) => drafts[i.item_id]);
-  const setDraft = (itemId: string, next: DecisionDraft | null) =>
+  const setDraft = (itemId: string, next: DecisionDraft | null) => {
+    setSent(null);
     setDrafts((cur) => {
       const out = { ...cur };
       if (next) out[itemId] = next;
       else delete out[itemId];
       return out;
     });
+  };
+  /** The buyer's email for the picked decisions: one line per product (lib/decisionEmail.ts). */
+  const email = composeDecisionEmail({
+    shopName: me.data?.shop_name ?? "Shop",
+    shopUrl: me.data?.shop_url ?? null,
+    buyerName: d.buyer.full_name,
+    orderCode: d.order.order_code,
+    lines: picked.map((i) => ({ product_name: i.product_name, quantity: i.quantity, line_value_vnd: i.line_value_vnd, decision: drafts[i.item_id]!.decision })),
+  });
   /** Endpoint 15: every picked item in one call, in item order. */
   const send = () =>
     decide.mutate(
       { items: picked.map((i) => ({ item_id: i.item_id, decision: drafts[i.item_id]!.decision, note: drafts[i.item_id]!.note.trim() || null })) },
       {
-        onSuccess: () => setDrafts({}),
+        onSuccess: () => {
+          setSent({ ...email, to: d.buyer.email, delivered: decisionEmailSentByServer() });
+          setDrafts({});
+        },
         // The request may have gone back to assessing (reassessment) just before: read it again, keep the drafts and notes.
         onError: (e) => {
           if (isApiError(e, "invalid_state")) reload();
@@ -171,19 +232,18 @@ export default function VerdictPage() {
             <span className="text-slate-500 dark:text-slate-400">Người mua:</span> {d.buyer.full_name} · {d.buyer.email}
           </p>
           <p className="text-slate-500 dark:text-slate-400">
-            Trạng thái: {REQUEST_STATUS_VI[d.status]} · {d.items.length} món · gửi lúc {new Date(d.created_at).toLocaleString("vi-VN")}
+            Trạng thái: {REQUEST_STATUS_VI[d.status]} · {d.items.length} sản phẩm · gửi lúc {new Date(d.created_at).toLocaleString("vi-VN")}
           </p>
           {d.status === "assessing" && <Alert tone="info">Đang thẩm định… trang tự cập nhật.</Alert>}
           {d.status === "awaiting_extra" && <AwaitingExtraBanner deadlineAt={d.extra_deadline_at ?? null} onExpire={reload} />}
           {d.status === "needs_human" && <Alert tone="warning">Cần người xem: thẩm định tự động không xong, bạn xem ảnh và tự quyết định.</Alert>}
           <div className="flex flex-col gap-1.5">
-            <p className="font-medium text-slate-900 dark:text-slate-100">Yêu cầu gồm {d.items.length} món:</p>
+            <p className="font-medium text-slate-900 dark:text-slate-100">Yêu cầu này gồm {d.items.length} sản phẩm:</p>
             <ul className="flex flex-col divide-y divide-slate-200/70 overflow-hidden rounded-xl border border-slate-200 dark:divide-slate-800 dark:border-slate-800" data-testid="item-summary">
               {d.items.map((item) => (
                 <li key={item.item_id}>
                   <a href={`#item-${item.item_id}`} className="flex flex-wrap items-center gap-2 px-3 py-2.5 transition-colors hover:bg-slate-50 dark:hover:bg-slate-800/50">
-                    <span className="font-medium text-slate-900 dark:text-slate-100">{lineLabel(item)}</span>
-                    <span className="text-slate-500 dark:text-slate-400">{formatVnd(item.line_value_vnd)}</span>
+                    <span className="font-medium text-slate-900 dark:text-slate-100">{item.product_name}</span>
                     {item.classification.group === "not_verifiable" && <NoPhotoBadge />}
                     <span className="ml-auto flex items-center gap-2">
                       {item.label && <LabelBadge label={item.label} score={item.trust_score} />}
@@ -200,27 +260,50 @@ export default function VerdictPage() {
         <ItemCard
           key={item.item_id}
           item={item}
-          title={lineLabel(item)}
+          title={item.product_name}
           status={d.status}
           draft={drafts[item.item_id] ?? null}
           onDraft={(next) => setDraft(item.item_id, next)}
         />
       ))}
+      {sent && <SentEmailNotice sent={sent} onClose={() => setSent(null)} />}
       {picked.length > 0 && (
         <div
           className="animate-pop-in sticky bottom-2 z-10 flex flex-wrap items-center gap-2 rounded-2xl border border-indigo-300/80 bg-white/95 p-3.5 shadow-xl backdrop-blur-md dark:border-indigo-700/70 dark:bg-slate-900/95"
           data-testid="decision-bar"
         >
-          <span className="text-sm font-medium text-slate-800 dark:text-slate-200">
-            {picked.map((i) => `${labelOf(i.item_id)}: ${DECISION_VI[drafts[i.item_id]!.decision]}`).join(" · ")}
-          </span>
+          <ul className="flex flex-wrap items-center gap-2" aria-label="Quyết định sắp gửi">
+            {picked.map((i) => (
+              <li
+                key={i.item_id}
+                data-testid={`decision-chip-${i.item_id}`}
+                className="animate-fade-in inline-flex items-center gap-1.5 rounded-full border border-indigo-200 bg-indigo-50 py-1 pr-1 pl-3 text-sm dark:border-indigo-800/70 dark:bg-indigo-950/50"
+              >
+                <span className="font-medium text-slate-900 dark:text-slate-100">{i.product_name}</span>
+                <span className="text-indigo-700 dark:text-indigo-300">· {DECISION_VI[drafts[i.item_id]!.decision]}</span>
+                <button
+                  type="button"
+                  aria-label={`Bỏ chọn ${i.product_name}`}
+                  disabled={decide.isPending}
+                  onClick={() => setDraft(i.item_id, null)}
+                  className="cursor-pointer rounded-full p-1 text-slate-500 transition-colors hover:bg-indigo-100 hover:text-slate-900 disabled:opacity-50 dark:text-slate-400 dark:hover:bg-indigo-900/60 dark:hover:text-slate-100"
+                >
+                  <X className="size-3.5" aria-hidden />
+                </button>
+              </li>
+            ))}
+          </ul>
           {decide.isError && <Alert tone="error">{isApiError(decide.error, "invalid_state") ? REASSESSING_VI : errorMessageVi(decide.error)}</Alert>}
+          <details className="w-full text-sm text-slate-600 dark:text-slate-400" data-testid="decision-email-preview">
+            <summary className="cursor-pointer font-medium">Email gửi người mua ({d.buyer.email})</summary>
+            <EmailText email={email} />
+          </details>
           <span className="ml-auto flex gap-2">
             <Button variant="outline" onClick={() => setDrafts({})} disabled={decide.isPending}>
-              Bỏ chọn
+              Bỏ chọn tất cả
             </Button>
             <Button onClick={send} disabled={decide.isPending || d.status === "assessing"}>
-              {decide.isPending ? "Đang lưu…" : `Gửi quyết định cho ${picked.length} món`}
+              {decide.isPending ? "Đang lưu…" : `Gửi quyết định cho ${picked.length} sản phẩm`}
             </Button>
           </span>
         </div>
@@ -260,7 +343,7 @@ export default function VerdictPage() {
           variant="outline"
           disabled={d.status === "reopened" || reopen.isPending}
           onClick={() => {
-            if (window.confirm("Mở lại yêu cầu? Người mua sẽ gửi lại được các món này bằng cùng mã đơn.")) reopen.mutate();
+            if (window.confirm("Mở lại yêu cầu? Người mua sẽ gửi lại được các sản phẩm này bằng cùng mã đơn.")) reopen.mutate();
           }}
         >
           Mở lại yêu cầu

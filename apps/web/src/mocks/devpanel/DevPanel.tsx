@@ -8,6 +8,8 @@ export default function DevPanel() {
   const qc = useQueryClient();
   const [open, setOpen] = useState(false);
   const settings = useSyncExternalStore(subscribe, () => getState().settings);
+  const outbox = useSyncExternalStore(subscribe, () => getState().outbox);
+  const recent = (outbox ?? []).slice(-3).reverse();
   return (
     <div className="fixed bottom-8 right-3 z-50 flex flex-col items-end gap-2">
       {open && (
@@ -32,6 +34,17 @@ export default function DevPanel() {
             Phản hồi nhanh (bỏ độ trễ của AI)
           </label>
           <p className="mt-2 text-xs text-slate-500">Kịch bản áp dụng cho yêu cầu gửi sau khi chọn.</p>
+          <details className="mt-2" data-testid="dev-outbox">
+            <summary className="cursor-pointer">Email đã gửi cho người mua ({outbox?.length ?? 0})</summary>
+            {recent.length === 0 && <p className="mt-1 text-xs text-slate-500">Chưa có email nào.</p>}
+            {recent.map((m) => (
+              <div key={`${m.request_id}-${m.sent_at}`} className="mt-2 rounded border border-slate-200 p-2 text-xs">
+                <p className="font-medium">{m.subject}</p>
+                <p className="text-slate-500">Tới: {m.to}</p>
+                <pre className="mt-1 max-h-40 overflow-auto whitespace-pre-wrap font-sans">{m.body}</pre>
+              </div>
+            ))}
+          </details>
           <button
             className="mt-2 w-full rounded bg-slate-900 px-2 py-1 text-white"
             onClick={() => {

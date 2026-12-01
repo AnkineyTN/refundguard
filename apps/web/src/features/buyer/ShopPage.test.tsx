@@ -105,8 +105,10 @@ describe("ShopPage", () => {
 
   it("shows one row per product with its quantity; the one-photo note appears under a ticked product bought in quantity", async () => {
     await lookup("DH-CUP2X2");
-    expect(await screen.findByText("Cốc gốm men lam x2")).toBeInTheDocument();
-    expect(screen.getByText("Tai nghe không dây x1")).toBeInTheDocument();
+    expect(await screen.findByText("Cốc gốm men lam")).toBeInTheDocument();
+    expect(screen.getByText("Tai nghe không dây")).toBeInTheDocument();
+    expect(screen.getAllByTestId("quantity-tag").map((t) => t.textContent)).toEqual(["SL: 2", "SL: 1"]);
+    expect(screen.queryByText(/x2/)).not.toBeInTheDocument();
     expect(screen.queryByText(/Bạn chỉ cần chụp 1 chiếc/)).not.toBeInTheDocument();
     await userEvent.click(screen.getByRole("checkbox", { name: "Cốc gốm men lam" }));
     expect(screen.getByTestId("quantity-note-i1")).toHaveTextContent(
@@ -140,7 +142,7 @@ describe("ShopPage", () => {
     expect(preset).toHaveAttribute("aria-pressed", "true");
   });
 
-  it("shows product-level price (not divided by order discount) and shows final order total in summary", async () => {
+  it("shows only the refund value of each line and the refund total: no price, discount or order total", async () => {
     localStorage.clear();
     const order = getState().orders.find((o) => o.order_code === "DH-CUP2X2")!;
     const p1 = order.items[0]!;
@@ -163,10 +165,19 @@ describe("ShopPage", () => {
     });
 
     await lookup("DH-CUP2X2");
-    expect(await screen.findByTestId("item-unit-price-i1")).toHaveTextContent("90.000 ₫");
-    expect(screen.getByTestId("item-unit-price-i2")).toHaveTextContent("650.000 ₫");
-    expect(screen.getByTestId("buyer-order-summary")).toHaveTextContent("Khuyến mãi đơn (10%)");
-    expect(screen.getByTestId("buyer-order-total")).toHaveTextContent("747.000 ₫");
+    // Refund value: the stored price (after the product and order discounts) times the quantity, 162.000 and 585.000.
+    expect(await screen.findByTestId("item-refund-i1")).toHaveTextContent("162.000 ₫");
+    expect(screen.getByTestId("item-refund-i2")).toHaveTextContent("585.000 ₫");
+    expect(screen.queryByText(/Giá:|\/ chiếc|-25%|120\.000 ₫|180\.000 ₫|650\.000 ₫/)).not.toBeInTheDocument();
+    expect(screen.queryByTestId("item-price-i1")).not.toBeInTheDocument();
+    const summary = screen.getByTestId("buyer-order-summary");
+    expect(summary).not.toHaveTextContent(/Tạm tính|Khuyến mãi|Tổng giá trị đơn/);
+    expect(screen.queryByTestId("buyer-order-total")).not.toBeInTheDocument();
+    expect(screen.getByTestId("buyer-refund-total")).toHaveTextContent("0 ₫");
+    await userEvent.click(screen.getByRole("checkbox", { name: "Cốc gốm men lam" }));
+    expect(screen.getByTestId("buyer-refund-total")).toHaveTextContent("162.000 ₫");
+    await userEvent.click(screen.getByRole("checkbox", { name: "Tai nghe không dây" }));
+    expect(screen.getByTestId("buyer-refund-total")).toHaveTextContent("747.000 ₫");
     localStorage.clear();
   });
 });

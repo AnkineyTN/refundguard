@@ -5,7 +5,8 @@ import { Alert } from "@/components/ui/alert";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
-import { formatVnd, lineLabel } from "@/lib/items";
+import { LineName } from "@/components/LineName";
+import { formatVnd } from "@/lib/items";
 import { deleteOrderDiscountMeta, getOrderDiscountMeta } from "@/lib/orderDiscounts";
 import { useDeleteOrder, useOrders, useProducts, useUpdateOrder } from "@/queries/seller";
 import { OrderForm } from "./OrderForm";
@@ -97,7 +98,7 @@ export default function OrderDetailPage() {
                 {lineDetails.map(({ item, baseUnit, linePct, unitAfterLine, baseLineTotal, afterLineTotal: lineAfter }) => (
                   <div key={item.item_id} className="flex flex-wrap items-center justify-between gap-2 p-3" data-testid="detail-line">
                     <div className="flex flex-col gap-0.5">
-                      <span className="font-semibold text-slate-900 dark:text-slate-100">{lineLabel(item)}</span>
+                      <LineName line={item} className="font-semibold text-slate-900 dark:text-slate-100" />
                       <span className="text-xs text-slate-500 dark:text-slate-400">
                         Giá gốc: {formatVnd(baseUnit)} / chiếc
                         {linePct > 0 && (

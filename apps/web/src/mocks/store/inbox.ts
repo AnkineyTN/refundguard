@@ -9,6 +9,7 @@ import type {
   RequestStatus,
   RequestSummary,
 } from "@refundguard/contracts/types";
+import { composeDecisionEmail } from "@/lib/decisionEmail";
 import { DECISION_VI } from "@/lib/sellerLabels";
 import { normalizeOrderCode } from "./lookup";
 import { endExtraPhase } from "./session";
@@ -211,7 +212,20 @@ export function decide(state: MockState, ctx: Ctx, shopId: string, requestId: st
     item.decision = { decision: d.decision, note: d.note, decided_at: iso(ctx.now) };
     addLog(r, ctx, "seller", "decision_recorded", `${item.item_label}: người bán chọn ${DECISION_VI[d.decision].toLowerCase()}.`);
   }
+  sendDecisionEmail(state, ctx, r, body);
   return requestDetail(state, ctx, shopId, requestId);
+}
+
+/** What the API would do once it sends decision emails: one email per call of endpoint 15, to the buyer's address. */
+function sendDecisionEmail(state: MockState, ctx: Ctx, r: MockRequest, body: DecisionRequest): void {
+  const shopName = state.shops.find((s) => s.shop_id === r.shop_id)?.shop_name ?? "Shop";
+  const lines = body.items.map((d) => {
+    const i = r.items.find((x) => x.item_id === d.item_id)!;
+    return { product_name: i.product_name, quantity: i.quantity, line_value_vnd: i.line_value_vnd, decision: d.decision };
+  });
+  const shopUrl = absUrl(ctx, `/s/${r.shop_id}`);
+  const email = composeDecisionEmail({ shopName, shopUrl, buyerName: r.buyer.full_name, orderCode: r.order_code, lines });
+  (state.outbox ??= []).push({ request_id: r.request_id, to: r.buyer.email, ...email, sent_at: ctx.now });
 }
 
 /** Endpoint 16: frees every line of the request so the buyer can send a new request for them. */

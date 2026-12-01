@@ -158,9 +158,20 @@ Số endpoint theo bảng ở `docs/contracts/api.md`.
   - bảng 6 tín hiệu: trạng thái, câu giải thích, và ô lưới liên quan;
   - ảnh căn cứ (`overview`, `closeup`, `rotate`, `extra` khi có, `reference_1..3`), phủ lưới 4 × 4 (A1–D4) và tô các ô trong `grid_refs` khi người bán bấm vào một tín hiệu;
   - hành động đề xuất;
-  - 3 tin nhắn soạn sẵn (`reply_drafts`), mỗi tin có nút sao chép;
+  - (E1) **không còn** ô "Tin nhắn soạn sẵn": hệ thống tự gửi email cho người mua (dưới đây). `reply_drafts` vẫn có trong dữ liệu cho trợ lý và MCP, web không hiện;
   - 3 nút quyết định: Hoàn tiền, Từ chối, Yêu cầu thêm bằng chứng, kèm ô ghi chú.
 - **Quyết định (15):** gửi quyết định của một hoặc nhiều món trong một lần gọi. Nhãn "Nghi giả" không bao giờ tự quyết; luôn chờ người bán bấm.
+- **Email gửi người mua (E1).** Mỗi lần bấm "Gửi quyết định", API lưu quyết định **trước**, rồi soạn và gửi **một** email tới email người mua đã nhập cho yêu cầu đó (hợp đồng đầy đủ: `docs/contracts/api.md`, "Email quyết định cho người mua").
+  - **Thứ tự và độ tin cậy:** quyết định đã lưu rồi mới gửi. Gửi lỗi **không** làm hỏng quyết định và (15) vẫn trả `200`; không có nút gửi lại. Mỗi lần gọi là đúng một email, khóa theo `request_id` và lượt quyết định (`emails[].email_id`). Bước gửi có thể mất vài giây (dưới 15 giây): giữ nút "Gửi quyết định" vô hiệu và hiện "Đang gửi" cho tới khi (15) trả lời, để không bấm đúp ra hai email.
+  - **Trạng thái dưới quyết định:** `RequestDetail.emails` (không bắt buộc, mới nhất cuối; thiếu hoặc `null` thì coi là rỗng). Dưới quyết định của mỗi món, hiện trạng thái của email **mới nhất có món đó** trong `item_ids`:
+    - `sent`: "Đã gửi email";
+    - `failed`: "Chưa gửi được email" kèm `error_vi`;
+    - `not_sent`: `error_vi` ("Chế độ thử: email không được gửi.");
+    - `pending`: "Đang gửi email" (server tự coi là `failed` sau 2 phút).
+  - Bấm vào trạng thái thì mở xem `subject` và `body_text` (chỉ đọc). Khi `failed` vì chạm giới hạn hoặc Google chặn, người bán vẫn đọc được nội dung để tự gửi.
+  - **Nội dung thư** do server soạn bằng template, tiếng Việt, **không** có mã đơn, số điện thoại, họ tên người mua hay ghi chú nội bộ của người bán. Người mua gõ nhầm địa chỉ thì người lạ không có mã đơn. Món "Yêu cầu thêm bằng chứng" kèm link trang shop và dặn người mua nhập lại mã đơn của mình.
+  - **Giới hạn:** mỗi shop 50 email mỗi ngày, mỗi địa chỉ nhận 5 email mỗi ngày. Hết lượt thì email `failed` (`error_vi`: "Đã chạm giới hạn email hôm nay."), không phải lỗi HTTP.
+  - **Mock:** dùng `contracts/examples/valid/request_detail.with-emails.json` (một email `sent`, một `failed`).
 - **Nút khác:**
   - "Mở lại yêu cầu" (16): xác nhận trước khi gọi. Sau khi mở lại, người mua gửi lại được các món đó.
   - "Xóa ảnh ngay" (17): xác nhận trước khi gọi.

@@ -208,6 +208,21 @@ class ComplaintGroup(StrEnum):
     not_verifiable = "not_verifiable"
 
 
+class DecisionEmailErrorCode(StrEnum):
+    rate_limited_shop = "rate_limited_shop"
+    rate_limited_recipient = "rate_limited_recipient"
+    smtp_auth = "smtp_auth"
+    smtp_unavailable = "smtp_unavailable"
+    smtp_rejected = "smtp_rejected"
+
+
+class DecisionEmailStatus(StrEnum):
+    pending = "pending"
+    sent = "sent"
+    failed = "failed"
+    not_sent = "not_sent"
+
+
 class ExtraBeatGroup(StrEnum):
     physical_damage = "physical_damage"
     wrong_item = "wrong_item"
@@ -368,6 +383,8 @@ class LogAction(StrEnum):
     extra_beat_requested = "extra_beat_requested"
     extra_beat_expired = "extra_beat_expired"
     extra_beat_cancelled = "extra_beat_cancelled"
+    email_sent = "email_sent"
+    email_failed = "email_failed"
 
 
 class LogActor(StrEnum):
@@ -1048,6 +1065,26 @@ class ClassifyItemInput(BaseModel):
         max_length=1000,
         min_length=5,
     )
+
+
+class DecisionEmailView(BaseModel):
+    model_config = ConfigDict(
+        extra="forbid",
+    )
+    email_id: str = Field(
+        ...,
+        description="{request_id}-{round}: the key that stops a round from being sent twice.",
+        pattern="^[0-9A-HJKMNP-TV-Z]{26}-[1-9][0-9]{0,5}$",
+    )
+    created_at: AwareDatetime
+    item_ids: list[ItemId] = Field(
+        ..., description="The order lines of that decision round.", max_length=10, min_length=1
+    )
+    status: DecisionEmailStatus
+    error_vi: str | None = Field(..., max_length=200, min_length=1)
+    subject: str = Field(..., max_length=200, min_length=1)
+    body_text: str = Field(..., max_length=4000, min_length=1)
+    sent_at: AwareDatetime | None
 
 
 class DecisionItem(BaseModel):
@@ -2173,6 +2210,11 @@ class RequestDetail(BaseModel):
     frames_deleted: bool
     log: list[LogEntry]
     extra_deadline_at: AwareDatetime | None = None
+    emails: list[DecisionEmailView] | None = Field(
+        None,
+        description="The emails of the decision rounds, oldest first, at most 20 (the oldest is dropped beyond that). Absent or null when no decision has been sent.",
+        max_length=20,
+    )
 
 
 class AiAssessRequest(BaseModel):

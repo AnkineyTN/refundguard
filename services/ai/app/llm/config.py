@@ -27,7 +27,11 @@ DEFAULT_TIER_BY_TASK: Mapping[LlmTask, LlmTier] = {
     LlmTask.classify: LlmTier.fast,
     LlmTask.check_beat: LlmTier.fast,
     LlmTask.assess: LlmTier.strong,
+    LlmTask.assistant: LlmTier.fast,
 }
+
+ASSISTANT_MAX_RETRIES = 1
+"""The seller assistant retries a transient error once at most, so one call stays inside the 24 s of the API."""
 
 
 @dataclass(frozen=True)
@@ -43,6 +47,7 @@ class LLMSettings:
     max_tokens_classify: int = 2048
     max_tokens_check_beat: int = 1024
     max_tokens_assess: int = 4096
+    max_tokens_assistant: int = 1024
 
     def model_for(self, tier: LlmTier) -> str:
         return self.fast_model if tier is LlmTier.fast else self.strong_model
@@ -55,7 +60,15 @@ class LLMSettings:
             return self.max_tokens_classify
         if task is LlmTask.check_beat:
             return self.max_tokens_check_beat
+        if task is LlmTask.assistant:
+            return self.max_tokens_assistant
         return self.max_tokens_assess
+
+    def max_retries_for(self, task: LlmTask) -> int:
+        """Transient-error retries of ``task``: ``max_retries``, but at most one for the assistant."""
+        if task is LlmTask.assistant:
+            return min(self.max_retries, ASSISTANT_MAX_RETRIES)
+        return self.max_retries
 
 
 def env_str(env: Mapping[str, str], name: str) -> str | None:
@@ -88,6 +101,7 @@ def load_settings(env: Mapping[str, str], *, default_models: tuple[str, str] | N
         max_tokens_classify=_integer(env, "LLM_MAX_TOKENS_CLASSIFY", 2048, minimum=1),
         max_tokens_check_beat=_integer(env, "LLM_MAX_TOKENS_CHECK_BEAT", 1024, minimum=1),
         max_tokens_assess=_integer(env, "LLM_MAX_TOKENS_ASSESS", 4096, minimum=1),
+        max_tokens_assistant=_integer(env, "LLM_MAX_TOKENS_ASSISTANT", 1024, minimum=1),
     )
 
 

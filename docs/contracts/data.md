@@ -1,6 +1,6 @@
 # Dữ liệu: DynamoDB và S3
 
-Cập nhật: 01/12/2026 (T03: số lượng theo dòng, sửa và xóa sản phẩm, đơn; A7a1: nhịp bổ sung; B6a1: bộ đếm của trợ lý). Nguồn: `docs/plan.md` mục 3.8, 4, việc C2, C4 và `tasks/P1-design.md` mục A7a. Endpoint xem `api.md`; payload AI xem `ai.md`.
+Cập nhật: 02/12/2026 (E1: bản ghi email quyết định, bộ đếm email; T03: số lượng theo dòng, sửa và xóa sản phẩm, đơn; A7a1: nhịp bổ sung; B6a1: bộ đếm của trợ lý). Nguồn: `docs/plan.md` mục 3.8, 4, việc C2, C4 và `tasks/P1-design.md` mục A7a. Endpoint xem `api.md`; payload AI xem `ai.md`.
 
 ## 1. Quy ước
 
@@ -81,12 +81,28 @@ Mọi khóa đều kiểu chuỗi (`S`).
 | `frames_deleted`, `is_sample` | Cờ |
 | `created_at`, `updated_at`, `capture_expires_at`, `assessed_at` | Thời điểm |
 | `extra_deadline_at` | (P1) Hạn của lời mời chụp thêm, cùng giá trị với `capture_sessions.extra_deadline_at`. Chỉ có khi yêu cầu từng vào `awaiting_extra` |
+| `decision_rounds` | (E1) Số lần người bán đã gửi quyết định, kiểu số nguyên. Tăng 1 trong **cùng giao dịch** ghi quyết định của (15). Hàng cũ không có thuộc tính này: coi là 0 |
+| `emails` | (E1) Danh sách bản ghi email quyết định, mới nhất cuối, tối đa 20; xem "Email quyết định" dưới bảng |
 
 - Tạo yêu cầu: một `TransactWriteItems` gồm 3 thao tác:
   1. Update `orders` để khóa mọi món của yêu cầu trong một thao tác, như mô tả ở trên.
   2. Put `requests` với `attribute_not_exists(request_id)`.
   3. Put `capture_sessions`, chỉ khi có món nhóm (a) hoặc (b).
 - Item lớn nhất (10 món, 14 nhịp) khoảng 150 KB, dưới giới hạn 400 KB của DynamoDB. Khi P1 bật, mỗi món có thể thêm một nhịp bổ sung (tối đa 24 nhịp) và một kết luận thẩm định lại; A7a3 phải kiểm bằng test với 10 món để item vẫn dưới giới hạn.
+- **Email quyết định (E1):** mỗi lần người bán bấm "Gửi quyết định" (endpoint 15) soạn một email, lưu thành một bản ghi trong `emails`. Thứ tự ghi rồi gửi và template: `api.md`, mục "Email quyết định cho người mua".
+  - Mỗi bản ghi gồm:
+    - `email_id` = `{request_id}-{round}`: khóa chống gửi trùng, mỗi lượt quyết định đúng một bản ghi;
+    - `round` (số nguyên, bằng `decision_rounds` lúc ghi), `created_at`, `item_ids` (các dòng có trong lượt quyết định đó);
+    - `subject`, `body_text`;
+    - `status`: `pending` \| `sent` \| `failed` \| `not_sent`. `not_sent` dùng cho stage `local`, hoặc khi `EMAIL_SENDING_ENABLED` tắt;
+    - `error_code`: `rate_limited_shop` \| `rate_limited_recipient` \| `smtp_auth` \| `smtp_unavailable` \| `smtp_rejected` \| null (null khi `status` không phải `failed`);
+    - `attempts` (0–2: số lần đã thử gửi), `sent_at` (null cho tới khi `sent`).
+  - **Không lưu địa chỉ nhận** trong bản ghi: địa chỉ là `buyer_email` của hàng.
+  - **Ghi:** trong giao dịch của (15), điều kiện `decision_rounds` còn đúng giá trị đã đọc (hoặc `attribute_not_exists(decision_rounds)` khi hàng chưa có), để hai lần gửi quyết định cùng lúc không cùng nhận một `round`. Thêm bản ghi bằng `list_append`. Điều kiện thất bại thì đọc lại hàng; trạng thái vẫn còn quyết định được thì soạn lại email với `round` mới và thử lại, tối đa `_DECIDE_ROUNDS` lần, hết lượt thì `409 invalid_state`. Việc này áp cho **mọi** đường của (15), kể cả đường thường (`_write_decisions`), không chỉ đường `awaiting_extra`. Lời gọi thua cuộc vẫn ra email riêng của nó.
+  - **Khi đã đủ 20 bản ghi:** bỏ bản ghi cũ nhất, và vì phải ghi lại cả danh sách nên thêm điều kiện cho **mọi** bản ghi còn `pending` lúc đọc: `emails[i].email_id` và `emails[i].status = :pending` cho từng bản ghi đó (không chỉ bản ghi cuối), để không ghi đè một kết quả gửi đang về.
+  - **Vì sao tối đa 20:** giữ item `requests` dưới giới hạn 400 KB. Tính theo **byte**, không theo ký tự: tiếng Việt có dấu tốn 2–3 byte mỗi chữ có dấu. Thân thư thật tối đa khoảng 3.200 ký tự (10 dòng), tệ nhất khoảng 130 KB cho 20 bản ghi; nếu `body_text` đầy 4.000 ký tự (giới hạn schema) thì khoảng 250 KB. Cộng hàng lớn nhất đo được, khoảng 68 KB với 10 dòng và 24 nhịp (con số 150 KB ở trên là ước tính thận trọng cũ), vẫn dưới 400 KB.
+  - **Cập nhật kết quả:** sau khi gửi, đặt `status`, `error_code`, `attempts`, `sent_at` của đúng bản ghi, điều kiện `emails[i].email_id = :email_id AND emails[i].status = :pending` (`i` là chỉ số bản ghi sau khi đọc lại hàng). Bản ghi còn `pending` quá 2 phút được **đọc** như `failed` (`smtp_unavailable`), không ghi lại; có thể thực ra thư đã gửi (Lambda chết sau khi gửi xong), chấp nhận ở MVP.
+  - `body_text` là dữ liệu cá nhân ở mức như `buyer_email`: chỉ shop này đọc (mục 4). Log không ghi địa chỉ hay nội dung thư.
 - **Chi phí theo yêu cầu (A6b2):** mỗi lần gọi hàm AI, ngoài `ADD` vào `cost#<ngày>` (bảng `counters`), API còn `ADD llm_cost_micros :c, llm_calls :n` vào hàng `requests` của yêu cầu, với điều kiện `attribute_exists(request_id)` để không tạo hàng nửa vời.
   - `classify` chạy trước khi có hàng, nên chi phí của nó là giá trị ban đầu của `llm_cost_micros` và `llm_calls` trong Put của giao dịch tạo yêu cầu. Lần `classify` lỗi không tạo yêu cầu nên chỉ vào bộ đếm ngày.
   - Lỗi khi ghi chi phí theo yêu cầu chỉ được ghi log `cost_per_request_failed`, không làm hỏng luồng chính. Hàng cũ (và hàng mẫu của C5) không có hai thuộc tính này: coi là 0.
@@ -179,8 +195,10 @@ Một bảng cho mọi bộ đếm, cộng dồn bằng `ADD` nguyên tử.
 | `requests#<ip_hash>#<YYYY-MM-DD>` | `count`: số yêu cầu của một IP trong ngày (C4) | 2 ngày |
 | `images#<shop_id>#<YYYY-MM-DD>` | `count`: số URL tải ảnh sản phẩm shop đã xin trong ngày (endpoint 6, C4) | 2 ngày |
 | `assistant#<shop_id>#<YYYY-MM-DD>` (P1) | `count`: số câu shop đã hỏi trợ lý trong ngày (endpoint 32, giới hạn `RATE_ASSISTANT_PER_SHOP_DAY`, mặc định 30). Giữ chỗ bằng `ADD` có điều kiện trước khi gọi mô hình; trả chỗ khi `502` hay `503` | 2 ngày |
+| `emails#<shop_id>#<YYYY-MM-DD>` (E1) | `count`: số email quyết định shop đã gửi trong ngày (endpoint 15, giới hạn `RATE_EMAILS_PER_SHOP_DAY`, mặc định 50). Giữ chỗ bằng `ADD` có điều kiện trước khi gửi; **không** trả chỗ, kể cả khi gửi lỗi | 2 ngày |
+| `email_to#<recipient_hash>#<YYYY-MM-DD>` (E1) | `count`: số email gửi tới một địa chỉ nhận trong ngày (endpoint 15, giới hạn `RATE_EMAILS_PER_RECIPIENT_DAY`, mặc định 5). Giữ chỗ sau bộ đếm shop; không trả chỗ | 2 ngày |
 
-- `ip_hash` và `phone_hash` là HMAC-SHA256 rút gọn 32 ký tự hex, ký bằng khóa phiên.
+- `ip_hash` và `phone_hash` là HMAC-SHA256 rút gọn 32 ký tự hex, ký bằng khóa phiên. (E1) `recipient_hash` cũng vậy, cùng khóa với `ip_hash`, tính trên địa chỉ nhận **đã chuẩn hóa**: chữ thường, bỏ phần `+tag` ở phần trước `@`; với `gmail.com` và `googlemail.com` còn bỏ dấu chấm ở phần trước `@` và coi hai tên miền là một (`googlemail.com` thành `gmail.com`). Nhờ vậy `a.b+x@gmail.com` và `ab@googlemail.com` dùng chung một bộ đếm, và người bán không vượt giới hạn 5 bằng cách đổi biến thể của cùng một hộp thư. Bản chuẩn hóa chỉ dùng để băm; thư vẫn gửi tới `buyer_email` nguyên văn. Khóa bộ đếm không bao giờ chứa địa chỉ thô.
 - Trần chi phí (C4) đọc `cost#<hôm nay>`:
   - lúc gửi yêu cầu: đã chạm `DAILY_COST_HARD_USD` (mặc định 1,2) thì không nhận yêu cầu mới. Chi phí ngày cộng ước tính hạng `strong` vượt `DAILY_COST_SOFT_USD` (mặc định 0,9) thì yêu cầu được thẩm định bằng hạng `fast` (`api.md`, bước gửi yêu cầu);
   - lúc thẩm định: chi phí ngày đã vượt trần mềm thì cũng hạ xuống `fast`;
@@ -205,6 +223,7 @@ Bucket media riêng tư `tk-{stage}-media-{account_id}`: bật Block Public Acce
 ## 4. Dữ liệu cá nhân
 
 - Dữ liệu cá nhân chỉ gồm họ tên, số điện thoại và email: của người mua là họ tên và email (`requests`), của người bán là họ tên, số điện thoại và email (`accounts`, `shops.owner_phone`). Không thu địa chỉ, không thu số điện thoại người mua.
+- (E1) `requests.emails[].body_text` là dữ liệu cá nhân ở mức như `buyer_email`: chỉ shop này đọc, qua endpoint (14), (15). Thân thư không có mã đơn, số điện thoại hay họ tên người mua. Địa chỉ người mua rời hệ thống đúng một lần cho mỗi email, tới máy chủ SMTP `smtp.gmail.com`; log và nhật ký không ghi địa chỉ hay nội dung thư.
 - Log và nhật ký chỉ dùng `request_id` và `shop_id`. IP chỉ lưu dạng băm.
 - Shop A không đọc được dữ liệu shop B: endpoint người bán lấy `shop_id` từ cookie, không bao giờ từ body hay URL. Endpoint người mua dùng `shop_id` trong URL chỉ để tra đúng một mã đơn.
 - (P1) Trợ lý cho người bán (endpoint 32) không lưu gì: không có bảng hay item cho hội thoại, câu hỏi hay câu trả lời; web giữ lịch sử trong bộ nhớ trang. Kết quả tool của trợ lý (`AssistantToolResult`) không có họ tên, email hay số điện thoại người mua; lời khiếu nại, ghi chú quyết định và giải thích tín hiệu đi qua bộ che trước khi tới mô hình (`api.md` endpoint 32). Log không ghi nội dung chat. Ngoài hai bộ đếm (`assistant#...` và `cost#...`), trợ lý không ghi gì.

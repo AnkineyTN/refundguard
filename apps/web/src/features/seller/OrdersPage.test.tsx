@@ -27,12 +27,13 @@ const open = () => renderRoutes([{ path: "/seller/orders", element: <OrdersPage 
 const card = async (code: string) => within(await screen.findByTestId(`order-card-${code}`));
 
 describe("OrdersPage", () => {
-  it("each line reads 'Tên x số lượng' with its value, the card ends with the order total, and no refund note shows", async () => {
+  it("each line shows the name, its quantity tag and its value, the card ends with the order total, and no refund note shows", async () => {
     open();
     const cup = await card("DH-CUP2X2");
     const rows = cup.getAllByTestId("order-line-row");
-    expect(rows[0]).toHaveTextContent("Cốc gốm men lam x2 · 240.000 ₫");
-    expect(rows[1]).toHaveTextContent("Tai nghe không dây x1 · 650.000 ₫");
+    expect(rows[0]).toHaveTextContent("Cốc gốm men lamSL: 2 · 240.000 ₫");
+    expect(within(rows[0]!).getByTestId("quantity-tag")).toHaveTextContent("SL: 2");
+    expect(rows[1]).toHaveTextContent("Tai nghe không dâySL: 1 · 650.000 ₫");
     // The total closes the card body: it follows the last line row, in the element right after the list of lines.
     const total = cup.getByTestId("order-value");
     expect(total).toHaveTextContent("890.000 ₫");
@@ -66,11 +67,12 @@ describe("OrdersPage", () => {
     expect(form.getByLabelText("Mã đơn")).toHaveValue("DH-3P8XWA");
     expect(form.getByLabelText("Mã đơn")).toHaveAttribute("readonly");
     expect(form.getByLabelText("Số lượng dòng 1")).toHaveValue("1");
+    expect(form.getAllByTestId("order-line")[0]).toHaveTextContent("Số lượng");
     await userEvent.click(form.getByRole("button", { name: "Tăng số lượng dòng 1" }));
     await userEvent.click(form.getByRole("button", { name: "Tăng số lượng dòng 1" }));
     await userEvent.click(form.getByRole("button", { name: "Lưu thay đổi" }));
     await waitFor(() => expect(screen.queryByTestId("order-edit-form")).not.toBeInTheDocument());
-    await waitFor(async () => expect((await card("DH-3P8XWA")).getByTestId("order-line-row")).toHaveTextContent("Áo thun cotton xanh x3 · 567.000 ₫"));
+    await waitFor(async () => expect((await card("DH-3P8XWA")).getByTestId("order-line-row")).toHaveTextContent("Áo thun cotton xanhSL: 3 · 567.000 ₫"));
     const saved = getState().orders.find((o) => o.order_code === "DH-3P8XWA")!;
     expect(saved.items.map((i) => [i.quantity, i.line_value_vnd])).toEqual([[3, 567_000]]);
     expect(saved.order_value_vnd).toBe(567_000);

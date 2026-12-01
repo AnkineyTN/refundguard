@@ -1,12 +1,13 @@
 import type { Order, Product } from "@refundguard/contracts/types";
 import type { ReactNode } from "react";
 import { Badge } from "@/components/ui/badge";
-import { formatVnd, lineLabel } from "@/lib/items";
+import { LineName } from "@/components/LineName";
+import { formatVnd } from "@/lib/items";
 import { getOrderDiscountMeta } from "@/lib/orderDiscounts";
 
 /**
  * Body of an order card shared by the "Đơn hàng" and "Yêu cầu hoàn hàng" tabs: code, trial badge and time on top, one
- * row per line ("Tên x3" with the original line value), and the discounted order total at the bottom.
+ * row per line (name, quantity tag, original line value), and the discounted order total at the bottom.
  */
 export function OrderLines({
   order,
@@ -36,8 +37,8 @@ export function OrderLines({
       <ul className="space-y-1 pl-1">
         {order.items.map((i) => (
           <li key={i.item_id} className="flex flex-wrap justify-between gap-x-2" data-testid="order-line-row">
-            <span className="text-slate-800 dark:text-slate-200">
-              {lineLabel(i)} · <span className="text-slate-500 dark:text-slate-400">{formatVnd(baseLineValue(i))}</span>
+            <span className="inline-flex flex-wrap items-center gap-1.5 text-slate-800 dark:text-slate-200">
+              <LineName line={i} /> <span className="text-slate-500 dark:text-slate-400">· {formatVnd(baseLineValue(i))}</span>
             </span>
             {note?.(i)}
           </li>

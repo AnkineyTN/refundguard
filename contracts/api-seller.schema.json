@@ -483,7 +483,9 @@
         "handoff_redeemed",
         "extra_beat_requested",
         "extra_beat_expired",
-        "extra_beat_cancelled"
+        "extra_beat_cancelled",
+        "email_sent",
+        "email_failed"
       ]
     },
     "log_entry": {
@@ -499,9 +501,48 @@
         "detail_vi": { "type": ["string", "null"], "maxLength": 300 }
       }
     },
+    "decision_email_status": {
+      "title": "DecisionEmailStatus",
+      "description": "State of the email written for one decision round. pending: composed and saved with the decision, not yet sent (a record still pending after 2 minutes is read as failed). not_sent: stage local, or sending is switched off; the text is kept.",
+      "type": "string",
+      "enum": ["pending", "sent", "failed", "not_sent"]
+    },
+    "decision_email_error_code": {
+      "title": "DecisionEmailErrorCode",
+      "description": "Why a decision email is failed, as stored on the record (docs/contracts/data.md, table requests). Not returned by the API: DecisionEmailView carries error_vi instead.",
+      "type": "string",
+      "enum": ["rate_limited_shop", "rate_limited_recipient", "smtp_auth", "smtp_unavailable", "smtp_rejected"]
+    },
+    "decision_email_view": {
+      "title": "DecisionEmailView",
+      "description": "The email composed for one decision round of the request (the seller pressed 'Gửi quyết định' once). The buyer address and the sender are never returned. subject and body_text are what was or would be sent; they hold no order code, phone number or internal note. error_vi is null unless the email did not go out; for not_sent it explains the test mode.",
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["email_id", "created_at", "item_ids", "status", "error_vi", "subject", "body_text", "sent_at"],
+      "properties": {
+        "email_id": {
+          "description": "{request_id}-{round}: the key that stops a round from being sent twice.",
+          "type": "string",
+          "pattern": "^[0-9A-HJKMNP-TV-Z]{26}-[1-9][0-9]{0,5}$"
+        },
+        "created_at": { "type": "string", "format": "date-time" },
+        "item_ids": {
+          "description": "The order lines of that decision round.",
+          "type": "array",
+          "minItems": 1,
+          "maxItems": 10,
+          "items": { "$ref": "common.schema.json#/$defs/item_id" }
+        },
+        "status": { "$ref": "#/$defs/decision_email_status" },
+        "error_vi": { "type": ["string", "null"], "minLength": 1, "maxLength": 200 },
+        "subject": { "type": "string", "minLength": 1, "maxLength": 200 },
+        "body_text": { "type": "string", "minLength": 1, "maxLength": 4000 },
+        "sent_at": { "type": ["string", "null"], "format": "date-time" }
+      }
+    },
     "request_detail": {
       "title": "RequestDetail",
-      "description": "Response of GET /api/seller/requests/{request_id} and of the decision, reopen and delete-frames endpoints. label and trust_score follow the rule of RequestSummary. capture is empty when every item is group (c). extra_deadline_at is (P1) the end of the invitation to photograph an extra beat, shown while status is awaiting_extra; it is null or absent when there is none. Items have extra_beat; capture holds the extra beats too (role extra).",
+      "description": "Response of GET /api/seller/requests/{request_id} and of the decision, reopen and delete-frames endpoints. label and trust_score follow the rule of RequestSummary. capture is empty when every item is group (c). extra_deadline_at is (P1) the end of the invitation to photograph an extra beat, shown while status is awaiting_extra; it is null or absent when there is none. Items have extra_beat; capture holds the extra beats too (role extra). emails lists the decision emails sent to the buyer, newest last.",
       "type": "object",
       "additionalProperties": false,
       "required": [
@@ -538,7 +579,13 @@
         "capture": { "type": "array", "maxItems": 25, "items": { "$ref": "#/$defs/capture_beat_view" } },
         "frames_deleted": { "type": "boolean" },
         "log": { "type": "array", "items": { "$ref": "#/$defs/log_entry" } },
-        "extra_deadline_at": { "type": ["string", "null"], "format": "date-time" }
+        "extra_deadline_at": { "type": ["string", "null"], "format": "date-time" },
+        "emails": {
+          "description": "The emails of the decision rounds, oldest first, at most 20 (the oldest is dropped beyond that). Absent or null when no decision has been sent.",
+          "type": ["array", "null"],
+          "maxItems": 20,
+          "items": { "$ref": "#/$defs/decision_email_view" }
+        }
       }
     },
     "decision_item": {
