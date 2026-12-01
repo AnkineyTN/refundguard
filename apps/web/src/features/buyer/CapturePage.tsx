@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useReducer, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useReducer, useRef, useState } from "react";
 import { Link, Navigate, useLocation, useNavigate } from "react-router";
 import { errorMessageVi, isApiError } from "@/api/errors";
 import { api } from "@/api/http";
@@ -17,7 +17,7 @@ import { createServerClock, type Clock } from "@/lib/time";
 import { cn } from "@/lib/utils";
 import { useBuyerSession } from "@/queries/buyer";
 import { CameraGate } from "./CameraGate";
-import { claimedFrom } from "./claimed";
+import { claimedFrom, quantityOf, type ClaimedState } from "./claimed";
 import { CaptureIntro } from "./CaptureIntro";
 import { HandoffQr } from "./HandoffQr";
 import { ResultPanel } from "./ResultPanel";
@@ -45,7 +45,10 @@ function endReasonOf(e: unknown): EndReason | null {
  */
 function CaptureScreen() {
   const navigate = useNavigate();
-  const claimed = claimedFrom(useLocation().state);
+  const routerState = useLocation().state as unknown;
+  const claimed = useMemo(() => claimedFrom(routerState), [routerState]);
+  /** Router state for /done: what was just sent, and that it was photographed. */
+  const doneState = useMemo<ClaimedState>(() => ({ claimed, captured: true }), [claimed]);
   const session = useBuyerSession();
   const [state, dispatch] = useReducer(captureReducer, initialCapture);
   const [clock, setClock] = useState<Clock | null>(null);
@@ -130,13 +133,13 @@ function CaptureScreen() {
       dispatch({ type: "BEAT_LOADED", beat });
     } catch (e) {
       const reason = endReasonOf(e);
-      if (reason === "complete") navigate("/done", { replace: true });
+      if (reason === "complete") navigate("/done", { replace: true, state: doneState });
       else if (reason) end(reason, errorMessageVi(e));
       else dispatch({ type: "FAILED", message: errorMessageVi(e) });
     } finally {
       setLoadingBeat(false);
     }
-  }, [end, navigate]);
+  }, [end, navigate, doneState]);
 
   useEffect(() => {
     if (state.phase === "starting" && state.streamReady && !state.beat && !loadingBeat) void loadBeat();
@@ -176,7 +179,7 @@ function CaptureScreen() {
       if (route === "done") {
         activeRef.current = false;
         stopStream(streamRef.current);
-        return navigate("/done", { replace: true });
+        return navigate("/done", { replace: true, state: doneState });
       }
       if (route) return end(route, errorMessageVi(e));
       if (isApiError(e, "beat_closed") || (e instanceof UploadError && e.kind === "expired")) {
@@ -201,7 +204,7 @@ function CaptureScreen() {
       activeRef.current = false;
       stopStream(streamRef.current);
       dispatch({ type: "COMPLETED" });
-      navigate("/done", { replace: true });
+      navigate("/done", { replace: true, state: doneState });
       return;
     }
     dispatch({ type: "REQUEST_BEAT" });
@@ -220,7 +223,7 @@ function CaptureScreen() {
       </div>
     );
   }
-  if (session.data.status === "complete") return <Navigate to="/done" replace />;
+  if (session.data.status === "complete") return <Navigate to="/done" replace state={doneState} />;
   if (state.phase === "unavailable" && state.unavailable) return <HandoffQr reason={state.unavailable} />;
   if (state.phase === "ended" && state.ended) return <Alert tone="error">{END_VI[state.ended]}</Alert>;
 
@@ -228,6 +231,9 @@ function CaptureScreen() {
   const active = state.phase !== "idle";
   const resuming = session.data.beats.some((b) => b.status !== "pending");
   const beatCount = session.data.beats.length;
+  /** Closeup and rotate beats of a product bought in quantity: one unit is enough (docs/11-ui-changes.md §4.2). */
+  const reminderFor =
+    beat && (beat.role === "closeup" || beat.role === "rotate") ? beat.item_labels.filter((name) => quantityOf(claimed, name) > 1) : [];
   return (
     <>
       {!active && <CaptureIntro claimed={claimed} beats={beatCount} onStart={onStart} pending={false} error={state.error} resuming={resuming} />}
@@ -256,6 +262,11 @@ function CaptureScreen() {
         )}
         <div className="relative overflow-hidden rounded-lg bg-black">
           <video ref={videoRef} playsInline muted autoPlay className="aspect-[3/4] w-full object-cover" />
+          {reminderFor.length > 0 && state.phase !== "result" && (
+            <p className="absolute inset-x-0 top-0 bg-black/60 px-3 py-2 text-center text-sm font-medium text-white" data-testid="beat-reminder">
+              {reminderFor.map((name) => `Chụp 1 chiếc ${name} bị lỗi`).join(". ")}
+            </p>
+          )}
           {(state.phase === "starting" || state.phase === "issuing" || loadingBeat) && (
             <div className="absolute inset-0 flex items-center justify-center text-sm text-white">Đang chuẩn bị nhịp…</div>
           )}

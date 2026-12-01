@@ -7,7 +7,7 @@ import { Alert } from "@/components/ui/alert";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
-import { formatVnd, shortItemLabels } from "@/lib/items";
+import { formatVnd, lineLabel } from "@/lib/items";
 import { LabelBadge } from "@/components/LabelBadge";
 import { BEAT_ROLE_VI, DECISION_VI, REQUEST_STATUS_VI, slotVi } from "@/lib/sellerLabels";
 import { useDecide, useDeleteFrames, useReopen, useRequestDetail } from "@/queries/seller";
@@ -40,7 +40,10 @@ function ItemCard({
       <CardHeader>
         <CardTitle className="flex flex-wrap items-center gap-2 text-base">
           {title}
-          <span className="text-sm font-normal text-slate-500">{formatVnd(item.price_vnd)}</span>
+          <span className="text-sm font-normal text-slate-500" data-testid="refund-value">
+            Giá trị hoàn: {formatVnd(item.line_value_vnd)}
+            {item.quantity > 1 && ` (${formatVnd(item.price_vnd)} x ${item.quantity})`}
+          </span>
           {item.classification.group === "not_verifiable" && <NoPhotoBadge />}
         </CardTitle>
       </CardHeader>
@@ -91,8 +94,7 @@ export default function VerdictPage() {
   if (q.isPending) return <p className="p-6 text-center text-sm text-slate-500">Đang tải…</p>;
   if (q.isError) return <Alert tone="error">{errorMessageVi(q.error)}</Alert>;
   const d = q.data;
-  const titles = shortItemLabels(d.items);
-  const labelOf = (itemId: string) => titles[d.items.findIndex((i) => i.item_id === itemId)] ?? itemId;
+  const labelOf = (itemId: string) => d.items.find((i) => i.item_id === itemId)?.product_name ?? itemId;
   const picked = d.items.filter((i) => drafts[i.item_id]);
   const setDraft = (itemId: string, next: DecisionDraft | null) =>
     setDrafts((cur) => {
@@ -109,7 +111,7 @@ export default function VerdictPage() {
     );
   return (
     <div className="flex flex-col gap-4">
-      <Link to="/seller/requests" className="text-sm underline">
+      <Link to={`/seller/requests?order=${encodeURIComponent(d.order.order_code)}`} className="text-sm underline">
         ← Hộp yêu cầu
       </Link>
       <Card>
@@ -132,11 +134,11 @@ export default function VerdictPage() {
           <div className="flex flex-col gap-1">
             <p className="font-medium">Yêu cầu gồm {d.items.length} món:</p>
             <ul className="flex flex-col divide-y divide-slate-100 rounded-md border border-slate-200" data-testid="item-summary">
-              {d.items.map((item, n) => (
+              {d.items.map((item) => (
                 <li key={item.item_id}>
                   <a href={`#item-${item.item_id}`} className="flex flex-wrap items-center gap-2 px-3 py-2 hover:bg-slate-50">
-                    <span className="font-medium">{titles[n]}</span>
-                    <span className="text-slate-500">{formatVnd(item.price_vnd)}</span>
+                    <span className="font-medium">{lineLabel(item)}</span>
+                    <span className="text-slate-500">{formatVnd(item.line_value_vnd)}</span>
                     {item.classification.group === "not_verifiable" && <NoPhotoBadge />}
                     <span className="ml-auto flex items-center gap-2">
                       {item.label && <LabelBadge label={item.label} score={item.trust_score} />}
@@ -149,11 +151,11 @@ export default function VerdictPage() {
           </div>
         </CardContent>
       </Card>
-      {d.items.map((item, n) => (
+      {d.items.map((item) => (
         <ItemCard
           key={item.item_id}
           item={item}
-          title={titles[n]!}
+          title={lineLabel(item)}
           status={d.status}
           draft={drafts[item.item_id] ?? null}
           onDraft={(next) => setDraft(item.item_id, next)}

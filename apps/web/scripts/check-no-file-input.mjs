@@ -2,8 +2,10 @@
 // an <input type="file">. Run after `vite build`; exits 1 when any other chunk has one.
 import { readdirSync, readFileSync } from "node:fs";
 import { join } from "node:path";
+import { fileURLToPath } from "node:url";
 
-const dir = new URL("../dist/assets/", import.meta.url).pathname;
+// fileURLToPath, not URL.pathname: on Windows the pathname is "/C:/..." and readdirSync cannot open it.
+const dir = fileURLToPath(new URL("../dist/assets/", import.meta.url));
 const FILE_INPUT = /type:\s*[`"']file[`"']/;
 const ALLOWED = /^ProductsPage-[\w-]+\.js$/;
 

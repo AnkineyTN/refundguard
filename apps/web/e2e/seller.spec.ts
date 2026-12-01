@@ -21,13 +21,14 @@ test("B3 seller: demo login → product with price and photo → order with thre
   await page.getByRole("link", { name: "Đơn hàng" }).click();
   const code = await page.getByLabel("Mã đơn").inputValue();
   expect(code).toMatch(/^DH-[A-Z0-9]{6}$/);
-  await page.getByLabel("Sản phẩm dòng 1").selectOption({ label: "Lọ hoa men xanh" });
-  await page.getByRole("button", { name: "Thêm món" }).click();
-  await page.getByLabel("Sản phẩm dòng 2").selectOption({ label: "Cốc gốm men lam" });
-  await page.getByRole("button", { name: "Thêm món" }).click();
-  await page.getByLabel("Sản phẩm dòng 3").selectOption({ label: "Bình gốm men lam" });
-  await expect(page.getByTestId("order-total")).toHaveText("1.290.000 ₫");
-  await page.getByRole("button", { name: "Tạo đơn", exact: true }).click();
+  const form = page.getByTestId("order-form");
+  await form.getByLabel("Sản phẩm dòng 1").selectOption({ label: "Lọ hoa men xanh" });
+  await form.getByRole("button", { name: "Thêm sản phẩm" }).click();
+  await form.getByLabel("Sản phẩm dòng 2").selectOption({ label: "Cốc gốm men lam" });
+  await form.getByRole("button", { name: "Thêm sản phẩm" }).click();
+  await form.getByLabel("Sản phẩm dòng 3").selectOption({ label: "Bình gốm men lam" });
+  await expect(form.getByTestId("order-total")).toHaveText("1.290.000 ₫");
+  await form.getByRole("button", { name: "Tạo đơn", exact: true }).click();
   await expect(page.getByText(code)).toBeVisible();
 
   await page.getByRole("button", { name: "Tạo đơn dùng thử" }).click();

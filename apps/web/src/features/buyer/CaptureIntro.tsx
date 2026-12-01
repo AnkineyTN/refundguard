@@ -1,6 +1,7 @@
 import { Alert } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
+import { claimedLabels, type ClaimedLine } from "./claimed";
 
 /** W-13: what to expect, then the user gesture that opens the camera (required on iOS). */
 export function CaptureIntro({
@@ -11,8 +12,8 @@ export function CaptureIntro({
   error,
   resuming,
 }: {
-  /** Labels of the lines just sent (empty after a reload). */
-  claimed?: string[];
+  /** The lines just sent (empty when the page state is lost). */
+  claimed?: ClaimedLine[];
   beats: number;
   onStart: () => void;
   pending: boolean;
@@ -33,7 +34,7 @@ export function CaptureIntro({
           <div className="rounded-md bg-slate-50 p-3" data-testid="claimed-items">
             <p className="font-medium">Bạn đã gửi yêu cầu cho {claimed.length} món:</p>
             <ul className="list-disc pl-5">
-              {claimed.map((l) => (
+              {claimedLabels(claimed).map((l) => (
                 <li key={l}>{l}</li>
               ))}
             </ul>
@@ -44,6 +45,7 @@ export function CaptureIntro({
             Món khiếu nại thiếu hàng, giao chậm… không cần chụp: shop vẫn nhận đủ yêu cầu của món đó. Chỉ món bị hỏng, sai mẫu, sai màu hoặc sai
             cỡ mới cần chụp.
           </li>
+          {claimed.some((c) => c.quantity > 1) && <li data-testid="one-unit-note">Mỗi sản phẩm chỉ cần chụp một chiếc.</li>}
           <li>Mỗi nhịp ghi rõ món cần chụp. Nhịp chưa đạt được chụp lại 1 lần.</li>
           <li>Bấm "Chụp", ứng dụng tự lấy 3 khung hình liên tiếp. Giữ máy yên.</li>
           <li>Chỉ chụp trực tiếp bằng camera, không chọn ảnh có sẵn.</li>

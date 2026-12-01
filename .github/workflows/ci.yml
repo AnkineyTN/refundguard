@@ -70,3 +70,36 @@ jobs:
         run: pnpm --filter web build
       - name: No file picker outside the seller ProductsPage (AGENTS.md rule 8)
         run: pnpm --filter web check:bundle
+
+  # Playwright on Chromium with a fake camera, against the mock build (webServer in playwright.config.ts).
+  web-e2e:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - uses: pnpm/action-setup@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm --filter web exec playwright install --with-deps chromium
+      - run: pnpm --filter web e2e
+      - name: Screenshots of the seller tabs and the buyer's picker
+        if: ${{ !cancelled() }}
+        uses: actions/upload-artifact@v4
+        with:
+          name: e2e-screenshots
+          path: apps/web/test-results/screens
+          if-no-files-found: ignore
+          retention-days: 14
+      - name: Report and traces of the failed run
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: playwright-report
+          path: |
+            apps/web/playwright-report
+            apps/web/test-results
+          if-no-files-found: ignore
+          retention-days: 14
