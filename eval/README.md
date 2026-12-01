@@ -1,0 +1,54 @@
+# Bộ kiểm thử "Thật Không?" (eval/)
+
+Thư mục này giữ dữ liệu và kết quả của các lần đo bằng mô hình thật (A1, A3, A6). Mọi lần đo trừ tiền thật vào ngân sách 17 USD, nên chỉ người chạy, bằng khóa riêng cho việc thử (`TK_ANTHROPIC_API_KEY` trong `services/ai/.env`).
+
+| Đường dẫn | Nội dung | Có commit không |
+|---|---|---|
+| `eval/classify/` | Dữ liệu của `scripts/eval_classify.py` (A1) | Có |
+| `eval/data/<tên-đợt>/` | Bản xuất từ bản deploy: khung hình, ảnh gốc, `cases.jsonl`, `beats.jsonl`, `timing.csv` | **Không** (đã gitignore: có ảnh và lời khiếu nại) |
+| `eval/results/<tên-đợt>/` | Kết quả của hai script đánh giá | Có, do điều phối commit |
+
+## Quy trình đo trên link thật (A6, A3, A8)
+
+Dữ liệu chụp nằm trên bản deploy, mà máy cá nhân không có khóa AWS, nên bước xuất chạy bằng workflow GitHub Actions `export-eval`.
+
+1. **Chụp trên link thật bằng một shop riêng.**
+   - Dùng một tài khoản và shop chỉ để đo, không dùng shop demo.
+   - Đặt mã đơn theo mẫu `^[A-D][0-9]+$`: chữ cái là lớp của bộ kiểm thử (A hồ sơ thật, B giao sai hàng, C khung hình bị sửa, D khiếu nại gian), số là số thứ tự trong lớp. Ví dụ `A07`, `C12`. Số chia hết cho 3 thì món đó thuộc phần giữ riêng (`holdout`), nên đánh số sao cho khoảng một phần ba mỗi lớp rơi vào đó. Đơn có mã khác mẫu (ví dụ `X99`) bị bỏ qua.
+   - Mỗi đơn chụp bằng điện thoại thật, đúng luồng của người mua. Đơn nhiều món cho ra `A07-i1`, `A07-i2`, ... (theo `item_id`).
+   - Lớp C: chụp bình thường; ảnh bị sửa làm ở bước 4.
+2. **Chạy `export-eval` trong vòng 1 ngày sau khi chụp.**
+   - GitHub, tab Actions, workflow `export-eval`, "Run workflow": `stage` (`prod`), `shop_id` (8 ký tự trong link của shop), `from_date` và `to_date` (ngày UTC của lúc chụp, dạng `2026-12-02`).
+   - **Phải xuất trong vòng 1 ngày:** bảng `capture_sessions` hết hạn lúc `expires_at` + 1 ngày (xem `docs/contracts/data.md`), mà `AssessInput` và `BeatCheckInput` dựng từ bảng đó. Yêu cầu có phiên đã hết hạn thì không dựng được: nó không có dòng nào trong `cases.jsonl` và `beats.jsonl`, chỉ còn một dòng trong `timing.csv`, và tên của nó nằm trong log của lần chạy (`skipped_session_expired`). Yêu cầu đã bấm "Xóa ngay" cũng vậy (`skipped_frames_deleted`).
+   - Phần tóm tắt của lần chạy (`$GITHUB_STEP_SUMMARY`) chỉ ghi số yêu cầu, số món, số lần thử. Artifact có tên `eval-export-<shop_id>-<from>-<to>` và tự xóa sau 3 ngày.
+3. **Tải artifact về `eval/data/<tên-đợt>/`** (giải nén ở đó). Thư mục này đã gitignore. Trong artifact:
+   - `cases.jsonl`: mỗi món nhóm (a) hoặc (b) một dòng, theo định dạng của `services/ai/scripts/eval_cases.py`. `input` là `AssessInput` do chính hàm của pipeline dựng (`tier: strong`).
+   - `beats.jsonl`: mỗi lần thử nhịp đã có khung hình một dòng, theo định dạng của `services/ai/scripts/eval_check_beat.py`, kèm `case_id`, `beat_index`, `attempt`, `template_id`; `expected_outcome` để `null`.
+   - `timing.csv`: mỗi yêu cầu một dòng (`case_id`, `request_id`, `items`, `last_frame_at`, `assessed_at`, `seconds_to_verdict`, `llm_cost_usd`, `llm_calls`, `status`, `label`). Dùng cho số đo thời gian và chi phí trên slide (A8). `llm_cost_usd` là chi phí thật của riêng yêu cầu đó (`requests.llm_cost_micros`: `classify`, mọi `check_beat` kể cả lần lỗi, và `assess`).
+   - `frames/`, `references/`: ảnh khung hình và ảnh gốc sản phẩm, đúng theo S3 key.
+   - Không file nào chứa họ tên hay email người mua, hay số điện thoại người bán. Lời khiếu nại thì có (vì `AssessInput` cần), nên **không đăng artifact ra ngoài nhóm**.
+4. **Điền `expected_outcome` và đặt ảnh `_synthetic.jpg` cho lớp C.**
+   - `beats.jsonl`: xem ảnh trong `frames` của từng dòng rồi điền `"pass"`, `"fail"` hoặc `"unclear"` (kể cả các lần cố tình làm sai, để có đủ khoảng 60 khung). Dòng còn `null` bị bỏ qua và được đếm riêng ở cuối báo cáo.
+   - Lớp C: trong `cases.jsonl`, đường dẫn các khung hình của lớp C đã ghi sẵn đuôi `_synthetic.jpg` (ví dụ `frames/<shop>/<request>/b2-a1-f0_synthetic.jpg`). Sửa ảnh gốc cùng tên (bỏ `_synthetic`) rồi lưu bản sửa vào đúng đường dẫn đó. Chưa đặt đủ ảnh thì `eval_cases.py` báo lỗi và dừng trước khi gọi mô hình.
+5. **Chạy hai script, từ `services/ai`.** Mỗi lần chạy trừ tiền thật.
+
+   ```bash
+   cd services/ai
+   mkdir -p ../../eval/results/<tên-đợt>
+   # dry run: chỉ đếm số lần gọi
+   uv run --env-file .env python scripts/eval_cases.py ../../eval/data/<tên-đợt>/cases.jsonl --dry-run
+   uv run --env-file .env python scripts/eval_cases.py ../../eval/data/<tên-đợt>/cases.jsonl \
+     --out ../../eval/results/<tên-đợt>/cases-results.jsonl --yes
+   uv run --env-file .env python scripts/eval_check_beat.py ../../eval/data/<tên-đợt>/beats.jsonl \
+     | tee ../../eval/results/<tên-đợt>/beats-report.txt
+   ```
+
+   - `eval_cases.py` in tỷ lệ theo lớp A, B, C, D (và `--split holdout` cho phần giữ riêng); mã thoát 1 nghĩa là có lớp chưa đạt ngưỡng.
+   - `eval_check_beat.py` in tỷ lệ đúng chung (mục tiêu từ 90%), rồi **bảng tỷ lệ đúng theo từng `template_id`** (số lần thử, số đúng, tỷ lệ), thời gian trung vị của một lần gọi và chi phí.
+6. **Gửi kết quả cho điều phối commit:** `eval/results/<tên-đợt>/` (kết quả, `timing.csv` đã tính trung vị và tổng chi phí). Không gửi `eval/data/`.
+
+## Ghi chú
+
+- `export_eval.py` chạy được trên máy có khóa AWS: `cd services/api && TABLE_PREFIX=tk-prod- MEDIA_BUCKET=<bucket> uv run python scripts/export_eval.py --stage prod --shop-id <id> --from <ngày> --to <ngày> --out <thư mục rỗng>`. Thư mục `--out` phải trống hoặc chưa có.
+- Cột `llm_cost_usd` chỉ có với yêu cầu tạo sau khi thẻ A6b2 được deploy. Yêu cầu cũ hơn có chi phí 0.
+- Chi phí cộng theo ngày vẫn nằm ở `counters` (`cost#<ngày>`); số theo yêu cầu chỉ để đo.

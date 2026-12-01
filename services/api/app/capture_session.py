@@ -692,39 +692,50 @@ def _check_frames(keys: list[str]) -> None:
         raise frames_missing()
 
 
+def build_check_input(
+    state: dict[str, Any], beat: dict[str, Any], attempt: dict[str, Any], keys: list[str], request_id: str
+) -> BeatCheckInput:
+    """The `check_beat` input of one attempt of `beat`, from the session `state` (ai.md section 5).
+
+    `keys` are the S3 keys of the attempt's frames. The evaluation export (`scripts/export_eval.py`) calls this too,
+    for the attempts of a stored session, so that its input is the one the model was given.
+    """
+    challenge_beat = state["challenge"]["beats"][beat["index"] - 1]
+    units = {unit["item_id"]: unit for unit in state["units"]}
+    return BeatCheckInput(
+        request_id=request_id,
+        beat_index=beat["index"],
+        role=challenge_beat["role"],
+        attempt=attempt["attempt"],
+        template_id=challenge_beat["template_id"],
+        params=BeatParams.model_validate(attempt["params"]),
+        instruction_vi=attempt["instruction_vi"],
+        items=[
+            BeatCheckItem.model_validate({k: units[item_id][k] for k in BeatCheckItem.model_fields})
+            for item_id in challenge_beat["item_ids"]
+        ],
+        frame_keys=keys,
+        compare_frame_key=_compare_key(state, beat),
+    )
+
+
 def _run_check(
     loaded: LoadedSession, state: dict[str, Any], beat: dict[str, Any], attempt: dict[str, Any], keys: list[str]
 ) -> BeatCheckResult | None:
     """`check_beat`, or None when the AI function could not give an answer (the attempt then does not count)."""
-    challenge_beat = state["challenge"]["beats"][beat["index"] - 1]
-    units = {unit["item_id"]: unit for unit in state["units"]}
     request = AiCheckBeatRequest(
         schema_version=SCHEMA_VERSION,
         mode="check_beat",
-        input=BeatCheckInput(
-            request_id=loaded.request_id,
-            beat_index=beat["index"],
-            role=challenge_beat["role"],
-            attempt=attempt["attempt"],
-            template_id=challenge_beat["template_id"],
-            params=BeatParams.model_validate(attempt["params"]),
-            instruction_vi=attempt["instruction_vi"],
-            items=[
-                BeatCheckItem.model_validate({k: units[item_id][k] for k in BeatCheckItem.model_fields})
-                for item_id in challenge_beat["item_ids"]
-            ],
-            frame_keys=keys,
-            compare_frame_key=_compare_key(state, beat),
-        ),
+        input=build_check_input(state, beat, attempt, keys, loaded.request_id),
     )
     try:
         answer = get_ai_client().check_beat(request)
     except AiUnavailable:
         return None
     if isinstance(answer, AiErrorResponse):
-        cost.add_usage(answer.error.llm_usage)
+        cost.add_usage(answer.error.llm_usage, shop_id=loaded.shop_id, request_id=loaded.request_id)
         return None
-    cost.add_usage(answer.llm_usage)
+    cost.add_usage(answer.llm_usage, shop_id=loaded.shop_id, request_id=loaded.request_id)
     return answer
 
 

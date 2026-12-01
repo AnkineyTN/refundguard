@@ -303,6 +303,9 @@ def _submit(shop_id: str, request: Request, body: BuyerRequestCreate, holds: rat
         "trust_score": None,
         "assess_tier": None if assess_tier is None else assess_tier.value,
         "cost_estimate_micros": estimate,
+        # What the `classify` call cost; `cost.add_usage` adds the beat checks and the assessments later (A6b2).
+        "llm_cost_micros": cost.usage_micros(answer.classification.llm_usage),
+        "llm_calls": len(answer.classification.llm_usage),
         "capture": [],
         "frames_deleted": False,
         "is_sample": False,
