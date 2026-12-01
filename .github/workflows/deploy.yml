@@ -38,6 +38,10 @@ on:
         description: "Buyer sessions per shop per day. Use a higher value only on evaluation days and set it back to 40 before 04/12"
         type: string
         default: "40"
+      extra_beat_enabled:
+        description: "Turn on the P1 extra beat (keep off until the web app supports it)"
+        type: boolean
+        default: false
       deploy_web:
         description: Build apps/web and upload it (skipped when apps/web/package.json does not exist)
         type: boolean
@@ -127,10 +131,11 @@ jobs:
           DAILY_COST_HARD_USD: ${{ inputs.daily_cost_hard_usd }}
           RATE_REQUESTS_PER_IP_DAY: ${{ inputs.rate_requests_per_ip_day }}
           RATE_SESSIONS_PER_SHOP_DAY: ${{ inputs.rate_sessions_per_shop_day }}
+          EXTRA_BEAT_ENABLED: ${{ inputs.extra_beat_enabled }}
         run: |
           # SAM CLI rejects empty values, so only pass the optional parameters that were filled in.
           # A parameter that is not passed keeps its default (first deploy) or its previous value (update).
-          # The four limits are always passed, so every deploy resets them to the values chosen here.
+          # The four limits and the extra beat switch are always passed, so every deploy resets them to the values chosen here.
           overrides=(
             "Stage=$STAGE"
             "AiRuntime=$AI_RUNTIME"
@@ -138,6 +143,7 @@ jobs:
             "DailyCostHardUsd=$DAILY_COST_HARD_USD"
             "RateRequestsPerIpDay=$RATE_REQUESTS_PER_IP_DAY"
             "RateSessionsPerShopDay=$RATE_SESSIONS_PER_SHOP_DAY"
+            "ExtraBeatEnabled=$EXTRA_BEAT_ENABLED"
           )
           if [ -n "$PUBLIC_BASE_URL" ]; then overrides+=("PublicBaseUrl=$PUBLIC_BASE_URL"); fi
           if [ -n "$AI_AGENT_RUNTIME_ARN" ]; then overrides+=("AiAgentRuntimeArn=$AI_AGENT_RUNTIME_ARN"); fi
@@ -224,6 +230,7 @@ jobs:
           DAILY_COST_HARD_USD: ${{ inputs.daily_cost_hard_usd }}
           RATE_REQUESTS_PER_IP_DAY: ${{ inputs.rate_requests_per_ip_day }}
           RATE_SESSIONS_PER_SHOP_DAY: ${{ inputs.rate_sessions_per_shop_day }}
+          EXTRA_BEAT_ENABLED: ${{ inputs.extra_beat_enabled }}
         run: |
           url="$(aws cloudformation describe-stacks --stack-name "$STACK_NAME" \
             --query "Stacks[0].Outputs[?OutputKey=='CloudFrontUrl'].OutputValue | [0]" --output text)"
@@ -236,6 +243,7 @@ jobs:
             echo "Daily cost hard cap (USD): ${DAILY_COST_HARD_USD}"
             echo "Requests per IP per day: ${RATE_REQUESTS_PER_IP_DAY}"
             echo "Sessions per shop per day: ${RATE_SESSIONS_PER_SHOP_DAY}"
+            echo "Extra beat enabled: ${EXTRA_BEAT_ENABLED}"
             echo ""
             echo "If this was the first deploy, run this workflow again with public_base_url set to ${url}."
           } >> "$GITHUB_STEP_SUMMARY"

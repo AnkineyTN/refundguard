@@ -20,7 +20,7 @@ from typing import Any
 
 from botocore.exceptions import ClientError
 
-from app import audit, capture_session, clock, db
+from app import audit, capture_session, clock, db, extra_beat
 from app.capture_session import LoadedSession
 from app.config import get_settings
 from app.errors import handoff_invalid, invalid_state, session_complete, session_expired
@@ -43,9 +43,9 @@ def hash_token(token: str) -> str:
 def create(loaded: LoadedSession) -> HandoffCreated:
     """Endpoint 22: a new token for the session of the caller. The URL carries the token after the `#`."""
     status = loaded.row["status"]
-    if status == capture_session.COMPLETE:
+    if status in (capture_session.COMPLETE, capture_session.ASSESSING):
         raise session_complete()
-    if status != capture_session.OPEN:
+    if status not in (capture_session.OPEN, capture_session.EXTRA_PENDING):
         raise session_expired()
     token = secrets.token_urlsafe(TOKEN_BYTES)  # 32 bytes -> 43 characters, no padding
     expires = loaded.now + timedelta(seconds=HANDOFF_TTL_S)
@@ -79,9 +79,14 @@ def redeem(token: str) -> tuple[BuyerSession, str]:
         row = db.get_item("capture_sessions", {"request_id": handoff["request_id"]})
         if row is None or row.get("shop_id") != handoff["shop_id"]:
             raise handoff_invalid()
-        if row["status"] == capture_session.COMPLETE:
+        if extra_beat.session_due(row, now):
+            row = extra_beat.settle_session(row, now)  # (P1) the 10 minutes are over: the phase ends before the check
+        if row["status"] in (capture_session.COMPLETE, capture_session.ASSESSING):
             raise session_complete()
-        if row["status"] != capture_session.OPEN or datetime.fromisoformat(row["expires_at"]) <= now:
+        if (
+            row["status"] not in (capture_session.OPEN, capture_session.EXTRA_PENDING)
+            or datetime.fromisoformat(row["expires_at"]) <= now
+        ):
             raise session_expired()
         request_row = db.get_item("requests", {"shop_id": row["shop_id"], "request_id": row["request_id"]})
         if request_row is not None and request_row.get("status") == "reopened":

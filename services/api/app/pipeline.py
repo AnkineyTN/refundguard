@@ -10,6 +10,13 @@ there. Then it closes the request:
   that unit has no verdict, the others keep theirs, and the request becomes `needs_human`;
 - the seller reopened the request meanwhile: the pipeline stops and writes nothing more.
 
+(P1, `EXTRA_BEAT_ENABLED`) Two more things happen here, both owned by `app.extra_beat`:
+
+- after a first round in which every unit has a verdict, a unit labelled `need_more_evidence` may get one extra beat
+  (`extra_beat` mode of the AI function); then the request is `awaiting_extra` and the session `extra_pending`;
+- with `reassess_item_ids` in the event only those units are assessed again (their extra beat is part of the input),
+  and the request becomes `ready` whatever the new verdicts are: a second extra beat is never asked for.
+
 Every write to `requests` is conditional on `status = assessing`, so a request that is `ready`, `needs_human` or
 `reopened` is never changed, and a second call for such a request does nothing (no model call). The cost of every
 call, a failed one included (`error.llm_usage`), goes to the daily counter. Beat data is read from
@@ -21,15 +28,17 @@ Nothing here logs a name, an email, a complaint or an S3 key: only ids, counts a
 from __future__ import annotations
 
 import logging
+import re
 import time
-from collections.abc import Mapping
+from collections.abc import Mapping, Sequence
 from concurrent.futures import FIRST_COMPLETED, Future, ThreadPoolExecutor, wait
 from dataclasses import dataclass, replace
+from datetime import datetime, timedelta
 from typing import Any
 
 from botocore.exceptions import ClientError
 
-from app import audit, clock, cost, db, products
+from app import audit, capture_session, clock, cost, db, extra_beat, products
 from app.ai_client import AiClient, AiUnavailable, get_ai_client
 from app.config import Settings, get_settings
 from app.ids import is_shop_id, is_ulid
@@ -38,12 +47,17 @@ from app.schemas.contract_json import to_contract_json
 from app.schemas.generated import (
     AiAssessRequest,
     AiErrorResponse,
+    AiExtraBeatRequest,
     AssessInput,
+    BeatRole,
+    ExtraBeatInput,
+    ExtraBeatReason,
     LlmTier,
     LlmUsage,
     LogAction,
     LogActor,
     Verdict,
+    VerdictLabel,
 )
 
 logger = logging.getLogger(__name__)
@@ -66,9 +80,15 @@ SKIPPED = "skipped"
 DONE = "ready"
 HANDED_TO_SELLER = "needs_human"
 STOPPED = "stopped"
+AWAITING_EXTRA = "awaiting_extra"  # (P1) the first round is done and the buyer was invited to photograph more
+
+_INVITE_ROUNDS = 3  # tries of the invitation when the session changed between the read and the write
+_ITEM_ID = re.compile(r"i([1-9]|10)")
 
 _FAILED_VI = "Thẩm định chưa xong ở {failed} trong {total} món. Người bán xem và quyết định."
 _READY_VI = "Đã thẩm định xong {total} món."
+_REASSESSED_VI = "Đã thẩm định lại {total} món sau nhịp chụp thêm."
+_REASSESS_FAILED_VI = "Thẩm định lại chưa xong ở {failed} trong {total} món. Giữ kết luận lần đầu của các món đó."
 _CRASHED_VI = "Bước thẩm định gặp lỗi. Người bán xem và quyết định."
 
 
@@ -103,21 +123,27 @@ def _assess_attempt(attempt: Mapping[str, Any]) -> dict[str, Any]:
 
 
 def _beats_of(session: Mapping[str, Any], item_id: str) -> list[dict[str, Any]]:
-    """The beats of one unit: the overview of its group, its own closeup, and the rotate beat if it is the unit's."""
+    """The beats of one unit: the overview of its group, its own closeup, and the rotate beat if it is the unit's.
+    (P1) After the extra beat phase also the unit's extra beat, when it was played."""
     beats: list[dict[str, Any]] = []
-    for planned, state in zip(session["challenge"]["beats"], session["beats"], strict=True):
+    for planned, state in zip(extra_beat.planned_beats(session), session["beats"], strict=True):
         role, members = planned["role"], planned["item_ids"]
-        mine = (role == "overview" and item_id in members) or (role in ("closeup", "rotate") and members == [item_id])
+        mine = (role == "overview" and item_id in members) or (
+            role in ("closeup", "rotate", "extra") and members == [item_id]
+        )
         if not mine:
             continue
+        # An attempt without an outcome is one that never closed; the contract has no place for it.
+        attempts = [_assess_attempt(a) for a in state["attempts"] if a.get("outcome") is not None]
+        if role == "extra" and not attempts:
+            continue  # an extra beat the buyer never played is not evidence
         beats.append(
             {
                 "index": state["index"],
                 "role": role,
                 "template_id": planned["template_id"],
                 "status": state["status"],
-                # An attempt without an outcome is one that never closed; the contract has no place for it.
-                "attempts": [_assess_attempt(a) for a in state["attempts"] if a.get("outcome") is not None],
+                "attempts": attempts,
             }
         )
     return beats
@@ -125,7 +151,7 @@ def _beats_of(session: Mapping[str, Any], item_id: str) -> list[dict[str, Any]]:
 
 def _best_closeup_key(session: Mapping[str, Any], item_id: str) -> str | None:
     """The best frame of the closeup of `item_id`: the frame `check_beat` chose in the attempt that passed."""
-    for planned, state in zip(session["challenge"]["beats"], session["beats"], strict=True):
+    for planned, state in zip(extra_beat.planned_beats(session), session["beats"], strict=True):
         if planned["role"] != "closeup" or planned["item_ids"] != [item_id]:
             continue
         for attempt in state["attempts"]:
@@ -248,8 +274,19 @@ def _write_verdict(shop_id: str, request_id: str, position: int, verdict: Verdic
     return True
 
 
-def _close_request(shop_id: str, request_id: str, items: list[dict[str, Any]], *, ready: bool) -> bool:
-    """Move the request out of `assessing`. False when it was no longer `assessing` (nothing is written then)."""
+def _close_request(
+    shop_id: str,
+    request_id: str,
+    items: list[dict[str, Any]],
+    *,
+    ready: bool,
+    complete_session: bool = False,
+    attempts: int = 3,
+) -> bool:
+    """Move the request out of `assessing`. False when it was no longer `assessing` (nothing is written then).
+
+    (P1) With `complete_session` the session (`assessing` while the first assessment ran) becomes `complete` in the same
+    transaction: no extra beat was asked for, so nothing is left for the buyer to do."""
     now = clock.iso_utc(clock.now())
     names = {"#s": "status"}
     values: dict[str, Any] = {":assessing": ASSESSING, ":now": now}
@@ -261,16 +298,60 @@ def _close_request(shop_id: str, request_id: str, items: list[dict[str, Any]], *
     else:
         sets = "SET #s = :human, updated_at = :now"
         values[":human"] = NEEDS_HUMAN
+    session_rev: Any = None
+    if complete_session:
+        session_now = db.get_item("capture_sessions", {"request_id": request_id}, attributes=["status", "rev"])
+        if session_now is None or session_now.get("status") != extra_beat.ASSESSING:
+            complete_session = False  # the session was not `assessing`: leave it be
+        else:
+            session_rev = session_now["rev"]
     try:
-        db.table("requests").update_item(
-            Key={"shop_id": shop_id, "request_id": request_id},
-            UpdateExpression=sets,
-            ConditionExpression="#s = :assessing",
-            ExpressionAttributeNames=names,
-            ExpressionAttributeValues=values,
-        )
+        if complete_session:
+            db.dynamodb_client().transact_write_items(
+                TransactItems=[
+                    {
+                        "Update": {
+                            "TableName": db.table_name("requests"),
+                            "Key": {"shop_id": shop_id, "request_id": request_id},
+                            "UpdateExpression": sets,
+                            "ConditionExpression": "#s = :assessing",
+                            "ExpressionAttributeNames": names,
+                            "ExpressionAttributeValues": values,
+                        }
+                    },
+                    {
+                        "Update": {
+                            "TableName": db.table_name("capture_sessions"),
+                            "Key": {"request_id": request_id},
+                            "UpdateExpression": "SET #s = :complete ADD rev :one",
+                            "ConditionExpression": "#s = :assessing AND rev = :rev",
+                            "ExpressionAttributeNames": {"#s": "status"},
+                            "ExpressionAttributeValues": {
+                                ":complete": extra_beat.COMPLETE,
+                                ":assessing": extra_beat.ASSESSING,
+                                ":rev": session_rev,
+                                ":one": 1,
+                            },
+                        }
+                    },
+                ]
+            )
+        else:
+            db.table("requests").update_item(
+                Key={"shop_id": shop_id, "request_id": request_id},
+                UpdateExpression=sets,
+                ConditionExpression="#s = :assessing",
+                ExpressionAttributeNames=names,
+                ExpressionAttributeValues=values,
+            )
     except ClientError as error:
-        if _conditional_failed(error):
+        if _conditional_failed(error) or error.response.get("Error", {}).get("Code") == "TransactionCanceledException":
+            if complete_session:
+                row = db.get_item("requests", {"shop_id": shop_id, "request_id": request_id}, attributes=["status"])
+                if row is not None and row.get("status") == ASSESSING and attempts > 1:  # the session moved (rev)
+                    return _close_request(
+                        shop_id, request_id, items, ready=ready, complete_session=True, attempts=attempts - 1
+                    )
             return False
         raise
     return True
@@ -296,7 +377,7 @@ def _tier(row: Mapping[str, Any], settings: Settings) -> LlmTier:
     return tier
 
 
-def _run(shop_id: str, request_id: str, context: Any) -> str:
+def _run(shop_id: str, request_id: str, context: Any, reassess_item_ids: Sequence[str] | None = None) -> str:
     settings = get_settings()
     row = db.get_item("requests", {"shop_id": shop_id, "request_id": request_id})
     if row is None or row.get("status") != ASSESSING:
@@ -307,9 +388,12 @@ def _run(shop_id: str, request_id: str, context: Any) -> str:
         return _hand_to_seller(shop_id, request_id)
     items: list[dict[str, Any]] = [dict(item) for item in row["items"]]
     positions = {item["item_id"]: number for number, item in enumerate(items)}
-    units: list[dict[str, Any]] = session["units"]
+    reassessing = bool(reassess_item_ids)  # (P1) the extra beat phase ended: only these lines are assessed again
+    units: list[dict[str, Any]] = [
+        unit for unit in session["units"] if not reassessing or unit["item_id"] in (reassess_item_ids or ())
+    ]
     total = len(units)
-
+    verdicts: dict[str, Verdict] = {}
     tier = _tier(row, settings)
     found = products.get_many(shop_id, {item["product_id"] for item in items})
     long_timeout = max(settings.ai_invoke_timeout_s, PIPELINE_AI_TIMEOUT_S)
@@ -355,6 +439,7 @@ def _run(shop_id: str, request_id: str, context: Any) -> str:
                     stopped = True
                 elif written:
                     assessed.add(item_id)
+                    verdicts[item_id] = answer.verdict
                     items[positions[item_id]]["label"] = answer.verdict.label.value
                     items[positions[item_id]]["trust_score"] = answer.verdict.trust_score
             if stopped:
@@ -367,8 +452,15 @@ def _run(shop_id: str, request_id: str, context: Any) -> str:
     if stopped:
         return STOPPED
     failed = total - len(assessed)
+    if reassessing:
+        return _finish_reassessment(shop_id, request_id, items, total, failed)
     ready = failed == 0
-    if not _close_request(shop_id, request_id, items, ready=ready):
+    first_round = session.get("status") == extra_beat.ASSESSING  # (P1) the session waits for this very assessment
+    if ready and first_round and settings.extra_beat_enabled:
+        asked = _ask_for_extra_beats(shop_id, request_id, row, session, items, units, verdicts, client, settings)
+        if asked is not None:
+            return asked
+    if not _close_request(shop_id, request_id, items, ready=ready, complete_session=first_round):
         return STOPPED
     if ready:
         audit.record_best_effort(
@@ -385,10 +477,160 @@ def _run(shop_id: str, request_id: str, context: Any) -> str:
     return HANDED_TO_SELLER
 
 
+# ------------------------------------------------------------------------------------ extra beats (P1)
+
+
+def _choose_extra_beats(
+    client: AiClient,
+    shop_id: str,
+    request_id: str,
+    session: Mapping[str, Any],
+    units: list[dict[str, Any]],
+    verdicts: Mapping[str, Verdict],
+) -> list[dict[str, Any]]:
+    """Ask the AI function (`extra_beat`, no model behind it) for a beat for every line labelled `need_more_evidence`,
+    in line order, numbering them after the last beat of the session. A call that fails, or answers anything but a
+    beat for that line with the number it was given, leaves that line without an extra beat; the others go on."""
+    entries: list[dict[str, Any]] = []
+    next_index = len(session["beats"]) + 1
+    for unit in units:
+        item_id = unit["item_id"]
+        verdict = verdicts.get(item_id)
+        if verdict is None or verdict.label is not VerdictLabel.need_more_evidence:
+            continue
+        try:
+            request = AiExtraBeatRequest(
+                schema_version=SCHEMA_VERSION,
+                mode="extra_beat",
+                input=ExtraBeatInput.model_validate(
+                    {
+                        "request_id": request_id,
+                        "item_id": item_id,
+                        "index": next_index,
+                        "product_name": unit["product_name"],
+                        "item_label": unit["item_label"],
+                        "group": unit["group"],
+                        "wrong_item_kind": unit["wrong_item_kind"],
+                        "damage_location_vi": unit["damage_location_vi"],
+                        "verdict": to_contract_json(verdict),
+                    }
+                ),
+            )
+        except ValueError:  # pydantic's ValidationError; its text can quote data, so it is not kept
+            logger.error("extra_beat_input_failed request_id=%s item_id=%s", request_id, item_id)
+            continue
+        try:
+            answer = client.extra_beat(request)
+        except AiUnavailable:
+            logger.error("extra_beat_failed request_id=%s item_id=%s reason=ai_unavailable", request_id, item_id)
+            continue
+        except Exception as error:  # noqa: BLE001  a bug in one call must not end the others
+            logger.error(
+                "extra_beat_failed request_id=%s item_id=%s reason=call_failed_%s",
+                request_id,
+                item_id,
+                type(error).__name__,
+            )
+            continue
+        if isinstance(answer, AiErrorResponse):
+            _count_cost(list(answer.error.llm_usage), shop_id, request_id)
+            logger.error(
+                "extra_beat_failed request_id=%s item_id=%s reason=%s", request_id, item_id, answer.error.code.value
+            )
+            continue
+        _count_cost(list(answer.llm_usage), shop_id, request_id)
+        beat = answer.beat
+        usable = (
+            answer.reason is ExtraBeatReason.ok
+            and beat is not None
+            and answer.target_signal is not None
+            and answer.item_id == item_id
+            and beat.index == next_index
+            and beat.role is BeatRole.extra
+            and [str(member) for member in beat.item_ids] == [item_id]
+        )
+        if not usable or beat is None or answer.target_signal is None:
+            logger.info(
+                "extra_beat_skipped request_id=%s item_id=%s reason=%s", request_id, item_id, answer.reason.value
+            )
+            continue
+        entries.append(
+            {"item_id": item_id, "target_signal": answer.target_signal.value, "beat": to_contract_json(beat)}
+        )
+        next_index += 1
+    return entries
+
+
+def _ask_for_extra_beats(
+    shop_id: str,
+    request_id: str,
+    row: Mapping[str, Any],
+    session: Mapping[str, Any],
+    items: list[dict[str, Any]],
+    units: list[dict[str, Any]],
+    verdicts: Mapping[str, Verdict],
+    client: AiClient,
+    settings: Settings,
+) -> str | None:
+    """After the first round: invite the buyer to photograph the lines that still need evidence (api.md section 7).
+
+    None when no invitation is made (the daily hard cap is reached, the session has under a minute left, or no line got
+    a beat): the request is closed as usual. `AWAITING_EXTRA` when `extra_beat.invite` wrote the phase, `STOPPED` when
+    the request is no longer `assessing` (the seller reopened it meanwhile).
+    """
+    if cost.hard_cap_reached(settings):
+        return None
+    left = datetime.fromisoformat(session["expires_at"]) - clock.now()
+    if left < timedelta(seconds=extra_beat.MIN_SESSION_LEFT_S):
+        return None
+    entries = _choose_extra_beats(client, shop_id, request_id, session, units, verdicts)
+    if not entries:
+        return None
+    label, score = request_label_and_score(items)
+    for _ in range(_INVITE_ROUNDS):
+        fresh = db.get_item("capture_sessions", {"request_id": request_id})
+        if fresh is None or fresh.get("status") != extra_beat.ASSESSING:
+            return None
+        state = extra_beat.with_extra(fresh, entries)
+        if extra_beat.invite(
+            fresh, state, row["items"], label, score, capture_session.capture_summary(state), clock.now()
+        ):
+            return AWAITING_EXTRA
+        current = db.get_item("requests", {"shop_id": shop_id, "request_id": request_id}, attributes=["status"])
+        if current is None or current.get("status") != ASSESSING:
+            return STOPPED
+    return None  # the session kept changing under us: close the request without the extra beat
+
+
+def _finish_reassessment(shop_id: str, request_id: str, items: list[dict[str, Any]], total: int, failed: int) -> str:
+    """Close the request after the lines of the extra beat phase were assessed again: it is `ready` with the label and
+    score worked out from every line. A line that failed again keeps the verdict of the first round."""
+    if not _close_request(shop_id, request_id, items, ready=True):
+        return STOPPED
+    if failed:
+        audit.record_best_effort(
+            shop_id,
+            request_id,
+            LogActor.system,
+            LogAction.assessment_failed,
+            _REASSESS_FAILED_VI.format(failed=failed, total=total),
+        )
+    else:
+        audit.record_best_effort(
+            shop_id, request_id, LogActor.system, LogAction.assessment_ready, _REASSESSED_VI.format(total=total)
+        )
+    return DONE
+
+
+def _session_is_assessing(request_id: str) -> bool:
+    row = db.get_item("capture_sessions", {"request_id": request_id}, attributes=["status"])
+    return row is not None and row.get("status") == extra_beat.ASSESSING
+
+
 def _hand_to_seller(shop_id: str, request_id: str) -> str:
     """The run crashed: do not leave the request in `assessing`. Conditional, so a finished request is untouched."""
     try:
-        if not _close_request(shop_id, request_id, [], ready=False):
+        if not _close_request(shop_id, request_id, [], ready=False, complete_session=_session_is_assessing(request_id)):
             return STOPPED
     except Exception as error:  # noqa: BLE001  the last resort failed too: the log is all that is left
         logger.error("hand_to_seller_failed request_id=%s type=%s", request_id, type(error).__name__)
@@ -397,15 +639,35 @@ def _hand_to_seller(shop_id: str, request_id: str) -> str:
     return HANDED_TO_SELLER
 
 
+def _reassess_ids(event: Mapping[str, Any]) -> list[str] | None:
+    """`reassess_item_ids` of the event: None when absent, a list of line ids, or `ValueError` when it is not that."""
+    raw = event.get("reassess_item_ids")
+    if raw is None:
+        return None
+    if (
+        not isinstance(raw, list)
+        or not raw
+        or any(not (isinstance(entry, str) and _ITEM_ID.fullmatch(entry)) for entry in raw)
+    ):
+        raise ValueError("reassess_item_ids")
+    return [str(entry) for entry in raw]
+
+
 def handler(event: Mapping[str, Any], context: Any) -> dict[str, str]:
-    """Lambda entrypoint. `event` is `{"shop_id", "request_id"}`. Never raises: a request must not hang in `assessing`."""
+    """Lambda entrypoint. `event` is `{"shop_id", "request_id"}` and (P1) `reassess_item_ids` after an extra beat phase.
+    Never raises: a request must not hang in `assessing`."""
     shop_id = event.get("shop_id") if isinstance(event, Mapping) else None
     request_id = event.get("request_id") if isinstance(event, Mapping) else None
     if not (isinstance(shop_id, str) and is_shop_id(shop_id) and isinstance(request_id, str) and is_ulid(request_id)):
         logger.error("pipeline_bad_event")
         return {"result": SKIPPED}
     try:
-        result = _run(shop_id, request_id, context)
+        reassess = _reassess_ids(event)
+    except ValueError:
+        logger.error("pipeline_bad_event")
+        return {"result": _hand_to_seller(shop_id, request_id)}  # not left in `assessing`; the seller decides
+    try:
+        result = _run(shop_id, request_id, context, reassess)
     except Exception as error:  # noqa: BLE001
         logger.error("pipeline_crashed request_id=%s type=%s", request_id, type(error).__name__)
         result = _hand_to_seller(shop_id, request_id)

@@ -21,6 +21,7 @@ from __future__ import annotations
 import hmac
 import logging
 import math
+from collections.abc import Sequence
 from copy import deepcopy
 from dataclasses import dataclass
 from datetime import datetime, timedelta
@@ -28,10 +29,11 @@ from typing import Any
 
 from botocore.exceptions import ClientError
 
-from app import audit, clock, cost, db, media
+from app import audit, clock, cost, db, extra_beat, media
 from app.ai_client import AiUnavailable, get_ai_client
 from app.config import get_settings
 from app.errors import (
+    HttpError,
     beat_closed,
     beat_not_ready,
     frame_too_large,
@@ -87,6 +89,10 @@ SCHEMA_VERSION = "1.0"
 # Beat and session states as stored (the same words as the contract's `BeatStatus` and `CaptureSessionStatus`).
 PENDING, ISSUED, PASSED, FAILED = "pending", "issued", "passed", "failed"
 OPEN, COMPLETE, EXPIRED = "open", "complete", "expired"
+ASSESSING, EXTRA_PENDING = extra_beat.ASSESSING, extra_beat.EXTRA_PENDING  # P1 (api.md section 6)
+REQUEST_AWAITING_EXTRA = extra_beat.REQUEST_AWAITING
+# A running extra attempt must be able to finish before the 10 minutes are over: the beat's time and the grace.
+ATTEMPT_ALLOWANCE_S = BEAT_LIMIT_S + GRACE_S
 
 Event = tuple[LogActor, LogAction, str]
 
@@ -182,6 +188,10 @@ def load_session(request: Request) -> LoadedSession:
         if cookie_expired:
             raise session_expired()
         raise unauthenticated()
+    if extra_beat.session_due(row, now):
+        # (P1) The 10 minutes of the extra beat are over: end the phase before anything else is looked at, the
+        # session's own `expires_at` included. The row read again is what the winner of that write left.
+        row = extra_beat.settle_session(row, now)
     if cookie_expired or _parse(row["expires_at"]) <= now:
         _mark_expired(row, now)
         raise session_expired()
@@ -201,9 +211,15 @@ def device_nonce_update(row: dict[str, Any], dev: str) -> dict[str, Any]:
             "TableName": db.table_name("capture_sessions"),
             "Key": {"request_id": row["request_id"]},
             "UpdateExpression": "SET device_nonce = :dev, rev = :new",
-            "ConditionExpression": "rev = :rev AND #s = :open",
+            "ConditionExpression": "rev = :rev AND (#s = :open OR #s = :extra_pending)",
             "ExpressionAttributeNames": {"#s": "status"},
-            "ExpressionAttributeValues": {":dev": dev, ":open": OPEN, ":rev": row["rev"], ":new": row["rev"] + 1},
+            "ExpressionAttributeValues": {
+                ":dev": dev,
+                ":open": OPEN,
+                ":extra_pending": EXTRA_PENDING,
+                ":rev": row["rev"],
+                ":new": row["rev"] + 1,
+            },
         }
     }
 
@@ -241,7 +257,7 @@ def _mark_expired(row: dict[str, Any], now: datetime) -> None:
                         "ExpressionAttributeValues": {
                             ":expired": "capture_expired",
                             ":capturing": "capturing",
-                            ":capture": _capture_summary(row),
+                            ":capture": capture_summary(row),
                             ":now": stamp,
                         },
                     }
@@ -282,7 +298,7 @@ def _expire_session_only(row: dict[str, Any]) -> None:
                         "ExpressionAttributeNames": {"#s": "status"},
                         "ExpressionAttributeValues": {
                             ":reopened": "reopened",
-                            ":capture": _capture_summary(row),
+                            ":capture": capture_summary(row),
                             ":now": _iso(clock.now()),
                         },
                     }
@@ -305,7 +321,7 @@ def _quantities(state: dict[str, Any]) -> dict[str, int]:
 
 def _beat_view(state: dict[str, Any], beat: dict[str, Any], attempt: dict[str, Any], now: datetime) -> BeatView:
     """The `BeatView` of an issued attempt. This is the only place the units of a beat are named for the buyer."""
-    challenge_beat = state["challenge"]["beats"][beat["index"] - 1]
+    challenge_beat = extra_beat.challenge_beat_at(state, beat["index"])
     units = {unit["item_id"]: unit for unit in state["units"]}
     members = [units[item_id] for item_id in challenge_beat["item_ids"]]
     variant = challenge_beat["variants"][attempt["attempt"] - 1]
@@ -330,28 +346,41 @@ def _beat_view(state: dict[str, Any], beat: dict[str, Any], attempt: dict[str, A
 
 
 def session_view(loaded: LoadedSession) -> BuyerSession:
-    """Endpoint 21. The beats are only an index and a status, so a beat that was not shown yet reveals nothing."""
+    """Endpoint 21. The beats are only an index and a status, so a beat that was not shown yet reveals nothing.
+
+    (P1) With the extra beat switched on the answer also holds `server_now`, and `extra_expires_at` and `extra_items`
+    while the session is `extra_pending`. They never name a target signal, a label or a score.
+    """
     state = loaded.row
     current: BeatView | None = None
-    if state["status"] == OPEN:
+    if state["status"] in (OPEN, EXTRA_PENDING):
         beat = state["beats"][state["current_index"] - 1]
         attempt = _open_attempt(beat)
         if attempt is not None:
             current = _beat_view(state, beat, attempt, loaded.now)
     quantities = _quantities(state)
-    return BuyerSession.model_validate(
-        {
-            "status": state["status"],
-            "capture_expires_at": state["expires_at"],
-            # Every photographed line (group a or b), never only the one a beat names: no hint of the rotate beat.
-            "items": [
-                {"item_label": unit["item_label"], "quantity": quantities.get(unit["item_id"], 1)}
-                for unit in state["units"]
-            ],
-            "beats": [{"index": beat["index"], "status": beat["status"]} for beat in state["beats"]],
-            "current_beat": current,
-        }
-    )
+    view: dict[str, Any] = {
+        "status": state["status"],
+        "capture_expires_at": state["expires_at"],
+        # Every photographed line (group a or b), never only the one a beat names: no hint of the rotate beat.
+        "items": [
+            {"item_label": unit["item_label"], "quantity": quantities.get(unit["item_id"], 1)}
+            for unit in state["units"]
+        ],
+        "beats": [{"index": beat["index"], "status": beat["status"]} for beat in state["beats"]],
+        "current_beat": current,
+    }
+    if extra_beat.enabled() or state["status"] in (ASSESSING, EXTRA_PENDING):
+        view["server_now"] = _iso(loaded.now)
+        waiting = state["status"] == EXTRA_PENDING
+        view["extra_expires_at"] = state.get("extra_deadline_at") if waiting else None
+        if waiting:
+            units = {unit["item_id"]: unit for unit in state["units"]}
+            view["extra_items"] = [
+                {"item_label": units[entry["item_id"]]["item_label"], "quantity": quantities.get(entry["item_id"], 1)}
+                for entry in extra_beat.pending_entries(state)
+            ]
+    return BuyerSession.model_validate(view)
 
 
 # ----------------------------------------------------------------------------------------- state changes
@@ -369,7 +398,7 @@ def _issue(state: dict[str, Any], beat: dict[str, Any], now: datetime) -> dict[s
     number = len(beat["attempts"]) + 1
     if number > MAX_ATTEMPTS:
         raise invalid_state()
-    challenge_beat = state["challenge"]["beats"][beat["index"] - 1]
+    challenge_beat = extra_beat.challenge_beat_at(state, beat["index"])
     variant = challenge_beat["variants"][number - 1]
     record: dict[str, Any] = {
         "attempt": number,
@@ -413,7 +442,10 @@ def _close(
     verdict_vi = "đạt" if beat["status"] == PASSED else "không đạt"
     events.append((LogActor.buyer, LogAction.beat_completed, f"Nhịp {beat['index']} đã xong: {verdict_vi}."))
     if beat["index"] >= len(state["beats"]):
-        state["status"] = COMPLETE
+        if state["status"] == OPEN:
+            # With the extra beat on, the session waits for the first assessment to say whether a beat is added.
+            state["status"] = ASSESSING if extra_beat.enabled() else COMPLETE
+        # In `extra_pending` the last extra beat closing ends the phase: the caller does that (extra_beat.run_end).
         events.append((LogActor.buyer, LogAction.capture_completed, "Người mua đã chụp xong mọi nhịp."))
         return BeatNextStep.done
     state["current_index"] = beat["index"] + 1
@@ -439,11 +471,12 @@ def _attempt_summary(attempt: dict[str, Any], *, frames_deleted: bool = False) -
     }
 
 
-def _capture_summary(state: dict[str, Any]) -> list[dict[str, Any]]:
-    """`requests.capture` (data.md): the beats as `CaptureBeatView`, with `s3_key` instead of `url` in each frame."""
+def capture_summary(state: dict[str, Any]) -> list[dict[str, Any]]:
+    """`requests.capture` (data.md): the beats as `CaptureBeatView`, with `s3_key` instead of `url` in each frame.
+    (P1) The extra beats come after the others, in index order."""
     summary: list[dict[str, Any]] = []
     deleted = bool(state.get("frames_deleted", False))
-    for challenge_beat, beat in zip(state["challenge"]["beats"], state["beats"], strict=True):
+    for challenge_beat, beat in zip(extra_beat.planned_beats(state), state["beats"], strict=True):
         summary.append(
             {
                 "index": beat["index"],
@@ -457,11 +490,23 @@ def _capture_summary(state: dict[str, Any]) -> list[dict[str, Any]]:
     return summary
 
 
-def _save(loaded: LoadedSession, state: dict[str, Any], *, finish_request: bool, record_capture: bool = False) -> None:
+def _save(
+    loaded: LoadedSession,
+    state: dict[str, Any],
+    *,
+    finish_request: bool,
+    record_capture: bool = False,
+    closed_extra: Sequence[str] = (),
+) -> None:
     """Write the session, conditional on `rev`. With `finish_request` the request moves to `assessing` and gets its
     `capture` in the same transaction. With `record_capture` (an attempt just closed) the request gets its `capture`
-    summary and keeps its status. A lost race (or a request that is no longer `capturing`) is `409 invalid_state`."""
+    summary and keeps its status. A lost race (or a request that is no longer `capturing`) is `409 invalid_state`.
+
+    (P1) In the extra beat phase the request is `awaiting_extra` instead of `capturing`, and `closed_extra` names the
+    lines whose extra beat closed in this write: their `extra.status` becomes `done` in the same update. A write
+    lost to the end of the phase (the deadline, the seller) is `409 session_complete`, not `invalid_state`."""
     row = loaded.row
+    waiting_status = REQUEST_AWAITING_EXTRA if row["status"] == EXTRA_PENDING else "capturing"
     items: list[dict[str, Any]] = [
         {
             "Update": {
@@ -493,26 +538,35 @@ def _save(loaded: LoadedSession, state: dict[str, Any], *, finish_request: bool,
                     "ExpressionAttributeValues": {
                         ":assessing": "assessing",
                         ":capturing": "capturing",
-                        ":capture": _capture_summary(state),
+                        ":capture": capture_summary(state),
                         ":now": _iso(loaded.now),
                     },
                 }
             }
         )
     elif record_capture:
+        sets = "capture = :capture, updated_at = :now"
+        names: dict[str, str] = {"#s": "status"}
+        values: dict[str, Any] = {
+            ":capturing": waiting_status,
+            ":capture": capture_summary(state),
+            ":now": _iso(loaded.now),
+        }
+        if closed_extra:
+            request_row = db.get_item("requests", {"shop_id": loaded.shop_id, "request_id": loaded.request_id})
+            more_sets, more_names, more_values = extra_beat.done_sets(request_row, closed_extra)
+            sets += ", " + ", ".join(more_sets)
+            names |= more_names
+            values |= more_values
         items.append(
             {
                 "Update": {
                     "TableName": db.table_name("requests"),
                     "Key": {"shop_id": loaded.shop_id, "request_id": loaded.request_id},
-                    "UpdateExpression": "SET capture = :capture, updated_at = :now",
+                    "UpdateExpression": "SET " + sets,
                     "ConditionExpression": "#s = :capturing",
-                    "ExpressionAttributeNames": {"#s": "status"},
-                    "ExpressionAttributeValues": {
-                        ":capturing": "capturing",
-                        ":capture": _capture_summary(state),
-                        ":now": _iso(loaded.now),
-                    },
+                    "ExpressionAttributeNames": names,
+                    "ExpressionAttributeValues": values,
                 }
             }
         )
@@ -520,8 +574,19 @@ def _save(loaded: LoadedSession, state: dict[str, Any], *, finish_request: bool,
         db.dynamodb_client().transact_write_items(TransactItems=items)  # type: ignore[arg-type]
     except ClientError as error:
         if error.response.get("Error", {}).get("Code") == "TransactionCanceledException":
-            raise invalid_state() from None
+            raise _lost(loaded) from None
         raise
+
+
+def _lost(loaded: LoadedSession) -> HttpError:
+    """The write of a buyer call was cancelled. In the extra beat phase the cause may be that the phase ended (the
+    seller decided, the 10 minutes ran out): then the session is no longer `extra_pending` and the answer is
+    `409 session_complete`. Any other cancellation is `409 invalid_state`."""
+    if loaded.row["status"] == EXTRA_PENDING:
+        fresh = db.get_item("capture_sessions", {"request_id": loaded.request_id})
+        if fresh is None or fresh["status"] != EXTRA_PENDING:
+            return session_complete()
+    return invalid_state()
 
 
 def _after_save(loaded: LoadedSession, events: list[Event], *, finished: bool) -> None:
@@ -533,29 +598,61 @@ def _after_save(loaded: LoadedSession, events: list[Event], *, finished: bool) -
             get_pipeline_trigger().start(loaded.shop_id, loaded.request_id)
         except Exception as error:  # noqa: BLE001  the capture is saved; the buyer is done either way
             logger.error("pipeline_start_failed request_id=%s type=%s", loaded.request_id, type(error).__name__)
-            _hand_to_seller(loaded)
+            hand_to_seller(loaded.shop_id, loaded.request_id)
 
 
-def _hand_to_seller(loaded: LoadedSession) -> None:
+def hand_to_seller(shop_id: str, request_id: str) -> None:
     """The pipeline could not be started: the request goes from `assessing` to `needs_human` (conditional, so a
     pipeline that did start is never overwritten) and the seller decides without a verdict."""
-    try:
-        db.table("requests").update_item(
-            Key={"shop_id": loaded.shop_id, "request_id": loaded.request_id},
-            UpdateExpression="SET #s = :needs_human, updated_at = :now",
-            ConditionExpression="#s = :assessing",
-            ExpressionAttributeNames={"#s": "status"},
-            ExpressionAttributeValues={
-                ":needs_human": "needs_human",
-                ":assessing": "assessing",
-                ":now": _iso(clock.now()),
-            },
-        )
-    except ClientError:
-        return  # the request already moved on
+    for _attempt in range(3):
+        session = db.get_item("capture_sessions", {"request_id": request_id}, attributes=["status", "rev"])
+        items: list[dict[str, Any]] = [
+            {
+                "Update": {
+                    "TableName": db.table_name("requests"),
+                    "Key": {"shop_id": shop_id, "request_id": request_id},
+                    "UpdateExpression": "SET #s = :needs_human, updated_at = :now",
+                    "ConditionExpression": "#s = :assessing",
+                    "ExpressionAttributeNames": {"#s": "status"},
+                    "ExpressionAttributeValues": {
+                        ":needs_human": "needs_human",
+                        ":assessing": "assessing",
+                        ":now": _iso(clock.now()),
+                    },
+                }
+            }
+        ]
+        if session is not None and session.get("status") == "assessing":
+            # (P1) The session is `assessing` while the first round runs: it ends with the request, like the pipeline.
+            items.append(
+                {
+                    "Update": {
+                        "TableName": db.table_name("capture_sessions"),
+                        "Key": {"request_id": request_id},
+                        "UpdateExpression": "SET #s = :complete ADD rev :one",
+                        "ConditionExpression": "#s = :assessing AND rev = :rev",
+                        "ExpressionAttributeNames": {"#s": "status"},
+                        "ExpressionAttributeValues": {
+                            ":complete": "complete",
+                            ":assessing": "assessing",
+                            ":rev": session["rev"],
+                            ":one": 1,
+                        },
+                    }
+                }
+            )
+        try:
+            db.dynamodb_client().transact_write_items(TransactItems=items)  # type: ignore[arg-type]
+            break
+        except ClientError:
+            current = db.get_item("requests", {"shop_id": shop_id, "request_id": request_id}, attributes=["status"])
+            if current is None or current.get("status") != "assessing":
+                return  # the request already moved on
+    else:
+        return
     audit.record_best_effort(
-        loaded.shop_id,
-        loaded.request_id,
+        shop_id,
+        request_id,
         LogActor.system,
         LogAction.assessment_failed,
         "Không khởi động được bước thẩm định. Người bán xem và quyết định.",
@@ -565,37 +662,84 @@ def _hand_to_seller(loaded: LoadedSession) -> None:
 # ------------------------------------------------------------------------------------------- endpoint 24
 
 
+def _closed_extra_items(state: dict[str, Any], beat: dict[str, Any], step: BeatNextStep) -> list[str]:
+    """The line whose extra beat has just closed (passed, or failed on its second try): its `extra.status` is `done`."""
+    if step is BeatNextStep.retry:
+        return []
+    entry = extra_beat.entry_at(state, beat["index"])
+    return [] if entry is None else [str(entry["item_id"])]
+
+
+def _end_extra_phase(
+    loaded: LoadedSession,
+    state: dict[str, Any],
+    reason: str,
+    closed: Sequence[str],
+    events: list[Event],
+) -> None:
+    """Ask `extra_beat` to end the phase with the session as this call changed it (the beat that closed, `late` or
+    not). A cancelled write means the seller or the clock got there first: `409 session_complete`, or
+    `invalid_state` when the session is somehow still in the phase."""
+    request_row = db.get_item("requests", {"shop_id": loaded.shop_id, "request_id": loaded.request_id})
+    won = extra_beat.run_end(
+        loaded.row,
+        request_row,
+        reason,
+        loaded.now,
+        state=state,
+        done_ids=closed,
+        capture=capture_summary(state),
+    )
+    if not won:
+        raise _lost(loaded)
+    _after_save(loaded, events, finished=False)
+
+
 def next_beat(loaded: LoadedSession) -> BeatView:
     """Endpoint 24: show the next beat (or retake) and start its clock.
 
     A beat that is still running is shown again as it is. One that ran past its deadline plus the 5 seconds is
     recorded as `late` first, and then the call goes on to what comes next. When that was the last beat the session
     is complete, and the answer is `409 session_complete`.
+
+    (P1) In the extra beat phase (`extra_pending`) the same holds for the extra beats, and a new attempt is shown only
+    when it can end before `extra_deadline_at` (its `time_limit_s` plus the 5 seconds); if not, the phase ends as
+    expired and the answer is `409 session_complete`. A session that is `assessing` is `409 session_complete` too.
     """
     state = deepcopy(loaded.row)
     now = loaded.now
-    if state["status"] != OPEN:
-        raise session_complete() if state["status"] == COMPLETE else session_expired()
+    status = state["status"]
+    if status not in (OPEN, EXTRA_PENDING):
+        raise session_complete() if status in (COMPLETE, ASSESSING) else session_expired()
+    extra_phase = status == EXTRA_PENDING
     events: list[Event] = []
     beat = state["beats"][state["current_index"] - 1]
     running = _open_attempt(beat)
     closed_late = False
+    closed_extra: list[str] = []
     if running is not None:
         if now <= _parse(running["deadline_at"]) + timedelta(seconds=GRACE_S):
             return _beat_view(state, beat, running, now)
-        _close(state, beat, running, outcome="late", hint_vi=LATE_HINT_VI, now=now, events=events)
-        if state["status"] == COMPLETE:
-            _save(loaded, state, finish_request=True)
-            _after_save(loaded, events, finished=True)
+        step = _close(state, beat, running, outcome="late", hint_vi=LATE_HINT_VI, now=now, events=events)
+        closed_extra = _closed_extra_items(state, beat, step) if extra_phase else []
+        if step is BeatNextStep.done:
+            if extra_phase:
+                _end_extra_phase(loaded, state, extra_beat.CLOSED, closed_extra, events)
+            else:
+                _save(loaded, state, finish_request=True)
+                _after_save(loaded, events, finished=True)
             raise session_complete()
         closed_late = True
         beat = state["beats"][state["current_index"] - 1]
+    if extra_phase and now + timedelta(seconds=ATTEMPT_ALLOWANCE_S) > _parse(state["extra_deadline_at"]):
+        _end_extra_phase(loaded, state, extra_beat.EXPIRED, closed_extra, events)  # no time left for another try
+        raise session_complete()
     first_beat_ever = not state.get("started", False)  # not "no attempts": an uncounted try leaves none behind
     state["started"] = True
     attempt = _issue(state, beat, now)
     if first_beat_ever:
         events.append((LogActor.buyer, LogAction.capture_started, "Người mua mở camera và bắt đầu chụp."))
-    _save(loaded, state, finish_request=False, record_capture=closed_late)
+    _save(loaded, state, finish_request=False, record_capture=closed_late, closed_extra=closed_extra)
     _after_save(loaded, events, finished=False)
     return _beat_view(state, beat, attempt, now)
 
@@ -606,7 +750,7 @@ def next_beat(loaded: LoadedSession) -> BeatView:
 def upload_urls(loaded: LoadedSession, index: int) -> BeatUploadUrls:
     """Endpoint 25: three presigned `PUT` URLs for the running attempt, good until its deadline plus 5 seconds."""
     state, now = loaded.row, loaded.now
-    if state["status"] != OPEN:
+    if state["status"] not in (OPEN, EXTRA_PENDING):
         raise beat_closed()
     beat = _beat_at(state, index)
     if index > state["current_index"]:
@@ -663,14 +807,14 @@ def _best_key(beat: dict[str, Any]) -> str | None:
 def _compare_key(state: dict[str, Any], beat: dict[str, Any]) -> str | None:
     """`compare_frame_key` of ai.md section 5: the overview of the group for a closeup, the item's closeup for the
     rotate beat, nothing for an overview."""
-    challenge_beats = state["challenge"]["beats"]
+    challenge_beats = extra_beat.planned_beats(state)
     mine = challenge_beats[beat["index"] - 1]
     earlier = range(beat["index"] - 2, -1, -1)
     if mine["role"] == "closeup":
         for position in earlier:
             if challenge_beats[position]["role"] == "overview":
                 return _best_key(state["beats"][position])
-    elif mine["role"] == "rotate":
+    elif mine["role"] in ("rotate", "extra"):  # (P1) the extra beat is compared with the closeup of its line, too
         for position in earlier:
             if (
                 challenge_beats[position]["role"] == "closeup"
@@ -700,7 +844,7 @@ def build_check_input(
     `keys` are the S3 keys of the attempt's frames. The evaluation export (`scripts/export_eval.py`) calls this too,
     for the attempts of a stored session, so that its input is the one the model was given.
     """
-    challenge_beat = state["challenge"]["beats"][beat["index"] - 1]
+    challenge_beat = extra_beat.challenge_beat_at(state, beat["index"])
     units = {unit["item_id"]: unit for unit in state["units"]}
     return BeatCheckInput(
         request_id=request_id,
@@ -766,8 +910,11 @@ def complete_beat(loaded: LoadedSession, index: int, body: BeatCompleteRequest) 
     """
     state = deepcopy(loaded.row)
     now = loaded.now
-    if state["status"] != OPEN:
+    if state["status"] not in (OPEN, EXTRA_PENDING):
+        if state["status"] in (COMPLETE, ASSESSING) and extra_beat.is_extra_index(state, index):
+            raise session_complete()  # (P1) the extra beat was cancelled or ran out of time
         raise invalid_state()
+    extra_phase = state["status"] == EXTRA_PENDING
     beat = _beat_at(state, index)
     attempt = _open_attempt(beat)
     if index != state["current_index"] or attempt is None or attempt["attempt"] != body.attempt:
@@ -798,7 +945,11 @@ def complete_beat(loaded: LoadedSession, index: int, body: BeatCompleteRequest) 
         attempt["capture_meta"] = meta
 
     step = _close(state, beat, attempt, outcome=outcome, hint_vi=hint_vi, now=now, events=events)
+    closed_extra = _closed_extra_items(state, beat, step) if extra_phase else []
+    if extra_phase and step is BeatNextStep.done:
+        _end_extra_phase(loaded, state, extra_beat.CLOSED, closed_extra, events)  # lối (a) of data.md
+        return _result(index, number, outcome, hint_vi, step)
     finished = step is BeatNextStep.done
-    _save(loaded, state, finish_request=finished, record_capture=True)
+    _save(loaded, state, finish_request=finished, record_capture=True, closed_extra=closed_extra)
     _after_save(loaded, events, finished=finished)
     return _result(index, number, outcome, hint_vi, step)

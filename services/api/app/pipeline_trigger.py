@@ -1,7 +1,8 @@
 """Starting `PipelineFunction` (docs/contracts/api.md section 7).
 
 When the buyer's last beat is done, the API hands the assessment to `PipelineFunction` and does not wait for it: an
-asynchronous invoke (`InvocationType=Event`) with `{"shop_id", "request_id"}`. Nothing else goes in the payload.
+asynchronous invoke (`InvocationType=Event`) with `{"shop_id", "request_id"}`. Nothing else goes in the payload, except
+(P1) `reassess_item_ids` when the extra beat phase ended with lines to assess again.
 
 - `LambdaPipelineTrigger` is the real one. Lambda keeps an `Event` for a short time and the function runs with
   `MaximumRetryAttempts: 0`, so one `start` is at most one run.
@@ -14,6 +15,7 @@ from __future__ import annotations
 
 import json
 import threading
+from collections.abc import Sequence
 from typing import Any, Protocol
 
 import boto3
@@ -30,17 +32,25 @@ class PipelineStartError(Exception):
 
 
 class PipelineTrigger(Protocol):
-    def start(self, shop_id: str, request_id: str) -> None: ...
+    def start(self, shop_id: str, request_id: str, reassess_item_ids: Sequence[str] | None = None) -> None: ...
 
 
 class RecordingPipelineTrigger:
     """Remembers every `start`, in order, as the payload that would have been sent."""
 
     def __init__(self) -> None:
-        self.invocations: list[dict[str, str]] = []
+        self.invocations: list[dict[str, Any]] = []
 
-    def start(self, shop_id: str, request_id: str) -> None:
-        self.invocations.append({"shop_id": shop_id, "request_id": request_id})
+    def start(self, shop_id: str, request_id: str, reassess_item_ids: Sequence[str] | None = None) -> None:
+        self.invocations.append(_payload(shop_id, request_id, reassess_item_ids))
+
+
+def _payload(shop_id: str, request_id: str, reassess_item_ids: Sequence[str] | None) -> dict[str, Any]:
+    """`{"shop_id", "request_id"}`, plus `reassess_item_ids` (P1) only when there are lines to assess again."""
+    payload: dict[str, Any] = {"shop_id": shop_id, "request_id": request_id}
+    if reassess_item_ids:
+        payload["reassess_item_ids"] = list(reassess_item_ids)
+    return payload
 
 
 class LambdaPipelineTrigger:
@@ -50,8 +60,8 @@ class LambdaPipelineTrigger:
         self._function_name = function_name
         self._client = client
 
-    def start(self, shop_id: str, request_id: str) -> None:
-        payload = json.dumps({"shop_id": shop_id, "request_id": request_id}).encode("utf-8")
+    def start(self, shop_id: str, request_id: str, reassess_item_ids: Sequence[str] | None = None) -> None:
+        payload = json.dumps(_payload(shop_id, request_id, reassess_item_ids)).encode("utf-8")
         try:
             self._client.invoke(FunctionName=self._function_name, InvocationType="Event", Payload=payload)
         except (BotoCoreError, ClientError) as error:

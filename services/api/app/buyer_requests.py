@@ -73,8 +73,16 @@ def beat_count(photographed_items: int) -> int:
     return math.ceil(photographed_items / 4) + photographed_items + 1
 
 
-def estimate_micros(photographed_items: int, assess_micros: int, check_beat_micros: int) -> int:
-    """2 x B x check_beat + n x assess; the factor 2 counts the retake of every beat."""
+def estimate_micros(
+    photographed_items: int, assess_micros: int, check_beat_micros: int, *, extra_beat: bool = False
+) -> int:
+    """2 x B x check_beat + n x assess; the factor 2 counts the retake of every beat.
+
+    (P1) With the extra beat on: 2 x (B + n) x check_beat + 2 x n x assess, an extra beat (n more beats, two tries
+    each) and an assessment again for every line, though in the end only a `need_more_evidence` line uses them."""
+    if extra_beat:
+        beats = beat_count(photographed_items) + photographed_items
+        return 2 * beats * check_beat_micros + 2 * photographed_items * assess_micros
     return 2 * beat_count(photographed_items) * check_beat_micros + photographed_items * assess_micros
 
 
@@ -259,14 +267,20 @@ def _submit(shop_id: str, request: Request, body: BuyerRequestCreate, holds: rat
     estimate: int | None = None
     if capture_required:
         strong_estimate = estimate_micros(
-            len(photographed), settings.cost_est_assess_strong_micros, settings.cost_est_check_beat_micros
+            len(photographed),
+            settings.cost_est_assess_strong_micros,
+            settings.cost_est_check_beat_micros,
+            extra_beat=settings.extra_beat_enabled,
         )
         assess_tier = cost.choose_tier(strong_estimate, settings)
         estimate = (
             strong_estimate
             if assess_tier is LlmTier.strong
             else estimate_micros(
-                len(photographed), settings.cost_est_assess_fast_micros, settings.cost_est_check_beat_micros
+                len(photographed),
+                settings.cost_est_assess_fast_micros,
+                settings.cost_est_check_beat_micros,
+                extra_beat=settings.extra_beat_enabled,
             )
         )
 

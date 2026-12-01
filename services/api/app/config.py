@@ -40,6 +40,7 @@ ENV_VARS: tuple[str, ...] = (
     "RATE_REQUESTS_PER_IP_DAY",
     "RATE_SESSIONS_PER_SHOP_DAY",
     "RATE_IMAGES_PER_SHOP_DAY",
+    "EXTRA_BEAT_ENABLED",
 )
 
 DEFAULT_TABLE_PREFIX = "tk-local-"
@@ -88,6 +89,8 @@ class Settings:
     rate_requests_per_ip_day: int = DEFAULT_RATE_REQUESTS_PER_IP_DAY
     rate_sessions_per_shop_day: int = DEFAULT_RATE_SESSIONS_PER_SHOP_DAY
     rate_images_per_shop_day: int = DEFAULT_RATE_IMAGES_PER_SHOP_DAY
+    # A7a3: the P1 extra beat (api.md section 6). Off by default, so a deploy without it behaves as before.
+    extra_beat_enabled: bool = False
 
     @classmethod
     def from_env(cls, env: Mapping[str, str]) -> Settings:
@@ -130,6 +133,7 @@ class Settings:
             rate_images_per_shop_day=_count(
                 env, "RATE_IMAGES_PER_SHOP_DAY", DEFAULT_RATE_IMAGES_PER_SHOP_DAY, minimum=1
             ),
+            extra_beat_enabled=_flag(env, "EXTRA_BEAT_ENABLED"),
         )
 
 
@@ -142,6 +146,16 @@ def _usd(env: Mapping[str, str], name: str, default: str) -> Decimal:
     if not value.is_finite() or value < 0:
         raise ConfigError(f"{name} must be a non-negative decimal number")
     return value
+
+
+def _flag(env: Mapping[str, str], name: str) -> bool:
+    """`true` or `false` (any case); empty or unset is `false`."""
+    raw = env.get(name, "").strip().lower()
+    if raw in ("", "false"):
+        return False
+    if raw == "true":
+        return True
+    raise ConfigError(f"{name} must be true or false")
 
 
 def _count(env: Mapping[str, str], name: str, default: int, *, minimum: int = 0) -> int:
