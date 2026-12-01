@@ -12,7 +12,7 @@ export function VerdictSummary({ item, onRef }: { item: RequestItemView; onRef?:
     <div className="flex flex-col gap-3">
       <div className="flex flex-wrap items-center gap-2">
         {item.label && <LabelBadge label={item.label} score={item.trust_score} />}
-        <span className="text-sm text-slate-600">{GROUP_VI[c.group]}</span>
+        <span className="text-sm font-medium text-slate-600 dark:text-slate-400">{GROUP_VI[c.group]}</span>
       </div>
       {c.product_mismatch && <Alert tone="warning">Lời khiếu nại có vẻ không khớp sản phẩm. {c.product_mismatch_note_vi}</Alert>}
       {item.label === "not_photo_verified" && (
@@ -20,8 +20,10 @@ export function VerdictSummary({ item, onRef }: { item: RequestItemView; onRef?:
       )}
       {v && (
         <>
-          <p className="text-sm">{v.summary_vi}</p>
-          <p className="text-sm font-medium">{ACTION_VI[v.suggested_action]}</p>
+          <p className="text-sm leading-relaxed text-slate-800 dark:text-slate-200">{v.summary_vi}</p>
+          <p className="rounded-xl bg-indigo-50/70 px-3 py-2 text-sm font-semibold text-indigo-900 dark:bg-indigo-950/50 dark:text-indigo-200">
+            {ACTION_VI[v.suggested_action]}
+          </p>
           {v.hard_rules.length > 0 && (
             <Alert tone="error">
               <ul className="list-disc pl-4">
@@ -31,7 +33,7 @@ export function VerdictSummary({ item, onRef }: { item: RequestItemView; onRef?:
               </ul>
             </Alert>
           )}
-          <div className="flex flex-col divide-y divide-slate-100 rounded-md border border-slate-200">
+          <div className="flex flex-col divide-y divide-slate-200/70 overflow-hidden rounded-xl border border-slate-200/80 bg-white/60 dark:divide-slate-800 dark:border-slate-800 dark:bg-slate-950/40">
             {v.signals.map((s) => (
               <SignalRow key={s.key} signal={s} onRef={onRef} />
             ))}

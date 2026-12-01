@@ -40,7 +40,7 @@ function ItemCard({
       <CardHeader>
         <CardTitle className="flex flex-wrap items-center gap-2 text-base">
           {title}
-          <span className="text-sm font-normal text-slate-500" data-testid="refund-value">
+          <span className="text-sm font-normal text-slate-500 dark:text-slate-400" data-testid="refund-value">
             Giá trị hoàn: {formatVnd(item.line_value_vnd)}
             {item.quantity > 1 && ` (${formatVnd(item.price_vnd)} x ${item.quantity})`}
           </span>
@@ -49,15 +49,15 @@ function ItemCard({
       </CardHeader>
       <CardContent className="grid gap-4 lg:grid-cols-[1fr_360px]">
         <div className="flex flex-col gap-3 text-sm">
-          <p>
-            <span className="text-slate-500">Lời khiếu nại:</span> {item.complaint_text}
+          <p className="rounded-xl bg-slate-50/80 p-3 text-slate-800 dark:bg-slate-800/50 dark:text-slate-200">
+            <span className="font-medium text-slate-500 dark:text-slate-400">Lời khiếu nại:</span> {item.complaint_text}
           </p>
           {item.evidence_images.length > 0 ? (
-            <div className="grid grid-cols-2 gap-2 sm:grid-cols-3">
+            <div className="grid grid-cols-2 gap-2.5 sm:grid-cols-3">
               {item.evidence_images.map((e) => (
                 <figure key={e.slot} className="flex flex-col gap-1">
                   <GridImage url={e.url} alt={slotVi(e.slot)} highlightedCells={cellsFor(e.slot)} className="aspect-[3/4]" />
-                  <figcaption className="text-xs text-slate-600">{slotVi(e.slot)}</figcaption>
+                  <figcaption className="text-xs font-medium text-slate-600 dark:text-slate-400">{slotVi(e.slot)}</figcaption>
                 </figure>
               ))}
             </div>
@@ -66,8 +66,8 @@ function ItemCard({
               <div className="flex flex-wrap gap-2">
                 {item.reference_images.map((img, n) => (
                   <figure key={img.image_id} className="flex flex-col gap-1">
-                    <img src={img.url} alt={`Ảnh gốc ${n + 1}`} className="size-24 rounded object-cover" />
-                    <figcaption className="text-xs text-slate-600">Ảnh gốc {n + 1}</figcaption>
+                    <img src={img.url} alt={`Ảnh gốc ${n + 1}`} className="size-24 rounded-xl border border-slate-200 object-cover dark:border-slate-700" />
+                    <figcaption className="text-xs text-slate-600 dark:text-slate-400">Ảnh gốc {n + 1}</figcaption>
                   </figure>
                 ))}
               </div>
@@ -110,39 +110,39 @@ export default function VerdictPage() {
       { onSuccess: () => setDrafts({}) },
     );
   return (
-    <div className="flex flex-col gap-4">
-      <Link to={`/seller/requests?order=${encodeURIComponent(d.order.order_code)}`} className="text-sm underline">
+    <div className="animate-fade-in flex flex-col gap-4">
+      <Link to={`/seller/requests?order=${encodeURIComponent(d.order.order_code)}`} className="w-fit text-sm font-medium text-indigo-600 underline-offset-4 hover:underline dark:text-indigo-400">
         ← Hộp yêu cầu
       </Link>
       <Card>
         <CardHeader>
           <CardTitle className="flex flex-wrap items-center gap-2 text-base">
-            Đơn {d.order.order_code}
-            <span className="text-sm font-normal text-slate-500">{formatVnd(d.order.order_value_vnd)}</span>
+            Đơn <span className="font-mono">{d.order.order_code}</span>
+            <span className="text-sm font-normal text-slate-500 dark:text-slate-400">{formatVnd(d.order.order_value_vnd)}</span>
             {d.is_sample && <Badge variant="outline">Mẫu</Badge>}
           </CardTitle>
         </CardHeader>
-        <CardContent className="flex flex-col gap-2 text-sm">
-          <p>
-            <span className="text-slate-500">Người mua:</span> {d.buyer.full_name} · {d.buyer.email}
+        <CardContent className="flex flex-col gap-2.5 text-sm">
+          <p className="text-slate-800 dark:text-slate-200">
+            <span className="text-slate-500 dark:text-slate-400">Người mua:</span> {d.buyer.full_name} · {d.buyer.email}
           </p>
-          <p className="text-slate-500">
+          <p className="text-slate-500 dark:text-slate-400">
             Trạng thái: {REQUEST_STATUS_VI[d.status]} · {d.items.length} món · gửi lúc {new Date(d.created_at).toLocaleString("vi-VN")}
           </p>
           {(d.status === "assessing" || d.status === "awaiting_extra") && <Alert tone="info">Đang thẩm định… trang tự cập nhật.</Alert>}
           {d.status === "needs_human" && <Alert tone="warning">Cần người xem: thẩm định tự động không xong, bạn xem ảnh và tự quyết định.</Alert>}
-          <div className="flex flex-col gap-1">
-            <p className="font-medium">Yêu cầu gồm {d.items.length} món:</p>
-            <ul className="flex flex-col divide-y divide-slate-100 rounded-md border border-slate-200" data-testid="item-summary">
+          <div className="flex flex-col gap-1.5">
+            <p className="font-medium text-slate-900 dark:text-slate-100">Yêu cầu gồm {d.items.length} món:</p>
+            <ul className="flex flex-col divide-y divide-slate-200/70 overflow-hidden rounded-xl border border-slate-200 dark:divide-slate-800 dark:border-slate-800" data-testid="item-summary">
               {d.items.map((item) => (
                 <li key={item.item_id}>
-                  <a href={`#item-${item.item_id}`} className="flex flex-wrap items-center gap-2 px-3 py-2 hover:bg-slate-50">
-                    <span className="font-medium">{lineLabel(item)}</span>
-                    <span className="text-slate-500">{formatVnd(item.line_value_vnd)}</span>
+                  <a href={`#item-${item.item_id}`} className="flex flex-wrap items-center gap-2 px-3 py-2.5 transition-colors hover:bg-slate-50 dark:hover:bg-slate-800/50">
+                    <span className="font-medium text-slate-900 dark:text-slate-100">{lineLabel(item)}</span>
+                    <span className="text-slate-500 dark:text-slate-400">{formatVnd(item.line_value_vnd)}</span>
                     {item.classification.group === "not_verifiable" && <NoPhotoBadge />}
                     <span className="ml-auto flex items-center gap-2">
                       {item.label && <LabelBadge label={item.label} score={item.trust_score} />}
-                      {item.decision && <span className="text-xs text-slate-500">Đã quyết định: {DECISION_VI[item.decision.decision]}</span>}
+                      {item.decision && <span className="text-xs text-slate-500 dark:text-slate-400">Đã quyết định: {DECISION_VI[item.decision.decision]}</span>}
                     </span>
                   </a>
                 </li>
@@ -162,8 +162,11 @@ export default function VerdictPage() {
         />
       ))}
       {picked.length > 0 && (
-        <div className="sticky bottom-0 z-10 flex flex-wrap items-center gap-2 rounded-lg border border-slate-300 bg-white p-3 shadow-lg" data-testid="decision-bar">
-          <span className="text-sm">
+        <div
+          className="animate-pop-in sticky bottom-2 z-10 flex flex-wrap items-center gap-2 rounded-2xl border border-indigo-300/80 bg-white/95 p-3.5 shadow-xl backdrop-blur-md dark:border-indigo-700/70 dark:bg-slate-900/95"
+          data-testid="decision-bar"
+        >
+          <span className="text-sm font-medium text-slate-800 dark:text-slate-200">
             {picked.map((i) => `${labelOf(i.item_id)}: ${DECISION_VI[drafts[i.item_id]!.decision]}`).join(" · ")}
           </span>
           {decide.isError && <Alert tone="error">{errorMessageVi(decide.error)}</Alert>}
@@ -190,14 +193,14 @@ export default function VerdictPage() {
                   Nhịp {b.index} · {BEAT_ROLE_VI[b.role]} · {b.item_ids.map(labelOf).join(", ")}
                 </p>
                 {b.attempts.map((a) => (
-                  <div key={a.attempt} className="flex flex-col gap-1 rounded border border-slate-100 p-2">
+                  <div key={a.attempt} className="flex flex-col gap-1.5 rounded-xl border border-slate-200/80 bg-slate-50/70 p-2.5 dark:border-slate-800 dark:bg-slate-950/50">
                     <p>
                       Lần {a.attempt}: {a.instruction_vi} <strong>{a.outcome ? OUTCOME_VI[a.outcome] : "Đang chụp"}</strong>
                     </p>
-                    {a.hint_vi && <p className="text-xs text-slate-500">{a.hint_vi}</p>}
-                    <div className="flex gap-1">
+                    {a.hint_vi && <p className="text-xs text-slate-500 dark:text-slate-400">{a.hint_vi}</p>}
+                    <div className="flex gap-1.5">
                       {a.frames.map((f) => (
-                        <img key={f.frame_index} src={f.url} alt={`Nhịp ${b.index} lần ${a.attempt} khung ${f.frame_index + 1}`} className="size-20 rounded object-cover" />
+                        <img key={f.frame_index} src={f.url} alt={`Nhịp ${b.index} lần ${a.attempt} khung ${f.frame_index + 1}`} className="size-20 rounded-lg border border-slate-200 object-cover dark:border-slate-700" />
                       ))}
                     </div>
                   </div>
@@ -233,7 +236,7 @@ export default function VerdictPage() {
           <CardTitle className="text-base">Nhật ký</CardTitle>
         </CardHeader>
         <CardContent>
-          <ol className="flex flex-col gap-1 text-xs text-slate-600">
+          <ol className="flex flex-col gap-1.5 text-xs text-slate-600 dark:text-slate-400">
             {d.log.map((l, i) => (
               <li key={i}>
                 <span className="tabular-nums">{new Date(l.at).toLocaleString("vi-VN")}</span> · {l.detail_vi}

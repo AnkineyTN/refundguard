@@ -7,7 +7,7 @@ const ROWS = [1, 2, 3, 4] as const;
 export function GridImage({ url, alt, highlightedCells = [], className }: { url: string; alt: string; highlightedCells?: string[]; className?: string }) {
   const lit = new Set(highlightedCells);
   return (
-    <div className={cn("relative overflow-hidden rounded-md bg-slate-100", className)}>
+    <div className={cn("relative overflow-hidden rounded-xl border border-slate-200 bg-slate-100 shadow-xs dark:border-slate-700 dark:bg-slate-800", className)}>
       <img src={url} alt={alt} className="block h-full w-full object-cover" />
       <div className="pointer-events-none absolute inset-0 grid grid-cols-4 grid-rows-4">
         {ROWS.flatMap((r) =>
@@ -19,9 +19,9 @@ export function GridImage({ url, alt, highlightedCells = [], className }: { url:
                 key={cell}
                 data-testid={`grid-cell-${cell}`}
                 data-highlighted={on ? "true" : "false"}
-                className={cn("border border-white/40", on && "border-2 border-amber-400 bg-amber-300/30")}
+                className={cn("border border-white/40 transition-colors", on && "border-2 border-amber-400 bg-amber-300/30")}
               >
-                {on && <span className="m-0.5 inline-block rounded bg-amber-400 px-1 text-[10px] font-semibold text-amber-950">{cell}</span>}
+                {on && <span className="m-0.5 inline-block rounded bg-amber-400 px-1 text-[10px] font-semibold text-amber-950 shadow-xs">{cell}</span>}
               </div>
             );
           }),

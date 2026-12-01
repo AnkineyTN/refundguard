@@ -1,3 +1,4 @@
+import { Camera } from "lucide-react";
 import { Alert } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
@@ -21,8 +22,13 @@ export function CaptureIntro({
   resuming: boolean;
 }) {
   return (
-    <Card className="mx-auto max-w-lg">
+    <Card className="animate-fade-in mx-auto max-w-lg overflow-hidden border-indigo-200/60 dark:border-indigo-900/40">
+      <div className="h-1.5 w-full bg-gradient-to-r from-indigo-500 via-violet-500 to-fuchsia-500" />
       <CardHeader>
+        <div className="mb-1 inline-flex w-fit items-center gap-1.5 rounded-full bg-indigo-50 px-2.5 py-0.5 text-xs font-medium text-indigo-700 dark:bg-indigo-950/60 dark:text-indigo-300">
+          <Camera className="size-3.5" aria-hidden />
+          {beats} nhịp thử thách
+        </div>
         <CardTitle>{resuming ? "Tiếp tục phiên chụp" : `Chụp món hàng theo ${beats} nhịp`}</CardTitle>
         <CardDescription>
           Bạn sẽ chụp {beats} nhịp, mỗi nhịp 20 giây. Hệ thống tự chụp, bạn chỉ cần làm theo hướng dẫn. Hướng dẫn của từng nhịp chỉ hiện sau khi camera
@@ -31,16 +37,16 @@ export function CaptureIntro({
       </CardHeader>
       <CardContent className="flex flex-col gap-3 text-sm">
         {claimed.length > 0 && (
-          <div className="rounded-md bg-slate-50 p-3" data-testid="claimed-items">
-            <p className="font-medium">Bạn đã gửi yêu cầu cho {claimed.length} món:</p>
-            <ul className="list-disc pl-5">
+          <div className="rounded-xl border border-indigo-200/70 bg-indigo-50/70 p-3 dark:border-indigo-800/50 dark:bg-indigo-950/40" data-testid="claimed-items">
+            <p className="font-semibold text-indigo-950 dark:text-indigo-200">Bạn đã gửi yêu cầu cho {claimed.length} món:</p>
+            <ul className="mt-1 list-disc pl-5 text-indigo-900 dark:text-indigo-300">
               {claimedLabels(claimed).map((l) => (
                 <li key={l}>{l}</li>
               ))}
             </ul>
           </div>
         )}
-        <ul className="list-disc space-y-1 pl-5 text-slate-700">
+        <ul className="list-disc space-y-1.5 pl-5 text-slate-700 dark:text-slate-300">
           <li>
             Món khiếu nại thiếu hàng, giao chậm… không cần chụp: shop vẫn nhận đủ yêu cầu của món đó. Chỉ món bị hỏng, sai mẫu, sai màu hoặc sai
             cỡ mới cần chụp.
@@ -53,6 +59,7 @@ export function CaptureIntro({
         </ul>
         {error && <Alert tone="error">{error}</Alert>}
         <Button size="lg" onClick={onStart} disabled={pending}>
+          <Camera className="size-4" aria-hidden />
           {pending ? "Đang mở camera…" : resuming ? "Tiếp tục chụp" : "Bật camera và bắt đầu"}
         </Button>
       </CardContent>

@@ -1,4 +1,5 @@
 import type { OrderLookupResult } from "@refundguard/contracts/types";
+import { PackageSearch, ShoppingBag } from "lucide-react";
 import { useState } from "react";
 import { useNavigate, useParams } from "react-router";
 import { errorMessageVi, isApiError } from "@/api/errors";
@@ -56,8 +57,13 @@ function CodeStep({ shopId, shopName, notice, onFound }: { shopId: string; shopN
           ? `Bạn đã nhập sai nhiều lần. Thử lại sau ${minutes} phút.`
           : errorMessageVi(e);
   return (
-    <Card className="mx-auto max-w-md">
+    <Card className="animate-fade-in mx-auto max-w-md overflow-hidden border-indigo-200/60 dark:border-indigo-900/40">
+      <div className="h-1.5 w-full bg-gradient-to-r from-indigo-500 via-violet-500 to-fuchsia-500" />
       <CardHeader>
+        <div className="mb-1 inline-flex w-fit items-center gap-1.5 rounded-full bg-indigo-50 px-2.5 py-0.5 text-xs font-medium text-indigo-700 dark:bg-indigo-950/60 dark:text-indigo-300">
+          <PackageSearch className="size-3.5" aria-hidden />
+          Tra cứu đơn hàng
+        </div>
         <CardTitle>Yêu cầu hoàn hàng · {shopName}</CardTitle>
         <CardDescription>Nhập mã đơn hàng shop đã gửi bạn (in trên gói hàng hoặc trong tin nhắn).</CardDescription>
       </CardHeader>
@@ -79,6 +85,7 @@ function CodeStep({ shopId, shopName, notice, onFound }: { shopId: string; shopN
             autoComplete="off"
             autoCapitalize="characters"
             placeholder="Ví dụ: DH-7K2Q9M"
+            className="font-mono tracking-wider uppercase"
             value={code}
             onChange={(e) => setCode(e.target.value)}
           />
@@ -146,8 +153,13 @@ function ClaimStep({
   };
 
   return (
-    <Card className="mx-auto max-w-md">
+    <Card className="animate-fade-in mx-auto max-w-md overflow-hidden border-indigo-200/60 dark:border-indigo-900/40">
+      <div className="h-1.5 w-full bg-gradient-to-r from-indigo-500 via-violet-500 to-fuchsia-500" />
       <CardHeader>
+        <div className="mb-1 inline-flex w-fit items-center gap-1.5 rounded-full bg-indigo-50 px-2.5 py-0.5 text-xs font-medium text-indigo-700 dark:bg-indigo-950/60 dark:text-indigo-300">
+          <ShoppingBag className="size-3.5" aria-hidden />
+          {shopName}
+        </div>
         <CardTitle>Gửi yêu cầu hoàn hàng</CardTitle>
         <CardDescription>
           {shopName} · Đơn {order.order_code} · {order.items.length} món
@@ -172,8 +184,8 @@ function ClaimStep({
             {email.trim() && !emailOk && <p className="text-sm text-red-600">Email chưa đúng định dạng.</p>}
             {fieldErr("buyer_email") && <p className="text-sm text-red-600">{fieldErr("buyer_email")}</p>}
           </div>
-          <label className="flex items-start gap-2 text-sm text-slate-700">
-            <input type="checkbox" className="mt-1 size-4" checked={consent} onChange={(e) => setConsent(e.target.checked)} />
+          <label className="flex cursor-pointer items-start gap-2.5 rounded-xl border border-slate-200 bg-slate-50/70 p-3 text-sm text-slate-700 transition-colors hover:border-indigo-300 dark:border-slate-800 dark:bg-slate-900/60 dark:text-slate-300">
+            <input type="checkbox" className="mt-0.5 size-4 accent-indigo-600" checked={consent} onChange={(e) => setConsent(e.target.checked)} />
             <span>Tôi đồng ý cho shop dùng camera và lưu ảnh chụp để xử lý yêu cầu. Ảnh tự xóa sau 7 ngày.</span>
           </label>
           {create.error != null && !isApiError(create.error, "validation_failed") && !isApiError(create.error, "request_exists") && (
@@ -188,7 +200,11 @@ function ClaimStep({
           <Button type="submit" size="lg" disabled={create.isPending || !items || !consent || !emailOk || !name.trim()}>
             {create.isPending ? "Đang gửi…" : "Gửi yêu cầu"}
           </Button>
-          <button type="button" className="text-center text-sm underline" onClick={() => onOrder(null, null)}>
+          <button
+            type="button"
+            className="text-center text-sm font-medium text-indigo-600 underline-offset-4 hover:underline dark:text-indigo-400"
+            onClick={() => onOrder(null, null)}
+          >
             Nhập mã đơn khác
           </button>
         </form>

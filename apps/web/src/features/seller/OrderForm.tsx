@@ -94,16 +94,16 @@ export function OrderForm({
     >
       <Label htmlFor={codeId}>Mã đơn</Label>
       <Input id={codeId} value={code} readOnly={order !== undefined} onChange={(e) => setCode(e.target.value)} />
-      {isApiError(error, "order_code_taken") && <p className="text-sm text-red-600">Mã đơn đã có trong shop.</p>}
+      {isApiError(error, "order_code_taken") && <p className="text-sm text-rose-600 dark:text-rose-400">Mã đơn đã có trong shop.</p>}
       <fieldset className="flex flex-col gap-2">
-        <legend className="mb-1 text-sm font-medium text-slate-700">
+        <legend className="mb-1 text-sm font-medium text-slate-700 dark:text-slate-300">
           Các sản phẩm trong đơn ({lines.length}/{MAX_LINES})
         </legend>
-        {products.length === 0 && <p className="text-sm text-slate-500">Thêm sản phẩm ở tab Sản phẩm trước.</p>}
+        {products.length === 0 && <p className="text-sm text-slate-500 dark:text-slate-400">Thêm sản phẩm ở tab Sản phẩm trước.</p>}
         {lines.map((l, n) => (
-          <div key={l.key} className="flex flex-col gap-1 rounded-md border border-slate-200 p-2" data-testid="order-line">
+          <div key={l.key} className="flex flex-col gap-1.5 rounded-xl border border-slate-200 bg-slate-50/60 p-2.5 dark:border-slate-800 dark:bg-slate-950/50" data-testid="order-line">
             <div className="flex flex-wrap items-center gap-2">
-              <span className="w-6 text-sm text-slate-500">{n + 1}.</span>
+              <span className="w-6 text-sm font-medium text-slate-500 dark:text-slate-400">{n + 1}.</span>
               <Select
                 aria-label={`Sản phẩm dòng ${n + 1}`}
                 className="min-w-0 flex-1"

@@ -54,7 +54,7 @@ function OrderCard({ order, products }: { order: Order; products: Product[] }) {
             >
               Xóa
             </Button>
-            {locked && <span className="text-xs text-slate-500">{ORDER_LOCKED_VI}</span>}
+            {locked && <span className="text-xs text-slate-500 dark:text-slate-400">{ORDER_LOCKED_VI}</span>}
           </div>
         )}
         {error != null && (isApiError(error, "order_has_requests") ? <Alert tone="warning">{ORDER_LOCKED_VI}</Alert> : !editing && <Alert tone="error">{errorMessageVi(error)}</Alert>)}
@@ -72,13 +72,13 @@ export default function OrdersPage() {
   const trial = useCreateTrialOrder();
   return (
     <div className="flex flex-col gap-4">
-      <div className="flex flex-wrap items-center gap-2">
+      <div className="flex flex-wrap items-center gap-3 rounded-2xl border border-indigo-200/70 bg-indigo-50/60 p-3 dark:border-indigo-900/50 dark:bg-indigo-950/30">
         <Button onClick={() => trial.mutate()} disabled={trial.isPending}>
           Tạo đơn dùng thử
         </Button>
         {trial.data && (
-          <span className="flex items-center gap-2 text-sm">
-            Mã đơn mới: <strong className="font-mono text-lg">{trial.data.order_code}</strong>
+          <span className="animate-pop-in flex items-center gap-2 text-sm text-slate-700 dark:text-slate-300">
+            Mã đơn mới: <strong className="font-mono text-lg text-indigo-700 dark:text-indigo-300">{trial.data.order_code}</strong>
             <CopyButton text={trial.data.order_code}>Sao chép mã</CopyButton>
           </span>
         )}

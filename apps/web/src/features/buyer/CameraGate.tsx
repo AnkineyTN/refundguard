@@ -14,14 +14,18 @@ export function CameraGate({ children }: { children: ReactNode }) {
       alive = false;
     };
   }, []);
-  if (support === null) return <p className="p-6 text-center text-sm text-slate-500">Đang kiểm tra camera…</p>;
+  if (support === null) return <p className="p-6 text-center text-sm text-slate-500 dark:text-slate-400">Đang kiểm tra camera…</p>;
   if (support !== "ok") return <HandoffQr reason={support} />;
   if (!isMobileUa() && !forceHere) {
     return (
       <div className="flex flex-col gap-3">
         <HandoffQr reason="desktop" />
         {mockedGroups().includes("buyer") && (
-          <button type="button" className="text-center text-xs text-slate-500 underline" onClick={() => setForceHere(true)}>
+          <button
+            type="button"
+            className="text-center text-xs font-medium text-indigo-600 underline-offset-4 hover:underline dark:text-indigo-400"
+            onClick={() => setForceHere(true)}
+          >
             Bản demo: thử bằng camera của máy này
           </button>
         )}

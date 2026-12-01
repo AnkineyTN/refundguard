@@ -1,4 +1,5 @@
 import { useQuery } from "@tanstack/react-query";
+import { Smartphone } from "lucide-react";
 import { useCallback, useEffect, useState } from "react";
 import { errorMessageVi, isApiError } from "@/api/errors";
 import { api } from "@/api/http";
@@ -47,8 +48,13 @@ export function HandoffQr({ reason, pollMs = 3000 }: { reason: HandoffReason; po
   const left = handoff ? Date.parse(handoff.expires_at) - now : 0;
   const expired = handoff !== null && left <= 0;
   return (
-    <Card className="mx-auto max-w-md">
+    <Card className="animate-fade-in mx-auto max-w-md overflow-hidden border-indigo-200/60 dark:border-indigo-900/40">
+      <div className="h-1.5 w-full bg-gradient-to-r from-indigo-500 via-violet-500 to-fuchsia-500" />
       <CardHeader>
+        <div className="mb-1 inline-flex w-fit items-center gap-1.5 rounded-full bg-indigo-50 px-2.5 py-0.5 text-xs font-medium text-indigo-700 dark:bg-indigo-950/60 dark:text-indigo-300">
+          <Smartphone className="size-3.5" aria-hidden />
+          Chuyển sang điện thoại
+        </div>
         <CardTitle>Tiếp tục trên điện thoại</CardTitle>
         <CardDescription>{REASON_VI[reason]} Quét mã QR bằng camera điện thoại để chụp, phiên của bạn được giữ nguyên.</CardDescription>
       </CardHeader>
@@ -57,7 +63,7 @@ export function HandoffQr({ reason, pollMs = 3000 }: { reason: HandoffReason; po
         {handoff && !expired && (
           <>
             <QrCode value={handoff.handoff_url} label="Mã QR chuyển phiên chụp sang điện thoại" />
-            <p className="text-sm text-slate-600">Mã dùng một lần, còn {formatMmSs(left)}.</p>
+            <p className="text-sm text-slate-600 dark:text-slate-400">Mã dùng một lần, còn {formatMmSs(left)}.</p>
             <span className="sr-only" data-testid="handoff-url">
               {handoff.handoff_url}
             </span>
@@ -72,7 +78,7 @@ export function HandoffQr({ reason, pollMs = 3000 }: { reason: HandoffReason; po
           <Alert tone="warning">Bạn đang mở trong ứng dụng (Zalo, Facebook, Gmail…). Hãy mở bằng Safari/Chrome để dùng camera.</Alert>
         )}
         {reason === "denied" && (
-          <p className="text-center text-sm text-slate-500">Hoặc bật lại quyền camera cho trang này trong cài đặt trình duyệt rồi tải lại trang.</p>
+          <p className="text-center text-sm text-slate-500 dark:text-slate-400">Hoặc bật lại quyền camera cho trang này trong cài đặt trình duyệt rồi tải lại trang.</p>
         )}
       </CardContent>
     </Card>
