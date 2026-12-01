@@ -116,7 +116,8 @@ class LLMRunner:
     ) -> LLMResult[T]:
         """Call the model until the answer validates against ``output_model``, or raise an ``LLMError``.
 
-        Transient errors (timeout, 429, 5xx) are retried up to ``LLM_MAX_RETRIES`` times with backoff.
+        Transient errors (timeout, 429, 5xx) are retried up to ``LLM_MAX_RETRIES`` times with backoff
+        (once at most for the ``assistant`` task).
         An answer that is not valid JSON or does not fit ``output_model`` is retried once, with a note
         about what was wrong. Refusals, bad requests and configuration errors are never retried.
         The raised error carries the usage of every attempt.
@@ -126,6 +127,7 @@ class LLMRunner:
         )
         usages: list[LlmUsage] = []
         transient_retries = 0
+        max_retries = self._settings.max_retries_for(task)
         bad_output_retries = 0
         while True:
             attempt = len(usages) + 1
@@ -151,7 +153,7 @@ class LLMRunner:
                     bad_output_retries += 1
                     call = _with_correction(call, error.message)
                     continue
-                if isinstance(error, TRANSIENT_ERRORS) and transient_retries < self._settings.max_retries:
+                if isinstance(error, TRANSIENT_ERRORS) and transient_retries < max_retries:
                     retry_after = error.retry_after_s if isinstance(error, LLMRateLimitError) else None
                     self._sleep(self._delay(transient_retries, retry_after))
                     transient_retries += 1

@@ -2,8 +2,8 @@
 
 The same code answers in Lambda (``handler``, for ``AiFunction``) and on AgentCore Runtime
 (``app.agentcore_app``). A request is the envelope of ``ai.md`` section 2; ``mode`` picks ``classify``,
-``check_beat``, ``assess`` or ``extra_beat`` (P1; it calls no model). This module only routes, validates and wraps: scores, labels and rules stay in the
-four packages.
+``check_beat``, ``assess``, ``extra_beat`` (P1; it calls no model) or ``assistant`` (P1; one round of the seller assistant). This
+module only routes, validates and wraps: scores, labels and rules stay in the five packages.
 
 ``handle`` is pure: it takes the runner and the frame reader as arguments, reads no environment variable and calls
 no AWS service. It never raises. Every failure is an ``AiErrorResponse`` whose message names the kind of error and
@@ -22,6 +22,7 @@ from typing import Any
 from pydantic import BaseModel, ValidationError
 
 from app.assess import AssessError, assess
+from app.assistant import AssistantError, assistant
 from app.challenge import ChallengeError
 from app.check_beat import BeatCheckError, FrameReader, check_beat
 from app.classify import classify
@@ -31,6 +32,7 @@ from app.runtime import AiRuntime, LazyRuntime, start
 from app.schemas.contract_json import to_contract_json
 from app.schemas.generated import (
     AiAssessRequest,
+    AiAssistantRequest,
     AiCheckBeatRequest,
     AiClassifyRequest,
     AiError,
@@ -118,11 +120,23 @@ def _run_extra_beat(
     return result, []
 
 
+def _run_assistant(
+    request: AiAssistantRequest, runner: LLMRunner, frames: FrameReader
+) -> tuple[BaseModel, list[LlmUsage]]:
+    """One round of the seller assistant. It reads no image: the frame reader is not used."""
+    try:
+        result = assistant(request.input, runner)
+    except AssistantError as error:
+        raise _Failure(error.code, f"assistant: {_CODE_TEXT[error.code]}", error.usages) from error
+    return result, list(result.llm_usage)
+
+
 _MODES: dict[str, tuple[type[BaseModel], Callable[..., tuple[BaseModel, list[LlmUsage]]]]] = {
     "classify": (AiClassifyRequest, _run_classify),
     "check_beat": (AiCheckBeatRequest, _run_check_beat),
     "assess": (AiAssessRequest, _run_assess),
     "extra_beat": (AiExtraBeatRequest, _run_extra_beat),
+    "assistant": (AiAssistantRequest, _run_assistant),
 }
 
 
@@ -150,7 +164,8 @@ def _dispatch(payload: object, runner: LLMRunner, frames: FrameReader) -> tuple[
         raw_mode = payload.get("mode")
         if not isinstance(raw_mode, str) or raw_mode not in _MODES:
             raise _Failure(
-                AiErrorCode.bad_input, "mode is missing or not one of classify, check_beat, assess, extra_beat"
+                AiErrorCode.bad_input,
+                "mode is missing or not one of classify, check_beat, assess, extra_beat, assistant",
             )
         mode = raw_mode
         request_model, run = _MODES[mode]

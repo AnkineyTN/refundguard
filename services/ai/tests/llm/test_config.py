@@ -126,4 +126,22 @@ def test_default_tier_by_task() -> None:
         LlmTask.classify: LlmTier.fast,
         LlmTask.check_beat: LlmTier.fast,
         LlmTask.assess: LlmTier.strong,
+        LlmTask.assistant: LlmTier.fast,
     }
+
+
+def test_assistant_max_tokens_default_and_override() -> None:
+    assert load_settings(MODELS).max_tokens_for(LlmTask.assistant) == 1024
+    settings = load_settings({**MODELS, "LLM_MAX_TOKENS_ASSISTANT": "640"})
+    assert settings.max_tokens_for(LlmTask.assistant) == 640
+    assert settings.max_tokens_for(LlmTask.assess) == 4096
+    with pytest.raises(LLMConfigError, match="LLM_MAX_TOKENS_ASSISTANT"):
+        load_settings({**MODELS, "LLM_MAX_TOKENS_ASSISTANT": "0"})
+
+
+def test_assistant_retries_a_transient_error_once_at_most() -> None:
+    settings = load_settings({**MODELS, "LLM_MAX_RETRIES": "5"})
+    assert settings.max_retries_for(LlmTask.assistant) == 1
+    assert settings.max_retries_for(LlmTask.classify) == 5
+    assert settings.max_retries_for(LlmTask.assess) == 5
+    assert load_settings({**MODELS, "LLM_MAX_RETRIES": "0"}).max_retries_for(LlmTask.assistant) == 0
