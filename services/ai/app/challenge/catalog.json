@@ -1,5 +1,5 @@
 {
-  "catalog_version": "catalog-2026-12-01",
+  "catalog_version": "catalog-2026-12-02",
   "code_instruction_vi": "Viết số {code} lên một tờ giấy và đặt tờ giấy trong khung.",
   "templates": [
     {
@@ -63,7 +63,7 @@
       "role": "extra",
       "wrong_item_kind": null,
       "random_params": ["fingers", "hand_side"],
-      "instruction_vi": "Quay mặt có logo hoặc nhãn của {product_name} về phía máy, để cả món trong khung, giơ {fingers} ngón tay bên {hand_side_vi}.",
+      "instruction_vi": "Quay mặt có logo hoặc nhãn của {product_name} về phía máy, để cả sản phẩm trong khung, giơ {fingers} ngón tay bên {hand_side_vi}.",
       "must_see_en": "Extra shot of the item with the side that has its logo or label turned toward the camera. A hand next to the item shows exactly the requested number of fingers, on the requested side of the item: left or right as seen from the camera (the left of the image is left).",
       "measured_accuracy_pct": null,
       "target_signal": "reference_match"

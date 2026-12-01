@@ -81,7 +81,7 @@ LABEL_ORDER = ("suspected_fake", "need_more_evidence", "not_photo_verified", "tr
 NOT_PHOTO_VERIFIED = "not_photo_verified"
 # Same value as PROMPT_VERSION in services/ai/app/classify/prompt.py. services/api does not import services/ai, so it is
 # written here; tests/seed/test_seed_demo.py reads that file and fails when the two differ.
-CLASSIFY_PROMPT_VERSION = "classify-v2"
+CLASSIFY_PROMPT_VERSION = "classify-v3"
 
 
 class SeedError(Exception):

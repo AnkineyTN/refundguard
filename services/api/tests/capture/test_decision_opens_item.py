@@ -21,7 +21,7 @@ from tests.seller_helpers import call
 
 pytestmark = pytest.mark.usefixtures("_moto")
 
-OPENED = "Món được mở lại để người mua gửi yêu cầu mới."
+OPENED = "Sản phẩm được mở lại để người mua gửi yêu cầu mới."
 
 
 def send(shop: Shop, item_ids: Sequence[str], *, status: str = "ready") -> str:

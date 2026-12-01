@@ -57,7 +57,7 @@ from app.session import issue
 from app.signing_key import get_signing_key
 
 SCHEMA_VERSION = "1.0"
-_DUPLICATE_VI = "Mỗi món chỉ được chọn một lần."
+_DUPLICATE_VI = "Mỗi sản phẩm chỉ được chọn một lần."
 
 
 # ------------------------------------------------------------------------------------------- labels, costs
@@ -363,15 +363,15 @@ def _submit(shop_id: str, request: Request, body: BuyerRequestCreate, holds: rat
         request_id,
         LogActor.buyer,
         LogAction.request_created,
-        f"Người mua gửi yêu cầu cho {len(chosen_ids)} món.",
+        f"Người mua gửi yêu cầu cho {len(chosen_ids)} sản phẩm.",
     )
     audit.record_best_effort(
         shop_id,
         request_id,
         LogActor.system,
         LogAction.request_classified,
-        f"Đã phân loại {len(chosen_ids)} món: {len(photographed)} món cần chụp ảnh, "
-        f"{len(chosen_ids) - len(photographed)} món chưa xác thực bằng ảnh.",
+        f"Đã phân loại {len(chosen_ids)} sản phẩm: {len(photographed)} sản phẩm cần chụp ảnh, "
+        f"{len(chosen_ids) - len(photographed)} sản phẩm chưa xác thực bằng ảnh.",
     )
     result = BuyerRequestCreated(capture_required=capture_required, capture_expires_at=expires_at)
     return Response.json(result, 201, cookies=cookies)
