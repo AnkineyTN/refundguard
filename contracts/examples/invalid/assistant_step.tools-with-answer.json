@@ -1,0 +1,32 @@
+{
+  "schema_version": "1.0",
+  "kind": "tools",
+  "calls": [
+    {
+      "tool": "get_stats",
+      "request_id": null,
+      "label": null,
+      "status": null,
+      "order_code": null,
+      "days": 7
+    }
+  ],
+  "answer_vi": "Tuần này có 14 yêu cầu.",
+  "cited_request_ids": [],
+  "drafts": [],
+  "llm_usage": [
+    {
+      "task": "assistant",
+      "tier": "fast",
+      "provider": "anthropic",
+      "model": "claude-haiku-5-5",
+      "attempt": 1,
+      "input_tokens": 1420,
+      "output_tokens": 96,
+      "latency_ms": 910,
+      "cost_usd_micros": 190,
+      "ok": true,
+      "error_code": null
+    }
+  ]
+}

@@ -1,0 +1,132 @@
+{
+  "tool": "get_request",
+  "ok": true,
+  "error_code": null,
+  "data": {
+    "found": true,
+    "request": {
+      "request_id": "01KB33C5D7E9F1G3H5J7K9M1N3",
+      "created_at": "2026-11-29T08:40:00.000Z",
+      "order_code": "DH-8N4P6Q",
+      "status": "ready",
+      "label": "need_more_evidence",
+      "trust_score": 91,
+      "extra_deadline_at": null,
+      "items": [
+        {
+          "item_id": "i1",
+          "product_name": "Bình gốm men lam",
+          "quantity": 1,
+          "line_value_vnd": 950000,
+          "complaint_text": "Bình bị mẻ một miếng ở miệng bình. Gọi [đã ẩn] giúp mình.",
+          "group": "physical_damage",
+          "product_mismatch": false,
+          "label": "trusted",
+          "trust_score": 100,
+          "suggested_action": "refund",
+          "signals": [
+            {
+              "key": "challenge_compliance",
+              "status": "pass",
+              "explanation_vi": "Nhịp toàn cảnh và nhịp cận cảnh của bình đều đạt ngay lần đầu."
+            },
+            {
+              "key": "same_object",
+              "status": "pass",
+              "explanation_vi": "Cùng một chiếc bình men lam ở nhịp toàn cảnh và nhịp cận cảnh."
+            },
+            {
+              "key": "damage_consistency",
+              "status": "pass",
+              "explanation_vi": "Vết mẻ ở miệng bình thấy được ở cả hai nhịp, mép vỡ trông tự nhiên."
+            },
+            {
+              "key": "reference_match",
+              "status": "pass",
+              "explanation_vi": "Hoa văn trên bình khớp ảnh gốc của shop."
+            },
+            {
+              "key": "claim_match",
+              "status": "pass",
+              "explanation_vi": "Người mua nói bình mẻ ở miệng bình, ảnh cho thấy đúng chỗ đó."
+            },
+            {
+              "key": "capture_integrity",
+              "status": "pass",
+              "explanation_vi": "Camera sau của điện thoại, không ẩn ứng dụng, không thấy viền màn hình."
+            }
+          ],
+          "hard_rules": [],
+          "extra_beat": null,
+          "decision": null
+        },
+        {
+          "item_id": "i2",
+          "product_name": "Đĩa gốm men lam",
+          "quantity": 1,
+          "line_value_vnd": 400000,
+          "complaint_text": "Đĩa giao tới có men xanh nhạt, không phải xanh đậm như ảnh của shop.",
+          "group": "wrong_item",
+          "product_mismatch": false,
+          "label": "need_more_evidence",
+          "trust_score": 91,
+          "suggested_action": "request_more_evidence",
+          "signals": [
+            {
+              "key": "challenge_compliance",
+              "status": "pass",
+              "explanation_vi": "Nhịp toàn cảnh, cận cảnh và đổi góc của đĩa đều đạt ngay lần đầu."
+            },
+            {
+              "key": "same_object",
+              "status": "pass",
+              "explanation_vi": "Cùng một chiếc đĩa ở cả ba nhịp: vành đĩa và hoa văn trùng nhau."
+            },
+            {
+              "key": "damage_consistency",
+              "status": "not_applicable",
+              "explanation_vi": "Khiếu nại về màu, không có vết hỏng để so."
+            },
+            {
+              "key": "reference_match",
+              "status": "unclear",
+              "explanation_vi": "Men đĩa trong ảnh nhạt hơn ảnh gốc, nhưng ánh đèn vàng có thể làm lệch màu."
+            },
+            {
+              "key": "claim_match",
+              "status": "pass",
+              "explanation_vi": "Đĩa trong ảnh có men xanh nhạt như người mua nói."
+            },
+            {
+              "key": "capture_integrity",
+              "status": "pass",
+              "explanation_vi": "Camera sau của điện thoại, không ẩn ứng dụng, không thấy viền màn hình."
+            }
+          ],
+          "hard_rules": [],
+          "extra_beat": null,
+          "decision": null
+        },
+        {
+          "item_id": "i3",
+          "product_name": "Cốc sứ trắng",
+          "quantity": 3,
+          "line_value_vnd": 360000,
+          "complaint_text": "Trong hộp không có chiếc cốc nào, đáng lẽ phải có 3 chiếc.",
+          "group": "not_verifiable",
+          "product_mismatch": false,
+          "label": "not_photo_verified",
+          "trust_score": null,
+          "suggested_action": null,
+          "signals": [],
+          "hard_rules": [],
+          "extra_beat": null,
+          "decision": {
+            "decision": "refund",
+            "note": "Shop gửi bù 3 chiếc cốc còn thiếu."
+          }
+        }
+      ]
+    }
+  }
+}

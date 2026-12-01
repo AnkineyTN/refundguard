@@ -1,0 +1,31 @@
+{
+  "schema_version": "1.0",
+  "kind": "answer",
+  "calls": [],
+  "answer_vi": "Tuần này có 1 yêu cầu nhãn Nghi giả: đơn DH-3M5R7T (mã yêu cầu 01KB35R2M8X4C6V9B1N3P5Q7S9), Bình gốm men lam, điểm 22, chưa có quyết định. Nghi giả luôn do bạn quyết định; mình soạn sẵn tin từ chối để bạn tham khảo.",
+  "cited_request_ids": [
+    "01KB35R2M8X4C6V9B1N3P5Q7S9"
+  ],
+  "drafts": [
+    {
+      "request_id": "01KB35R2M8X4C6V9B1N3P5Q7S9",
+      "item_id": "i1",
+      "decision": "reject"
+    }
+  ],
+  "llm_usage": [
+    {
+      "task": "assistant",
+      "tier": "fast",
+      "provider": "anthropic",
+      "model": "claude-haiku-5-5",
+      "attempt": 1,
+      "input_tokens": 2860,
+      "output_tokens": 188,
+      "latency_ms": 1320,
+      "cost_usd_micros": 380,
+      "ok": true,
+      "error_code": null
+    }
+  ]
+}

@@ -1,0 +1,61 @@
+{
+  "schema_version": "1.0",
+  "mode": "assistant",
+  "input": {
+    "message": "Tuần này có yêu cầu nào nghi giả không?",
+    "history": [
+      {
+        "role": "user",
+        "text": "Hôm nay có yêu cầu mới không?"
+      },
+      {
+        "role": "assistant",
+        "text": "Hôm nay có 3 yêu cầu mới, trong đó 1 yêu cầu có nhãn Cần thêm bằng chứng."
+      }
+    ],
+    "today": "2026-12-01",
+    "steps": [
+      {
+        "call": {
+          "tool": "list_requests",
+          "request_id": null,
+          "label": "suspected_fake",
+          "status": null,
+          "order_code": null,
+          "days": 7
+        },
+        "result": {
+          "tool": "list_requests",
+          "ok": true,
+          "error_code": null,
+          "data": {
+            "requests": [
+              {
+                "request_id": "01KB35R2M8X4C6V9B1N3P5Q7S9",
+                "created_at": "2026-11-30T03:12:00.000Z",
+                "order_code": "DH-3M5R7T",
+                "status": "ready",
+                "label": "suspected_fake",
+                "trust_score": 22,
+                "items": [
+                  {
+                    "item_id": "i1",
+                    "product_name": "Bình gốm men lam",
+                    "quantity": 1,
+                    "group": "physical_damage",
+                    "label": "suspected_fake",
+                    "trust_score": 22,
+                    "decision": null
+                  }
+                ]
+              }
+            ],
+            "total_matching": 1
+          }
+        }
+      }
+    ],
+    "rounds_left": 3,
+    "rejected_request_ids": []
+  }
+}

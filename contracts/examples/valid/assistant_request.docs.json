@@ -1,0 +1,13 @@
+{
+  "message": "Tuần này có yêu cầu nào nghi giả không?",
+  "history": [
+    {
+      "role": "user",
+      "text": "Hôm nay có yêu cầu mới không?"
+    },
+    {
+      "role": "assistant",
+      "text": "Hôm nay có 3 yêu cầu mới, trong đó 1 yêu cầu có nhãn Cần thêm bằng chứng."
+    }
+  ]
+}

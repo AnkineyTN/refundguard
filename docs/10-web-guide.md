@@ -140,6 +140,7 @@ Số endpoint theo bảng ở `docs/contracts/api.md`.
   | Cần người xem | `status=needs_human` |
 
 - Yêu cầu dữ liệu mẫu (`is_sample`) có nhãn "Mẫu".
+- (P1) Bên phải tab này là khung chat với trợ lý, xem 4.6.
 - (P1) Yêu cầu `awaiting_extra` đã có kết luận, nhãn và điểm của vòng đầu, nên hiện ngay và xếp theo nhãn như yêu cầu `ready` (hiện ở tab "Cần thêm bằng chứng" khi có món mang nhãn đó). Cột trạng thái giữ chữ có sẵn "Chờ chụp bổ sung" (`REQUEST_STATUS_VI`).
 
 **Trang kết luận (14).**
@@ -171,13 +172,25 @@ Số endpoint theo bảng ở `docs/contracts/api.md`.
 - Nút sao chép link và nút tải ảnh QR (PNG, đủ lớn để in).
 - Một dòng hướng dẫn: "In mã này lên gói hàng hoặc gắn vào trang shop. Người mua quét để gửi yêu cầu hoàn hàng."
 
-### 4.6 (P2) Trợ lý AI cho người bán
+### 4.6 Trợ lý AI cho người bán
 
-Chỉ làm khi mọi việc P0 đã xong và đã qua tổng duyệt.
+Hai phần: (P1) khung chat nối với endpoint 32, và (P2) WebMCP. Hợp đồng của phần P1: `docs/contracts/api.md` endpoint 32 và `docs/contracts/ai.md` mục 6b; giao diện chi tiết do `docs/13-ui-assistant.md` mô tả.
 
-- Khung chat ở cạnh phải, nối với agent của việc A7. Nhập bằng giọng nói dùng Web Speech API của trình duyệt.
+**(P1) Khung chat.**
+- Khung chat ở cạnh phải của tab Yêu cầu hoàn hàng (4.4). Mỗi câu hỏi gọi `POST /api/seller/assistant` (32) với `{message, history}`; `message` tối đa 500 ký tự (web cắt khoảng trắng hai đầu và không gửi câu rỗng).
+- Lịch sử chỉ nằm trong bộ nhớ trang và mất khi tải lại. Web gửi tối đa **10 lượt gần nhất** (cả câu hỏi và câu trả lời) trong `history`; server không lưu gì.
+- Mỗi câu trả lời hiện:
+  - `steps`: những việc trợ lý đã làm (`summary_vi` của từng phần tử), để người bán thấy nó đã xem gì;
+  - `answer_vi`, với mỗi mã trong `cited_request_ids` hiện thành link tới trang kết luận (14), `/seller/requests/:id`;
+  - `drafts`: mỗi tin soạn sẵn kèm nút sao chép, ghi rõ mã yêu cầu, món và quyết định (`text_vi` là tin đã lưu của kết luận, không phải chữ mô hình viết). Web không gửi tin đi và không có nút quyết định trong khung chat.
+- Một dòng cố định trong khung: "Trợ lý chỉ đọc dữ liệu, không quyết định thay bạn."
+- Lỗi và giới hạn: `429 rate_limited` hiện "Hôm nay bạn đã hỏi đủ 30 câu." (lấy `message_vi` của server); `503 daily_cap_reached` và `502 ai_unavailable` hiện `message_vi` tương ứng và giữ nguyên câu người bán đã nhập. Hiện `messages_left_today` khi còn ít (ví dụ dưới 5). Một câu hỏi có thể mất tới khoảng 25 giây, nên khung hiện trạng thái đang trả lời và khóa nút gửi trong lúc chờ.
+- Nhập bằng giọng nói (Web Speech API của trình duyệt) là tùy chọn; trình duyệt không hỗ trợ thì ẩn nút.
+
+**(P2) WebMCP.** Chỉ làm khi mọi việc P0 đã xong và đã qua tổng duyệt.
 - Đăng ký tool WebMCP bằng `navigator.modelContext.registerTool()`: `list_products`, `create_product`, `list_orders`, `create_order`, `list_requests`, `open_request`, `draft_reply`, `set_decision`, `get_shop_link`. Tool đổi dữ liệu (`create_*`, `set_decision`) gắn `consequentialHint` để agent phải chờ người bán xác nhận.
 - Trình duyệt không hỗ trợ WebMCP thì trang vẫn chạy bình thường.
+- Đây là việc khác với khung chat (P1): tool WebMCP chạy ở trình duyệt, gọi các endpoint của người bán bằng cookie của người dùng; khung chat chỉ đọc, qua endpoint 32.
 
 ## 5. Người mua
 

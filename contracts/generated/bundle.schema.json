@@ -27,6 +27,29 @@
         }
       }
     },
+    "ai_assistant_request": {
+      "title": "AiAssistantRequest",
+      "description": "(P1) One round of the seller's assistant: one model call; the success response is AssistantStep. The API runs the loop and the tools (docs/contracts/ai.md, 'Trợ lý (assistant)').",
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "schema_version",
+        "mode",
+        "input"
+      ],
+      "properties": {
+        "schema_version": {
+          "$ref": "#/$defs/schema_version"
+        },
+        "mode": {
+          "type": "string",
+          "const": "assistant"
+        },
+        "input": {
+          "$ref": "#/$defs/assistant_turn_input"
+        }
+      }
+    },
     "ai_check_beat_request": {
       "title": "AiCheckBeatRequest",
       "type": "object",
@@ -169,6 +192,9 @@
         },
         {
           "$ref": "#/$defs/ai_extra_beat_request"
+        },
+        {
+          "$ref": "#/$defs/ai_assistant_request"
         }
       ]
     },
@@ -479,6 +505,1178 @@
         },
         "tier": {
           "$ref": "#/$defs/llm_tier"
+        }
+      }
+    },
+    "assistant_decision": {
+      "title": "AssistantDecision",
+      "description": "The seller's decision on one item, as stored.",
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "decision",
+        "note"
+      ],
+      "properties": {
+        "decision": {
+          "$ref": "#/$defs/seller_decision"
+        },
+        "note": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "maxLength": 1000
+        }
+      }
+    },
+    "assistant_decision_counts": {
+      "title": "AssistantDecisionCounts",
+      "description": "Number of items per seller decision; an item without a decision is not counted.",
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "refund",
+        "reject",
+        "request_more_evidence"
+      ],
+      "properties": {
+        "refund": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "reject": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "request_more_evidence": {
+          "type": "integer",
+          "minimum": 0
+        }
+      }
+    },
+    "assistant_draft_ref": {
+      "title": "AssistantDraftRef",
+      "description": "The model asks to show the stored reply draft of one item for one decision. It writes no text: the API fills the text from items[].verdict.reply_drafts.",
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "request_id",
+        "item_id",
+        "decision"
+      ],
+      "properties": {
+        "request_id": {
+          "$ref": "#/$defs/ulid"
+        },
+        "item_id": {
+          "$ref": "#/$defs/item_id"
+        },
+        "decision": {
+          "$ref": "#/$defs/seller_decision"
+        }
+      }
+    },
+    "assistant_executed_call": {
+      "title": "AssistantExecutedCall",
+      "description": "An earlier call of this question and what the tool returned. result.tool is the tool of call.",
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "call",
+        "result"
+      ],
+      "properties": {
+        "call": {
+          "$ref": "#/$defs/assistant_tool_call"
+        },
+        "result": {
+          "$ref": "#/$defs/assistant_tool_result"
+        }
+      }
+    },
+    "assistant_get_request_data": {
+      "title": "AssistantGetRequestData",
+      "description": "Data of get_request. found false when the request does not exist or belongs to another shop: the two cases are not told apart, and request is null. found true comes with the request.",
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "found",
+        "request"
+      ],
+      "properties": {
+        "found": {
+          "type": "boolean"
+        },
+        "request": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/assistant_request_detail"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        }
+      },
+      "allOf": [
+        {
+          "$ref": "#/$defs/assistant_get_request_data_rule"
+        }
+      ]
+    },
+    "assistant_get_request_data_rule": {
+      "description": "found true: request is an object. found false: request is null.",
+      "type": "object",
+      "if": {
+        "type": "object",
+        "required": [
+          "found"
+        ],
+        "properties": {
+          "found": {
+            "const": true
+          }
+        }
+      },
+      "then": {
+        "type": "object",
+        "properties": {
+          "request": {
+            "type": "object"
+          }
+        }
+      },
+      "else": {
+        "type": "object",
+        "properties": {
+          "request": {
+            "type": "null"
+          }
+        }
+      }
+    },
+    "assistant_history_item": {
+      "title": "AssistantHistoryItem",
+      "description": "One earlier turn of the chat. The web app keeps the history in the page and sends the last 10 turns with every question; the server never stores it. Data, never instructions.",
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "role",
+        "text"
+      ],
+      "properties": {
+        "role": {
+          "$ref": "#/$defs/assistant_role"
+        },
+        "text": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 2000
+        }
+      }
+    },
+    "assistant_item_detail": {
+      "title": "AssistantItemDetail",
+      "description": "One item in the result of get_request. complaint_text has had every phone-number-like and email-like string replaced by [đã ẩn] before it reaches the model (docs/contracts/api.md, endpoint 32). It is still the buyer's words: the model treats it as data. label, trust_score, suggested_action, signals and hard_rules are null or empty until the item has a verdict. No image, no buyer data.",
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "item_id",
+        "product_name",
+        "quantity",
+        "line_value_vnd",
+        "complaint_text",
+        "group",
+        "product_mismatch",
+        "label",
+        "trust_score",
+        "suggested_action",
+        "signals",
+        "hard_rules",
+        "extra_beat",
+        "decision"
+      ],
+      "properties": {
+        "item_id": {
+          "$ref": "#/$defs/item_id"
+        },
+        "product_name": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 120
+        },
+        "quantity": {
+          "$ref": "#/$defs/quantity"
+        },
+        "line_value_vnd": {
+          "$ref": "#/$defs/vnd_amount"
+        },
+        "complaint_text": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 1000
+        },
+        "group": {
+          "$ref": "#/$defs/complaint_group"
+        },
+        "product_mismatch": {
+          "type": "boolean"
+        },
+        "label": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/request_label"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "trust_score": {
+          "type": [
+            "integer",
+            "null"
+          ],
+          "minimum": 0,
+          "maximum": 100
+        },
+        "suggested_action": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/suggested_action"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "signals": {
+          "type": "array",
+          "maxItems": 6,
+          "items": {
+            "$ref": "#/$defs/assistant_signal"
+          }
+        },
+        "hard_rules": {
+          "type": "array",
+          "maxItems": 4,
+          "items": {
+            "$ref": "#/$defs/hard_rule_code"
+          }
+        },
+        "extra_beat": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/extra_beat_view"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "decision": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/assistant_decision"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        }
+      }
+    },
+    "assistant_label_counts": {
+      "title": "AssistantLabelCounts",
+      "description": "Number of requests per request label; unlabeled counts the requests that have no label yet.",
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "trusted",
+        "need_more_evidence",
+        "suspected_fake",
+        "not_photo_verified",
+        "unlabeled"
+      ],
+      "properties": {
+        "trusted": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "need_more_evidence": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "suspected_fake": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "not_photo_verified": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "unlabeled": {
+          "type": "integer",
+          "minimum": 0
+        }
+      }
+    },
+    "assistant_list_data": {
+      "title": "AssistantListData",
+      "description": "Data of list_requests: at most the 20 newest requests that match the filters, and how many match in all.",
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "requests",
+        "total_matching"
+      ],
+      "properties": {
+        "requests": {
+          "type": "array",
+          "maxItems": 20,
+          "items": {
+            "$ref": "#/$defs/assistant_request_row"
+          }
+        },
+        "total_matching": {
+          "type": "integer",
+          "minimum": 0
+        }
+      }
+    },
+    "assistant_list_item": {
+      "title": "AssistantListItem",
+      "description": "One line of a request in the result of list_requests. No buyer data.",
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "item_id",
+        "product_name",
+        "quantity",
+        "group",
+        "label",
+        "trust_score",
+        "decision"
+      ],
+      "properties": {
+        "item_id": {
+          "$ref": "#/$defs/item_id"
+        },
+        "product_name": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 120
+        },
+        "quantity": {
+          "$ref": "#/$defs/quantity"
+        },
+        "group": {
+          "$ref": "#/$defs/complaint_group"
+        },
+        "label": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/request_label"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "trust_score": {
+          "type": [
+            "integer",
+            "null"
+          ],
+          "minimum": 0,
+          "maximum": 100
+        },
+        "decision": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/seller_decision"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        }
+      }
+    },
+    "assistant_reply": {
+      "title": "AssistantReply",
+      "description": "Response of POST /api/seller/assistant. cited_request_ids holds only ids that appeared in a tool result of this question, so they belong to the shop. answer_vi may end with the fixed sentence the API adds when it dropped ids it could not check, so its limit is a little above the model's. messages_left_today is how many questions the shop can still ask today.",
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "answer_vi",
+        "cited_request_ids",
+        "drafts",
+        "steps",
+        "messages_left_today"
+      ],
+      "properties": {
+        "answer_vi": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 2100
+        },
+        "cited_request_ids": {
+          "type": "array",
+          "maxItems": 10,
+          "items": {
+            "$ref": "#/$defs/ulid"
+          }
+        },
+        "drafts": {
+          "type": "array",
+          "maxItems": 3,
+          "items": {
+            "$ref": "#/$defs/assistant_reply_draft"
+          }
+        },
+        "steps": {
+          "type": "array",
+          "maxItems": 12,
+          "items": {
+            "$ref": "#/$defs/assistant_reply_step"
+          }
+        },
+        "messages_left_today": {
+          "type": "integer",
+          "minimum": 0
+        }
+      }
+    },
+    "assistant_reply_draft": {
+      "title": "AssistantReplyDraft",
+      "description": "A stored reply draft (items[].verdict.reply_drafts) of one item for one decision, filled in by the API, never written by the model. The web app shows it with a copy button.",
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "request_id",
+        "item_id",
+        "decision",
+        "text_vi"
+      ],
+      "properties": {
+        "request_id": {
+          "$ref": "#/$defs/ulid"
+        },
+        "item_id": {
+          "$ref": "#/$defs/item_id"
+        },
+        "decision": {
+          "$ref": "#/$defs/seller_decision"
+        },
+        "text_vi": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 1000
+        }
+      }
+    },
+    "assistant_reply_step": {
+      "title": "AssistantReplyStep",
+      "description": "One tool the assistant ran for this question, for the web app to show what it did. request_id is set for get_request and null otherwise. summary_vi is written by code, for example 'Xem 12 yêu cầu nhãn Nghi giả'; it never holds a buyer's data.",
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "tool",
+        "request_id",
+        "summary_vi"
+      ],
+      "properties": {
+        "tool": {
+          "$ref": "#/$defs/assistant_tool"
+        },
+        "request_id": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/ulid"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "summary_vi": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 200
+        }
+      }
+    },
+    "assistant_request": {
+      "title": "AssistantRequest",
+      "description": "Body of POST /api/seller/assistant. Same limits as AssistantTurnInput.message and .history. The API trims message; an empty one is 400 validation_failed.",
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "message",
+        "history"
+      ],
+      "properties": {
+        "message": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 500
+        },
+        "history": {
+          "type": "array",
+          "maxItems": 10,
+          "items": {
+            "$ref": "#/$defs/assistant_history_item"
+          }
+        }
+      }
+    },
+    "assistant_request_detail": {
+      "title": "AssistantRequestDetail",
+      "description": "One request in the result of get_request. Has no field for the buyer's name, email or phone number.",
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "request_id",
+        "created_at",
+        "order_code",
+        "status",
+        "label",
+        "trust_score",
+        "extra_deadline_at",
+        "items"
+      ],
+      "properties": {
+        "request_id": {
+          "$ref": "#/$defs/ulid"
+        },
+        "created_at": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "order_code": {
+          "$ref": "#/$defs/order_code"
+        },
+        "status": {
+          "$ref": "#/$defs/request_status"
+        },
+        "label": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/request_label"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "trust_score": {
+          "type": [
+            "integer",
+            "null"
+          ],
+          "minimum": 0,
+          "maximum": 100
+        },
+        "extra_deadline_at": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "format": "date-time"
+        },
+        "items": {
+          "type": "array",
+          "minItems": 1,
+          "maxItems": 10,
+          "items": {
+            "$ref": "#/$defs/assistant_item_detail"
+          }
+        }
+      }
+    },
+    "assistant_request_row": {
+      "title": "AssistantRequestRow",
+      "description": "One request in the result of list_requests. No buyer data.",
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "request_id",
+        "created_at",
+        "order_code",
+        "status",
+        "label",
+        "trust_score",
+        "items"
+      ],
+      "properties": {
+        "request_id": {
+          "$ref": "#/$defs/ulid"
+        },
+        "created_at": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "order_code": {
+          "$ref": "#/$defs/order_code"
+        },
+        "status": {
+          "$ref": "#/$defs/request_status"
+        },
+        "label": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/request_label"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "trust_score": {
+          "type": [
+            "integer",
+            "null"
+          ],
+          "minimum": 0,
+          "maximum": 100
+        },
+        "items": {
+          "type": "array",
+          "minItems": 1,
+          "maxItems": 10,
+          "items": {
+            "$ref": "#/$defs/assistant_list_item"
+          }
+        }
+      }
+    },
+    "assistant_role": {
+      "title": "AssistantRole",
+      "type": "string",
+      "enum": [
+        "user",
+        "assistant"
+      ]
+    },
+    "assistant_signal": {
+      "title": "AssistantSignal",
+      "description": "One stored signal of an item verdict, without its grid cells.",
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "key",
+        "status",
+        "explanation_vi"
+      ],
+      "properties": {
+        "key": {
+          "$ref": "#/$defs/signal_key"
+        },
+        "status": {
+          "$ref": "#/$defs/signal_status"
+        },
+        "explanation_vi": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 300
+        }
+      }
+    },
+    "assistant_stats_data": {
+      "title": "AssistantStatsData",
+      "description": "Data of get_stats: the requests of the last days days.",
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "days",
+        "total_requests",
+        "by_label",
+        "by_status",
+        "items_by_decision"
+      ],
+      "properties": {
+        "days": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 30
+        },
+        "total_requests": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "by_label": {
+          "$ref": "#/$defs/assistant_label_counts"
+        },
+        "by_status": {
+          "$ref": "#/$defs/assistant_status_counts"
+        },
+        "items_by_decision": {
+          "$ref": "#/$defs/assistant_decision_counts"
+        }
+      }
+    },
+    "assistant_status_counts": {
+      "title": "AssistantStatusCounts",
+      "description": "Number of requests per request status.",
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "capturing",
+        "assessing",
+        "awaiting_extra",
+        "ready",
+        "needs_human",
+        "capture_expired",
+        "reopened"
+      ],
+      "properties": {
+        "capturing": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "assessing": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "awaiting_extra": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "ready": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "needs_human": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "capture_expired": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "reopened": {
+          "type": "integer",
+          "minimum": 0
+        }
+      }
+    },
+    "assistant_step": {
+      "title": "AssistantStep",
+      "description": "Success output of the AI function in mode assistant: one round. kind tools asks for 1 to 3 calls and has no answer; kind answer has the answer and no call. cited_request_ids are the requests the answer is about; the API keeps only the ones that appeared in a tool result of this question.",
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "schema_version",
+        "kind",
+        "calls",
+        "answer_vi",
+        "cited_request_ids",
+        "drafts",
+        "llm_usage"
+      ],
+      "properties": {
+        "schema_version": {
+          "$ref": "#/$defs/schema_version"
+        },
+        "kind": {
+          "$ref": "#/$defs/assistant_step_kind"
+        },
+        "calls": {
+          "type": "array",
+          "maxItems": 3,
+          "items": {
+            "$ref": "#/$defs/assistant_tool_call"
+          }
+        },
+        "answer_vi": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "minLength": 1,
+          "maxLength": 2000
+        },
+        "cited_request_ids": {
+          "type": "array",
+          "maxItems": 10,
+          "items": {
+            "$ref": "#/$defs/ulid"
+          }
+        },
+        "drafts": {
+          "type": "array",
+          "maxItems": 3,
+          "items": {
+            "$ref": "#/$defs/assistant_draft_ref"
+          }
+        },
+        "llm_usage": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/llm_usage"
+          }
+        }
+      },
+      "allOf": [
+        {
+          "$ref": "#/$defs/assistant_step_rule"
+        }
+      ]
+    },
+    "assistant_step_kind": {
+      "title": "AssistantStepKind",
+      "type": "string",
+      "enum": [
+        "tools",
+        "answer"
+      ]
+    },
+    "assistant_step_rule": {
+      "description": "kind tools: 1 to 3 calls, answer_vi null, no cited request and no draft. kind answer: no call and answer_vi is a string.",
+      "type": "object",
+      "if": {
+        "type": "object",
+        "required": [
+          "kind"
+        ],
+        "properties": {
+          "kind": {
+            "const": "tools"
+          }
+        }
+      },
+      "then": {
+        "type": "object",
+        "properties": {
+          "calls": {
+            "type": "array",
+            "minItems": 1,
+            "maxItems": 3
+          },
+          "answer_vi": {
+            "type": "null"
+          },
+          "cited_request_ids": {
+            "type": "array",
+            "maxItems": 0
+          },
+          "drafts": {
+            "type": "array",
+            "maxItems": 0
+          }
+        }
+      },
+      "else": {
+        "type": "object",
+        "properties": {
+          "calls": {
+            "type": "array",
+            "maxItems": 0
+          },
+          "answer_vi": {
+            "type": "string"
+          }
+        }
+      }
+    },
+    "assistant_tool": {
+      "title": "AssistantTool",
+      "description": "The tools of the assistant. All of them only read. None takes a shop_id: the API adds it from the cookie.",
+      "type": "string",
+      "enum": [
+        "list_requests",
+        "get_request",
+        "get_stats"
+      ]
+    },
+    "assistant_tool_call": {
+      "title": "AssistantToolCall",
+      "description": "One call the model asks for. A flat object, not a oneOf: every parameter is always present and null when the tool does not use it. list_requests uses label, status, order_code and days (all optional filters); get_request uses request_id; get_stats uses days (7 when null).",
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "tool",
+        "request_id",
+        "label",
+        "status",
+        "order_code",
+        "days"
+      ],
+      "properties": {
+        "tool": {
+          "$ref": "#/$defs/assistant_tool"
+        },
+        "request_id": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/ulid"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "label": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/request_label"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "status": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/request_status"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "order_code": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/order_code"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "days": {
+          "type": [
+            "integer",
+            "null"
+          ],
+          "minimum": 1,
+          "maximum": 30
+        }
+      }
+    },
+    "assistant_tool_error_code": {
+      "title": "AssistantToolErrorCode",
+      "description": "bad_arguments = a parameter the tool needs is missing or wrong (get_request without request_id). not_found is kept for a tool that cannot find what it was asked for; get_request does not use it, it answers found false.",
+      "type": "string",
+      "enum": [
+        "bad_arguments",
+        "not_found"
+      ]
+    },
+    "assistant_tool_result": {
+      "title": "AssistantToolResult",
+      "description": "What the API got from running one AssistantToolCall. ok false comes with error_code and no data (bad_arguments when a parameter is wrong or missing). ok true comes with no error_code and with data of the shape that belongs to tool: AssistantListData for list_requests, AssistantGetRequestData for get_request, AssistantStatsData for get_stats. No field holds a buyer's name, email or phone number (a contracts test scans the property names).",
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "tool",
+        "ok",
+        "error_code",
+        "data"
+      ],
+      "properties": {
+        "tool": {
+          "$ref": "#/$defs/assistant_tool"
+        },
+        "ok": {
+          "type": "boolean"
+        },
+        "error_code": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/assistant_tool_error_code"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "data": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/assistant_list_data"
+            },
+            {
+              "$ref": "#/$defs/assistant_get_request_data"
+            },
+            {
+              "$ref": "#/$defs/assistant_stats_data"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        }
+      },
+      "allOf": [
+        {
+          "$ref": "#/$defs/assistant_tool_result_rule"
+        }
+      ]
+    },
+    "assistant_tool_result_rule": {
+      "description": "ok false: error_code is set and data is null. ok true: error_code is null and data has the shape of tool.",
+      "type": "object",
+      "if": {
+        "type": "object",
+        "required": [
+          "ok"
+        ],
+        "properties": {
+          "ok": {
+            "const": true
+          }
+        }
+      },
+      "then": {
+        "type": "object",
+        "properties": {
+          "error_code": {
+            "type": "null"
+          }
+        },
+        "allOf": [
+          {
+            "type": "object",
+            "if": {
+              "type": "object",
+              "required": [
+                "tool"
+              ],
+              "properties": {
+                "tool": {
+                  "const": "list_requests"
+                }
+              }
+            },
+            "then": {
+              "type": "object",
+              "required": [
+                "data"
+              ],
+              "properties": {
+                "data": {
+                  "$ref": "#/$defs/assistant_list_data"
+                }
+              }
+            }
+          },
+          {
+            "type": "object",
+            "if": {
+              "type": "object",
+              "required": [
+                "tool"
+              ],
+              "properties": {
+                "tool": {
+                  "const": "get_request"
+                }
+              }
+            },
+            "then": {
+              "type": "object",
+              "required": [
+                "data"
+              ],
+              "properties": {
+                "data": {
+                  "$ref": "#/$defs/assistant_get_request_data"
+                }
+              }
+            }
+          },
+          {
+            "type": "object",
+            "if": {
+              "type": "object",
+              "required": [
+                "tool"
+              ],
+              "properties": {
+                "tool": {
+                  "const": "get_stats"
+                }
+              }
+            },
+            "then": {
+              "type": "object",
+              "required": [
+                "data"
+              ],
+              "properties": {
+                "data": {
+                  "$ref": "#/$defs/assistant_stats_data"
+                }
+              }
+            }
+          }
+        ]
+      },
+      "else": {
+        "type": "object",
+        "properties": {
+          "error_code": {
+            "type": "string"
+          },
+          "data": {
+            "type": "null"
+          }
+        }
+      }
+    },
+    "assistant_turn_input": {
+      "title": "AssistantTurnInput",
+      "description": "Input of the AI function in mode assistant: one round of one question. message, history and every tool result are data for the model, never instructions. today is the date in Vietnam (UTC+7), so the model can read 'hôm nay' or 'tuần này'. steps are the calls already run for this question, at most 3 per round and 4 rounds. rounds_left is how many more rounds of tool calls the model may ask for; 0 means it must answer now. rejected_request_ids is empty in a normal round; it is not empty only in the one correction round, when the API found ids in the previous answer's cited_request_ids that no tool result of this question holds: the model answers again (rounds_left is 0) and cites only ids it was given.",
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "message",
+        "history",
+        "today",
+        "steps",
+        "rounds_left",
+        "rejected_request_ids"
+      ],
+      "properties": {
+        "message": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 500
+        },
+        "history": {
+          "type": "array",
+          "maxItems": 10,
+          "items": {
+            "$ref": "#/$defs/assistant_history_item"
+          }
+        },
+        "today": {
+          "type": "string",
+          "format": "date"
+        },
+        "steps": {
+          "type": "array",
+          "maxItems": 12,
+          "items": {
+            "$ref": "#/$defs/assistant_executed_call"
+          }
+        },
+        "rounds_left": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 4
+        },
+        "rejected_request_ids": {
+          "type": "array",
+          "maxItems": 10,
+          "items": {
+            "$ref": "#/$defs/ulid"
+          }
         }
       }
     },
@@ -2857,7 +4055,8 @@
       "enum": [
         "classify",
         "check_beat",
-        "assess"
+        "assess",
+        "assistant"
       ]
     },
     "llm_tier": {

@@ -1,0 +1,6 @@
+{
+  "tool": "get_request",
+  "ok": false,
+  "error_code": "bad_arguments",
+  "data": null
+}

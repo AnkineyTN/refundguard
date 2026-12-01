@@ -269,7 +269,7 @@
     "llm_task": {
       "title": "LlmTask",
       "type": "string",
-      "enum": ["classify", "check_beat", "assess"]
+      "enum": ["classify", "check_beat", "assess", "assistant"]
     },
     "llm_tier": {
       "title": "LlmTier",

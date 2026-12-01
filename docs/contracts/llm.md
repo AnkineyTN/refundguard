@@ -1,6 +1,6 @@
 # Lớp gọi LLM (`services/ai/app/llm/`)
 
-Cập nhật: 29/11/2026 (T00). Nguồn: `docs/plan.md` mục 5 và `AGENTS.md` quy tắc 5, 10. Ràng buộc của Anthropic API tra lại ngày 29/11/2026.
+Cập nhật: 01/12/2026 (B6a1: tác vụ `assistant`; trước đó 29/11/2026, T00). Nguồn: `docs/plan.md` mục 5 và `AGENTS.md` quy tắc 5, 10. Ràng buộc của Anthropic API tra lại ngày 29/11/2026.
 
 ## 1. Quy tắc
 
@@ -81,7 +81,7 @@ def build_llm_runner(env: Mapping[str, str] | None = None, *, api_key: str | Non
 
 **Hành vi của `LLMRunner.run`:**
 
-1. **Chọn hạng:** `classify` → `fast`, `check_beat` → `fast`, `assess` → `strong`. Tham số `tier` ghi đè, ví dụ `assess` dùng `fast` sau trần mềm.
+1. **Chọn hạng:** `classify` → `fast`, `check_beat` → `fast`, `assess` → `strong`, `assistant` (P1) → `fast`. Tham số `tier` ghi đè, ví dụ `assess` dùng `fast` sau trần mềm.
 2. **Model, timeout, `max_output_tokens`** lấy theo hạng và tác vụ (mục 3).
 3. **Lỗi tạm thời** (timeout, 429, 5xx/mất kết nối): gọi lại tối đa `LLM_MAX_RETRIES` lần. Chờ `min(8, 0.5·2^n)` giây, với `n` đếm từ 0 (lần gọi lại đầu chờ 0,5 giây), cộng jitter ngẫu nhiên tối đa 0,25 giây. Nếu có `retry_after_s` thì chờ đúng giá trị đó (tối đa 8 giây) thay cho backoff, không cộng jitter.
 4. **Đầu ra sai** (`json.loads` hoặc `output_model.model_validate` lỗi): gọi lại 1 lần. `user_text` được nối thêm câu "Your previous answer did not match the required JSON schema: <lỗi đầu tiên, ≤ 300 ký tự>. Answer again with JSON only." Sai lần nữa thì `LLMBadOutputError`.
@@ -94,6 +94,9 @@ def build_llm_runner(env: Mapping[str, str] | None = None, *, api_key: str | Non
 | `classify` | `fast` | `claude-haiku-5-5` | 2048 (`LLM_MAX_TOKENS_CLASSIFY`), đủ cho 10 món | `LLM_TIMEOUT_FAST_S` = 10 giây |
 | `check_beat` | `fast` | `claude-haiku-5-5` | 1024 (`LLM_MAX_TOKENS_CHECK_BEAT`) | 10 giây |
 | `assess` | `strong` (hoặc `fast` sau trần mềm) | `claude-sonnet-5-5` | 4096 (`LLM_MAX_TOKENS_ASSESS`) | `LLM_TIMEOUT_STRONG_S` = 45 giây |
+| `assistant` (P1) | `fast` | `claude-haiku-5-5` | 1024 (`LLM_MAX_TOKENS_ASSISTANT`) | `LLM_TIMEOUT_FAST_S` = 10 giây |
+
+- **`assistant`:** mỗi vòng của trợ lý là một lần `LLMRunner.run` với `output_model` là model Pydantic của đầu ra `AssistantStep` (`ai.md` mục 6b), không có ảnh, và không có tham số `tier` ghi đè (trợ lý luôn dùng `fast`, kể cả sau trần mềm). Mô hình chọn tool qua đầu ra JSON có schema chứ không qua tool use gốc của API mô hình, nên adapter không đổi. Timeout 10 giây mỗi lần thử cùng với giới hạn 29 giây của API Gateway là lý do endpoint 32 có ngân sách thời gian riêng (`api.md`).
 
 - **Effort:** `LLM_FAST_EFFORT=low`, `LLM_STRONG_EFFORT=low`.
 - **Thinking:** hạng fast gửi `thinking: {type: "disabled"}`. Hạng strong để adaptive (không gửi tham số `thinking`), vì Sonnet 5.5 trả lỗi 400 khi tắt thinking.
@@ -178,6 +181,7 @@ P2, chỉ để thí nghiệm, chưa viết. Factory báo `LLMConfigError`.
 | `LLM_TIMEOUT_FAST_S`, `LLM_TIMEOUT_STRONG_S` | `10`, `45` | Giây, cho mỗi lần thử |
 | `LLM_MAX_RETRIES` | `2` | Số lần gọi lại khi gặp lỗi tạm thời |
 | `LLM_MAX_TOKENS_CLASSIFY`, `LLM_MAX_TOKENS_CHECK_BEAT`, `LLM_MAX_TOKENS_ASSESS` | `2048`, `1024`, `4096` | |
+| `LLM_MAX_TOKENS_ASSISTANT` | `1024` | (P1) Tác vụ `assistant`. Biến này được thêm vào `infra.md` và `config.py` ở B6a2 (thẻ hợp đồng không sửa `infra.md`) |
 | `LLM_PRICES_JSON` | — | Ghi đè bảng giá, ví dụ `{"claude-haiku-5-5": {"input": 0.1, "output": 0.5}}`. Mỗi mục thay hẳn giá của model đó. Khóa tùy chọn `long_above_tokens`, `long_input`, `long_output` cho mức giá khi lời gọi vượt số token vào; khóa lạ bị từ chối |
 | `TK_ANTHROPIC_API_KEY` | — | Chỉ khi chạy local, nằm trong `services/ai/.env` (đã gitignore) |
 | `ANTHROPIC_KEY_PARAM` | — | Trên Lambda/AgentCore: tên tham số SSM `/thatkhong/{stage}/anthropic-api-key`. Entrypoint (A5) đọc một lần lúc khởi động rồi gọi `build_llm_runner(api_key=...)` |
