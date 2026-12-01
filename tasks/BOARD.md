@@ -67,6 +67,9 @@ Trạng thái: `todo`, `doing`, `review`, `changes`, `merged`, `cut`.
 | C8 | Trực sản phẩm tới 11/12 | — | Thái | todo | — | C7 |  |
 | S1 | Slide 10 trang | — | cả nhóm | todo | — | A8 |  |
 
+
+**Deploy 02/12 06:22 (giờ VN):** workflow `deploy` run 46768554059 từ `main` (`1ea6ff5`), `prod`, mặc định (nhịp bổ sung bật, 0.9 / 1.2 / 20 / 40). Có A7a, B6a (API trợ lý), C2g, C2h, E1, E2, S1. `/api/health` ok. Thái thử gửi quyết định để kiểm email Gmail.
+
 ## Phạm vi và thứ tự (Thái chốt lúc 05:10 ngày 01/12)
 
 - **Không cắt tính năng nào.** Bỏ mọi mốc giờ và điều kiện cắt trước đây. Khi hết thời gian, Thái báo dừng; lúc đó bản trên `main` là bản nộp.
