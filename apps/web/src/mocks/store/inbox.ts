@@ -10,6 +10,7 @@ import type {
   RequestSummary,
 } from "@refundguard/contracts/types";
 import { DECISION_VI } from "@/lib/sellerLabels";
+import { normalizeOrderCode } from "./lookup";
 import {
   absUrl,
   addLog,
@@ -61,6 +62,8 @@ function summary(r: MockRequest): RequestSummary {
       product_id: i.product_id,
       product_name: i.product_name,
       price_vnd: i.price_vnd,
+      quantity: i.quantity,
+      line_value_vnd: i.line_value_vnd,
       group: i.group,
       label: i.label,
       trust_score: i.trust_score,
@@ -76,15 +79,28 @@ function summary(r: MockRequest): RequestSummary {
 
 /**
  * Endpoint 13. Without `label`: every request with at least one item of group (a) or (b). With `label`: requests
- * with at least one item of that label (not_photo_verified is the "Chưa xác thực bằng ảnh" tab).
+ * with at least one item of that label (not_photo_verified is the "Chưa xác thực bằng ảnh" tab). With `order_code`
+ * (normalized like an order code): only the requests of that order, newest first, not ranked by risk; an unknown
+ * order is an empty list, and group (c) requests are included because the order tab shows every submission.
  */
-export function listRequests(state: MockState, _ctx: Ctx, shopId: string, q: { label?: RequestLabel; status?: RequestStatus }): RequestList {
+export function listRequests(
+  state: MockState,
+  _ctx: Ctx,
+  shopId: string,
+  q: { label?: RequestLabel; status?: RequestStatus; order_code?: string },
+): RequestList {
   findShop(state, shopId);
+  const orderCode = q.order_code ? normalizeOrderCode(q.order_code) : undefined;
   const items = Object.values(state.requests)
     .filter((r) => r.shop_id === shopId)
-    .filter((r) => (q.label ? r.items.some((i) => i.label === q.label) : r.items.some((i) => i.group !== "not_verifiable")))
+    .filter((r) => (orderCode ? r.order_code === orderCode : true))
+    .filter((r) => (q.label ? r.items.some((i) => i.label === q.label) : orderCode || r.items.some((i) => i.group !== "not_verifiable")))
     .filter((r) => !q.status || r.status === q.status)
-    .sort((a, b) => rankOf(a) - rankOf(b) || (requestScore(a) ?? 101) - (requestScore(b) ?? 101) || b.created_at.localeCompare(a.created_at))
+    .sort((a, b) =>
+      orderCode
+        ? b.created_at.localeCompare(a.created_at)
+        : rankOf(a) - rankOf(b) || (requestScore(a) ?? 101) - (requestScore(b) ?? 101) || b.created_at.localeCompare(a.created_at),
+    )
     .slice(0, 500);
   return { items: items.map(summary) };
 }
@@ -113,6 +129,8 @@ function itemView(state: MockState, ctx: Ctx, r: MockRequest, i: MockRequestItem
     product_id: i.product_id,
     product_name: i.product_name,
     price_vnd: i.price_vnd,
+    quantity: i.quantity,
+    line_value_vnd: i.line_value_vnd,
     reference_images: images.map((img) => ({ image_id: img.image_id, url: absUrl(ctx, img.path) })),
     complaint_text: i.complaint_text,
     classification: {
@@ -159,7 +177,7 @@ export function requestDetail(state: MockState, ctx: Ctx, shopId: string, reques
     label: requestLabel(r),
     trust_score: requestScore(r),
     is_sample: r.is_sample,
-    order: { order_code: r.order_code, order_value_vnd: order?.order_value_vnd ?? r.items.reduce((s, i) => s + i.price_vnd, 0) },
+    order: { order_code: r.order_code, order_value_vnd: order?.order_value_vnd ?? r.items.reduce((s, i) => s + i.line_value_vnd, 0) },
     buyer: { full_name: r.buyer.full_name, email: r.buyer.email },
     classification_source: "model",
     items: r.items.map((i) => itemView(state, ctx, r, i)),

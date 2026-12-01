@@ -1,6 +1,6 @@
 # Hợp đồng HTTP API
 
-Cập nhật: 29/11/2026 (T00). Nguồn: `docs/plan.md` mục 3, 4 và việc C2. Schema nằm ở `contracts/api-common.schema.json`, `contracts/api-seller.schema.json` và `contracts/api-buyer.schema.json`; ví dụ ở `contracts/examples/valid/`. Payload của hàm AI xem `ai.md`; bảng dữ liệu xem `data.md`.
+Cập nhật: 01/12/2026 (T03: số lượng theo dòng, sửa và xóa sản phẩm, đơn). Nguồn: `docs/plan.md` mục 3, 4 và việc C2. Schema nằm ở `contracts/api-common.schema.json`, `contracts/api-seller.schema.json` và `contracts/api-buyer.schema.json`; ví dụ ở `contracts/examples/valid/`. Payload của hàm AI xem `ai.md`; bảng dữ liệu xem `data.md`.
 
 ## 1. Quy ước
 
@@ -17,7 +17,7 @@ Cập nhật: 29/11/2026 (T00). Nguồn: `docs/plan.md` mục 3, 4 và việc C2
   |---|---|---|
   | `shop_id` | 8 ký tự `[a-hjkmnp-z2-9]`, nằm trong link shop | `k7m4q2xa` |
   | `request_id`, `product_id`, `image_id` | ULID 26 ký tự | `01KB2Y3J6Q8W4N5T7V9XAC0DEF` |
-  | `item_id` | Một dòng của đơn: `i1`–`i10` theo thứ tự dòng. Hai dòng có thể cùng một sản phẩm; mỗi dòng là một đơn vị riêng | `i2` |
+  | `item_id` | Một dòng của đơn: `i1`–`i10` theo thứ tự dòng. Một dòng là một sản phẩm kèm số lượng (`quantity`, 1–99); một đơn không có hai dòng cùng sản phẩm | `i2` |
   | Email | Chữ thường, tối đa 254 ký tự. Web cắt khoảng trắng và đổi về chữ thường trước khi gửi | `minh.tran@example.com` |
   | `order_code` | Viết hoa, 3–32 ký tự `[A-Z0-9_-]`. Mã gợi ý có dạng `DH-` + 6 ký tự ngẫu nhiên | `DH-7K2Q9M` |
   | Số điện thoại | 10 chữ số, bắt đầu bằng `0`. Web bỏ khoảng trắng và đổi `+84` thành `0` trước khi gửi | `0912345678` |
@@ -54,7 +54,9 @@ Mọi phản hồi không phải 2xx có body `ApiErrorResponse`: `{"error": {"c
 | 404 | `not_found`, `shop_not_found`, `product_not_found`, `order_not_found` | Không có tài nguyên |
 | 409 | `phone_taken` | Số điện thoại đã đăng ký |
 | 409 | `order_code_taken` | Mã đơn đã có trong shop |
-| 409 | `request_exists` | Khi gửi yêu cầu: có món đã nằm trong một yêu cầu đang mở ("Món này đã gửi yêu cầu"). Khi tra mã đơn (19): mọi món của đơn đều đã có yêu cầu ("Đơn này đã gửi yêu cầu") |
+| 409 | `product_in_use` | Sản phẩm đã có trong đơn hàng nên không sửa hay xóa được (`message_vi`: "Sản phẩm đã có trong đơn hàng nên không sửa hay xóa được") |
+| 409 | `order_has_requests` | Đơn đã có yêu cầu hoàn hàng nên không sửa hay xóa được (`message_vi`: "Đơn đã có yêu cầu hoàn hàng nên không sửa hay xóa được") |
+| 409 | `request_exists` | Khi gửi yêu cầu: có dòng (sản phẩm) đã nằm trong một yêu cầu đang mở ("Món này đã gửi yêu cầu"). Khi tra mã đơn (19): mọi dòng của đơn đều đã có yêu cầu ("Đơn này đã gửi yêu cầu") |
 | 409 | `beat_not_ready` | Xin URL tải ảnh cho nhịp chưa được phát |
 | 409 | `session_complete` | Đã chụp xong 3 nhịp |
 | 409 | `session_moved` | Phiên đã chuyển sang thiết bị khác |
@@ -89,36 +91,50 @@ Mọi endpoint trừ đăng ký và đăng nhập cần cookie `tk_seller`. Shop
 | 5 | `GET /api/seller/shop-link` | — | 200 `ShopLink` | — |
 | 6 | `POST /api/seller/product-images` | — | 201 `ProductImageUpload` | `rate_limited` |
 | 7 | `POST /api/seller/products` | `ProductCreateRequest` (tên, `price_vnd`, ảnh) | 201 `Product` | `validation_failed` (ảnh chưa tải lên) |
-| 8 | `GET /api/seller/products` | — | 200 `ProductList` | — |
+| 8 | `GET /api/seller/products` | — | 200 `ProductList` (mỗi `Product` có `in_use`) | — |
 | 9 | `GET /api/seller/order-code-suggestion` | — | 200 `OrderCodeSuggestion` | — |
 | 10 | `POST /api/seller/orders` | `OrderCreateRequest` | 201 `Order` | `order_code_taken`, `product_not_found` |
 | 11 | `POST /api/seller/orders/trial` | — | 201 `Order` (`is_trial: true`) | `product_not_found` (shop chưa có sản phẩm mẫu) |
 | 12 | `GET /api/seller/orders` | — | 200 `OrderList` | — |
-| 13 | `GET /api/seller/requests?label=&status=` | — | 200 `RequestList` | — |
+| 13 | `GET /api/seller/requests?label=&status=&order_code=` | — | 200 `RequestList` | — |
 | 14 | `GET /api/seller/requests/{request_id}` | — | 200 `RequestDetail` | `not_found` |
 | 15 | `POST /api/seller/requests/{request_id}/decision` | `DecisionRequest` | 200 `RequestDetail` | `invalid_state` (chưa có kết luận hoặc chưa `needs_human`) |
 | 16 | `POST /api/seller/requests/{request_id}/reopen` | — | 200 `RequestDetail` | `invalid_state` (đã mở lại) |
 | 17 | `DELETE /api/seller/requests/{request_id}/frames` | — | 200 `RequestDetail` (`frames_deleted: true`) | — |
+| 28 | `PATCH /api/seller/products/{product_id}` | `ProductUpdateRequest` | 200 `Product` | `product_not_found`, `product_in_use`, `validation_failed` |
+| 29 | `DELETE /api/seller/products/{product_id}` | — | 204 | `product_not_found`, `product_in_use` |
+| 30 | `PUT /api/seller/orders/{order_code}` | `OrderUpdateRequest` | 200 `Order` | `order_not_found`, `order_has_requests`, `product_not_found`, `validation_failed` |
+| 31 | `DELETE /api/seller/orders/{order_code}` | — | 204 | `order_not_found`, `order_has_requests` |
 
 Ghi chú:
 
 - **Đăng ký:** tạo shop với `shop_id` ngẫu nhiên và tài khoản theo số điện thoại; `shop_url` = `{PUBLIC_BASE_URL}/s/{shop_id}`. Đăng ký có `email` (bắt buộc, chữ thường, tối đa 254 ký tự): đây là thông tin liên hệ, không dùng để đăng nhập; đăng nhập vẫn bằng số điện thoại. Họ tên và tên shop được cắt khoảng trắng hai đầu; chỉ có khoảng trắng thì `400 validation_failed`, nên form web cũng cắt như vậy. Trang người mua chỉ hiện `shop_name`, không hiện họ tên người bán.
 - **Đăng xuất (3):** cần cookie hợp lệ như mọi endpoint người bán khác; không có phiên thì `401`, và không xóa gì. Nhờ vậy một trang lạ không ép người bán đăng xuất được.
-- **Ảnh gốc:** gọi (6) tối đa 3 lần, `PUT` từng file JPEG lên `upload_url` với header `Content-Type: image/jpeg`, rồi gọi (7) với các `image_id`. API kiểm từng ảnh có trên S3 và nằm dưới `references/{shop_id}/`.
-- **Tạo đơn (10):** một đơn có 1–10 dòng; mỗi dòng là một đơn vị của một sản phẩm của shop, và **được trùng** sản phẩm (2 cốc giống nhau là 2 dòng, hoàn riêng được từng chiếc).
-  - Dòng không có `price_vnd` thì lấy giá hiện tại của sản phẩm; có thì dùng giá đó, ví dụ khi giảm giá.
+- **Ảnh gốc:** gọi (6) tối đa 3 lần, `PUT` từng file JPEG lên `upload_url` với header `Content-Type: image/jpeg`, rồi gọi (7) với các `image_id`. API kiểm từng ảnh có trên S3 và nằm dưới `references/{shop_id}/`. Sửa sản phẩm (28) dùng cùng quy trình khi đổi ảnh: `image_ids` thay toàn bộ danh sách ảnh, và chỉ id chưa có trong sản phẩm mới phải kiểm trên S3.
+- **Tạo đơn (10):** một đơn có 1–10 dòng; mỗi dòng là một sản phẩm **khác nhau** của shop, kèm `quantity` 1–99 (thiếu thì 1).
+  - `product_id` lặp lại trong đơn thì `400 validation_failed` ở `items.<n>.product_id` (`<n>` là chỉ số của dòng lặp, tính từ 0). Schema không diễn tả được luật này, nên route tự kiểm. `quantity` ngoài 1–99, hay không phải số nguyên, cũng là `400 validation_failed`.
+  - Dòng không có `price_vnd` thì lấy giá hiện tại của sản phẩm; có thì dùng giá đó (giá của **một** chiếc), ví dụ khi giảm giá.
   - `product_id` không có trong shop thì `404 product_not_found`.
-  - API gán `item_id` từ `i1` tới `i10` theo thứ tự dòng, chép tên sản phẩm (`items[].product_name`), tính `order_value_vnd` bằng tổng `price_vnd`, và tạo sẵn `active_requests: {}` (`data.md`, bảng `orders`). Body không có `order_value_vnd`.
-- **Đơn dùng thử (C5):** tạo đơn có mã gợi ý ngẫu nhiên, gồm 1 hoặc 2 dòng, mỗi dòng một sản phẩm mẫu (`is_sample`) chọn ngẫu nhiên trong shop, giá lấy từ sản phẩm. Shop chỉ có 1 sản phẩm mẫu thì đơn có 1 món; chưa có sản phẩm mẫu nào thì `product_not_found`. Tài khoản dùng thử dùng nút này để mỗi giám khảo có một mã đơn riêng.
-- **Danh sách đơn (12):** `active_requests` của mỗi đơn liệt kê từng dòng (`item_id`) đang bị khóa, kèm yêu cầu giữ khóa (một yêu cầu có thể giữ nhiều dòng), trạng thái của yêu cầu và nhãn của dòng. Yêu cầu đã mở lại không nằm trong đó. MVP không phân trang; trả tối đa 500 đơn mới nhất (theo `created_at`), giống hộp yêu cầu.
+  - `line_value_vnd` = `price_vnd` × `quantity`; `order_value_vnd` = tổng `line_value_vnd`. Body không có hai trường này.
+  - `item_id` vẫn gán `i1`…`i10` theo thứ tự dòng; API chép tên sản phẩm (`items[].product_name`), đặt `has_requests: false` và tạo sẵn `active_requests: {}` (`data.md`, bảng `orders`).
+- **Đơn dùng thử (C5):** tạo đơn có mã gợi ý ngẫu nhiên, gồm 1 hoặc 2 dòng, mỗi dòng một sản phẩm mẫu (`is_sample`) **khác nhau** chọn ngẫu nhiên trong shop, giá lấy từ sản phẩm, `quantity` ngẫu nhiên 1–3. Shop chỉ có 1 sản phẩm mẫu thì đơn có 1 dòng; chưa có sản phẩm mẫu nào thì `product_not_found`. Tài khoản dùng thử dùng nút này để mỗi giám khảo có một mã đơn riêng.
+- **Danh sách đơn (12):** `active_requests` của mỗi đơn liệt kê từng dòng (`item_id`) đang bị khóa, kèm yêu cầu giữ khóa (một yêu cầu có thể giữ nhiều dòng), trạng thái của yêu cầu và nhãn của dòng. Yêu cầu đã mở lại không nằm trong đó. `has_requests` khác `active_requests`: nó là `true` từ lần đầu đơn có một yêu cầu và giữ nguyên `true` kể cả khi mọi yêu cầu đã mở lại; web dùng nó để khóa nút sửa, xóa và để lọc đơn cho tab "Yêu cầu hoàn hàng". MVP không phân trang; trả tối đa 500 đơn mới nhất (theo `created_at`), giống hộp yêu cầu.
 - **Hộp yêu cầu (13):**
   - Nhãn của yêu cầu là nhãn tệ nhất trong các món, xếp từ tệ tới tốt: `suspected_fake` → `need_more_evidence` → `not_photo_verified` → `trusted`. `trust_score` của yêu cầu là điểm thấp nhất trong các món có điểm. Cả hai là null cho tới khi mọi món đều có nhãn.
   - Không truyền `label` thì trả mọi yêu cầu có ít nhất một món nhóm (a) hoặc (b). `label=<nhãn>` trả các yêu cầu có ít nhất một món mang nhãn đó; `label=not_photo_verified` là tab "Chưa xác thực bằng ảnh". `status=` lọc thêm theo trạng thái.
   - Thứ tự xếp theo rủi ro: `needs_human` → `suspected_fake` → `need_more_evidence` → `not_photo_verified` → `trusted` → `assessing` → `awaiting_extra` → `capturing` → `capture_expired` → `reopened`. Cùng hạng thì `trust_score` thấp đứng trước, rồi mới tới yêu cầu mới hơn.
+  - `order_code=<mã>` chỉ trả các yêu cầu của đúng đơn đó, xếp mới nhất trước (không xếp theo rủi ro). Mã được chuẩn hóa như mã đơn (bỏ khoảng trắng, viết hoa); không có đơn nào khớp thì trả danh sách rỗng, không phải `order_not_found`. Khi có `order_code=`, danh sách gồm **mọi** yêu cầu của đơn, kể cả yêu cầu chỉ có món nhóm (c): bộ lọc mặc định "có ít nhất một món nhóm (a) hoặc (b)" không áp; `label=` và `status=` vẫn áp nếu truyền. Web dùng nó để mở các lần gửi yêu cầu của một đơn.
+  - Mỗi `items[]` của `RequestSummary` có `quantity` và `line_value_vnd` (chép từ dòng đơn lúc gửi yêu cầu).
   - MVP không phân trang; trả tối đa 500 yêu cầu mới nhất.
-- **Trang kết luận (14):** URL ảnh là presigned GET hạn 15 phút, sinh lại mỗi lần gọi. Khi `status` là `assessing` (hoặc `awaiting_extra` khi P1 đã bật), web gọi lại endpoint này mỗi 2 giây. Mỗi món là một dòng của đơn (`item_id`, kèm `product_id`, `product_name`, `price_vnd`) và có kết luận riêng (`items[].verdict`); `verdict` là null với món nhóm (c), và cho tới khi món đó thẩm định xong. `buyer` gồm họ tên và email. Ảnh căn cứ của mỗi món đặt tên theo vai trò nhịp: `overview`, `closeup`, `rotate` (khi server chọn món đó cho nhịp đổi góc), `reference_1`–`reference_3`, và `sibling_1`–`sibling_3` (cận cảnh của các đơn vị khác cùng sản phẩm).
-- **Quyết định (15):** body liệt kê quyết định của một hoặc nhiều món; món không có trong body giữ quyết định cũ. `item_id` lặp lại hoặc không thuộc yêu cầu thì `400 validation_failed`. Mỗi món ghi thêm một dòng nhật ký `decision_recorded`. Tin nhắn soạn sẵn nằm trong kết luận của từng món (`items[].verdict.reply_drafts`). Nghi giả luôn do người quyết định; API không tự hoàn tiền.
-- **Mở lại (16):** yêu cầu chuyển `reopened`, và khóa của mọi món trong yêu cầu được xóa (`active_requests.<item_id>` trong bảng `orders`). Món của các yêu cầu khác giữ nguyên. Người mua gửi được yêu cầu mới cho các món đó bằng cùng mã đơn. Dùng khi người lạ gửi hộ, hoặc khi cần người mua chụp lại.
+- **Trang kết luận (14):** URL ảnh là presigned GET hạn 15 phút, sinh lại mỗi lần gọi. Khi `status` là `assessing` (hoặc `awaiting_extra` khi P1 đã bật), web gọi lại endpoint này mỗi 2 giây. Mỗi món là một dòng của đơn (`item_id`, kèm `product_id`, `product_name`, `price_vnd`, `quantity`, `line_value_vnd`) và có kết luận riêng (`items[].verdict`); kết luận và quyết định "hoàn" áp cho cả dòng, tức toàn bộ số lượng, với giá trị hoàn là `line_value_vnd`; `verdict` là null với món nhóm (c), và cho tới khi món đó thẩm định xong. `buyer` gồm họ tên và email. Ảnh căn cứ của mỗi món đặt tên theo vai trò nhịp: `overview`, `closeup`, `rotate` (khi server chọn món đó cho nhịp đổi góc), `reference_1`–`reference_3`, và `sibling_1`–`sibling_3`. Ba tên sau giữ trong hợp đồng nhưng server không còn trả, vì một đơn không có hai dòng cùng sản phẩm.
+- **Quyết định (15):** body liệt kê quyết định của một hoặc nhiều món (dòng); quyết định áp cho cả dòng, kể cả khi `quantity` lớn hơn 1. Món không có trong body giữ quyết định cũ. `item_id` lặp lại hoặc không thuộc yêu cầu thì `400 validation_failed`. Mỗi món ghi thêm một dòng nhật ký `decision_recorded`. Tin nhắn soạn sẵn nằm trong kết luận của từng món (`items[].verdict.reply_drafts`). Nghi giả luôn do người quyết định; API không tự hoàn tiền.
+- **Mở lại (16):** yêu cầu chuyển `reopened`, và khóa của mọi món trong yêu cầu được xóa (`active_requests.<item_id>` trong bảng `orders`). Món của các yêu cầu khác giữ nguyên. Người mua gửi được yêu cầu mới cho các món đó bằng cùng mã đơn. Dùng khi người lạ gửi hộ, hoặc khi cần người mua chụp lại. `has_requests` của đơn vẫn là `true`: đơn không bao giờ sửa hay xóa được nữa.
+- **Sửa và xóa (28–31):**
+  - sản phẩm `in_use` (có trong ít nhất một đơn còn tồn tại) thì (28) và (29) trả `409 product_in_use`; đơn có `has_requests` thì (30) và (31) trả `409 order_has_requests`. Thứ tự kiểm: tài nguyên có tồn tại và thuộc shop (404) → điều kiện 409 → body (400);
+  - (28) `PATCH`: chỉ đổi các trường có trong body (tên, `price_vnd`, `image_ids`); body rỗng `{}` thì `400 validation_failed`. Ảnh mới kiểm như ở (7). `in_use` của sản phẩm trả về là `false`, vì sản phẩm không dùng mới sửa được;
+  - (30) `PUT` thay **toàn bộ** danh sách dòng bằng `items` mới, theo đúng luật của "Tạo đơn (10)" (1–10 dòng, sản phẩm khác nhau, `quantity` 1–99, giá mặc định lấy từ sản phẩm lúc sửa). API gán lại `item_id` `i1`…`i10` theo thứ tự mới, tính lại `line_value_vnd` và `order_value_vnd`, và **không đổi** mã đơn, `created_at`, `is_trial`. Trường lạ như `order_code` trong body thì `400 validation_failed`;
+  - (29) và (31) trả `204`, không body. Xóa sản phẩm không xóa ảnh gốc trên S3 (để lifecycle hay việc sau dọn); xóa đơn xóa luôn item `orders`;
+  - hai việc kiểm `in_use` và `has_requests` có điều kiện ghi trong `data.md`; một đơn tạo đúng lúc đang xóa sản phẩm có thể lọt, chấp nhận ở MVP.
 
 ## 6. Endpoint người mua
 
@@ -140,27 +156,27 @@ Người mua không có tài khoản. Bước (20) cấp cookie `tk_buyer`; các
 ### Tra mã đơn (19)
 
 1. Chuẩn hóa mã đơn (bỏ khoảng trắng, viết hoa) rồi kiểm khóa IP. Không có đơn thì `order_not_found` và tính một lần tra sai.
-2. Trả mọi dòng của đơn theo thứ tự người bán nhập. Mỗi dòng gồm `item_id`, tên, giá (`price_vnd`), ảnh gốc (URL GET ký sẵn, hạn 15 phút) và `has_active_request` (dòng đã có trong `active_requests` của đơn). Hai dòng cùng sản phẩm là hai đơn vị riêng. Ảnh đọc từ bảng `products` bằng một `BatchGetItem`.
+2. Trả mọi dòng của đơn theo thứ tự người bán nhập. Mỗi dòng là một sản phẩm gồm `item_id`, tên, giá một chiếc (`price_vnd`), `quantity`, ảnh gốc (URL GET ký sẵn, hạn 15 phút) và `has_active_request` (dòng đã có trong `active_requests` của đơn). Một đơn không có hai dòng cùng sản phẩm. Ảnh đọc từ bảng `products` bằng một `BatchGetItem`.
 3. Mọi dòng đều đã có yêu cầu thì trả `409 request_exists`, thay cho danh sách.
-4. Web hiện các dòng để người mua chọn một hoặc nhiều dòng, mỗi dòng một lời khiếu nại; thiếu hàng (nhóm c) thì chọn đơn vị bị thiếu. Dòng trùng sản phẩm hiện số thứ tự, ví dụ "Cốc gốm men lam (1/2)". Dòng có `has_active_request: true` hiện mờ, kèm dòng chữ "Món này đã gửi yêu cầu", và không chọn được.
+4. Web hiện các dòng để người mua chọn một hoặc nhiều dòng, mỗi dòng một lời khiếu nại. Dòng có `quantity` lớn hơn 1 hiện "Tên x3" cùng chú thích "Bạn chỉ cần chụp 1 chiếc bị lỗi. Nếu được chấp nhận, cả 3 chiếc Tên sẽ được hoàn." (hoàn theo cả dòng; chọn hoàn một phần số lượng chưa làm). Dòng có `has_active_request: true` hiện mờ, kèm dòng chữ "Món này đã gửi yêu cầu", và không chọn được.
 
 ### Gửi yêu cầu (20)
 
 1. Chuẩn hóa mã đơn (bỏ khoảng trắng, viết hoa) rồi kiểm khóa IP. Không có đơn thì `order_not_found` và tính một lần tra sai.
-2. Kiểm `items`. Một yêu cầu có từ 1 dòng tới mọi dòng chưa có yêu cầu của đơn (tối đa 10), và cùng mã đơn gửi được nhiều lần, mỗi lần cho các dòng còn lại.
+2. Kiểm `items`. Một `item_id` là một dòng, tức một sản phẩm với toàn bộ số lượng của nó; người mua chụp **một** chiếc, và kết luận áp cho cả dòng. Một yêu cầu có từ 1 dòng tới mọi dòng chưa có yêu cầu của đơn (tối đa 10), và cùng mã đơn gửi được nhiều lần, mỗi lần cho các dòng còn lại.
    - `item_id` lặp lại: `400 validation_failed`. Schema không diễn tả được luật này, nên route tự kiểm.
    - `item_id` không phải dòng của đơn: `422 item_not_in_order`, không tính là lần tra sai.
    - Có dòng đã nằm trong `active_requests`: `409 request_exists`.
 3. Chi phí ngày (`cost#<hôm nay>`) đã chạm `DAILY_COST_HARD_USD` thì trả `503 daily_cap_reached`, chưa gọi mô hình nào.
-4. Gọi hàm AI ở chế độ `classify` một lần cho mọi dòng. Mỗi dòng gửi `item_id`, `product_name`, `item_label` và lời khiếu nại. `item_label` là tên sản phẩm, cộng " (món k/m)" khi đơn có m dòng cùng sản phẩm, với k là thứ tự của dòng trong các dòng đó; ví dụ "Cốc gốm men lam (món 2/2)". Khi mô hình lỗi, gói AI tự lùi: mọi món thành `physical_damage`. Chỉ khi không gọi được chính hàm AI thì trả `ai_unavailable`, và chưa khóa dòng nào.
+4. Gọi hàm AI ở chế độ `classify` một lần cho mọi dòng. Mỗi dòng gửi `item_id`, `product_name`, `item_label` và lời khiếu nại. `item_label` bằng đúng `product_name`; quy tắc hậu tố " (món k/m)" cho dòng trùng sản phẩm đã bỏ từ T03, vì một đơn không còn hai dòng cùng sản phẩm. Khi mô hình lỗi, gói AI tự lùi: mọi món thành `physical_damage`. Chỉ khi không gọi được chính hàm AI thì trả `ai_unavailable`, và chưa khóa dòng nào.
 5. Mọi món đều nhóm (c): yêu cầu ở trạng thái `ready`, mọi món mang nhãn `not_photo_verified`; trả `capture_required: false`, web hiện "Đã gửi, người bán sẽ phản hồi" và không mở camera.
 6. Còn lại thì ước tính chi phí trước khi mở camera. Gọi n là số món nhóm (a) và (b), số nhịp B = ⌈n/4⌉ + n + 1:
    - ước tính = 2 × B × `COST_EST_CHECK_BEAT_MICROS` + n × chi phí một lần thẩm định của hạng đó (`COST_EST_ASSESS_STRONG_MICROS` hoặc `COST_EST_ASSESS_FAST_MICROS`); hệ số 2 tính cả lần chụp lại;
    - chi phí ngày cộng ước tính hạng `strong` không vượt `DAILY_COST_SOFT_USD` thì `assess_tier: strong`; vượt thì `assess_tier: fast` (Haiku);
    - yêu cầu lưu `assess_tier` và ước tính; `PipelineFunction` dùng đúng hạng đó.
 7. Ghi trong một `TransactWriteItems`:
-   - khóa mọi dòng bằng **một** thao tác Update trên item `orders` (`TransactWriteItems` không cho hai thao tác trên cùng một item): `SET active_requests.#i0 = :rid, active_requests.#i1 = :rid, ...`, điều kiện `attribute_not_exists(active_requests.#i0) AND attribute_not_exists(active_requests.#i1) ...` (`#i0` là `item_id`);
-   - tạo yêu cầu, lưu `buyer_email`;
+   - khóa mọi dòng bằng **một** thao tác Update trên item `orders` (`TransactWriteItems` không cho hai thao tác trên cùng một item): `SET has_requests = :true, active_requests.#i0 = :rid, active_requests.#i1 = :rid, ...` (đặt `has_requests` trong cùng biểu thức, nên không cần thao tác thứ hai trên item này), điều kiện `attribute_exists(order_code) AND attribute_not_exists(active_requests.#i0) AND attribute_not_exists(active_requests.#i1) ...` (`#i0` là `item_id`);
+   - tạo yêu cầu, lưu `buyer_email`; hàng `requests` chép `quantity` và `line_value_vnd` của từng dòng lúc gửi (cùng `price_vnd`, `product_name`);
    - tạo phiên chụp nếu có món nhóm (a) hoặc (b).
 
    Hai người gửi cùng lúc có chung một dòng thì chỉ một người thành công; người kia nhận `request_exists`. Hai yêu cầu không chung dòng nào của cùng một đơn thì cả hai đều thành công.
@@ -168,19 +184,19 @@ Người mua không có tài khoản. Bước (20) cấp cookie `tk_buyer`; các
 
 ### Luồng chụp (21–26)
 
-Số nhịp B = ⌈n/4⌉ + n + 1, với n là số đơn vị nhóm (a) và (b). Server chia các đơn vị thành nhóm tối đa 4, theo thứ tự trong yêu cầu. Mỗi nhóm có 1 nhịp toàn cảnh, rồi 1 nhịp cận cảnh cho từng đơn vị của nhóm. Nhịp cuối là nhịp đổi góc cho một đơn vị server chọn ngẫu nhiên; đơn vị này chỉ lộ khi tới nhịp đó. 1 món = 3 nhịp, 4 món = 6 nhịp, 10 món = 14 nhịp. Mỗi nhịp hạn 20 giây và được chụp lại 1 lần.
+Số nhịp B = ⌈n/4⌉ + n + 1, với n là số dòng nhóm (a) và (b). Mỗi dòng là một sản phẩm; người mua chụp một chiếc của dòng, dù `quantity` là bao nhiêu. Server chia các dòng thành nhóm tối đa 4, theo thứ tự trong yêu cầu. Mỗi nhóm có 1 nhịp toàn cảnh, rồi 1 nhịp cận cảnh cho từng dòng của nhóm. Nhịp cuối là nhịp đổi góc cho một dòng server chọn ngẫu nhiên; dòng này chỉ lộ khi tới nhịp đó. 1 món = 3 nhịp, 4 món = 6 nhịp, 10 món = 14 nhịp. Mỗi nhịp hạn 20 giây và được chụp lại 1 lần.
 
 1. Web mở camera và xin quyền. Chỉ khi luồng video đã chạy mới gọi (24) với `{"camera_ready": true}`. Server lộ nhịp kế tiếp, bắt đầu tính giờ và trả `BeatView`, ví dụ:
 
    ```json
    { "index": 3, "role": "closeup", "attempt": 1, "max_attempts": 2, "template_id": "closeup_point",
-     "product_names": ["Cốc sứ trắng"], "item_labels": ["Cốc sứ trắng (món 2/2)"],
-     "instruction_vi": "Đưa máy lại gần Cốc sứ trắng (món 2/2), dùng ngón trỏ chỉ vào quai cốc từ bên trái.",
+     "product_names": ["Cốc sứ trắng"], "item_labels": ["Cốc sứ trắng"],
+     "instruction_vi": "Đưa máy lại gần Cốc sứ trắng, dùng ngón trỏ chỉ vào quai cốc từ bên trái.",
      "time_limit_s": 20, "issued_at": "2026-11-29T09:46:00.000Z",
      "deadline_at": "2026-11-29T09:46:20.000Z", "server_now": "2026-11-29T09:46:00.040Z" }
    ```
 
-   Gọi lại khi nhịp đang chạy thì nhận đúng nhịp đó. Nhịp sau chỉ lộ khi nhịp trước đã xong (đạt, hoặc trượt sau 2 lần). `item_labels` cho biết nhịp này chụp đơn vị nào, theo cùng cách đặt tên với `item_label` ở bước gửi yêu cầu: mọi đơn vị của nhóm với nhịp toàn cảnh, một đơn vị với nhịp cận cảnh và đổi góc. `product_names` là tên sản phẩm tương ứng.
+   Gọi lại khi nhịp đang chạy thì nhận đúng nhịp đó. Nhịp sau chỉ lộ khi nhịp trước đã xong (đạt, hoặc trượt sau 2 lần). `item_labels` cho biết nhịp này chụp dòng nào, theo cùng cách đặt tên với `item_label` ở bước gửi yêu cầu (đúng tên sản phẩm, không hậu tố): mọi dòng của nhóm với nhịp toàn cảnh, một dòng với nhịp cận cảnh và đổi góc. `product_names` giống `item_labels` về nội dung. Web nhắc "Chụp 1 chiếc [tên] bị lỗi" khi dòng có `quantity` lớn hơn 1 (lấy từ `OrderLookupResult`, không có trong `BeatView`).
 2. Gọi (25) để lấy 3 URL `PUT`. Các URL hết hạn ở `deadline_at` + 5 giây.
 3. Web tự lấy 3 khung hình từ camera qua canvas. Khung hình thu nhỏ để cạnh dài ≤ 1024 px và cạnh ngắn ≤ 768 px, JPEG ≤ 1,5 MB. Mỗi khung `PUT` lên URL của nó với header `Content-Type: image/jpeg`. Luồng người mua không có `<input type="file">`.
 4. Gọi (26) với `attempt` và `capture_meta`. Server kiểm đủ 3 khung trên S3 và kiểm giờ:
@@ -205,4 +221,4 @@ Khi P1 chưa bật, phiên đi thẳng từ `open` sang `complete`, và yêu c�
 ## 7. Nội bộ
 
 - **Hàm AI:** API gọi qua `AI_RUNTIME` (`agentcore` | `lambda` | `fake`). Payload xem `ai.md`. Trong test của `services/api`, `AI_RUNTIME=fake` trả nội dung từ `contracts/examples/valid/`.
-- **`PipelineFunction`:** API gọi bất đồng bộ (`InvocationType=Event`) với `{"shop_id", "request_id"}`. Với từng đơn vị nhóm (a) và (b) (`item_id`), hàm này dựng một `AssessInput`: nhịp toàn cảnh của nhóm chứa đơn vị, nhịp cận cảnh của đơn vị, nhịp đổi góc nếu server chọn đơn vị đó, ảnh gốc của sản phẩm, và `sibling_closeup_keys` (khung cận cảnh tốt nhất của tối đa 3 đơn vị khác cùng sản phẩm trong yêu cầu, để bắt trường hợp chụp cùng một vật hai lần). Rồi nó gọi hàm AI ở chế độ `assess`. Tối đa `ASSESS_CONCURRENCY` (mặc định 3) lời gọi chạy cùng lúc, với hạng `assess_tier` đã lưu; lúc thẩm định mà chi phí ngày đã vượt trần mềm thì hạ xuống `fast`. Mỗi đơn vị xong thì ghi `items[].verdict`, `label`, `trust_score`. Xong hết thì ghi nhãn và điểm của yêu cầu (nhãn tệ nhất, điểm thấp nhất) và `status: ready`. Đơn vị nào lỗi hoặc quá thời gian thì không có kết luận, và yêu cầu chuyển `status: needs_human`; các đơn vị khác giữ kết luận. Chi phí của mọi lần gọi, kể cả lần lỗi (`error.llm_usage`), đều cộng vào bộ đếm ngày.
+- **`PipelineFunction`:** API gọi bất đồng bộ (`InvocationType=Event`) với `{"shop_id", "request_id"}`. Với từng dòng nhóm (a) và (b) (`item_id`), hàm này dựng một `AssessInput`: nhịp toàn cảnh của nhóm chứa dòng, nhịp cận cảnh của dòng, nhịp đổi góc nếu server chọn dòng đó, ảnh gốc của sản phẩm, và `sibling_closeup_keys`. Trường này giữ trong hợp đồng nhưng từ T03 luôn là `[]`, vì một yêu cầu không có hai dòng cùng sản phẩm. Rồi nó gọi hàm AI ở chế độ `assess`. Tối đa `ASSESS_CONCURRENCY` (mặc định 3) lời gọi chạy cùng lúc, với hạng `assess_tier` đã lưu; lúc thẩm định mà chi phí ngày đã vượt trần mềm thì hạ xuống `fast`. Mỗi dòng xong thì ghi `items[].verdict`, `label`, `trust_score`. Xong hết thì ghi nhãn và điểm của yêu cầu (nhãn tệ nhất, điểm thấp nhất) và `status: ready`. Dòng nào lỗi hoặc quá thời gian thì không có kết luận, và yêu cầu chuyển `status: needs_human`; các dòng khác giữ kết luận. Chi phí của mọi lần gọi, kể cả lần lỗi (`error.llm_usage`), đều cộng vào bộ đếm ngày.

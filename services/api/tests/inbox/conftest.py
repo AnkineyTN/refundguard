@@ -60,6 +60,8 @@ class Line:
     verdict: bool = False
     decision: str | None = None
     mismatch: bool = False
+    quantity: int = 1
+    legacy: bool = False  # a row from before quantities: no `quantity` and no `line_value_vnd`
 
 
 @dataclass
@@ -104,11 +106,15 @@ def build_request(
     shop_id = seller.shop_id
     request_id = request_id or new_request_id()
     code = order_code or f"DH-{request_id[-6:]}"
-    product = add_product(seller)
+    # An order never has two lines of one product: every line gets a product of its own.
+    products = [add_product(seller, f"Sản phẩm {n + 1}") for n in range(len(lines))]
     order = add_order(
         seller,
         code,
-        [{"product_id": product["product_id"], "price_vnd": 100_000 * (n + 1)} for n in range(len(lines))],
+        [
+            {"product_id": product["product_id"], "price_vnd": 100_000 * (n + 1), "quantity": line.quantity}
+            for n, (product, line) in enumerate(zip(products, lines, strict=True))
+        ],
     )
     items: list[dict[str, Any]] = []
     for line, order_item in zip(lines, order["items"], strict=True):
@@ -137,6 +143,9 @@ def build_request(
         if line.verdict:
             assert label is not None and label != "not_photo_verified" and line.score is not None
             item["verdict"] = verdict_for(shop_id, request_id, item_id, label=label, score=line.score)
+        if not line.legacy:
+            item["quantity"] = order_item["quantity"]
+            item["line_value_vnd"] = order_item["line_value_vnd"]
         items.append(item)
         if lock:
             lock_line(shop_id, code, item_id, request_id)

@@ -232,22 +232,88 @@ def test_the_transaction_refuses_a_line_taken_between_the_check_and_the_write(
     assert "i1" not in order_row(shop)["active_requests"]
 
 
-def test_two_lines_of_one_product_are_two_units_with_different_labels(fake_ai: FakeAiClient) -> None:
-    shop = make_shop()  # i1 and i2 are the same cup, i3 a plate
+def test_the_label_of_a_line_is_the_product_name(fake_ai: FakeAiClient) -> None:
+    shop = make_shop()
     assert submit(shop, ["i1"])["statusCode"] == 201
     assert submit(shop, ["i2"])["statusCode"] == 201
     first, second = fake_ai.requests["classify"]
-    assert first.input.items[0].item_label == "Cốc gốm men lam (món 1/2)"
-    assert second.input.items[0].item_label == "Cốc gốm men lam (món 2/2)"  # counted over the whole order
-    assert first.input.items[0].product_name == "Cốc gốm men lam"
+    assert first.input.items[0].item_label == first.input.items[0].product_name == "Cốc gốm men lam"
+    assert second.input.items[0].item_label == second.input.items[0].product_name == "Bát sứ trắng"
 
 
-def test_one_request_can_hold_both_lines_of_a_product(fake_ai: FakeAiClient) -> None:
-    shop = make_shop()
+def test_one_request_can_hold_several_lines_and_every_label_is_a_bare_name(fake_ai: FakeAiClient) -> None:
+    shop = make_shop(quantities=[3, 1, 2, 1])
     assert submit(shop, ["i1", "i2", "i3"])["statusCode"] == 201
     labels = [item.item_label for item in fake_ai.requests["classify"][0].input.items]
-    assert labels == ["Cốc gốm men lam (món 1/2)", "Cốc gốm men lam (món 2/2)", "Đĩa gốm"]
-    assert fake_ai.requests["classify"][0].input.order_value_vnd == 480_000
+    assert labels == ["Cốc gốm men lam", "Bát sứ trắng", "Đĩa gốm"]
+    assert not any("(món" in label for label in labels)
+    # the whole order: 3 x 120000 + 120000 + 2 x 120000 + 120000
+    assert fake_ai.requests["classify"][0].input.order_value_vnd == 840_000
+
+
+def test_a_line_with_a_quantity_is_one_unit_and_the_row_keeps_quantity_and_line_value() -> None:
+    shop = make_shop(["Bánh"], quantities=[3], price=25_000)
+    response = submit(shop)
+    assert response["statusCode"] == 201, response["body"]
+    request = one_request(shop)
+    (item,) = request["items"]
+    assert item["quantity"] == 3 and item["price_vnd"] == 25_000 and item["line_value_vnd"] == 75_000
+    session = session_row_of(shop)
+    assert len(session["units"]) == 1 and len(session["beats"]) == 3  # one line: 3 beats
+    assert session["units"][0]["item_label"] == "Bánh"
+
+
+def test_a_line_of_an_old_order_without_quantity_counts_as_one() -> None:
+    shop = make_shop()
+    db.table("orders").update_item(
+        Key={"shop_id": shop.shop_id, "order_code": shop.order_code},
+        UpdateExpression="SET #i = :items",
+        ExpressionAttributeNames={"#i": "items"},
+        ExpressionAttributeValues={
+            ":items": [
+                {key: value for key, value in line.items() if key not in ("quantity", "line_value_vnd")}
+                for line in order_row(shop)["items"]
+            ]
+        },
+    )
+    assert submit(shop, ["i1"])["statusCode"] == 201
+    (item,) = one_request(shop)["items"]
+    assert item["quantity"] == 1 and item["line_value_vnd"] == item["price_vnd"]
+
+
+def test_the_order_is_marked_has_requests_after_a_request(fake_ai: FakeAiClient) -> None:
+    shop = make_shop()
+    assert order_row(shop)["has_requests"] is False
+    assert submit(shop, ["i1"])["statusCode"] == 201
+    assert order_row(shop)["has_requests"] is True
+
+
+def test_a_request_of_group_c_lines_only_also_marks_the_order(fake_ai: FakeAiClient) -> None:
+    shop = make_shop(["Bánh"], quantities=[3])
+    fake_ai.groups["i1"] = ComplaintGroup.not_verifiable
+    assert submit(shop)["statusCode"] == 201
+    assert order_row(shop)["has_requests"] is True
+    (item,) = one_request(shop)["items"]
+    assert item["quantity"] == 3 and item["line_value_vnd"] == 3 * 120_000
+
+
+def test_a_failed_submit_leaves_has_requests_false(fake_ai: FakeAiClient) -> None:
+    shop = make_shop()
+    assert submit(shop, ["i1", "i9"])["statusCode"] == 422  # item_not_in_order
+    assert submit(shop, ["i1", "i1"])["statusCode"] == 400
+    fake_ai.fail_next("classify", AiUnavailable("down"))
+    assert submit(shop, ["i1"])["statusCode"] == 502
+    set_cost(1_200_000)
+    assert submit(shop, ["i1"])["statusCode"] == 503
+    assert order_row(shop)["has_requests"] is False
+
+
+def test_a_409_leaves_has_requests_as_it_was(fake_ai: FakeAiClient) -> None:
+    shop = make_shop()
+    assert submit(shop, ["i2"])["statusCode"] == 201
+    assert submit(shop, ["i1", "i2"])["statusCode"] == 409
+    assert order_row(shop)["has_requests"] is True  # the first request set it; the refused one changed nothing
+    assert list(order_row(shop)["active_requests"]) == ["i2"]
 
 
 def test_a_complaint_goes_to_the_model_as_data_for_its_own_line(fake_ai: FakeAiClient) -> None:

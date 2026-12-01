@@ -4,6 +4,8 @@ Cập nhật: 29/11/2026. Dành cho người phụ trách B và coding agent c�
 
 Tài liệu này mô tả luồng mà nhóm đã chốt và cách web gọi API để khớp với backend. Hợp đồng chi tiết vẫn là `docs/contracts/api.md` và `contracts/*.schema.json`. Khi tài liệu này và hợp đồng lệch nhau, **hợp đồng thắng**; báo cho Thái để sửa tài liệu này.
 
+> **Cập nhật 01/12/2026:** số lượng theo dòng, sửa và xóa sản phẩm, đơn, và tab Yêu cầu hoàn hàng theo đơn: xem `docs/11-ui-changes.md`. Khi mục nào dưới đây lệch với tài liệu đó, tài liệu đó thắng.
+
 > **Trạng thái:** 8 thay đổi hợp đồng ở mục 2 (CR-1 tới CR-8) đã vào `contracts/` và `docs/contracts/` trong PR `feat(contracts): order lines, prices and emails (T02)`. Dùng type sinh ra (`@refundguard/contracts/types`) và mock từ `contracts/examples/valid/`.
 
 ## 1. Luồng đã chốt

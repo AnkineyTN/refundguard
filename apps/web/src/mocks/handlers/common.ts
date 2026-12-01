@@ -1,7 +1,7 @@
 import { delay, HttpResponse } from "msw";
-import { contractFieldErrors } from "@/lib/contracts";
 import { getState } from "../store";
 import { MockError } from "../store/state";
+import { contractBody } from "../store/validate";
 
 export function errorResponse(e: MockError): Response {
   return HttpResponse.json({ error: { code: e.code, message_vi: e.messageVi, details: e.details } }, { status: e.status });
@@ -22,17 +22,18 @@ export async function guard(fn: () => Response | Promise<Response>): Promise<Res
   }
 }
 
-/** Parses and validates a JSON body against its contract def, like the real API (400 validation_failed). */
-export async function body<T>(request: Request, def: string): Promise<T> {
-  let data: unknown;
+/** Reads the JSON body without checking it against a schema (400 validation_failed when it is not JSON). */
+export async function rawBody(request: Request): Promise<unknown> {
   try {
-    data = await request.json();
+    return await request.json();
   } catch {
     throw new MockError(400, "validation_failed", "Dữ liệu gửi lên không hợp lệ.", { fields: [{ field: "body", message_vi: "Không đọc được JSON." }] });
   }
-  const fields = contractFieldErrors(def, data);
-  if (fields.length) throw new MockError(400, "validation_failed", "Thông tin chưa hợp lệ. Kiểm tra lại giúp bạn nhé.", { fields });
-  return data as T;
+}
+
+/** Parses and validates a JSON body against its contract def, like the real API (400 validation_failed). */
+export async function body<T>(request: Request, def: string): Promise<T> {
+  return contractBody<T>(def, await rawBody(request));
 }
 
 /** Simulated network/AI latency; skipped under Vitest. */

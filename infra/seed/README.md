@@ -1,6 +1,6 @@
 # Dữ liệu mẫu và tài khoản dùng thử (C5)
 
-Script `services/api/scripts/seed_demo.py` tạo cho mỗi giám khảo một tài khoản riêng. Mỗi tài khoản có một shop với 3 sản phẩm mẫu và 20 đơn mẫu. Nó dùng lại hàm của `services/api/app/` (`create_seller`, `create_product`, `create_order`), nên mật khẩu băm bằng đúng hàm scrypt của API và các dòng ghi ra giống dòng do endpoint ghi.
+Script `services/api/scripts/seed_demo.py` tạo cho mỗi giám khảo một tài khoản riêng. Mỗi tài khoản có một shop với 3 sản phẩm mẫu và 20 đơn mẫu. Mỗi đơn có 1 đến 3 dòng, mỗi dòng một sản phẩm khác nhau kèm số lượng; 5 trong 20 đơn có một dòng số lượng 2 hoặc 3. Nó dùng lại hàm của `services/api/app/` (`create_seller`, `create_product`, `create_order`), nên mật khẩu băm bằng đúng hàm scrypt của API và các dòng ghi ra giống dòng do endpoint ghi.
 
 ## Chuẩn bị (người làm, một lần)
 
@@ -38,6 +38,6 @@ uv run python -m scripts.seed_demo --accounts 2
 
 ## Yêu cầu mẫu (`--requests`)
 
-Mỗi dòng của file JSONL là một yêu cầu: `account` (số thứ tự tài khoản, từ 1), `order_code` (mã đơn riêng của yêu cầu, ví dụ `MAU-01`) và `items`. Mỗi phần tử của `items` là một dòng đơn: `product` (1 đến 3), `complaint_text`, `classification` (như `ClassificationItem`, không có `item_id`), `verdict` (như `Verdict`; bắt buộc với nhóm `physical_damage` và `wrong_item`, không có với `not_verifiable`) và `frames` (đường dẫn JPEG của nhịp `overview`, `closeup`, `rotate`, tính từ thư mục chứa file JSONL). Script tạo đơn cho yêu cầu, khóa các dòng của đơn và ghi yêu cầu với `is_sample: true` trong một giao dịch. Nhãn và điểm của yêu cầu là nhãn tệ nhất và điểm thấp nhất của các món (`docs/contracts/api.md` mục 5).
+Mỗi dòng của file JSONL là một yêu cầu: `account` (số thứ tự tài khoản, từ 1), `order_code` (mã đơn riêng của yêu cầu, ví dụ `MAU-01`) và `items`. Mỗi phần tử của `items` là một dòng đơn: `product` (1 đến 3; hai phần tử của cùng một yêu cầu không được chọn cùng một sản phẩm), `quantity` (1 đến 99, bỏ trống thì là 1), `complaint_text`, `classification` (như `ClassificationItem`, không có `item_id`), `verdict` (như `Verdict`; bắt buộc với nhóm `physical_damage` và `wrong_item`, không có với `not_verifiable`) và `frames` (đường dẫn JPEG của nhịp `overview`, `closeup`, `rotate`, tính từ thư mục chứa file JSONL). Script tạo đơn cho yêu cầu (số lượng theo `quantity`), khóa các dòng của đơn, đặt `has_requests: true` và ghi yêu cầu với `is_sample: true` trong một giao dịch. Mỗi món của yêu cầu ghi `quantity` và `line_value_vnd` (giá một chiếc nhân số lượng) của dòng đơn. Nhãn và điểm của yêu cầu là nhãn tệ nhất và điểm thấp nhất của các món (`docs/contracts/api.md` mục 5).
 
-`requests.example.jsonl` có 5 yêu cầu đủ 3 nhãn và hai yêu cầu có món nhóm (c). Nó chỉ dùng cho test: nó trỏ tới ba file `frames/overview.jpg`, `frames/closeup.jpg`, `frames/rotate.jpg` chưa có trong repo (test tự tạo). Bộ mẫu thật sẽ làm sau, từ kết quả chụp bộ kiểm thử (A6).
+`requests.example.jsonl` có 5 yêu cầu đủ 3 nhãn và hai yêu cầu có món nhóm (c); hai món có số lượng 2 (`MAU-03` và `MAU-04`). Câu trả lời soạn sẵn (`reply_drafts`) nhắc đúng mã đơn của dòng chứa nó. Nó chỉ dùng cho test: nó trỏ tới ba file `frames/overview.jpg`, `frames/closeup.jpg`, `frames/rotate.jpg` chưa có trong repo (test tự tạo). Bộ mẫu thật sẽ làm sau, từ kết quả chụp bộ kiểm thử (A6).

@@ -12,6 +12,7 @@ const products: Product[] = Array.from({ length: 3 }, (_, i) => ({
   images: [],
   created_at: "2026-11-29T08:00:00.000Z",
   is_sample: false,
+  in_use: false,
 }));
 
 const form = (over: Partial<Parameters<typeof OrderForm>[0]> = {}) => (

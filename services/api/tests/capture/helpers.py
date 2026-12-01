@@ -17,7 +17,7 @@ from tests.seller_helpers import Seller, make_seller
 
 VIEWER = "203.0.113.9:4711"
 BUYER_COOKIE = "tk_buyer"
-NAMES = ("Cốc gốm men lam", "Cốc gốm men lam", "Đĩa gốm", "Bình hoa")
+NAMES = ("Cốc gốm men lam", "Bát sứ trắng", "Đĩa gốm", "Bình hoa")
 CODE = "DH-7K2Q9M"
 COMPLAINT = "Sản phẩm bị mẻ miệng khi nhận hàng."
 CAPTURE_META: dict[str, Any] = {
@@ -49,14 +49,24 @@ class Shop:
         return [item["item_id"] for item in self.order["items"]]
 
 
-def make_shop(names: Sequence[str] = NAMES, *, order_code: str = CODE, price: int = 120_000) -> Shop:
-    """A seller and an order whose lines are `names` in order; equal names are lines of one product."""
+def make_shop(
+    names: Sequence[str] = NAMES,
+    *,
+    order_code: str = CODE,
+    price: int = 120_000,
+    quantities: Sequence[int] | None = None,
+) -> Shop:
+    """A seller and an order whose lines are `names` in order, one line per product (an order never has two lines
+    of one product). `quantities` gives the quantity of each line; it defaults to 1."""
+    assert len(set(names)) == len(names), "a product is one line: use `quantities` for several units"
     seller = make_seller()
-    products: dict[str, str] = {}
-    for name in names:
-        if name not in products:
-            products[name] = add_product(seller, name, price)["product_id"]
-    order = add_order(seller, order_code, [{"product_id": products[name]} for name in names])
+    lines: list[dict[str, Any]] = []
+    for number, name in enumerate(names):
+        line: dict[str, Any] = {"product_id": add_product(seller, name, price)["product_id"]}
+        if quantities is not None:
+            line["quantity"] = quantities[number]
+        lines.append(line)
+    order = add_order(seller, order_code, lines)
     return Shop(seller, order_code, order)
 
 

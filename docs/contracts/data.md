@@ -1,6 +1,6 @@
 # Dữ liệu: DynamoDB và S3
 
-Cập nhật: 29/11/2026 (T00). Nguồn: `docs/plan.md` mục 3.8, 4 và việc C2, C4. Endpoint xem `api.md`; payload AI xem `ai.md`.
+Cập nhật: 01/12/2026 (T03: số lượng theo dòng, sửa và xóa sản phẩm, đơn). Nguồn: `docs/plan.md` mục 3.8, 4 và việc C2, C4. Endpoint xem `api.md`; payload AI xem `ai.md`.
 
 ## 1. Quy ước
 
@@ -44,15 +44,24 @@ Mọi khóa đều kiểu chuỗi (`S`).
 
 `shop_id`, `product_id`, `name`, `price_vnd`, `image_ids` (danh sách), `image_keys` (S3 key tương ứng), `created_at`, `is_sample`.
 
+- **`in_use` không lưu.** `Product.in_use` (`api.md`) do API tính mỗi lần đọc: một `Query` bảng `orders` theo `shop_id`, đọc hết các trang (không giới hạn 500 như danh sách đơn, để không báo sai một sản phẩm chỉ có trong đơn cũ), rồi kiểm `product_id` có trong `items[]` của đơn nào không. Lý do: tránh một bộ đếm phải đồng bộ với mọi lần tạo, sửa, xóa đơn, và không phải chuyển dữ liệu cũ. Một lần `Query` dùng chung cho cả danh sách sản phẩm (8).
+- **Sửa (28):** `UpdateItem` chỉ đặt các trường có trong body, điều kiện `attribute_exists(product_id)`; sản phẩm `in_use` bị chặn ở API bằng chính phép tính trên, trước khi ghi. `image_ids` mới thay `image_ids` và `image_keys`.
+- **Xóa (29):** `DeleteItem` với điều kiện `attribute_exists(product_id)`, sau khi API kiểm sản phẩm không `in_use`. Ảnh gốc trên S3 (`references/{shop_id}/...`) **không** bị xóa; lifecycle hay một việc sau dọn.
+- **Rủi ro chấp nhận ở MVP:** một đơn tạo đúng lúc đang xóa hay sửa sản phẩm có thể lọt, vì phép tính `in_use` và việc ghi không nằm trong một giao dịch. Hậu quả: một dòng đơn trỏ tới sản phẩm đã xóa hay vừa đổi. Tên và giá đã chép vào đơn, nên đơn vẫn đúng; chỉ ảnh gốc của dòng đó có thể mất, và lúc ấy tra mã đơn (19) trả `images: []` cho dòng đó thay vì lỗi.
+
 ### `orders`
 
-`shop_id`, `order_code` (viết hoa), `items`, `order_value_vnd` (tổng `price_vnd` của các dòng), `created_at`, `is_trial`, `active_requests`.
+`shop_id`, `order_code` (viết hoa), `items`, `order_value_vnd` (tổng `line_value_vnd` của các dòng), `created_at`, `is_trial`, `has_requests`, `active_requests`.
 
-- `items`: danh sách 1–10 map `{item_id, product_id, product_name, price_vnd}` theo thứ tự người bán nhập. `item_id` là `i1`–`i10` theo thứ tự dòng. Hai dòng có thể cùng một sản phẩm; mỗi dòng là một đơn vị có khóa riêng. Tên và giá được chép lúc tạo đơn. Ảnh vẫn đọc từ `products`; MVP không có thao tác xóa sản phẩm, nên mọi dòng luôn trỏ tới một sản phẩm còn tồn tại.
+- `items`: danh sách 1–10 map `{item_id, product_id, product_name, price_vnd, quantity, line_value_vnd}` theo thứ tự người bán nhập. `item_id` là `i1`–`i10` theo thứ tự dòng. Một dòng là một sản phẩm kèm `quantity` (1–99); **một đơn không có hai dòng cùng `product_id`**, và mỗi dòng có khóa riêng. `line_value_vnd` = `price_vnd` × `quantity`. Tên và giá được chép lúc tạo đơn. Ảnh vẫn đọc từ `products`; sản phẩm đang nằm trong một đơn thì không xóa được (`in_use`), nên dòng trỏ tới một sản phẩm còn tồn tại, trừ khoảng hở của rủi ro ghi ở bảng `products`.
+- `has_requests`: `true` khi đơn đã từng có ít nhất một yêu cầu, kể cả yêu cầu đã mở lại. Đặt `true` trong giao dịch tạo yêu cầu (cùng Update khóa dòng) và **không bao giờ đặt lại `false`**. Tạo đơn ghi `false`; đơn cũ không có thuộc tính này thì API coi là `false`.
+- **Sửa đơn (30):** `UpdateItem SET items = :items, order_value_vnd = :v`, điều kiện `attribute_exists(order_code) AND (attribute_not_exists(has_requests) OR has_requests = :false)`. Không chạm `order_code`, `created_at`, `is_trial`, `active_requests`. Điều kiện thất bại thì API đọc lại item để phân biệt `order_not_found` với `order_has_requests`.
+- **Xóa đơn (31):** `DeleteItem` với cùng điều kiện `attribute_exists(order_code) AND (attribute_not_exists(has_requests) OR has_requests = :false)`; thất bại thì phân biệt lỗi như trên.
+- **Rủi ro chấp nhận ở MVP:** người mua gửi yêu cầu đúng lúc người bán sửa đơn. Nếu lần sửa ghi trước, yêu cầu có thể chép dòng của bản đơn cũ (tên, giá, số lượng) vào `requests`; yêu cầu vẫn tự nhất quán, nhưng đơn đã đổi. Không dùng bộ đếm phiên bản cho đơn.
 - `active_requests`: map `item_id → request_id` của các yêu cầu đang giữ khóa, mỗi dòng tối đa 1. Tạo sẵn `{}` lúc tạo đơn, vì DynamoDB chỉ cho `SET` một đường dẫn lồng khi map cha đã có.
 - Tạo đơn: Put với `attribute_not_exists(order_code)`. Mã đơn nhờ vậy là duy nhất trong shop; hai shop vẫn có thể dùng trùng mã.
-- **Mỗi dòng một yêu cầu đang mở:** khi gửi yêu cầu, khóa mọi dòng của yêu cầu bằng **một** `UPDATE SET active_requests.#i0 = :rid, active_requests.#i1 = :rid, ...`, điều kiện `attribute_exists(order_code) AND attribute_not_exists(active_requests.#i0) AND attribute_not_exists(active_requests.#i1) ...`, với `ExpressionAttributeNames` `{"#i0": <item_id>, ...}`. Phải là một thao tác, vì `TransactWriteItems` không cho hai thao tác trên cùng một item. Dòng thuộc đơn hay không thì code kiểm trên `items` trước khi ghi; `items` không đổi sau khi tạo đơn.
-- Mở lại: một `REMOVE active_requests.#i0, active_requests.#i1, ...` cho mọi dòng của yêu cầu, điều kiện `active_requests.#i0 = :rid AND ...`. Dòng của các yêu cầu khác giữ nguyên.
+- **Mỗi dòng một yêu cầu đang mở:** khi gửi yêu cầu, khóa mọi dòng của yêu cầu bằng **một** `UPDATE SET has_requests = :true, active_requests.#i0 = :rid, active_requests.#i1 = :rid, ...`, điều kiện `attribute_exists(order_code) AND attribute_not_exists(active_requests.#i0) AND attribute_not_exists(active_requests.#i1) ...`, với `ExpressionAttributeNames` `{"#i0": <item_id>, ...}`. Phải là một thao tác, vì `TransactWriteItems` không cho hai thao tác trên cùng một item. Dòng thuộc đơn hay không thì code kiểm trên `items` trước khi ghi; `items` chỉ đổi khi đơn chưa có yêu cầu nào (sửa đơn ở trên).
+- Mở lại: một `REMOVE active_requests.#i0, active_requests.#i1, ...` cho mọi dòng của yêu cầu, điều kiện `active_requests.#i0 = :rid AND ...`. Dòng của các yêu cầu khác giữ nguyên. `has_requests` giữ nguyên `true`.
 
 ### `requests`
 
@@ -62,7 +71,7 @@ Mọi khóa đều kiểu chuỗi (`S`).
 | `order_code` | Mã đơn |
 | `buyer_name`, `buyer_email` | Dữ liệu cá nhân, chỉ shop này đọc |
 | `client_ip_hash` | IP đã băm |
-| `items` | Danh sách 1–10 map, mỗi đơn vị: `item_id`, `product_id`, `product_name`, `price_vnd` (chép lúc gửi), `complaint_text`, `classification` (JSON `ClassificationItem`), `verdict` (JSON `Verdict`, chỉ đơn vị nhóm a, b sau khi thẩm định), `label`, `trust_score`, `decision` (`{decision, note, decided_at}`) |
+| `items` | Danh sách 1–10 map, mỗi dòng đơn: `item_id`, `product_id`, `product_name`, `price_vnd`, `quantity`, `line_value_vnd` (chép lúc gửi), `complaint_text`, `classification` (JSON `ClassificationItem`), `verdict` (JSON `Verdict`, chỉ đơn vị nhóm a, b sau khi thẩm định), `label`, `trust_score`, `decision` (`{decision, note, decided_at}`) |
 | `classification_source`, `prompt_version` | Nguồn (`model` \| `fallback`) và phiên bản prompt của lần phân loại |
 | `status`, `label`, `trust_score` | Trạng thái; nhãn tệ nhất và điểm thấp nhất trong các món, dùng để xếp hộp yêu cầu |
 | `assess_tier`, `cost_estimate_micros` | Hạng thẩm định và ước tính chi phí, chốt lúc gửi yêu cầu (`api.md`, bước gửi yêu cầu) |

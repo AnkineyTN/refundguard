@@ -12,12 +12,21 @@ from urllib.parse import unquote, urlparse
 import boto3
 import pytest
 
-from app import pipeline
+from app import db, pipeline
 from app.ai_client import ASSESS, AiUnavailable, FakeAiClient
 from app.config import get_settings
 from app.pipeline_trigger import RecordingPipelineTrigger
 from app.schemas.generated import ComplaintGroup
-from tests.capture.helpers import Started, complete, make_shop, many_lines, next_beat, play_all, start, upload_urls
+from tests.capture.helpers import (
+    Started,
+    complete,
+    make_shop,
+    many_lines,
+    next_beat,
+    play_all,
+    start,
+    upload_urls,
+)
 from tests.contract_schema import assert_matches_schema
 from tests.events import json_body
 from tests.seller_helpers import call
@@ -59,24 +68,41 @@ def _frame_keys_of(request: Any) -> set[str]:
     )
 
 
-def test_a_request_goes_from_the_buyer_to_the_seller_inbox(
-    fake_ai: FakeAiClient, trigger: RecordingPipelineTrigger
-) -> None:
-    shop = make_shop(["Coc su", "Coc su", "Dia su"])
+def _send_and_assess(fake_ai: FakeAiClient, trigger: RecordingPipelineTrigger) -> tuple[Any, Started, set[str]]:
+    """(20) to (26) and the pipeline, for an order whose first line has a quantity of 3 and whose third line is (c)."""
+    shop = make_shop(["Bánh", "Đĩa sứ", "Bình sứ"], quantities=[3, 1, 1])
     fake_ai.groups["i3"] = ComplaintGroup.not_verifiable
     started = start(shop)  # (20)
+    stored = db.get_item("requests", {"shop_id": shop.shop_id, "request_id": started.request_id})
+    assert stored is not None
+    assert [(i["quantity"], i["line_value_vnd"]) for i in stored["items"]] == [(3, 360_000), (1, 120_000), (1, 120_000)]
+    order = db.get_item("orders", {"shop_id": shop.shop_id, "order_code": shop.order_code})
+    assert order is not None and order["has_requests"] is True
     steps, issued = play_through_endpoint_25(started)  # (24) to (26), until the last beat says `done`
     assert steps[-1]["next"] == "done"
-
-    inbox_before = json_body(call("GET", "/api/seller/requests", cookie=shop.seller.cookie))
-    assert [row["status"] for row in inbox_before["items"]] == ["assessing"]
-
     assert len(trigger.invocations) == 1
     result: Any = pipeline.handler(trigger.invocations[0], None)
     assert result == {"result": "ready"}
     assert fake_ai.calls[ASSESS] == 2  # the two photographed lines; the (c) line is not assessed
     sent = [_frame_keys_of(request) for request in fake_ai.requests[ASSESS]]
     assert all(keys and keys <= issued for keys in sent)  # every frame the AI is told about came from (25)
+    return shop, started, issued
+
+
+def test_a_line_with_a_quantity_goes_through_capture_and_assessment(
+    fake_ai: FakeAiClient, trigger: RecordingPipelineTrigger
+) -> None:
+    shop, started, _ = _send_and_assess(fake_ai, trigger)
+    stored = db.get_item("requests", {"shop_id": shop.shop_id, "request_id": started.request_id})
+    assert stored is not None and stored["status"] == "ready" and stored["label"] == "not_photo_verified"
+    assert [item["label"] for item in stored["items"]] == ["trusted", "trusted", "not_photo_verified"]
+    assert {request.input.item_label for request in fake_ai.requests[ASSESS]} == {"Bánh", "Đĩa sứ"}
+
+
+def test_a_request_goes_from_the_buyer_to_the_seller_inbox(
+    fake_ai: FakeAiClient, trigger: RecordingPipelineTrigger
+) -> None:
+    shop, started, _ = _send_and_assess(fake_ai, trigger)
 
     inbox = json_body(call("GET", "/api/seller/requests", cookie=shop.seller.cookie))  # (13)
     assert len(inbox["items"]) == 1

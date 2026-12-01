@@ -38,16 +38,16 @@ async function lookup(code: string) {
 }
 
 describe("ShopPage", () => {
-  it("picks two duplicate units, one complaint each, and sends them in one request; the code never enters the URL", async () => {
+  it("picks two lines (one sold twice), one complaint each, and sends them in one request; the code never enters the URL", async () => {
     const { router } = await lookup(" dh-cup2x2 ");
-    expect(await screen.findByText(/Đơn DH-CUP2X2 · 3 món/)).toBeInTheDocument();
+    expect(await screen.findByText(/Đơn DH-CUP2X2 · 2 món/)).toBeInTheDocument();
     expect(router.state.location.pathname).toBe("/s/k7m4q2xa");
-    await userEvent.click(screen.getByRole("checkbox", { name: "Cốc gốm men lam (1/2)" }));
-    await userEvent.click(screen.getByRole("checkbox", { name: "Cốc gốm men lam (2/2)" }));
+    await userEvent.click(screen.getByRole("checkbox", { name: "Cốc gốm men lam" }));
+    await userEvent.click(screen.getByRole("checkbox", { name: "Tai nghe không dây" }));
     const boxes = screen.getAllByLabelText("Món này gặp vấn đề gì?");
     expect(boxes).toHaveLength(2);
     await userEvent.type(boxes[0]!, "Cốc bị nứt ở quai.");
-    await userEvent.type(boxes[1]!, "Cốc bị mẻ ở miệng.");
+    await userEvent.type(boxes[1]!, "Tai nghe bị mẻ ở vỏ.");
     await userEvent.type(screen.getByLabelText("Họ tên"), "Trần Minh");
     await userEvent.type(screen.getByLabelText("Email"), "Minh@Example.com");
     const send = screen.getByRole("button", { name: "Gửi yêu cầu" });
@@ -60,7 +60,7 @@ describe("ShopPage", () => {
     expect(req.buyer.email).toBe("minh@example.com");
     expect(req.items.map((i) => [i.item_id, i.complaint_text])).toEqual([
       ["i1", "Cốc bị nứt ở quai."],
-      ["i2", "Cốc bị mẻ ở miệng."],
+      ["i2", "Tai nghe bị mẻ ở vỏ."],
     ]);
   });
 

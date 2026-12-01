@@ -189,7 +189,7 @@ describe("multi-item session", () => {
       consent: true,
       items: [
         { item_id: "i1", complaint_text: "Cốc bị nứt ở quai." },
-        { item_id: "i2", complaint_text: "Cốc bị mẻ ở miệng cốc." },
+        { item_id: "i2", complaint_text: "Tai nghe bị mẻ ở vỏ." },
       ],
     });
     const g = { ...f, rid, dev };
@@ -203,9 +203,9 @@ describe("multi-item session", () => {
       shoot(g, i);
     }
     expect(seen.slice(0, 3)).toEqual([
-      { role: "overview", labels: ["Cốc gốm men lam (món 1/2)", "Cốc gốm men lam (món 2/2)"] },
-      { role: "closeup", labels: ["Cốc gốm men lam (món 1/2)"] },
-      { role: "closeup", labels: ["Cốc gốm men lam (món 2/2)"] },
+      { role: "overview", labels: ["Cốc gốm men lam", "Tai nghe không dây"] },
+      { role: "closeup", labels: ["Cốc gốm men lam"] },
+      { role: "closeup", labels: ["Tai nghe không dây"] },
     ]);
     expect(seen[3]!.role).toBe("rotate");
     expect(getSession(f.state, f.ctx, rid, dev).status).toBe("complete");

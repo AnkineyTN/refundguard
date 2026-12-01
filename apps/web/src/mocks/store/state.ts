@@ -26,7 +26,6 @@ export const SCENARIOS = [
   "wrong_item",
   "virtual_camera",
   "assess_failed",
-  "duplicate_unit",
 ] as const;
 export type Scenario = (typeof SCENARIOS)[number];
 
@@ -39,7 +38,6 @@ export const SCENARIO_VI: Record<Scenario, string> = {
   wrong_item: "Sai mẫu, sai màu",
   virtual_camera: "Camera ảo → Nghi giả",
   assess_failed: "Thẩm định lỗi → Chờ người xem",
-  duplicate_unit: "Chụp một chiếc 2 lần cho 2 món trùng → Nghi giả",
 };
 
 /** Per-call context: the mock server clock, randomness and the origin used for absolute URLs. */
@@ -86,11 +84,13 @@ export interface MockProduct {
 export interface MockOrder {
   shop_id: string;
   order_code: string;
-  /** Order lines i1..i10; the same product may sit on several lines. */
+  /** Order lines i1..i10, each a different product with a quantity (docs/contracts/api.md §5 "Tạo đơn"). */
   items: MockOrderItem[];
   order_value_vnd: number;
   created_at: string;
   is_trial: boolean;
+  /** True from the first request on and never reset, even when every request is reopened; it locks edit and delete. */
+  has_requests: boolean;
   /** item_id → active request_id (docs/contracts/data.md, table `orders`). */
   active_requests: Record<ItemId, string>;
 }
@@ -99,7 +99,12 @@ export interface MockOrderItem {
   item_id: ItemId;
   product_id: string;
   product_name: string;
+  /** Price of one unit. */
   price_vnd: number;
+  /** 1–99. */
+  quantity: number;
+  /** price_vnd × quantity. */
+  line_value_vnd: number;
 }
 
 export interface MockAttempt {
@@ -137,7 +142,7 @@ export interface MockSession {
 
 /** One order line of a request, with its own group, verdict, label and decision. */
 export interface MockRequestItem extends MockOrderItem {
-  /** Product name plus " (món k/m)" for duplicate lines. */
+  /** Equal to product_name since T03 (the " (món k/m)" suffix is gone). */
   item_label: string;
   complaint_text: string;
   group: ComplaintGroup;
@@ -166,7 +171,7 @@ export interface MockRequest {
 }
 
 export interface MockState {
-  version: 3;
+  version: 4;
   shops: MockShop[];
   products: MockProduct[];
   orders: MockOrder[];

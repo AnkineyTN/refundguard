@@ -1,5 +1,5 @@
 {
-  "index": 3,
+  "index": 2,
   "role": "closeup",
   "attempt": 1,
   "max_attempts": 2,
@@ -8,9 +8,9 @@
     "Cốc sứ trắng"
   ],
   "item_labels": [
-    "Cốc sứ trắng (món 2/2)"
+    "Cốc sứ trắng"
   ],
-  "instruction_vi": "Đưa máy lại gần Cốc sứ trắng (món 2/2), dùng ngón trỏ chỉ vào quai cốc từ bên trái.",
+  "instruction_vi": "Đưa máy lại gần Cốc sứ trắng, dùng ngón trỏ chỉ vào quai cốc từ bên trái.",
   "time_limit_s": 20,
   "issued_at": "2026-11-29T09:46:00.000Z",
   "deadline_at": "2026-11-29T09:46:20.000Z",

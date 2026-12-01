@@ -18,7 +18,6 @@ from __future__ import annotations
 
 import math
 import secrets
-from collections import Counter
 from datetime import datetime, timedelta
 from typing import Any
 
@@ -65,20 +64,8 @@ _DUPLICATE_VI = "Mỗi món chỉ được chọn một lần."
 
 
 def item_labels(order_items: list[dict[str, Any]]) -> dict[str, str]:
-    """`item_id` -> `item_label` for every line of an order (api.md step 4 of "Gửi yêu cầu").
-
-    The label is the product name, plus " (món k/m)" when the order has m lines of that product and the line is the
-    k-th of them, counted over the whole order and not over the lines in this request.
-    """
-    per_product = Counter(item["product_id"] for item in order_items)
-    seen: Counter[str] = Counter()
-    labels: dict[str, str] = {}
-    for item in order_items:
-        seen[item["product_id"]] += 1
-        total = per_product[item["product_id"]]
-        name = item["product_name"]
-        labels[item["item_id"]] = f"{name} (món {seen[item['product_id']]}/{total})" if total > 1 else name
-    return labels
+    """`item_id` -> `item_label` for every line of an order. A line is one product, so the label is its name."""
+    return {item["item_id"]: item["product_name"] for item in order_items}
 
 
 def beat_count(photographed_items: int) -> int:
@@ -160,17 +147,23 @@ def _unit(item_id: str, line: dict[str, Any], label: str, classified: Classifica
     }
 
 
+def _quantity(line: dict[str, Any]) -> int:
+    """Lines of orders made before the quantity existed have none: one unit."""
+    return int(line.get("quantity", 1))
+
+
 def _lock_update(shop_id: str, order_code: str, item_ids: list[str], request_id: str) -> dict[str, Any]:
     names = {f"#i{number}": item_id for number, item_id in enumerate(item_ids)}
     return {
         "Update": {
             "TableName": db.table_name("orders"),
             "Key": {"shop_id": shop_id, "order_code": order_code},
-            "UpdateExpression": "SET " + ", ".join(f"active_requests.{name} = :rid" for name in names),
+            "UpdateExpression": "SET has_requests = :true, "
+            + ", ".join(f"active_requests.{name} = :rid" for name in names),
             "ConditionExpression": "attribute_exists(order_code) AND "
             + " AND ".join(f"attribute_not_exists(active_requests.{name})" for name in names),
             "ExpressionAttributeNames": names,
-            "ExpressionAttributeValues": {":rid": request_id},
+            "ExpressionAttributeValues": {":rid": request_id, ":true": True},
         }
     }
 
@@ -290,6 +283,8 @@ def _submit(shop_id: str, request: Request, body: BuyerRequestCreate, holds: rat
                 "product_id": by_line[item_id]["product_id"],
                 "product_name": by_line[item_id]["product_name"],
                 "price_vnd": by_line[item_id]["price_vnd"],
+                "quantity": _quantity(by_line[item_id]),
+                "line_value_vnd": by_line[item_id]["price_vnd"] * _quantity(by_line[item_id]),
                 "complaint_text": complaint.complaint_text,
                 "classification": to_contract_json(classified[item_id]),
                 "verdict": None,

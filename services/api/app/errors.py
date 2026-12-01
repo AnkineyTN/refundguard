@@ -268,3 +268,14 @@ def rate_limited(retry_after_s: int) -> HttpError:
         "Bạn đã gửi quá nhiều lần trong ngày. Vui lòng thử lại vào ngày mai.",
         {"retry_after_s": retry_after_s},
     )
+
+
+# ------------------------------------------------------------ errors of editing products and orders (C2e)
+
+
+def product_in_use() -> HttpError:
+    return HttpError(409, ApiErrorCode.product_in_use, "Sản phẩm đã có trong đơn hàng nên không sửa hay xóa được.")
+
+
+def order_has_requests() -> HttpError:
+    return HttpError(409, ApiErrorCode.order_has_requests, "Đơn đã có yêu cầu hoàn hàng nên không sửa hay xóa được.")

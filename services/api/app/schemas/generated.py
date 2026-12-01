@@ -38,6 +38,8 @@ class ApiErrorCode(StrEnum):
     invalid_credentials = "invalid_credentials"
     login_locked = "login_locked"
     order_code_taken = "order_code_taken"
+    product_in_use = "product_in_use"
+    order_has_requests = "order_has_requests"
     request_exists = "request_exists"
     item_not_in_order = "item_not_in_order"
     lookup_locked = "lookup_locked"
@@ -232,7 +234,7 @@ type ItemId = Annotated[
     str,
     Field(
         ...,
-        description="One line of an order: i1..i10 in line order. Two lines may hold the same product; every line is a separate unit with its own request lock.",
+        description="One line of an order: i1..i10 in line order. A line is one product with a quantity; an order never has two lines of the same product. Every line has its own request lock.",
         pattern="^i([1-9]|10)$",
         title="ItemId",
     ),
@@ -471,9 +473,9 @@ type VndAmount = Annotated[
     int,
     Field(
         ...,
-        description="Amount in VND, for example an order total: at most 10 lines of at most 1,000,000,000 each.",
+        description="Amount in VND, for example a line value or an order total: at most 10 lines, each at most 99 units of at most 1,000,000,000 (990,000,000,000 in all).",
         ge=0,
-        le=10000000000,
+        le=990000000000,
         title="VndAmount",
     ),
 ]
@@ -519,7 +521,7 @@ class BeatCheckItem(BaseModel):
     )
     item_id: str = Field(
         ...,
-        description="One line of an order: i1..i10 in line order. Two lines may hold the same product; every line is a separate unit with its own request lock.",
+        description="One line of an order: i1..i10 in line order. A line is one product with a quantity; an order never has two lines of the same product. Every line has its own request lock.",
         pattern="^i([1-9]|10)$",
         title="ItemId",
     )
@@ -646,7 +648,7 @@ class BeatView(BaseModel):
     )
     item_labels: list[ItemLabel] = Field(
         ...,
-        description='The units to photograph, in the same order: the product name, plus " (món k/m)" when the order has m lines of that product, for example "Cốc gốm men lam (món 2/2)".',
+        description="The order lines to photograph, in the same order: each is exactly the product name (no per-unit suffix since T03).",
         max_length=4,
         min_length=1,
     )
@@ -691,7 +693,7 @@ class BuyerRequestItem(BaseModel):
     )
     item_id: str = Field(
         ...,
-        description="One line of an order: i1..i10 in line order. Two lines may hold the same product; every line is a separate unit with its own request lock.",
+        description="One line of an order: i1..i10 in line order. A line is one product with a quantity; an order never has two lines of the same product. Every line has its own request lock.",
         pattern="^i([1-9]|10)$",
         title="ItemId",
     )
@@ -750,7 +752,7 @@ class ClassificationItem(BaseModel):
     )
     item_id: str = Field(
         ...,
-        description="One line of an order: i1..i10 in line order. Two lines may hold the same product; every line is a separate unit with its own request lock.",
+        description="One line of an order: i1..i10 in line order. A line is one product with a quantity; an order never has two lines of the same product. Every line has its own request lock.",
         pattern="^i([1-9]|10)$",
         title="ItemId",
     )
@@ -769,7 +771,7 @@ class ClassifyItemInput(BaseModel):
     )
     item_id: str = Field(
         ...,
-        description="One line of an order: i1..i10 in line order. Two lines may hold the same product; every line is a separate unit with its own request lock.",
+        description="One line of an order: i1..i10 in line order. A line is one product with a quantity; an order never has two lines of the same product. Every line has its own request lock.",
         pattern="^i([1-9]|10)$",
         title="ItemId",
     )
@@ -789,7 +791,7 @@ class DecisionItem(BaseModel):
     )
     item_id: str = Field(
         ...,
-        description="One line of an order: i1..i10 in line order. Two lines may hold the same product; every line is a separate unit with its own request lock.",
+        description="One line of an order: i1..i10 in line order. A line is one product with a quantity; an order never has two lines of the same product. Every line has its own request lock.",
         pattern="^i([1-9]|10)$",
         title="ItemId",
     )
@@ -908,6 +910,13 @@ class OrderCreateItem(BaseModel):
         pattern="^[0-9A-HJKMNP-TV-Z]{26}$",
         title="Ulid",
     )
+    quantity: int | None = Field(
+        None,
+        description="Number of units of one order line, 1 to 99. The buyer photographs one unit; the verdict applies to the whole quantity.",
+        ge=1,
+        le=99,
+        title="Quantity",
+    )
     price_vnd: int | None = Field(None, description="Price of one unit in VND.", ge=1, le=1000000000, title="PriceVnd")
 
 
@@ -930,7 +939,7 @@ class OrderItem(BaseModel):
     )
     item_id: str = Field(
         ...,
-        description="One line of an order: i1..i10 in line order. Two lines may hold the same product; every line is a separate unit with its own request lock.",
+        description="One line of an order: i1..i10 in line order. A line is one product with a quantity; an order never has two lines of the same product. Every line has its own request lock.",
         pattern="^i([1-9]|10)$",
         title="ItemId",
     )
@@ -942,6 +951,20 @@ class OrderItem(BaseModel):
     )
     product_name: str = Field(..., max_length=120, min_length=1)
     price_vnd: int = Field(..., description="Price of one unit in VND.", ge=1, le=1000000000, title="PriceVnd")
+    quantity: int = Field(
+        ...,
+        description="Number of units of one order line, 1 to 99. The buyer photographs one unit; the verdict applies to the whole quantity.",
+        ge=1,
+        le=99,
+        title="Quantity",
+    )
+    line_value_vnd: int = Field(
+        ...,
+        description="Amount in VND, for example a line value or an order total: at most 10 lines, each at most 99 units of at most 1,000,000,000 (990,000,000,000 in all).",
+        ge=0,
+        le=990000000000,
+        title="VndAmount",
+    )
 
 
 class OrderRequestRef(BaseModel):
@@ -956,12 +979,19 @@ class OrderRequestRef(BaseModel):
     )
     item_id: str = Field(
         ...,
-        description="One line of an order: i1..i10 in line order. Two lines may hold the same product; every line is a separate unit with its own request lock.",
+        description="One line of an order: i1..i10 in line order. A line is one product with a quantity; an order never has two lines of the same product. Every line has its own request lock.",
         pattern="^i([1-9]|10)$",
         title="ItemId",
     )
     status: RequestStatus
     label: RequestLabel | None
+
+
+class OrderUpdateRequest(BaseModel):
+    model_config = ConfigDict(
+        extra="forbid",
+    )
+    items: list[OrderCreateItem] = Field(..., max_length=10, min_length=1)
 
 
 class ProductCreateRequest(BaseModel):
@@ -1013,13 +1043,22 @@ class ProductImageUpload(BaseModel):
     expires_at: AwareDatetime
 
 
+class ProductUpdateRequest(BaseModel):
+    model_config = ConfigDict(
+        extra="forbid",
+    )
+    name: str | None = Field(None, max_length=120, min_length=1)
+    price_vnd: int | None = Field(None, description="Price of one unit in VND.", ge=1, le=1000000000, title="PriceVnd")
+    image_ids: list[Ulid] | None = Field(None, max_length=3, min_length=1)
+
+
 class RequestItemSummary(BaseModel):
     model_config = ConfigDict(
         extra="forbid",
     )
     item_id: str = Field(
         ...,
-        description="One line of an order: i1..i10 in line order. Two lines may hold the same product; every line is a separate unit with its own request lock.",
+        description="One line of an order: i1..i10 in line order. A line is one product with a quantity; an order never has two lines of the same product. Every line has its own request lock.",
         pattern="^i([1-9]|10)$",
         title="ItemId",
     )
@@ -1031,6 +1070,20 @@ class RequestItemSummary(BaseModel):
     )
     product_name: str = Field(..., max_length=120, min_length=1)
     price_vnd: int = Field(..., description="Price of one unit in VND.", ge=1, le=1000000000, title="PriceVnd")
+    quantity: int = Field(
+        ...,
+        description="Number of units of one order line, 1 to 99. The buyer photographs one unit; the verdict applies to the whole quantity.",
+        ge=1,
+        le=99,
+        title="Quantity",
+    )
+    line_value_vnd: int = Field(
+        ...,
+        description="Amount in VND, for example a line value or an order total: at most 10 lines, each at most 99 units of at most 1,000,000,000 (990,000,000,000 in all).",
+        ge=0,
+        le=990000000000,
+        title="VndAmount",
+    )
     group: ComplaintGroup
     label: RequestLabel | None
     trust_score: int | None = Field(..., ge=0, le=100)
@@ -1049,9 +1102,9 @@ class RequestOrderView(BaseModel):
     )
     order_value_vnd: int = Field(
         ...,
-        description="Amount in VND, for example an order total: at most 10 lines of at most 1,000,000,000 each.",
+        description="Amount in VND, for example a line value or an order total: at most 10 lines, each at most 99 units of at most 1,000,000,000 (990,000,000,000 in all).",
         ge=0,
-        le=10000000000,
+        le=990000000000,
         title="VndAmount",
     )
 
@@ -1162,7 +1215,7 @@ class Verdict(BaseModel):
     )
     item_id: str = Field(
         ...,
-        description="One line of an order: i1..i10 in line order. Two lines may hold the same product; every line is a separate unit with its own request lock.",
+        description="One line of an order: i1..i10 in line order. A line is one product with a quantity; an order never has two lines of the same product. Every line has its own request lock.",
         pattern="^i([1-9]|10)$",
         title="ItemId",
     )
@@ -1314,7 +1367,7 @@ class BuyerOrderItem(BaseModel):
     )
     item_id: str = Field(
         ...,
-        description="One line of an order: i1..i10 in line order. Two lines may hold the same product; every line is a separate unit with its own request lock.",
+        description="One line of an order: i1..i10 in line order. A line is one product with a quantity; an order never has two lines of the same product. Every line has its own request lock.",
         pattern="^i([1-9]|10)$",
         title="ItemId",
     )
@@ -1326,6 +1379,13 @@ class BuyerOrderItem(BaseModel):
     )
     product_name: str = Field(..., max_length=120, min_length=1)
     price_vnd: int = Field(..., description="Price of one unit in VND.", ge=1, le=1000000000, title="PriceVnd")
+    quantity: int = Field(
+        ...,
+        description="Number of units of one order line, 1 to 99. The buyer photographs one unit; the verdict applies to the whole quantity.",
+        ge=1,
+        le=99,
+        title="Quantity",
+    )
     images: list[BuyerProductImage] = Field(..., max_length=3)
     has_active_request: bool
 
@@ -1425,13 +1485,14 @@ class Order(BaseModel):
     items: list[OrderItem] = Field(..., max_length=10, min_length=1)
     order_value_vnd: int = Field(
         ...,
-        description="Amount in VND, for example an order total: at most 10 lines of at most 1,000,000,000 each.",
+        description="Amount in VND, for example a line value or an order total: at most 10 lines, each at most 99 units of at most 1,000,000,000 (990,000,000,000 in all).",
         ge=0,
-        le=10000000000,
+        le=990000000000,
         title="VndAmount",
     )
     created_at: AwareDatetime
     is_trial: bool
+    has_requests: bool
     active_requests: list[OrderRequestRef] = Field(..., max_length=10)
 
 
@@ -1470,6 +1531,7 @@ class Product(BaseModel):
     images: list[ProductImage] = Field(..., max_length=3, min_length=1)
     created_at: AwareDatetime
     is_sample: bool
+    in_use: bool
 
 
 class ProductList(BaseModel):
@@ -1485,7 +1547,7 @@ class RequestItemView(BaseModel):
     )
     item_id: str = Field(
         ...,
-        description="One line of an order: i1..i10 in line order. Two lines may hold the same product; every line is a separate unit with its own request lock.",
+        description="One line of an order: i1..i10 in line order. A line is one product with a quantity; an order never has two lines of the same product. Every line has its own request lock.",
         pattern="^i([1-9]|10)$",
         title="ItemId",
     )
@@ -1497,6 +1559,20 @@ class RequestItemView(BaseModel):
     )
     product_name: str = Field(..., max_length=120, min_length=1)
     price_vnd: int = Field(..., description="Price of one unit in VND.", ge=1, le=1000000000, title="PriceVnd")
+    quantity: int = Field(
+        ...,
+        description="Number of units of one order line, 1 to 99. The buyer photographs one unit; the verdict applies to the whole quantity.",
+        ge=1,
+        le=99,
+        title="Quantity",
+    )
+    line_value_vnd: int = Field(
+        ...,
+        description="Amount in VND, for example a line value or an order total: at most 10 lines, each at most 99 units of at most 1,000,000,000 (990,000,000,000 in all).",
+        ge=0,
+        le=990000000000,
+        title="VndAmount",
+    )
     reference_images: list[ProductImage] = Field(..., max_length=3)
     complaint_text: str = Field(..., max_length=1000, min_length=5)
     classification: ClassificationItem
@@ -1582,7 +1658,7 @@ class AssessInput(BaseModel):
     )
     item_id: str = Field(
         ...,
-        description="One line of an order: i1..i10 in line order. Two lines may hold the same product; every line is a separate unit with its own request lock.",
+        description="One line of an order: i1..i10 in line order. A line is one product with a quantity; an order never has two lines of the same product. Every line has its own request lock.",
         pattern="^i([1-9]|10)$",
         title="ItemId",
     )
@@ -1595,7 +1671,7 @@ class AssessInput(BaseModel):
     reference_image_keys: list[S3Key] = Field(..., max_length=3, min_length=1)
     sibling_closeup_keys: list[S3Key] = Field(
         ...,
-        description="Best frame of the closeup beat of up to 3 other units of the same product in this request, so the model can tell whether two units are the same physical object (hard rule duplicate_unit). Empty when the product has one unit.",
+        description="Best frame of the closeup beat of up to 3 other units of the same product in this request, so the model can tell whether two units are the same physical object (hard rule duplicate_unit). Always empty since T03: an order has no two lines of the same product. Kept in the contract.",
         max_length=3,
     )
     beats: list[AssessBeat] = Field(..., max_length=3, min_length=2)

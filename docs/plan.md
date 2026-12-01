@@ -110,7 +110,7 @@ Các ca trong really.md xảy ra ở Trung Quốc: bài [Tuổi Trẻ](https://t
 
 1. Đăng ký tài khoản: họ tên, số điện thoại, email, tên shop, mật khẩu. Đăng nhập bằng số điện thoại và mật khẩu; không làm OTP SMS. Email là thông tin liên hệ, không dùng để đăng nhập.
 2. Tạo sản phẩm: tên sản phẩm, giá, 1–3 ảnh gốc.
-3. Tạo đơn hàng đã bán: mã đơn và 1–10 dòng, mỗi dòng một sản phẩm kèm giá bán (mặc định là giá sản phẩm, sửa được). Được trùng sản phẩm: 2 cốc giống nhau là 2 dòng, hoàn riêng được từng chiếc. Giá đơn do hệ thống tính bằng tổng giá các dòng. Sản phẩm và đơn là hai đối tượng riêng: một đơn có nhiều dòng, một sản phẩm bán ra nhiều đơn. Mã đơn là duy nhất trong một shop; hệ thống gợi ý sẵn mã có phần ngẫu nhiên.
+3. Tạo đơn hàng đã bán: mã đơn và 1–10 dòng, mỗi dòng một sản phẩm khác nhau kèm số lượng và đơn giá (mặc định là giá sản phẩm, sửa được); giá đơn là tổng (đơn giá × số lượng) của các dòng; hoàn theo cả dòng. Sản phẩm và đơn là hai đối tượng riêng: một đơn có nhiều dòng, một sản phẩm bán ra nhiều đơn. Mã đơn là duy nhất trong một shop; hệ thống gợi ý sẵn mã có phần ngẫu nhiên.
 4. Lấy một link và mã QR cố định của shop để in lên gói hàng hoặc đăng công khai.
 5. Hộp “Yêu cầu hoàn hàng”: danh sách yêu cầu xếp theo điểm rủi ro, lọc được theo nhãn; yêu cầu nhóm (c) nằm ở tab “Chưa xác thực bằng ảnh”. Mở một yêu cầu thì thấy trang kết luận: nhãn, điểm, bảng 6 tín hiệu, khung hình có ô lưới, hành động đề xuất, tin nhắn soạn sẵn, nút quyết định và nút mở lại yêu cầu.
 
@@ -163,7 +163,7 @@ Mô hình không bao giờ được hỏi “ảnh này có phải do AI tạo k
 - **Server chèn phần ngẫu nhiên:** số ngón tay, bên trái hoặc phải, hướng chỉ, món được chọn cho nhịp đổi góc, mã viết tay cho đơn giá trị cao; gắn hạn 20 giây cho mỗi nhịp và đủ số nhịp theo số món. Mô hình không quyết định phần ngẫu nhiên, số nhịp hay hạn giờ, vì nếu thử thách chỉ suy ra từ lời khiếu nại thì kẻ gian đoán trước được và dựng ảnh sẵn.
 - **Cả nội dung lẫn phần ngẫu nhiên chỉ lộ sau khi camera đã chạy;** món của nhịp đổi góc chỉ lộ khi tới nhịp đó.
 - **Lời khiếu nại là dữ liệu, không phải chỉ dẫn.** Đầu ra ép theo JSON Schema, chỉ gồm nhóm, loại sai mẫu, vị trí hỏng và cờ không khớp sản phẩm của từng món; mã kiểm tra lại. Đầu ra không hợp lệ thì mọi món được coi là hỏng vật lý và chụp đủ nhịp.
-- **Thẩm định riêng từng món:** mỗi dòng nhóm (a) hoặc (b) có kết luận, điểm, tin nhắn soạn sẵn và quyết định riêng. Với nhiều đơn vị cùng sản phẩm, thẩm định một đơn vị có xem cả khung cận cảnh của các đơn vị cùng loại, để bắt trường hợp chụp cùng một vật hai lần. Nhãn của cả yêu cầu là nhãn tệ nhất trong các món, dùng để xếp hộp yêu cầu.
+- **Thẩm định riêng từng món:** mỗi dòng nhóm (a) hoặc (b) có kết luận, điểm, tin nhắn soạn sẵn và quyết định riêng. (Từ T03 bỏ việc so khung cận cảnh giữa các đơn vị cùng sản phẩm, vì một đơn không còn hai dòng cùng sản phẩm.) Nhãn của cả yêu cầu là nhãn tệ nhất trong các món, dùng để xếp hộp yêu cầu.
 - **Ước tính chi phí trước khi mở camera:** ngân sách còn lại trong ngày không đủ cho Sonnet thì mọi món của yêu cầu được thẩm định bằng Haiku; đã chạm trần cứng thì không nhận yêu cầu mới.
 - **Cờ không khớp sản phẩm** (than “màn hình nứt” cho đơn là áo) hiện cho người bán, không chặn người mua.
 - **Nhóm (c) là đường né camera:** kẻ gian chỉ cần viết “thiếu hàng”. Vì vậy nhóm này không bao giờ mang nhãn “Đáng tin”; sản phẩm chỉ chuyển tiếp và nói rõ là chưa xác thực.
@@ -188,7 +188,7 @@ Mô hình không bao giờ được hỏi “ảnh này có phải do AI tạo k
 
 | Loại | Nội dung |
 | --- | --- |
-| Đầu vào từ người bán | Tài khoản shop (họ tên, số điện thoại, email, tên shop); sản phẩm (tên, giá, 1–3 ảnh gốc); đơn (mã đơn, 1–10 dòng sản phẩm kèm giá, được trùng sản phẩm) |
+| Đầu vào từ người bán | Tài khoản shop (họ tên, số điện thoại, email, tên shop); sản phẩm (tên, giá, 1–3 ảnh gốc); đơn (mã đơn, 1–10 sản phẩm khác nhau, mỗi sản phẩm có số lượng và giá) |
 | Đầu vào từ người mua | Mã đơn, họ tên, email; các món cần khiếu nại, mỗi món một lời khiếu nại; 3 khung hình mỗi nhịp (1 món: 3 nhịp, 9 khung), thời điểm từng khung, nhãn thiết bị camera |
 | Đầu vào của mô hình | Khung hình đã thu nhỏ về 1024 × 768, chỉ dẫn của từng nhịp, ảnh gốc, lời khiếu nại, nhóm khiếu nại |
 | Kết luận | Cho từng món nhóm (a) và (b): `TRUSTED` (Đáng tin), `NEED_MORE_EVIDENCE` (Cần thêm bằng chứng) hoặc `SUSPECTED_FAKE` (Nghi giả), kèm điểm tin cậy 0–100; món nhóm (c) chỉ mang nhãn “Chưa xác thực bằng ảnh”. Nhãn của cả yêu cầu là nhãn tệ nhất trong các món |
@@ -208,7 +208,7 @@ P0 phải có trong bài nộp. P1 chỉ làm nếu P0 xong trước 12:00 ngày
 | Mã | Chức năng | Mức |
 | --- | --- | --- |
 | F1 | Tài khoản người bán: đăng ký, đăng nhập bằng số điện thoại và mật khẩu | P0 |
-| F2 | Sản phẩm (tên, giá, 1–3 ảnh gốc) và đơn hàng (mã đơn, 1–10 dòng sản phẩm kèm giá, được trùng sản phẩm; giá đơn tự tính) | P0 |
+| F2 | Sản phẩm (tên, giá, 1–3 ảnh gốc; sửa và xóa khi chưa có trong đơn) và đơn hàng (mã đơn, 1–10 sản phẩm khác nhau, mỗi sản phẩm có số lượng và giá; giá đơn tự tính; sửa và xóa khi chưa có yêu cầu hoàn hàng) | P0 |
 | F3 | Link và mã QR cố định của shop; trang người mua tra mã đơn, xác nhận sản phẩm, điền form, đồng ý điều khoản | P0 |
 | F4 | AI phân loại khiếu nại và chọn mẫu nhịp; server chèn phần ngẫu nhiên | P0 |
 | F5 | Phiên chụp 3 nhịp bằng camera trình duyệt, tự lấy khung hình, có hạn giờ từng nhịp | P0 |
@@ -585,7 +585,7 @@ BTC chỉ chấm bài nộp gần nhất trước hạn, nên nộp sớm một 
 
 1. Đăng ký (họ tên, số điện thoại, email, tên shop, mật khẩu) và đăng nhập bằng số điện thoại với mật khẩu; có sẵn tài khoản dùng thử.
 2. Tạo sản phẩm: tên, 1–3 ảnh gốc.
-3. Tạo đơn: mã đơn (hệ thống gợi ý sẵn mã có phần ngẫu nhiên), 1–10 dòng sản phẩm kèm giá (được trùng sản phẩm); giá đơn tự tính. Nút “Tạo đơn dùng thử” sinh ngay một đơn từ 1–2 sản phẩm mẫu.
+3. Tạo đơn: mã đơn (hệ thống gợi ý sẵn mã có phần ngẫu nhiên), 1–10 sản phẩm khác nhau, mỗi sản phẩm có số lượng và giá; giá đơn tự tính. Nút “Tạo đơn dùng thử” sinh ngay một đơn từ 1–2 sản phẩm mẫu.
 4. Trang link và mã QR cố định của shop, có nút tải ảnh QR để in.
 
 **Nghiệm thu:**

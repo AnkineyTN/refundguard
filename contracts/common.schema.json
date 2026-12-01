@@ -174,7 +174,7 @@
     },
     "image_slot": {
       "title": "ImageSlot",
-      "description": "Image the assessment model saw for one item: the best frame of the item's overview beat, of its closeup beat and, when the server picked this item, of the rotate beat; then the item's reference images; then the closeups of up to 3 other units of the same product in the request (sibling_1..3).",
+      "description": "Image the assessment model saw for one item: the best frame of the item's overview beat, of its closeup beat and, when the server picked this item, of the rotate beat; then the item's reference images; then the closeups of up to 3 other lines of the same product in the request (sibling_1..3). Since T03 an order has no two lines of the same product, so the server never sends these slots; they stay in the contract.",
       "type": "string",
       "enum": ["overview", "closeup", "rotate", "reference_1", "reference_2", "reference_3", "sibling_1", "sibling_2", "sibling_3"]
     },
@@ -226,10 +226,10 @@
     },
     "vnd_amount": {
       "title": "VndAmount",
-      "description": "Amount in VND, for example an order total: at most 10 lines of at most 1,000,000,000 each.",
+      "description": "Amount in VND, for example a line value or an order total: at most 10 lines, each at most 99 units of at most 1,000,000,000 (990,000,000,000 in all).",
       "type": "integer",
       "minimum": 0,
-      "maximum": 10000000000
+      "maximum": 990000000000
     },
     "price_vnd": {
       "title": "PriceVnd",
@@ -238,9 +238,16 @@
       "minimum": 1,
       "maximum": 1000000000
     },
+    "quantity": {
+      "title": "Quantity",
+      "description": "Number of units of one order line, 1 to 99. The buyer photographs one unit; the verdict applies to the whole quantity.",
+      "type": "integer",
+      "minimum": 1,
+      "maximum": 99
+    },
     "item_id": {
       "title": "ItemId",
-      "description": "One line of an order: i1..i10 in line order. Two lines may hold the same product; every line is a separate unit with its own request lock.",
+      "description": "One line of an order: i1..i10 in line order. A line is one product with a quantity; an order never has two lines of the same product. Every line has its own request lock.",
       "type": "string",
       "pattern": "^i([1-9]|10)$"
     },

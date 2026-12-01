@@ -5,17 +5,22 @@
       "item_id": "i1",
       "product_id": "01KB2X9R4M7P3Q5S8T2V6W0YZA",
       "product_name": "Bình gốm men lam",
-      "price_vnd": 950000
+      "price_vnd": 950000,
+      "quantity": 1,
+      "line_value_vnd": 950000
     },
     {
       "item_id": "i2",
       "product_id": "01KB2XB4D6F8H0K2M4P6R8T0VW",
       "product_name": "Đĩa gốm men lam",
-      "price_vnd": 400000
+      "price_vnd": 400000,
+      "quantity": 1,
+      "line_value_vnd": 400000
     }
   ],
   "order_value_vnd": 1350000,
   "created_at": "2026-11-29T07:45:00.000Z",
   "is_trial": false,
+  "has_requests": false,
   "active_requests": []
 }

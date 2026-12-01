@@ -1,5 +1,4 @@
 import type { BuyerRequestCreate, BuyerRequestCreated, ComplaintGroup, WrongItemKind } from "@refundguard/contracts/types";
-import { itemLabels } from "@/lib/items";
 import { buildBeats } from "./catalog";
 import { findOrder } from "./lookup";
 import { addLog, iso, LIMITS, MockError, newUlid, photoItems, randomToken, type Ctx, type MockRequest, type MockRequestItem, type MockState } from "./state";
@@ -36,22 +35,22 @@ export function createRequest(state: MockState, ctx: Ctx, shopId: string, body: 
   if (new Set(ids).size !== ids.length) {
     throw new MockError(400, "validation_failed", "Mỗi món chỉ chọn một lần.", { fields: [{ field: "items", message_vi: "Có món bị chọn trùng." }] });
   }
-  const labels = itemLabels(order.items);
   const lines = body.items.map((b) => {
-    const n = order.items.findIndex((i) => i.item_id === b.item_id);
+    const line = order.items.find((i) => i.item_id === b.item_id);
     // Step 2: not counted as a wrong lookup.
-    if (n < 0) throw new MockError(422, "item_not_in_order", "Món bạn chọn không thuộc đơn này. Bạn tra lại mã đơn.");
-    return { line: order.items[n]!, label: labels[n]!, complaint: b.complaint_text };
+    if (!line) throw new MockError(422, "item_not_in_order", "Món bạn chọn không thuộc đơn này. Bạn tra lại mã đơn.");
+    return { line, complaint: b.complaint_text };
   });
   if (lines.some((l) => l.line.item_id in order.active_requests)) {
     throw new MockError(409, "request_exists", "Có món đã được gửi yêu cầu. Bạn chọn lại các món còn lại.");
   }
   const scenario = state.settings.scenario;
-  const items: MockRequestItem[] = lines.map(({ line, label, complaint }) => {
+  const items: MockRequestItem[] = lines.map(({ line, complaint }) => {
     const { group, kind } = classifyMock(complaint, scenario);
     return {
+      // quantity and line_value_vnd are copied from the order line at submit time.
       ...line,
-      item_label: label,
+      item_label: line.product_name,
       complaint_text: complaint,
       group,
       wrong_item_kind: kind,
@@ -94,6 +93,7 @@ export function createRequest(state: MockState, ctx: Ctx, shopId: string, body: 
   );
   state.requests[requestId] = req;
   for (const i of items) order.active_requests[i.item_id] = requestId;
+  order.has_requests = true;
   const expires = ctx.now + LIMITS.captureWindowMs;
   if (capture) {
     state.sessions[requestId] = { request_id: requestId, dev, expires_at: expires, beats: buildBeats(units, ctx.rng) };

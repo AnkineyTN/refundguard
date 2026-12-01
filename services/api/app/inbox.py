@@ -1,6 +1,7 @@
 """The seller's request inbox (docs/contracts/api.md section 5, endpoints 13 to 16; data.md `requests`, `audit_log`).
 
-- `list_requests` (13): the inbox, one summary per request, risk first.
+- `list_requests` (13): the inbox, one summary per request, risk first; with `order_code=` the requests of one order,
+  newest first.
 - `detail` (14): the conclusion page, with a fresh 15 minute presigned URL for every image.
 - `decide` (15): the seller's decision per item; items left out of the body keep their decision.
 - `reopen` (16): one `TransactWriteItems` that marks the request `reopened` and frees its order lines.
@@ -21,7 +22,7 @@ from typing import Any
 from boto3.dynamodb.conditions import Key
 from botocore.exceptions import ClientError
 
-from app import audit, clock, db, ids, media, products
+from app import audit, clock, db, ids, media, orders, products
 from app.errors import HttpError, validation_failed
 from app.schemas.generated import (
     ApiErrorCode,
@@ -102,6 +103,18 @@ def item_label(item: Mapping[str, Any]) -> str | None:
     return str(label) if label else None
 
 
+def item_quantity(item: Mapping[str, Any]) -> int:
+    """The units of the order line when the request was sent. A row from before quantities holds one unit."""
+    quantity = item.get("quantity")
+    return 1 if quantity is None else int(quantity)
+
+
+def item_line_value(item: Mapping[str, Any]) -> int:
+    """The value of the order line when the request was sent: `price_vnd` x `quantity`, as the row copied it."""
+    value = item.get("line_value_vnd")
+    return int(item["price_vnd"]) * item_quantity(item) if value is None else int(value)
+
+
 def item_score(item: Mapping[str, Any]) -> int | None:
     """The score of one item. A group (c) item has none, whatever the row holds."""
     if _group(item) == _GROUP_C or item.get("trust_score") is None:
@@ -139,12 +152,13 @@ def _validated_filters(label: str | None, status: str | None) -> None:
         raise validation_failed(problems)
 
 
-def _matches(row: Mapping[str, Any], label: str | None, status: str | None) -> bool:
+def _matches(row: Mapping[str, Any], label: str | None, status: str | None, *, of_order: bool = False) -> bool:
     if status is not None and row.get("status") != status:
         return False
     items: list[dict[str, Any]] = row.get("items", [])
     if label is None:
-        return any(_group(item) != _GROUP_C for item in items)
+        # Without `order_code=` the default inbox hides a request that has only group (c) items.
+        return of_order or any(_group(item) != _GROUP_C for item in items)
     return any(item_label(item) == label for item in items)
 
 
@@ -174,6 +188,8 @@ def _summary(row: dict[str, Any], label: str | None, score: int | None) -> Reque
                 product_id=item["product_id"],
                 product_name=item["product_name"],
                 price_vnd=item["price_vnd"],
+                quantity=item_quantity(item),
+                line_value_vnd=item_line_value(item),
                 group=item["classification"]["group"],
                 label=item_label(item),
                 trust_score=item_score(item),
@@ -189,27 +205,35 @@ def _summary(row: dict[str, Any], label: str | None, score: int | None) -> Reque
     )
 
 
-def list_requests(shop_id: str, *, label: str | None = None, status: str | None = None) -> RequestList:
+def list_requests(
+    shop_id: str, *, label: str | None = None, status: str | None = None, order_code: str | None = None
+) -> RequestList:
     """Endpoint 13: the newest 500 matching requests of the shop, riskiest first.
 
-    An empty `label` or `status` (`?label=&status=`) is the same as not passing it.
+    An empty `label`, `status` or `order_code` (`?label=&status=`) is the same as not passing it. With `order_code=`
+    (normalized like an order code) only the requests of that order are listed, every one of them (also those with
+    only group (c) items), newest first. No such order is an empty list, not an error.
     """
     label = label or None
     status = status or None
+    code = orders.normalize_code(order_code) if order_code and order_code.strip() else None
     _validated_filters(label, status)
     rows = db.query_by_shop("requests", shop_id, newest_first=True)
-    matching = [row for row in rows if _matches(row, label, status)][:MAX_LISTED_REQUESTS]
+    if code is not None:
+        rows = [row for row in rows if row.get("order_code") == code]
+    matching = [row for row in rows if _matches(row, label, status, of_order=code is not None)][:MAX_LISTED_REQUESTS]
     ranked: list[tuple[dict[str, Any], str | None, int | None]] = []
     for row in matching:
         request_label, score = request_label_and_score(row["items"])
         ranked.append((row, request_label, score))
     # Newest first is the base order (the query already gives it); the sort is stable, so ties keep it.
-    ranked.sort(
-        key=lambda entry: (
-            _sort_rank(entry[0]["status"], entry[1]),
-            _NO_SCORE if entry[2] is None else entry[2],
+    if code is None:
+        ranked.sort(
+            key=lambda entry: (
+                _sort_rank(entry[0]["status"], entry[1]),
+                _NO_SCORE if entry[2] is None else entry[2],
+            )
         )
-    )
     return RequestList(items=[_summary(row, request_label, score) for row, request_label, score in ranked])
 
 
@@ -296,7 +320,7 @@ def _detail_of(shop_id: str, row: dict[str, Any]) -> RequestDetail:
     stored_items: list[dict[str, Any]] = row["items"]
     found = products.get_many(shop_id, {item["product_id"] for item in stored_items})
     order = db.get_item("orders", {"shop_id": shop_id, "order_code": row["order_code"]}, attributes=["order_value_vnd"])
-    order_value = order["order_value_vnd"] if order is not None else sum(item["price_vnd"] for item in stored_items)
+    order_value = order["order_value_vnd"] if order is not None else sum(item_line_value(item) for item in stored_items)
     label, score = request_label_and_score(stored_items)
 
     items: list[RequestItemView] = []
@@ -309,6 +333,8 @@ def _detail_of(shop_id: str, row: dict[str, Any]) -> RequestDetail:
                 product_id=item["product_id"],
                 product_name=item["product_name"],
                 price_vnd=item["price_vnd"],
+                quantity=item_quantity(item),
+                line_value_vnd=item_line_value(item),
                 reference_images=_reference_images(found.get(item["product_id"])),
                 complaint_text=item["complaint_text"],
                 classification=item["classification"],

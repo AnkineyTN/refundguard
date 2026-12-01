@@ -19,6 +19,8 @@
         "invalid_credentials",
         "login_locked",
         "order_code_taken",
+        "product_in_use",
+        "order_has_requests",
         "request_exists",
         "item_not_in_order",
         "lookup_locked",

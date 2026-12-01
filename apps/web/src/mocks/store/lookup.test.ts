@@ -21,13 +21,18 @@ describe("lookupOrder", () => {
     expect(res.items.filter((p) => p.has_active_request)).toHaveLength(1);
   });
 
-  it("duplicate lines are separate units with their own item_id and price", () => {
+  it("a line carries its quantity and the price of one unit; products never repeat in an order", () => {
     const { state, ctx } = fixture();
     const res = lookupOrder(state, ctx, SHOP, "DH-CUP2X2");
-    expect(res.items.map((i) => i.item_id)).toEqual(["i1", "i2", "i3"]);
-    expect(res.items[0]!.product_id).toBe(res.items[1]!.product_id);
-    expect(res.items[0]!.price_vnd).toBe(120_000);
+    expect(res.items.map((i) => [i.item_id, i.product_name, i.quantity, i.price_vnd])).toEqual([
+      ["i1", "Cốc gốm men lam", 2, 120_000],
+      ["i2", "Tai nghe không dây", 1, 650_000],
+    ]);
     expect(contractErrors("order_lookup_result", res)).toEqual([]);
+    for (const code of ["DH-7K2Q9M", "DH-3P8XWA", "DH-CUP2X2", "DH-TRIAL2"]) {
+      const ids = lookupOrder(state, ctx, SHOP, code).items.map((i) => i.product_id);
+      expect(new Set(ids).size).toBe(ids.length);
+    }
   });
 
   it("unknown shop → shop_not_found", () => {

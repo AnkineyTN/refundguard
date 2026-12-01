@@ -21,7 +21,7 @@ export type Ulid = string;
  */
 export type OrderCode = string;
 /**
- * One line of an order: i1..i10 in line order. Two lines may hold the same product; every line is a separate unit with its own request lock.
+ * One line of an order: i1..i10 in line order. A line is one product with a quantity; an order never has two lines of the same product. Every line has its own request lock.
  *
  * This interface was referenced by `RefundGuardContracts`'s JSON-Schema
  * via the `definition` "item_id".
@@ -172,7 +172,7 @@ export type AiErrorCode =
  */
 export type FacingMode = "environment" | "user" | "unknown";
 /**
- * Amount in VND, for example an order total: at most 10 lines of at most 1,000,000,000 each.
+ * Amount in VND, for example a line value or an order total: at most 10 lines, each at most 99 units of at most 1,000,000,000 (990,000,000,000 in all).
  *
  * This interface was referenced by `RefundGuardContracts`'s JSON-Schema
  * via the `definition` "vnd_amount".
@@ -201,6 +201,8 @@ export type ApiErrorCode =
   | "invalid_credentials"
   | "login_locked"
   | "order_code_taken"
+  | "product_in_use"
+  | "order_has_requests"
   | "request_exists"
   | "item_not_in_order"
   | "lookup_locked"
@@ -251,6 +253,13 @@ export type Email = string;
  */
 export type PriceVnd = number;
 /**
+ * Number of units of one order line, 1 to 99. The buyer photographs one unit; the verdict applies to the whole quantity.
+ *
+ * This interface was referenced by `RefundGuardContracts`'s JSON-Schema
+ * via the `definition` "quantity".
+ */
+export type Quantity = number;
+/**
  * assessing and extra_pending are P1 (extra beat, docs/10-web-guide.md section 5.5): the server never returns them until P1 is turned on. Without P1 the session goes from open straight to complete.
  *
  * This interface was referenced by `RefundGuardContracts`'s JSON-Schema
@@ -270,7 +279,7 @@ export type ClassificationSource = "model" | "fallback";
  */
 export type SellerDecision = "refund" | "reject" | "request_more_evidence";
 /**
- * Image the assessment model saw for one item: the best frame of the item's overview beat, of its closeup beat and, when the server picked this item, of the rotate beat; then the item's reference images; then the closeups of up to 3 other units of the same product in the request (sibling_1..3).
+ * Image the assessment model saw for one item: the best frame of the item's overview beat, of its closeup beat and, when the server picked this item, of the rotate beat; then the item's reference images; then the closeups of up to 3 other lines of the same product in the request (sibling_1..3). Since T03 an order has no two lines of the same product, so the server never sends these slots; they stay in the contract.
  *
  * This interface was referenced by `RefundGuardContracts`'s JSON-Schema
  * via the `definition` "image_slot".
@@ -407,7 +416,7 @@ export interface AssessInput {
    */
   reference_image_keys: S3Key[];
   /**
-   * Best frame of the closeup beat of up to 3 other units of the same product in this request, so the model can tell whether two units are the same physical object (hard rule duplicate_unit). Empty when the product has one unit.
+   * Best frame of the closeup beat of up to 3 other units of the same product in this request, so the model can tell whether two units are the same physical object (hard rule duplicate_unit). Always empty since T03: an order has no two lines of the same product. Kept in the contract.
    *
    * @maxItems 3
    */
@@ -617,7 +626,7 @@ export interface BeatCheckInput {
   compare_frame_key: S3Key | null;
 }
 /**
- * A unit the beat shows, with its classification. Two units of one product have the same product_name and different item_label.
+ * A unit the beat shows, with its classification. item_label is exactly product_name.
  *
  * This interface was referenced by `RefundGuardContracts`'s JSON-Schema
  * via the `definition` "beat_check_item".
@@ -655,7 +664,7 @@ export interface ClassifyInput {
   items: ClassifyItemInput[];
 }
 /**
- * One unit of the request: an order line the buyer picked and the complaint about it. item_label is product_name, plus " (món k/m)" when the order has m lines of that product.
+ * One unit of the request: an order line the buyer picked and the complaint about it. item_label is exactly product_name (an order has no two lines of the same product, so no per-unit suffix).
  *
  * This interface was referenced by `RefundGuardContracts`'s JSON-Schema
  * via the `definition` "classify_item_input".
@@ -878,7 +887,7 @@ export interface BeatView {
    */
   product_names: string[];
   /**
-   * The units to photograph, in the same order: the product name, plus " (món k/m)" when the order has m lines of that product, for example "Cốc gốm men lam (món 2/2)".
+   * The order lines to photograph, in the same order: each is exactly the product name (no per-unit suffix since T03).
    *
    * @minItems 1
    * @maxItems 4
@@ -909,7 +918,7 @@ export interface BuyerContact {
   email: Email;
 }
 /**
- * One line of the order as the buyer sees it. Two lines of one product are two units, each picked on its own. A line with has_active_request true already has an open request and cannot be picked.
+ * One line of the order as the buyer sees it: one product with a quantity, picked as a whole (the buyer photographs one unit and the verdict covers the whole quantity). A line with has_active_request true already has an open request and cannot be picked.
  *
  * This interface was referenced by `RefundGuardContracts`'s JSON-Schema
  * via the `definition` "buyer_order_item".
@@ -919,6 +928,7 @@ export interface BuyerOrderItem {
   product_id: Ulid;
   product_name: string;
   price_vnd: PriceVnd;
+  quantity: Quantity;
   /**
    * @maxItems 3
    */
@@ -953,7 +963,7 @@ export interface BuyerRequestCreate {
   items: BuyerRequestItem[];
 }
 /**
- * One order line the buyer complains about (its has_active_request is false), with the complaint about it. For group (c), for example, the missing unit.
+ * One order line the buyer complains about (its has_active_request is false), with the complaint about it. The complaint covers the line as a whole; for group (c), for example, the missing units.
  *
  * This interface was referenced by `RefundGuardContracts`'s JSON-Schema
  * via the `definition` "buyer_request_item".
@@ -989,7 +999,7 @@ export interface BuyerSession {
   current_beat: BeatView | null;
 }
 /**
- * One beat of the capture session; item_ids are the units (order lines) it shows.
+ * One beat of the capture session; item_ids are the order lines it shows (one unit of each is photographed).
  *
  * This interface was referenced by `RefundGuardContracts`'s JSON-Schema
  * via the `definition` "capture_beat_view".
@@ -1010,7 +1020,7 @@ export interface CaptureBeatView {
   attempts: AttemptView[];
 }
 /**
- * Full challenge with every random part already drawn. The server splits the n units to photograph (groups a and b; two lines of one product are two units) into ceil(n/4) groups of at most 4, in request order. Each group gets one overview beat, followed by one closeup per item of the group. The last beat is the only rotate beat, for an item the server picked at random with secrets. Beats = ceil(n/4) + n + 1: 1 item = 3 beats, 10 items = 14 beats. Server-side secret: the API reveals one beat at a time, only after the camera runs.
+ * Full challenge with every random part already drawn. The server splits the n units to photograph (order lines of groups a and b; a line is one product and the buyer photographs one unit of it) into ceil(n/4) groups of at most 4, in request order. Each group gets one overview beat, followed by one closeup per item of the group. The last beat is the only rotate beat, for an item the server picked at random with secrets. Beats = ceil(n/4) + n + 1: 1 item = 3 beats, 10 items = 14 beats. Server-side secret: the API reveals one beat at a time, only after the camera runs.
  *
  * This interface was referenced by `RefundGuardContracts`'s JSON-Schema
  * via the `definition` "challenge".
@@ -1213,7 +1223,7 @@ export interface NextBeatRequest {
   camera_ready: true;
 }
 /**
- * Response of POST /api/seller/orders and POST /api/seller/orders/trial; item of OrderList. order_value_vnd is the sum of items[].price_vnd. active_requests has at most one request per line (item_id) and never lists a reopened request.
+ * Response of POST /api/seller/orders, POST /api/seller/orders/trial and PUT /api/seller/orders/{order_code}; item of OrderList. order_value_vnd is the sum of items[].line_value_vnd. active_requests has at most one request per line (item_id) and never lists a reopened request. has_requests is true once the order has had at least one request, reopened ones included, and never goes back to false; the order can then be neither edited nor deleted (409 order_has_requests).
  *
  * This interface was referenced by `RefundGuardContracts`'s JSON-Schema
  * via the `definition` "order".
@@ -1228,13 +1238,14 @@ export interface Order {
   order_value_vnd: VndAmount;
   created_at: string;
   is_trial: boolean;
+  has_requests: boolean;
   /**
    * @maxItems 10
    */
   active_requests: OrderRequestRef[];
 }
 /**
- * One line of an order: one unit of a product, with the product name copied and the price set when the order was created. item_id is i1..i10 in line order.
+ * One line of an order: a product with a quantity. The product name and the unit price are copied or set when the order is created. line_value_vnd is price_vnd times quantity. item_id is i1..i10 in line order.
  *
  * This interface was referenced by `RefundGuardContracts`'s JSON-Schema
  * via the `definition` "order_item".
@@ -1244,6 +1255,8 @@ export interface OrderItem {
   product_id: Ulid;
   product_name: string;
   price_vnd: PriceVnd;
+  quantity: Quantity;
+  line_value_vnd: VndAmount;
 }
 /**
  * The active request of one line (item_id): it holds that line's lock until the seller reopens it. One request can hold several lines.
@@ -1267,17 +1280,18 @@ export interface OrderCodeSuggestion {
   order_code: OrderCode;
 }
 /**
- * One line of a new order: a product of this shop and, optionally, the price the unit was sold at.
+ * One line of an order: a product of this shop, how many units were sold (quantity, 1 to 99, default 1 when left out) and, optionally, the price of one unit.
  *
  * This interface was referenced by `RefundGuardContracts`'s JSON-Schema
  * via the `definition` "order_create_item".
  */
 export interface OrderCreateItem {
   product_id: Ulid;
+  quantity?: Quantity;
   price_vnd?: PriceVnd;
 }
 /**
- * Body of POST /api/seller/orders. items are the order lines in display order, 1 to 10; the same product may appear on several lines, one line per unit. A line without price_vnd takes the current price of the product. The server computes the order total.
+ * Body of POST /api/seller/orders. items are the order lines in display order, 1 to 10, each a different product with a quantity. No two lines share a product_id; JSON Schema cannot say this, so the route checks it (400 validation_failed on items.<n>.product_id). A line without price_vnd takes the current price of the product. The server computes the line values and the order total.
  *
  * This interface was referenced by `RefundGuardContracts`'s JSON-Schema
  * via the `definition` "order_create_request".
@@ -1323,7 +1337,20 @@ export interface OrderLookupResult {
   items: BuyerOrderItem[];
 }
 /**
- * Response of POST /api/seller/products; item of ProductList.
+ * Body of PUT /api/seller/orders/{order_code}: the new list of lines, replacing the old one. Same rules as OrderCreateRequest.items; the order code does not change. item_id is assigned again, i1..i10 in the new line order. Rejected with 409 order_has_requests once the order has had a request.
+ *
+ * This interface was referenced by `RefundGuardContracts`'s JSON-Schema
+ * via the `definition` "order_update_request".
+ */
+export interface OrderUpdateRequest {
+  /**
+   * @minItems 1
+   * @maxItems 10
+   */
+  items: OrderCreateItem[];
+}
+/**
+ * Response of POST /api/seller/products and PATCH /api/seller/products/{product_id}; item of ProductList. in_use is true when at least one existing order has this product; the product can then be neither edited nor deleted (409 product_in_use).
  *
  * This interface was referenced by `RefundGuardContracts`'s JSON-Schema
  * via the `definition` "product".
@@ -1339,6 +1366,7 @@ export interface Product {
   images: ProductImage[];
   created_at: string;
   is_sample: boolean;
+  in_use: boolean;
 }
 /**
  * This interface was referenced by `RefundGuardContracts`'s JSON-Schema
@@ -1383,6 +1411,21 @@ export interface ProductImageUpload {
  */
 export interface ProductList {
   items: Product[];
+}
+/**
+ * Body of PATCH /api/seller/products/{product_id}. At least one of name, price_vnd and image_ids; a field left out keeps its value. image_ids, when present, replaces the whole list of reference images and every id must already be uploaded. Rejected with 409 product_in_use while the product is in an order.
+ *
+ * This interface was referenced by `RefundGuardContracts`'s JSON-Schema
+ * via the `definition` "product_update_request".
+ */
+export interface ProductUpdateRequest {
+  name?: string;
+  price_vnd?: PriceVnd;
+  /**
+   * @minItems 1
+   * @maxItems 3
+   */
+  image_ids?: Ulid[];
 }
 /**
  * Ready-to-send replies to the buyer, one per seller decision. Written from fixed templates by code.
@@ -1432,7 +1475,7 @@ export interface RequestOrderView {
   order_value_vnd: VndAmount;
 }
 /**
- * One item of the request on the verdict page, with its own classification, verdict, label, score and decision. verdict is null for group (c) and until the assessment of this item is ready.
+ * One order line of the request on the verdict page, with its own classification, verdict, label, score and decision. The buyer photographs one unit; the verdict and the decision apply to the whole line (quantity, line_value_vnd, both copied when the request is sent). verdict is null for group (c) and until the assessment of this item is ready.
  *
  * This interface was referenced by `RefundGuardContracts`'s JSON-Schema
  * via the `definition` "request_item_view".
@@ -1442,6 +1485,8 @@ export interface RequestItemView {
   product_id: Ulid;
   product_name: string;
   price_vnd: PriceVnd;
+  quantity: Quantity;
+  line_value_vnd: VndAmount;
   /**
    * @maxItems 3
    */
@@ -1513,6 +1558,8 @@ export interface Signal {
   grid_refs: GridRef[];
 }
 /**
+ * One order line in the inbox. quantity and line_value_vnd are copied from the line when the request is sent; the decision applies to the whole line.
+ *
  * This interface was referenced by `RefundGuardContracts`'s JSON-Schema
  * via the `definition` "request_item_summary".
  */
@@ -1521,13 +1568,15 @@ export interface RequestItemSummary {
   product_id: Ulid;
   product_name: string;
   price_vnd: PriceVnd;
+  quantity: Quantity;
+  line_value_vnd: VndAmount;
   group: ComplaintGroup;
   label: RequestLabel | null;
   trust_score: number | null;
   decision: SellerDecision | null;
 }
 /**
- * Response of GET /api/seller/requests, already sorted by risk (docs/contracts/api.md).
+ * Response of GET /api/seller/requests, already sorted by risk (docs/contracts/api.md); newest first when the order_code filter is given.
  *
  * This interface was referenced by `RefundGuardContracts`'s JSON-Schema
  * via the `definition` "request_list".

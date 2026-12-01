@@ -26,7 +26,12 @@ Tab "Yêu cầu hoàn hàng" quản lý theo đơn (`docs/11-ui-changes.md` mụ
 ## Giao diện phải tuân theo
 
 - **`RequestSummary.items[]` và `RequestDetail.items[]`:** `quantity` và `line_value_vnd` đọc từ hàng `requests.items[]`. Hàng cũ thiếu thì `quantity` là 1 và `line_value_vnd` bằng `price_vnd`.
-- **Endpoint 13:** tham số `order_code=`. Chuẩn hóa như mã đơn (cắt khoảng trắng, chữ hoa), lọc đúng một đơn, kết hợp được với `label=` và `status=`. Rỗng thì coi như không truyền. Thứ tự và giới hạn 500 giữ nguyên.
+- **Endpoint 13:** tham số `order_code=`, đúng `api.md` mục 5 (ghi chú "Hộp yêu cầu (13)"):
+  - chuẩn hóa như mã đơn (cắt khoảng trắng, chữ hoa), lọc đúng một đơn; rỗng thì coi như không truyền;
+  - khi có `order_code=`, xếp **mới nhất trước** (không theo rủi ro), và trả **mọi** yêu cầu của đơn, kể cả yêu cầu chỉ có món nhóm (c);
+  - `label=` và `status=` vẫn áp nếu truyền;
+  - không có đơn khớp thì danh sách rỗng;
+  - giới hạn 500 giữ nguyên.
 - **Pipeline:** `sibling_closeup_keys` luôn rỗng, vì một đơn không còn hai dòng cùng sản phẩm. Không cần đổi logic; chỉ sửa test dựa trên hai dòng cùng sản phẩm.
 
 ## Tiêu chí nghiệm thu
@@ -34,7 +39,7 @@ Tab "Yêu cầu hoàn hàng" quản lý theo đơn (`docs/11-ui-changes.md` mụ
 Kiểm bằng test `moto`, chạy offline, mọi response kiểm theo `bundle.schema.json`:
 
 - [ ] Hộp yêu cầu và trang kết luận trả `quantity` và `line_value_vnd` đúng, kể cả với hàng cũ thiếu hai trường này.
-- [ ] `order_code=`: lọc đúng đơn, chuẩn hóa chữ thường và khoảng trắng; kết hợp với `label=` đúng; rỗng thì trả như không lọc; shop B không thấy yêu cầu của shop A dù cùng mã đơn.
+- [ ] `order_code=`: lọc đúng đơn, chuẩn hóa chữ thường và khoảng trắng; xếp mới nhất trước; có cả yêu cầu chỉ có món nhóm (c); kết hợp với `label=` đúng; rỗng thì trả như không lọc; mã không có thì danh sách rỗng; shop B không thấy yêu cầu của shop A dù cùng mã đơn.
 - [ ] Các test pipeline dựa trên hai dòng cùng sản phẩm được sửa cho mô hình mới. Test `sibling_closeup_keys` khẳng định danh sách rỗng với đơn chỉ có dòng khác sản phẩm.
 - [ ] `tests/inbox`, `tests/pipeline`, `tests/cleanup` xanh.
 

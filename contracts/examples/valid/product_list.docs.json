@@ -11,7 +11,8 @@
         }
       ],
       "created_at": "2026-11-29T07:41:30.000Z",
-      "is_sample": false
+      "is_sample": false,
+      "in_use": true
     },
     {
       "product_id": "01KB2X9R4M7P3Q5S8T2V6W0YZA",
@@ -28,7 +29,8 @@
         }
       ],
       "created_at": "2026-11-29T07:40:12.300Z",
-      "is_sample": false
+      "is_sample": false,
+      "in_use": false
     }
   ]
 }

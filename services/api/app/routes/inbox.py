@@ -17,9 +17,15 @@ router = Router()
 
 @router.get("/api/seller/requests")
 def list_requests(request: Request) -> Response:
-    """Endpoint 13: the inbox. `label=` and `status=` filter; 400 `validation_failed` for an unknown value."""
+    """Endpoint 13: the inbox. `label=`, `status=` and `order_code=` filter; 400 `validation_failed` for an unknown
+    `label` or `status`."""
     shop_id = require_seller(request)
-    answer = inbox.list_requests(shop_id, label=request.query.get("label"), status=request.query.get("status"))
+    answer = inbox.list_requests(
+        shop_id,
+        label=request.query.get("label"),
+        status=request.query.get("status"),
+        order_code=request.query.get("order_code"),
+    )
     return Response.json(answer)
 
 

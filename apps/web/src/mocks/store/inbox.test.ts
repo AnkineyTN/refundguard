@@ -106,6 +106,46 @@ describe("decisions", () => {
     expect(listRequests(state, ctx, SHOP, { label: "trusted" }).items.map((x) => x.request_id)).toContain(id);
   });
 
+  it("order_code= lists only that order's requests, newest first, in any spelling of the code", () => {
+    const { state, ctx } = fixture();
+    const first = createRequest(state, ctx, SHOP, body("Bình bị mẻ miệng.")).requestId;
+    ctx.now += 60_000;
+    // A group (c) request is listed too: the order tab shows every submission of the order.
+    const second = createRequest(state, ctx, SHOP, body("Shop giao thiếu một món.", "i2")).requestId;
+    const other = createRequest(state, ctx, SHOP, {
+      order_code: "DH-CUP2X2",
+      buyer_name: "Minh",
+      buyer_email: "minh@example.com",
+      consent: true as const,
+      items: [{ item_id: "i1", complaint_text: "Cốc bị nứt ở quai." }],
+    }).requestId;
+    const mine = listRequests(state, ctx, SHOP, { order_code: " dh-7k2q9m " });
+    expect(contractErrors("request_list", mine)).toEqual([]);
+    expect(mine.items.map((r) => r.request_id)).toEqual([second, first]);
+    expect(listRequests(state, ctx, SHOP, { order_code: "DH-TRIAL2" }).items.map((r) => r.request_id)).toEqual([SAMPLE]);
+    expect(listRequests(state, ctx, SHOP, { order_code: "DH-CUP2X2" }).items.map((r) => r.request_id)).toEqual([other]);
+    expect(listRequests(state, ctx, SHOP, { order_code: "DH-3P8XWA" }).items).toEqual([]);
+    expect(listRequests(state, ctx, SHOP, { order_code: "DH-NOPE00" }).items).toEqual([]);
+    expect(listRequests(state, ctx, SHOP, { order_code: "DH-7K2Q9M", status: "capturing" }).items.map((r) => r.request_id)).toEqual([first]);
+  });
+
+  it("every item of a summary and of a detail carries quantity and line_value_vnd", () => {
+    const { state, ctx } = fixture();
+    const id = createRequest(state, ctx, SHOP, {
+      order_code: "DH-CUP2X2",
+      buyer_name: "Minh",
+      buyer_email: "minh@example.com",
+      consent: true as const,
+      items: [{ item_id: "i1", complaint_text: "Cốc bị nứt ở quai." }],
+    }).requestId;
+    const row = listRequests(state, ctx, SHOP, { order_code: "DH-CUP2X2" }).items[0]!;
+    expect(row.items).toMatchObject([{ product_name: "Cốc gốm men lam", price_vnd: 120_000, quantity: 2, line_value_vnd: 240_000 }]);
+    const d = requestDetail(state, ctx, SHOP, id);
+    expect(contractErrors("request_detail", d)).toEqual([]);
+    expect(d.items[0]).toMatchObject({ quantity: 2, line_value_vnd: 240_000 });
+    expect(d.order.order_value_vnd).toBe(890_000);
+  });
+
   it("reopen frees the product for a new buyer request", () => {
     const { state, ctx } = fixture();
     const trial = () => lookupOrder(state, ctx, SHOP, "DH-TRIAL2").items.find((p) => p.product_name === "Bình gốm men lam")!;

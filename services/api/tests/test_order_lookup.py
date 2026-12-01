@@ -43,9 +43,14 @@ def other_seller() -> Seller:
 def order(seller: Seller) -> dict[str, Any]:
     cup = add_product(seller, "Cốc gốm men lam", 120_000, images=2)
     plate = add_product(seller, "Đĩa", 80_000)
-    items = [{"product_id": cup["product_id"]}, {"product_id": cup["product_id"]}, {"product_id": plate["product_id"]}]
+    bowl = add_product(seller, "Tô", 60_000)
+    items = [
+        {"product_id": cup["product_id"], "quantity": 2},
+        {"product_id": plate["product_id"]},
+        {"product_id": bowl["product_id"], "quantity": 3},
+    ]
     created = add_order(seller, "DH-7K2Q9M", items)
-    created["products"] = {"cup": cup, "plate": plate}
+    created["products"] = {"cup": cup, "plate": plate, "bowl": bowl}
     return created
 
 
@@ -63,13 +68,41 @@ def test_the_lookup_returns_every_line_in_order(seller: Seller, order: dict[str,
     body = json_body(response)
     assert_matches_schema("order_lookup_result", body)
     assert body["order_code"] == "DH-7K2Q9M"
-    assert [(i["item_id"], i["product_name"], i["price_vnd"]) for i in body["items"]] == [
-        ("i1", "Cốc gốm men lam", 120_000),
-        ("i2", "Cốc gốm men lam", 120_000),
-        ("i3", "Đĩa", 80_000),
+    assert [(i["item_id"], i["product_name"], i["price_vnd"], i["quantity"]) for i in body["items"]] == [
+        ("i1", "Cốc gốm men lam", 120_000, 2),
+        ("i2", "Đĩa", 80_000, 1),
+        ("i3", "Tô", 60_000, 3),
     ]
     assert [i["has_active_request"] for i in body["items"]] == [False, False, False]
-    assert [len(i["images"]) for i in body["items"]] == [2, 2, 1]
+    assert [len(i["images"]) for i in body["items"]] == [2, 1, 1]
+
+
+def _replace_items(shop_id: str, items: list[dict[str, Any]]) -> None:
+    db.table("orders").update_item(
+        Key={"shop_id": shop_id, "order_code": "DH-7K2Q9M"},
+        UpdateExpression="SET #items = :items",
+        ExpressionAttributeNames={"#items": "items"},
+        ExpressionAttributeValues={":items": items},
+    )
+
+
+def test_a_line_row_from_before_quantities_is_read_as_one(seller: Seller, order: dict[str, Any]) -> None:
+    row = db.get_item("orders", {"shop_id": seller.shop_id, "order_code": "DH-7K2Q9M"})
+    assert row is not None
+    _replace_items(seller.shop_id, [{k: v for k, v in item.items() if k != "quantity"} for item in row["items"]])
+    body = json_body(lookup(seller.shop_id, "DH-7K2Q9M", viewer_address=VIEWER))
+    assert_matches_schema("order_lookup_result", body)
+    assert [i["quantity"] for i in body["items"]] == [1, 1, 1]
+
+
+def test_an_old_order_with_two_lines_of_one_product_is_still_read(seller: Seller, order: dict[str, Any]) -> None:
+    row = db.get_item("orders", {"shop_id": seller.shop_id, "order_code": "DH-7K2Q9M"})
+    assert row is not None
+    first = {k: v for k, v in row["items"][0].items() if k != "quantity"}
+    _replace_items(seller.shop_id, [first, {**first, "item_id": "i2"}])
+    body = json_body(lookup(seller.shop_id, "DH-7K2Q9M", viewer_address=VIEWER))
+    assert_matches_schema("order_lookup_result", body)
+    assert [(i["item_id"], i["quantity"]) for i in body["items"]] == [("i1", 1), ("i2", 1)]
 
 
 def test_the_images_are_presigned_get_urls_of_15_minutes(seller: Seller, order: dict[str, Any]) -> None:
@@ -84,6 +117,7 @@ def test_the_images_are_presigned_get_urls_of_15_minutes(seller: Seller, order: 
         "product_id",
         "product_name",
         "price_vnd",
+        "quantity",
         "images",
         "has_active_request",
     }
@@ -102,7 +136,7 @@ def test_a_locked_line_is_marked_by_item_id_not_by_product(seller: Seller, order
     assert_matches_schema("order_lookup_result", body)
     assert [(i["item_id"], i["has_active_request"]) for i in body["items"]] == [
         ("i1", False),
-        ("i2", True),  # the same cup as i1, but a unit of its own
+        ("i2", True),  # every line has a lock of its own
         ("i3", False),
     ]
 
@@ -145,7 +179,7 @@ def test_the_products_images_are_read_with_one_batch_get(
 
     monkeypatch.setattr(db, "batch_get", spy)
     assert lookup(seller.shop_id, "DH-7K2Q9M", viewer_address=VIEWER)["statusCode"] == 200
-    assert calls == [("products", 2)]  # 3 lines, 2 products, one call
+    assert calls == [("products", 3)]  # 3 lines, 3 products, one call
 
 
 def test_the_order_of_another_shop_is_not_found(seller: Seller, other_seller: Seller, order: dict[str, Any]) -> None:
