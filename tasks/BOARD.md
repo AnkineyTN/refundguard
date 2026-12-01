@@ -17,16 +17,18 @@ Trạng thái: `todo`, `doing`, `review`, `changes`, `merged`, `cut`.
 | A4 | Thẩm định từng món + công thức điểm | AI | kiro | merged | vào `main` qua PR #7 (`ab0b10d`, `9a81462`) | hợp đồng nhiều món |  |
 | A5 | Entrypoint AgentCore, chạy được trong Lambda (deploy do người) | Hạ tầng | kiro | merged | vào `main` qua PR #9 (`4017900`) | A3, A4, C1b | Review vòng 2: APPROVE. Điều phối chốt: không thêm `kms:Decrypt` (C1a dùng `aws/ssm`); `botocore`, `boto3`, `urllib3` luôn ở WARNING; `MEDIA_BUCKET` chỉ bắt buộc khi `LLM_PROVIDER=anthropic` |
 | A6 | Script đánh giá 4 lớp (chụp bộ kiểm thử: cả nhóm) | AI | kiro (script) | merged | vào `main` qua PR #8 (`fe98953`) | A4 | Script chạy tay nên review bằng `reviewer` model sonnet. Review vòng 2: APPROVE. Điều phối chốt mã thoát 0 khi mọi lớp đạt, 1 khi có lớp chưa đạt, 2 khi lỗi chạy. Còn mở: cách xuất `AssessInput` từ bản deploy (chốt sau C3b) |
-| A7a | Nhịp bổ sung (P1) | AI | — | todo | — | W04 | P1, làm sau thẻ UI (thứ tự b). Hợp đồng đã có `extra_pending`, `awaiting_extra` |
-| A7b | Trợ lý hỏi đáp (P2) | AI | — | todo | — | P1 | P2, làm sau P1 (thứ tự c) |
+| A6b1 | Workflow deploy nhận trần chi phí và giới hạn tần suất (4 input); `eval/data/` vào `.gitignore` | Hạ tầng | kiro | doing | thẻ `tasks/A6b1.md` | — | Thứ tự 1. Phải xong trước buổi chụp bộ kiểm thử. Ngày đo deploy với 3 / 4 / 100 / 100, trước 04/12 hạ lại |
+| A6b2 | Workflow `export-eval`, chi phí theo yêu cầu, tỷ lệ đúng theo template | AI, API | sonnet-dev | doing | thẻ `tasks/A6b2.md` | — | Thứ tự 1. Xuất trong vòng 1 ngày sau khi chụp (TTL của `capture_sessions`) |
+| A7a | Nhịp bổ sung (P1) | AI, API, Web | — | todo | — | T04 | Thứ tự 3. Thiết kế đã duyệt: `tasks/P1-design.md` |
+| A7b | Trợ lý hỏi đáp (gộp vào B6a) | AI | — | todo | — | A7a | Thứ tự 4, làm cùng B6a. Thiết kế đã duyệt: `tasks/P1-design.md` |
 | A8 | Số liệu và 3 slide kỹ thuật | — | Thái | todo | — | A6 |  |
 | B1 | Thử camera trên máy thật | Web | thành viên B | merged | — | link HTTPS | Xong 30/11: Thái và bạn làm web thử camera trên điện thoại thật qua link CloudFront |
 | B2 | Trang người mua: tra mã đơn, chọn nhiều món, form, phiên chụp nhiều nhịp | Web | thành viên B | merged | vào `main` qua PR #19 (`d920322`) | T02 | Bạn B tự merge lúc 18:23 ngày 30/11, CI xanh; chưa qua `reviewer`. Bật lên link thật ở lần deploy kế tiếp (C1c tự build web) |
 | B3 | Tài khoản, sản phẩm, đơn, link shop | Web | thành viên B | merged | vào `main` qua PR #19 (`d920322`) | T02 | Bạn B tự merge lúc 18:23 ngày 30/11, CI xanh; chưa qua `reviewer`. Bật lên link thật ở lần deploy kế tiếp (C1c tự build web) |
 | B4 | Hộp "Yêu cầu hoàn hàng" + trang kết luận | Web | thành viên B | merged | vào `main` qua PR #19 (`d920322`) | T02, C3a | Bạn B tự merge lúc 18:23 ngày 30/11, CI xanh; chưa qua `reviewer`. Bật lên link thật ở lần deploy kế tiếp (C1c tự build web) |
 | B5 | Chặn đường tắt: nhãn camera, chuyển phiên bằng QR | Web | thành viên B | merged | vào `main` qua PR #19 (`d920322`) | B2, C2d | Bạn B tự merge lúc 18:23 ngày 30/11, CI xanh; chưa qua `reviewer`. Bật lên link thật ở lần deploy kế tiếp (C1c tự build web) |
-| B6a | Khung chat trợ lý (P1) | Web | — | todo | — | W04 | P1, làm sau thẻ UI (thứ tự b) |
-| B6b | WebMCP (P2) | Web | — | todo | — | P1 | P2, làm sau P1 (thứ tự c) |
+| B6a | Khung chat trợ lý (P1), gộp A7b | Web, AI, API | — | todo | — | A7a | Thứ tự 4. Thiết kế đã duyệt: `tasks/P1-design.md` |
+| B6b | WebMCP (P2) | Web | — | todo | — | B6a | Thứ tự 5 |
 | B7 | Video 3 phút | — | thành viên B | todo | — | P0 xong |  |
 | C1a | Tài khoản AWS, Budgets, IAM user deploy, Anthropic Console, khóa trong SSM | Hạ tầng | Thái | merged | — | — | Xong 30/11. Deploy lần 1 và 2 bằng workflow `deploy` (`ap-southeast-2`). Đã kiểm trên link thật: health `ok`; đăng ký tạo được shop; tra mã sai trên Wi-Fi bị khóa đúng ở lần 6, qua 4G vẫn tra được, tức `CloudFront-Viewer-Address` tới được Lambda |
 | C1b | Hạ tầng dạng mã: S3 + CloudFront, API Gateway + Lambda, DynamoDB | Hạ tầng | kiro | merged | vào `main` qua PR #4 | T00 | Kiro: 9,14 credit (2 vòng review) |
@@ -46,8 +48,8 @@ Trạng thái: `todo`, `doing`, `review`, `changes`, `merged`, `cut`.
 | C5b | Dữ liệu mẫu theo số lượng | Hạ tầng | kiro | merged | gộp vào `feat/T03-integration` | T03, C2e | Review vòng 1: APPROVE (reviewer sonnet). Test hộp yêu cầu của dữ liệu mẫu đang `xfail` chờ C3c; bỏ `xfail` khi gộp C3c |
 | W03 | Web theo kịp hợp đồng T03: type, mock, test; chưa đổi giao diện | Web | sonnet-dev | merged | gộp vào `feat/T03-integration` (`106aee9`) | T03 | Review vòng 1: APPROVE (169 test web). Chưa chạy e2e (máy chưa có trình duyệt Playwright; CI không chạy e2e): phải chạy trước khi nhánh tích hợp vào `main`. Thẻ UI sau dọn `lib/items.ts`, `sellerLabels.ts`, `DemoPage.tsx`, README web, `docs/10-web-guide.md`, và `check:bundle` trên Windows |
 | W04 | Giao diện theo `docs/11-ui-changes.md`, kèm job `web-e2e` (Playwright, Chromium) trong CI | Web | sonnet-dev | merged | vào `main` qua PR #21 (`b49b605`) | T03 | 2 vòng. Vòng 1: test e2e lọc thẻ theo chữ nên hết khớp sau khi bấm Sửa; tổng đơn dời xuống cuối thẻ. Job `web-e2e` xanh 11/11 (run 46554483862, artifact `e2e-screenshots`). Giới hạn: dòng nhắc "Chụp 1 chiếc" lấy số lượng từ router state, mất khi chuyển thiết bị (thẻ T04) |
-| T04 | Hợp đồng nhỏ: thêm `quantity` vào view phiên chụp (`BuyerSession`/`BeatView`) để dòng nhắc "Chụp 1 chiếc" còn khi chuyển thiết bị; gỡ `duplicate_unit` và `sibling_*` khỏi hợp đồng | Chung | — | todo | — | W04 | Việc dọn sau T03 |
-| Q01 | Làm ổn định `test_n_concurrent_requests_from_one_ip_create_at_most_n` (C4): test luồng song song trên moto lúc qua lúc trượt, từng làm đỏ job `api` của PR #21 | API | — | todo | — | — | `main` có thể đỏ ngẫu nhiên tới khi xong |
+| T04 | Hợp đồng nhỏ: thêm `quantity` vào view phiên chụp (`BuyerSession`/`BeatView`) để dòng nhắc "Chụp 1 chiếc" còn khi chuyển thiết bị | Chung | — | todo | — | W04 | Thứ tự 2, song song với Q01; phải xong trước A7a |
+| Q01 | Làm ổn định `test_n_concurrent_requests_from_one_ip_create_at_most_n` (C4) | API | kiro | doing | thẻ `tasks/Q01.md` | — | Thứ tự 2. Giao cùng lúc với A6b vì không đụng file của nó và giữ CI của các PR không đỏ ngẫu nhiên |
 | C6 | MCP tool (P1): `verify_claim`, `create_trial_order`, `get_verdict`, gói `services/mcp` | API | kiro → sonnet-dev | merged | vào `main` qua PR #22 | W04 | Thứ tự 2 (P1). 3 vòng review: Kiro trượt 2 lần (assert luôn đúng; assert nằm trong `pytest.raises`), `sonnet-dev` sửa vòng cuối, bật ruff `PT`. Job `mcp` xanh trên Linux. Người làm: chép `.kiro/settings/mcp.json.example` thành `mcp.json`, điền biến, gọi thử từ Kiro |
 | C7 | README, hướng dẫn 1 trang, nộp bài | — | Thái | todo | — | P0 xong |  |
 | C8 | Trực sản phẩm tới 11/12 | — | Thái | todo | — | C7 |  |
@@ -57,7 +59,8 @@ Trạng thái: `todo`, `doing`, `review`, `changes`, `merged`, `cut`.
 
 - **Không cắt tính năng nào.** Bỏ mọi mốc giờ và điều kiện cắt trước đây. Khi hết thời gian, Thái báo dừng; lúc đó bản trên `main` là bản nộp.
 - **Thứ tự, từ cơ bản tới nâng cao:**
-  1. **W04:** thẻ UI theo `docs/11-ui-changes.md`, giao ngay sau khi T03 vào `main`, kèm job e2e (Playwright, Chromium) trong CI. Thẻ chỉ xong khi job này xanh. Không cài Chromium trên máy của Thái. Trước khi giao, điều phối báo Thái để Thái nhắn bạn làm web dừng sửa `apps/web`.
+  0. **Từ 09:15 ngày 01/12:** A6b → Q01 và T04 → A7a → B6a gộp A7b → B6b. Thiết kế P1 ở `tasks/P1-design.md`.
+  1. **W04 (xong):** thẻ UI theo `docs/11-ui-changes.md`, giao ngay sau khi T03 vào `main`, kèm job e2e (Playwright, Chromium) trong CI. Thẻ chỉ xong khi job này xanh. Không cài Chromium trên máy của Thái. Trước khi giao, điều phối báo Thái để Thái nhắn bạn làm web dừng sửa `apps/web`.
   2. **P1:** A7a (nhịp bổ sung), B6a (khung chat trợ lý), C6 (MCP tool).
   3. **P2:** A7b (trợ lý hỏi đáp), B6b (WebMCP).
 - **`main` lúc nào cũng deploy được:** mỗi thẻ vào `main` qua PR riêng, merge khi CI xanh.
