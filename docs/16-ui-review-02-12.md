@@ -5,10 +5,11 @@ Tài liệu gửi bạn làm web. Ngày 02/12/2026. Điều phối kiểm bản 
 - bấm thử bằng tài khoản dùng thử và các đơn mẫu;
 - đối chiếu với danh sách sửa của Thái.
 
-**Tóm tắt:** phần lớn đã đúng. Còn **3 việc cần sửa**:
+**Tóm tắt:** phần lớn đã đúng. Còn **2 việc cần sửa**:
 1. email đang do trình duyệt tự soạn, có mã đơn và họ tên người mua, và không đọc bản ghi email của server;
-2. luồng người mua còn chữ "món";
-3. trang người mua thiếu "Tổng giá trị đơn".
+2. luồng người mua còn chữ "món".
+
+Việc "Tổng giá trị đơn" trên trang người mua đã được Thái xác nhận là đúng như hiện tại (mục 2.3).
 
 ## 1. Đã đạt
 
@@ -81,12 +82,9 @@ Thái chốt: một sản phẩm là một dòng đơn (ví dụ 3 chai nước 
 
 Lệnh kiểm nhanh: `grep -rn "món" apps/web/src --include=*.tsx --include=*.ts`. Chỉ được còn trong comment hoặc test kiểm rằng chữ đó không xuất hiện.
 
-### 2.3 Trang người mua: thêm "Tổng giá trị đơn"
+### 2.3 (Đã chốt, không sửa) Trang người mua không có "Tổng giá trị đơn"
 
-Danh sách sửa của Thái ghi: "chỉ cần giá thật của cả sản phẩm … hiện ngay trên sản phẩm, **tổng giá trị đơn** và tổng giá trị hoàn trả".
-- Trang tra mã đơn đã có giá từng sản phẩm và tổng hoàn trả, nhưng **chưa có tổng giá trị đơn**. `ShopPage.test.tsx:174` còn kiểm rằng chữ "Tổng giá trị đơn" không xuất hiện, tức bạn đã chủ ý bỏ. Điều phối hiểu danh sách sửa là **có** tổng giá trị đơn; Thái xác nhận lại với bạn trước khi sửa.
-- Thêm một dòng "Tổng giá trị đơn: …" trên "Tổng giá trị hoàn trả". Giá trị lấy từ tổng `price_vnd × quantity` của mọi dòng (19).
-- Nhãn trên từng sản phẩm hiện là "Giá trị hoàn: 240.000 ₫". Có thể đổi thành "Giá: 240.000 ₫", vì sản phẩm chưa chọn thì chưa phải giá trị hoàn. Thái quyết.
+Thái và bạn làm web đã thống nhất bỏ dòng "Tổng giá trị đơn", chỉ giữ "Tổng giá trị hoàn trả". Bản hiện tại (kể cả test `ShopPage.test.tsx:174`) đã đúng.
 
 ## 3. Việc khác đã gửi trước
 
