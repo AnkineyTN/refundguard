@@ -27,3 +27,6 @@ playwright-report/
 
 # Kiro MCP config with the seller password (services/mcp)
 .kiro/settings/mcp.json
+
+# Images and data exported for the evaluation (eval/results/ stays tracked)
+eval/data/

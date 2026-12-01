@@ -22,6 +22,22 @@ on:
         description: AgentCore Runtime ARN (only with ai_runtime=agentcore)
         type: string
         default: ""
+      daily_cost_soft_usd:
+        description: "Daily AI cost soft cap in USD. Use a higher value only on evaluation days and set it back to 0.9 before 04/12"
+        type: string
+        default: "0.9"
+      daily_cost_hard_usd:
+        description: "Daily AI cost hard cap in USD (at most 10). Use a higher value only on evaluation days and set it back to 1.2 before 04/12"
+        type: string
+        default: "1.2"
+      rate_requests_per_ip_day:
+        description: "Buyer requests per IP per day. Use a higher value only on evaluation days and set it back to 20 before 04/12"
+        type: string
+        default: "20"
+      rate_sessions_per_shop_day:
+        description: "Buyer sessions per shop per day. Use a higher value only on evaluation days and set it back to 40 before 04/12"
+        type: string
+        default: "40"
       deploy_web:
         description: Build apps/web and upload it (skipped when apps/web/package.json does not exist)
         type: boolean
@@ -75,6 +91,26 @@ jobs:
           aws-region: ap-southeast-2
           mask-aws-account-id: true
 
+      # Stop before the build when a limit is mistyped. The values reach the script only through `env:`.
+      - name: Check the cost and rate limits
+        env:
+          DAILY_COST_SOFT_USD: ${{ inputs.daily_cost_soft_usd }}
+          DAILY_COST_HARD_USD: ${{ inputs.daily_cost_hard_usd }}
+          RATE_REQUESTS_PER_IP_DAY: ${{ inputs.rate_requests_per_ip_day }}
+          RATE_SESSIONS_PER_SHOP_DAY: ${{ inputs.rate_sessions_per_shop_day }}
+        run: |
+          fail() { echo "$1" >&2; exit 1; }
+          decimal='^[0-9]+(\.[0-9]+)?$'
+          integer='^[1-9][0-9]*$'
+          [[ "$DAILY_COST_SOFT_USD" =~ $decimal ]] || fail "daily_cost_soft_usd must be a number such as 0.9"
+          [[ "$DAILY_COST_HARD_USD" =~ $decimal ]] || fail "daily_cost_hard_usd must be a number such as 1.2"
+          [[ "$RATE_REQUESTS_PER_IP_DAY" =~ $integer ]] || fail "rate_requests_per_ip_day must be a positive integer such as 20"
+          [[ "$RATE_SESSIONS_PER_SHOP_DAY" =~ $integer ]] || fail "rate_sessions_per_shop_day must be a positive integer such as 40"
+          awk -v s="$DAILY_COST_SOFT_USD" -v h="$DAILY_COST_HARD_USD" 'BEGIN { exit !(s + 0 <= h + 0) }' \
+            || fail "daily_cost_soft_usd ($DAILY_COST_SOFT_USD) must not be higher than daily_cost_hard_usd ($DAILY_COST_HARD_USD)"
+          awk -v h="$DAILY_COST_HARD_USD" 'BEGIN { exit !(h + 0 <= 10) }' \
+            || fail "daily_cost_hard_usd ($DAILY_COST_HARD_USD) must be at most 10 USD per day"
+
       - name: Export requirements from uv.lock
         run: bash infra/scripts/export-requirements.sh
 
@@ -87,10 +123,22 @@ jobs:
           PUBLIC_BASE_URL: ${{ inputs.public_base_url }}
           AI_RUNTIME: ${{ inputs.ai_runtime }}
           AI_AGENT_RUNTIME_ARN: ${{ inputs.ai_agent_runtime_arn }}
+          DAILY_COST_SOFT_USD: ${{ inputs.daily_cost_soft_usd }}
+          DAILY_COST_HARD_USD: ${{ inputs.daily_cost_hard_usd }}
+          RATE_REQUESTS_PER_IP_DAY: ${{ inputs.rate_requests_per_ip_day }}
+          RATE_SESSIONS_PER_SHOP_DAY: ${{ inputs.rate_sessions_per_shop_day }}
         run: |
           # SAM CLI rejects empty values, so only pass the optional parameters that were filled in.
           # A parameter that is not passed keeps its default (first deploy) or its previous value (update).
-          overrides=("Stage=$STAGE" "AiRuntime=$AI_RUNTIME")
+          # The four limits are always passed, so every deploy resets them to the values chosen here.
+          overrides=(
+            "Stage=$STAGE"
+            "AiRuntime=$AI_RUNTIME"
+            "DailyCostSoftUsd=$DAILY_COST_SOFT_USD"
+            "DailyCostHardUsd=$DAILY_COST_HARD_USD"
+            "RateRequestsPerIpDay=$RATE_REQUESTS_PER_IP_DAY"
+            "RateSessionsPerShopDay=$RATE_SESSIONS_PER_SHOP_DAY"
+          )
           if [ -n "$PUBLIC_BASE_URL" ]; then overrides+=("PublicBaseUrl=$PUBLIC_BASE_URL"); fi
           if [ -n "$AI_AGENT_RUNTIME_ARN" ]; then overrides+=("AiAgentRuntimeArn=$AI_AGENT_RUNTIME_ARN"); fi
           sam deploy \
@@ -172,6 +220,10 @@ jobs:
       - name: Summary
         env:
           STACK_NAME: thatkhong-${{ inputs.stage }}
+          DAILY_COST_SOFT_USD: ${{ inputs.daily_cost_soft_usd }}
+          DAILY_COST_HARD_USD: ${{ inputs.daily_cost_hard_usd }}
+          RATE_REQUESTS_PER_IP_DAY: ${{ inputs.rate_requests_per_ip_day }}
+          RATE_SESSIONS_PER_SHOP_DAY: ${{ inputs.rate_sessions_per_shop_day }}
         run: |
           url="$(aws cloudformation describe-stacks --stack-name "$STACK_NAME" \
             --query "Stacks[0].Outputs[?OutputKey=='CloudFrontUrl'].OutputValue | [0]" --output text)"
@@ -179,6 +231,11 @@ jobs:
             echo "### Deploy ${STACK_NAME}"
             echo ""
             echo "CloudFrontUrl: ${url}"
+            echo ""
+            echo "Daily cost soft cap (USD): ${DAILY_COST_SOFT_USD}"
+            echo "Daily cost hard cap (USD): ${DAILY_COST_HARD_USD}"
+            echo "Requests per IP per day: ${RATE_REQUESTS_PER_IP_DAY}"
+            echo "Sessions per shop per day: ${RATE_SESSIONS_PER_SHOP_DAY}"
             echo ""
             echo "If this was the first deploy, run this workflow again with public_base_url set to ${url}."
           } >> "$GITHUB_STEP_SUMMARY"
