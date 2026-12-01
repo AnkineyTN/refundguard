@@ -17,16 +17,16 @@ Trạng thái: `todo`, `doing`, `review`, `changes`, `merged`, `cut`.
 | A4 | Thẩm định từng món + công thức điểm | AI | kiro | merged | vào `main` qua PR #7 (`ab0b10d`, `9a81462`) | hợp đồng nhiều món |  |
 | A5 | Entrypoint AgentCore, chạy được trong Lambda (deploy do người) | Hạ tầng | kiro | merged | vào `main` qua PR #9 (`4017900`) | A3, A4, C1b | Review vòng 2: APPROVE. Điều phối chốt: không thêm `kms:Decrypt` (C1a dùng `aws/ssm`); `botocore`, `boto3`, `urllib3` luôn ở WARNING; `MEDIA_BUCKET` chỉ bắt buộc khi `LLM_PROVIDER=anthropic` |
 | A6 | Script đánh giá 4 lớp (chụp bộ kiểm thử: cả nhóm) | AI | kiro (script) | merged | vào `main` qua PR #8 (`fe98953`) | A4 | Script chạy tay nên review bằng `reviewer` model sonnet. Review vòng 2: APPROVE. Điều phối chốt mã thoát 0 khi mọi lớp đạt, 1 khi có lớp chưa đạt, 2 khi lỗi chạy. Còn mở: cách xuất `AssessInput` từ bản deploy (chốt sau C3b) |
-| A7a | Nhịp bổ sung (P1) | AI | — | todo | — | cổng P0 | Hoãn tới cổng P0 12:00 ngày 01/12 (quy tắc 13). Hợp đồng giữ `extra_pending`, `awaiting_extra`. Bỏ P1 thì yêu cầu "Cần thêm bằng chứng" vào thẳng hộp người bán |
-| A7b | Trợ lý hỏi đáp (P2) | AI | — | cut | — | — | Đưa lên slide lộ trình |
+| A7a | Nhịp bổ sung (P1) | AI | — | todo | — | W04 | P1, làm sau thẻ UI (thứ tự b). Hợp đồng đã có `extra_pending`, `awaiting_extra` |
+| A7b | Trợ lý hỏi đáp (P2) | AI | — | todo | — | P1 | P2, làm sau P1 (thứ tự c) |
 | A8 | Số liệu và 3 slide kỹ thuật | — | Thái | todo | — | A6 |  |
-| B1 | Thử camera trên máy thật | Web | thành viên B | todo | — | link HTTPS (deploy lần 1) |  |
+| B1 | Thử camera trên máy thật | Web | thành viên B | merged | — | link HTTPS | Xong 30/11: Thái và bạn làm web thử camera trên điện thoại thật qua link CloudFront |
 | B2 | Trang người mua: tra mã đơn, chọn nhiều món, form, phiên chụp nhiều nhịp | Web | thành viên B | merged | vào `main` qua PR #19 (`d920322`) | T02 | Bạn B tự merge lúc 18:23 ngày 30/11, CI xanh; chưa qua `reviewer`. Bật lên link thật ở lần deploy kế tiếp (C1c tự build web) |
 | B3 | Tài khoản, sản phẩm, đơn, link shop | Web | thành viên B | merged | vào `main` qua PR #19 (`d920322`) | T02 | Bạn B tự merge lúc 18:23 ngày 30/11, CI xanh; chưa qua `reviewer`. Bật lên link thật ở lần deploy kế tiếp (C1c tự build web) |
 | B4 | Hộp "Yêu cầu hoàn hàng" + trang kết luận | Web | thành viên B | merged | vào `main` qua PR #19 (`d920322`) | T02, C3a | Bạn B tự merge lúc 18:23 ngày 30/11, CI xanh; chưa qua `reviewer`. Bật lên link thật ở lần deploy kế tiếp (C1c tự build web) |
 | B5 | Chặn đường tắt: nhãn camera, chuyển phiên bằng QR | Web | thành viên B | merged | vào `main` qua PR #19 (`d920322`) | B2, C2d | Bạn B tự merge lúc 18:23 ngày 30/11, CI xanh; chưa qua `reviewer`. Bật lên link thật ở lần deploy kế tiếp (C1c tự build web) |
-| B6a | Khung chat trợ lý (P1) | Web | — | todo | — | cổng P0 | Hoãn tới cổng P0 12:00 ngày 01/12 (quy tắc 13) |
-| B6b | WebMCP (P2) | Web | — | cut | — | — | Đưa lên slide lộ trình |
+| B6a | Khung chat trợ lý (P1) | Web | — | todo | — | W04 | P1, làm sau thẻ UI (thứ tự b) |
+| B6b | WebMCP (P2) | Web | — | todo | — | P1 | P2, làm sau P1 (thứ tự c) |
 | B7 | Video 3 phút | — | thành viên B | todo | — | P0 xong |  |
 | C1a | Tài khoản AWS, Budgets, IAM user deploy, Anthropic Console, khóa trong SSM | Hạ tầng | Thái | merged | — | — | Xong 30/11. Deploy lần 1 và 2 bằng workflow `deploy` (`ap-southeast-2`). Đã kiểm trên link thật: health `ok`; đăng ký tạo được shop; tra mã sai trên Wi-Fi bị khóa đúng ở lần 6, qua 4G vẫn tra được, tức `CloudFront-Viewer-Address` tới được Lambda |
 | C1b | Hạ tầng dạng mã: S3 + CloudFront, API Gateway + Lambda, DynamoDB | Hạ tầng | kiro | merged | vào `main` qua PR #4 | T00 | Kiro: 9,14 credit (2 vòng review) |
@@ -45,20 +45,22 @@ Trạng thái: `todo`, `doing`, `review`, `changes`, `merged`, `cut`.
 | C5 | Tài khoản dùng thử (≥ 5), sản phẩm và đơn mẫu, yêu cầu mẫu, workflow nạp dữ liệu | Hạ tầng | kiro | merged | vào `main` qua PR #13 (`5da17ba`) | C2b | Đợt 2. Review vòng 2: APPROVE. Người còn làm: biến `TRIAL_PHONES`, secret `TRIAL_ACCOUNT_PASSWORD`, 3 ảnh trong `infra/seed/references/`, chạy workflow `seed`. Vòng 1: REQUEST_CHANGES (tiếng Việt trong yêu cầu mẫu bị thay bằng `?`, kết luận mẫu không khớp công thức, chưa chặn output rỗng của stack). Đã giao lại Kiro. Điều phối chốt theo quy tắc 9: log và summary chỉ in 3 số cuối của số điện thoại thử |
 | C5b | Dữ liệu mẫu theo số lượng | Hạ tầng | kiro | merged | gộp vào `feat/T03-integration` | T03, C2e | Review vòng 1: APPROVE (reviewer sonnet). Test hộp yêu cầu của dữ liệu mẫu đang `xfail` chờ C3c; bỏ `xfail` khi gộp C3c |
 | W03 | Web theo kịp hợp đồng T03: type, mock, test; chưa đổi giao diện | Web | sonnet-dev | merged | gộp vào `feat/T03-integration` (`106aee9`) | T03 | Review vòng 1: APPROVE (169 test web). Chưa chạy e2e (máy chưa có trình duyệt Playwright; CI không chạy e2e): phải chạy trước khi nhánh tích hợp vào `main`. Thẻ UI sau dọn `lib/items.ts`, `sellerLabels.ts`, `DemoPage.tsx`, README web, `docs/10-web-guide.md`, và `check:bundle` trên Windows |
-| C6 | MCP tool (P1) | API | — | todo | — | cổng P0 | Hoãn tới cổng P0 12:00 ngày 01/12 (quy tắc 13) |
+| C6 | MCP tool (P1) | API | — | todo | — | W04 | P1, làm sau thẻ UI (thứ tự b) |
 | C7 | README, hướng dẫn 1 trang, nộp bài | — | Thái | todo | — | P0 xong |  |
 | C8 | Trực sản phẩm tới 11/12 | — | Thái | todo | — | C7 |  |
-| S1 | Slide 10 trang | — | cả nhóm | todo | — | A8 | Slide lộ trình có A7b, B6b (P2) |
+| S1 | Slide 10 trang | — | cả nhóm | todo | — | A8 |  |
 
-## Đường lùi (`docs/plan.md` mục 10, dòng "Luồng mới làm trễ P0")
+## Phạm vi và thứ tự (Thái chốt lúc 05:10 ngày 01/12)
 
-Mốc lát cắt đầu-cuối hết ngày 29/11 đã trễ. Các mốc kiểm dưới đây do Thái duyệt lúc 10:30 ngày 30/11:
-
-- **Nhiều món:** tới 22:00 ngày 30/11, nếu luồng 1 món chạy được trên link thật mà luồng nhiều món lỗi, thì web tạm cho chọn 1 món. API giữ nguyên 1–10 món.
-- **Chuyển thiết bị (F10):** tới 22:00 ngày 30/11 mà C2d chưa qua review thì cắt; máy tính chỉ hiện QR của link shop.
-- **Đăng ký tự do:** giữ, vì dùng chung một tài khoản thử thì một người gõ sai mật khẩu 5 lần là khóa mọi giám khảo, và các giám khảo quyết định chồng lên yêu cầu của nhau. Nếu buộc phải cắt thì dùng các tài khoản thử riêng của C5 (≥ 5 tài khoản, mỗi tài khoản có sẵn sản phẩm và đơn).
-- **P1** (A7a, B6a, C6): hoãn tới cổng P0 12:00 ngày 01/12, không cắt. **P2** (A7b, B6b): cắt, đưa lên slide lộ trình.
-- **Hàm AI:** P0 chạy trong Lambda (`ai_runtime=lambda`); AgentCore chỉ làm sau cổng P0.
+- **Không cắt tính năng nào.** Bỏ mọi mốc giờ và điều kiện cắt trước đây. Khi hết thời gian, Thái báo dừng; lúc đó bản trên `main` là bản nộp.
+- **Thứ tự, từ cơ bản tới nâng cao:**
+  1. **W04:** thẻ UI theo `docs/11-ui-changes.md`, giao ngay sau khi T03 vào `main`, kèm job e2e (Playwright, Chromium) trong CI. Thẻ chỉ xong khi job này xanh. Không cài Chromium trên máy của Thái. Trước khi giao, điều phối báo Thái để Thái nhắn bạn làm web dừng sửa `apps/web`.
+  2. **P1:** A7a (nhịp bổ sung), B6a (khung chat trợ lý), C6 (MCP tool).
+  3. **P2:** A7b (trợ lý hỏi đáp), B6b (WebMCP).
+- **`main` lúc nào cũng deploy được:** mỗi thẻ vào `main` qua PR riêng, merge khi CI xanh.
+- **Đăng ký tự do:** giữ, vì dùng chung một tài khoản thử thì một người gõ sai mật khẩu 5 lần là khóa mọi giám khảo. Các tài khoản thử riêng của C5 vẫn nạp bằng workflow `seed`.
+- **Hàm AI:** chạy trong Lambda (`ai_runtime=lambda`). AgentCore chưa xếp vào thứ tự.
+- **Dữ liệu cũ:** hàng cũ thiếu `quantity` được đọc là 1, nên không lỗi. Sau deploy T03, Thái chạy lại workflow `seed`.
 
 ## Phân việc (từ 10:30 ngày 30/11)
 
@@ -68,7 +70,7 @@ Mốc lát cắt đầu-cuối hết ngày 29/11 đã trễ. Các mốc kiểm d
 - Tối đa 3 việc chạy cùng lúc trên máy.
 - **Đợt 1:** review C2b, A5, A6, cùng các vòng sửa; C1c. **Đợt 2:** C2c, C3a, C5. **Đợt 3:** C3b, C4, C2d.
 - **Tách làn API:** mỗi thẻ có file riêng, ghi trong mục "Được sửa" của thẻ. File dùng chung (`routes/__init__.py`, `errors.py`, `config.py`) chỉ được thêm vào; điều phối gỡ xung đột khi gộp.
-- **Deploy:** lần 1 bằng workflow `deploy` trên GitHub Actions từ `main`, `ai_runtime=lambda`, ngay khi C1d merge (dự kiến 12:00 bị lùi vì region và OIDC). Không build trên máy cá nhân.
+- **Deploy:** bằng workflow `deploy` trên GitHub Actions từ `main`, `ai_runtime=lambda`, `deploy_web` bật. Thái chạy sau mỗi lần điều phối báo đã merge. Không build trên máy cá nhân.
 - **Credit Kiro:** sau mỗi đợt, Thái đọc số credit rồi ghi vào đây. Còn dưới 450 thì báo trước khi giao đợt 2; còn dưới 200 thì dừng giao thêm cho Kiro.
   - Đã dùng tới 18:55 ngày 29/11: C1b 9,14; A2 + A4 (kể cả vòng sửa 1) 71,30. Tổng 80,44/1.000.
   - 10:55 ngày 30/11, trước đợt 2: đã dùng 161,61/1.000, còn 838,39 (gồm A3 2 lần, A4 theo T02, C2b 2 lần, A5 2 lần, A6 2 lần, C1c 2 lần).
