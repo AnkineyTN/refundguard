@@ -1,0 +1,30 @@
+{
+  "tool": "get_stats",
+  "ok": true,
+  "error_code": null,
+  "data": {
+    "days": 7,
+    "total_requests": 14,
+    "by_label": {
+      "trusted": 6,
+      "need_more_evidence": 4,
+      "suspected_fake": 2,
+      "not_photo_verified": 1,
+      "unlabeled": 1
+    },
+    "by_status": {
+      "capturing": 1,
+      "assessing": 0,
+      "awaiting_extra": 0,
+      "ready": 11,
+      "needs_human": 1,
+      "capture_expired": 1,
+      "reopened": 0
+    },
+    "items_by_decision": {
+      "refund": 5,
+      "reject": 2,
+      "request_more_evidence": 1
+    }
+  }
+}

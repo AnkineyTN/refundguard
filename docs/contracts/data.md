@@ -1,6 +1,6 @@
 # Dữ liệu: DynamoDB và S3
 
-Cập nhật: 01/12/2026 (T03: số lượng theo dòng, sửa và xóa sản phẩm, đơn; A7a1: nhịp bổ sung). Nguồn: `docs/plan.md` mục 3.8, 4, việc C2, C4 và `tasks/P1-design.md` mục A7a. Endpoint xem `api.md`; payload AI xem `ai.md`.
+Cập nhật: 01/12/2026 (T03: số lượng theo dòng, sửa và xóa sản phẩm, đơn; A7a1: nhịp bổ sung; B6a1: bộ đếm của trợ lý). Nguồn: `docs/plan.md` mục 3.8, 4, việc C2, C4 và `tasks/P1-design.md` mục A7a. Endpoint xem `api.md`; payload AI xem `ai.md`.
 
 ## 1. Quy ước
 
@@ -177,11 +177,13 @@ Một bảng cho mọi bộ đếm, cộng dồn bằng `ADD` nguyên tử.
 | `sessions#<shop_id>#<YYYY-MM-DD>` | `count`: số phiên chụp của shop trong ngày (C4) | 2 ngày |
 | `requests#<ip_hash>#<YYYY-MM-DD>` | `count`: số yêu cầu của một IP trong ngày (C4) | 2 ngày |
 | `images#<shop_id>#<YYYY-MM-DD>` | `count`: số URL tải ảnh sản phẩm shop đã xin trong ngày (endpoint 6, C4) | 2 ngày |
+| `assistant#<shop_id>#<YYYY-MM-DD>` (P1) | `count`: số câu shop đã hỏi trợ lý trong ngày (endpoint 32, giới hạn `RATE_ASSISTANT_PER_SHOP_DAY`, mặc định 30). Giữ chỗ bằng `ADD` có điều kiện trước khi gọi mô hình; trả chỗ khi `502` hay `503` | 2 ngày |
 
 - `ip_hash` và `phone_hash` là HMAC-SHA256 rút gọn 32 ký tự hex, ký bằng khóa phiên.
 - Trần chi phí (C4) đọc `cost#<hôm nay>`:
   - lúc gửi yêu cầu: đã chạm `DAILY_COST_HARD_USD` (mặc định 1,2) thì không nhận yêu cầu mới. Chi phí ngày cộng ước tính hạng `strong` vượt `DAILY_COST_SOFT_USD` (mặc định 0,9) thì yêu cầu được thẩm định bằng hạng `fast` (`api.md`, bước gửi yêu cầu);
-  - lúc thẩm định: chi phí ngày đã vượt trần mềm thì cũng hạ xuống `fast`.
+  - lúc thẩm định: chi phí ngày đã vượt trần mềm thì cũng hạ xuống `fast`;
+  - (P1) trợ lý (endpoint 32): chạm trần cứng thì không gọi mô hình (`503`), hoặc dừng giữa vòng lặp với câu trả lời cố định. Chi phí của mọi vòng cộng vào `cost#<hôm nay>` và `llm_calls`; trợ lý luôn dùng hạng `fast`, không có trần mềm riêng.
 - Ước tính không ghi vào bộ đếm; bộ đếm chỉ cộng chi phí thật của từng lần gọi.
 
 ## 3. S3
@@ -204,4 +206,5 @@ Bucket media riêng tư `tk-{stage}-media-{account_id}`: bật Block Public Acce
 - Dữ liệu cá nhân chỉ gồm họ tên, số điện thoại và email: của người mua là họ tên và email (`requests`), của người bán là họ tên, số điện thoại và email (`accounts`, `shops.owner_phone`). Không thu địa chỉ, không thu số điện thoại người mua.
 - Log và nhật ký chỉ dùng `request_id` và `shop_id`. IP chỉ lưu dạng băm.
 - Shop A không đọc được dữ liệu shop B: endpoint người bán lấy `shop_id` từ cookie, không bao giờ từ body hay URL. Endpoint người mua dùng `shop_id` trong URL chỉ để tra đúng một mã đơn.
+- (P1) Trợ lý cho người bán (endpoint 32) không lưu gì: không có bảng hay item cho hội thoại, câu hỏi hay câu trả lời; web giữ lịch sử trong bộ nhớ trang. Kết quả tool của trợ lý (`AssistantToolResult`) không có họ tên, email hay số điện thoại người mua; lời khiếu nại, ghi chú quyết định và giải thích tín hiệu đi qua bộ che trước khi tới mô hình (`api.md` endpoint 32). Log không ghi nội dung chat. Ngoài hai bộ đếm (`assistant#...` và `cost#...`), trợ lý không ghi gì.
 - "Xóa ngay" xóa mọi object dưới `frames/{shop_id}/{request_id}/` và đặt `frames_deleted: true`.

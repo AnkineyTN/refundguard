@@ -97,7 +97,7 @@ test("array, nullable and union shapes", () => {
   expectTypeOf<Verdict["signals"]>().toEqualTypeOf<Signal[]>();
   expectTypeOf<RequestItemView["verdict"]>().toEqualTypeOf<Verdict | null>();
   expectTypeOf<RequestDetail["trust_score"]>().toEqualTypeOf<number | null>();
-  expectTypeOf<AiRequest["mode"]>().toEqualTypeOf<"classify" | "check_beat" | "assess" | "extra_beat">();
+  expectTypeOf<AiRequest["mode"]>().toEqualTypeOf<"classify" | "check_beat" | "assess" | "extra_beat" | "assistant">();
 });
 
 test("an order has 1-10 lines, each a unit with its own item_id, price and request lock", () => {

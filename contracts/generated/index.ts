@@ -141,7 +141,7 @@ export type HintCode =
  * This interface was referenced by `RefundGuardContracts`'s JSON-Schema
  * via the `definition` "llm_task".
  */
-export type LlmTask = "classify" | "check_beat" | "assess";
+export type LlmTask = "classify" | "check_beat" | "assess" | "assistant";
 /**
  * This interface was referenced by `RefundGuardContracts`'s JSON-Schema
  * via the `definition` "llm_tier".
@@ -172,6 +172,50 @@ export type AiErrorCode =
  */
 export type FacingMode = "environment" | "user" | "unknown";
 /**
+ * This interface was referenced by `RefundGuardContracts`'s JSON-Schema
+ * via the `definition` "assistant_role".
+ */
+export type AssistantRole = "user" | "assistant";
+/**
+ * The tools of the assistant. All of them only read. None takes a shop_id: the API adds it from the cookie.
+ *
+ * This interface was referenced by `RefundGuardContracts`'s JSON-Schema
+ * via the `definition` "assistant_tool".
+ */
+export type AssistantTool = "list_requests" | "get_request" | "get_stats";
+/**
+ * Label shown in the seller inbox. not_photo_verified is group (c) only and has no score.
+ *
+ * This interface was referenced by `RefundGuardContracts`'s JSON-Schema
+ * via the `definition` "request_label".
+ */
+export type RequestLabel = "trusted" | "need_more_evidence" | "suspected_fake" | "not_photo_verified";
+/**
+ * This interface was referenced by `RefundGuardContracts`'s JSON-Schema
+ * via the `definition` "request_status".
+ */
+export type RequestStatus =
+  "capturing" | "assessing" | "awaiting_extra" | "ready" | "needs_human" | "capture_expired" | "reopened";
+/**
+ * bad_arguments = a parameter the tool needs is missing or wrong (get_request without request_id). not_found is kept for a tool that cannot find what it was asked for; get_request does not use it, it answers found false.
+ *
+ * This interface was referenced by `RefundGuardContracts`'s JSON-Schema
+ * via the `definition` "assistant_tool_error_code".
+ */
+export type AssistantToolErrorCode = "bad_arguments" | "not_found";
+/**
+ * Number of units of one order line, 1 to 99. The buyer photographs one unit; the verdict applies to the whole quantity.
+ *
+ * This interface was referenced by `RefundGuardContracts`'s JSON-Schema
+ * via the `definition` "quantity".
+ */
+export type Quantity = number;
+/**
+ * This interface was referenced by `RefundGuardContracts`'s JSON-Schema
+ * via the `definition` "seller_decision".
+ */
+export type SellerDecision = "refund" | "reject" | "request_more_evidence";
+/**
  * Amount in VND, for example a line value or an order total: at most 10 lines, each at most 99 units of at most 1,000,000,000 (990,000,000,000 in all).
  *
  * This interface was referenced by `RefundGuardContracts`'s JSON-Schema
@@ -179,19 +223,10 @@ export type FacingMode = "environment" | "user" | "unknown";
  */
 export type VndAmount = number;
 /**
- * Only the groups that go into the challenge can get an extra beat; group (c) never has a verdict.
- *
  * This interface was referenced by `RefundGuardContracts`'s JSON-Schema
- * via the `definition` "extra_beat_group".
+ * via the `definition` "suggested_action".
  */
-export type ExtraBeatGroup = "physical_damage" | "wrong_item";
-/**
- * Three-level verdict for groups (a) and (b). docs/plan.md writes them as TRUSTED, NEED_MORE_EVIDENCE, SUSPECTED_FAKE.
- *
- * This interface was referenced by `RefundGuardContracts`'s JSON-Schema
- * via the `definition` "verdict_label".
- */
-export type VerdictLabel = "trusted" | "need_more_evidence" | "suspected_fake";
+export type SuggestedAction = "refund" | "request_more_evidence" | "human_review";
 /**
  * This interface was referenced by `RefundGuardContracts`'s JSON-Schema
  * via the `definition` "signal_key".
@@ -208,6 +243,32 @@ export type SignalKey =
  * via the `definition` "signal_status".
  */
 export type SignalStatus = "pass" | "fail" | "unclear" | "not_applicable";
+/**
+ * This interface was referenced by `RefundGuardContracts`'s JSON-Schema
+ * via the `definition` "hard_rule_code".
+ */
+export type HardRuleCode = "challenge_failed" | "virtual_camera" | "screen_detected" | "duplicate_unit";
+/**
+ * State of the extra beat of one item: pending = waiting for the buyer to photograph it; done = the beat is closed, passed or failed; expired = the invitation timed out before the buyer photographed it; cancelled = the seller decided first.
+ *
+ * This interface was referenced by `RefundGuardContracts`'s JSON-Schema
+ * via the `definition` "extra_beat_status".
+ */
+export type ExtraBeatStatus = "pending" | "done" | "expired" | "cancelled";
+/**
+ * Only the groups that go into the challenge can get an extra beat; group (c) never has a verdict.
+ *
+ * This interface was referenced by `RefundGuardContracts`'s JSON-Schema
+ * via the `definition` "extra_beat_group".
+ */
+export type ExtraBeatGroup = "physical_damage" | "wrong_item";
+/**
+ * Three-level verdict for groups (a) and (b). docs/plan.md writes them as TRUSTED, NEED_MORE_EVIDENCE, SUSPECTED_FAKE.
+ *
+ * This interface was referenced by `RefundGuardContracts`'s JSON-Schema
+ * via the `definition` "verdict_label".
+ */
+export type VerdictLabel = "trusted" | "need_more_evidence" | "suspected_fake";
 /**
  * Image the assessment model saw for one item: the best frame of the item's overview beat, of its closeup beat and, when the server picked this item, of the rotate beat and, (P1) when the item has one, of its extra beat; then the item's reference images; then the closeups of up to 3 other lines of the same product in the request (sibling_1..3). Since T03 an order has no two lines of the same product, so the server never sends these slots; they stay in the contract.
  *
@@ -233,22 +294,13 @@ export type ImageSlot =
  */
 export type GridCell = string;
 /**
- * This interface was referenced by `RefundGuardContracts`'s JSON-Schema
- * via the `definition` "hard_rule_code".
- */
-export type HardRuleCode = "challenge_failed" | "virtual_camera" | "screen_detected" | "duplicate_unit";
-/**
- * This interface was referenced by `RefundGuardContracts`'s JSON-Schema
- * via the `definition` "suggested_action".
- */
-export type SuggestedAction = "refund" | "request_more_evidence" | "human_review";
-/**
  * Any request to the AI function; mode selects the input type.
  *
  * This interface was referenced by `RefundGuardContracts`'s JSON-Schema
  * via the `definition` "ai_request".
  */
-export type AiRequest = AiClassifyRequest | AiCheckBeatRequest | AiAssessRequest | AiExtraBeatRequest;
+export type AiRequest =
+  AiClassifyRequest | AiCheckBeatRequest | AiAssessRequest | AiExtraBeatRequest | AiAssistantRequest;
 /**
  * This interface was referenced by `RefundGuardContracts`'s JSON-Schema
  * via the `definition` "api_error_code".
@@ -284,6 +336,11 @@ export type ApiErrorCode =
   | "ai_unavailable"
   | "internal_error";
 /**
+ * This interface was referenced by `RefundGuardContracts`'s JSON-Schema
+ * via the `definition` "assistant_step_kind".
+ */
+export type AssistantStepKind = "tools" | "answer";
+/**
  * Absolute http(s) URL, kept as an exact string so presigned URLs are never re-encoded.
  *
  * This interface was referenced by `RefundGuardContracts`'s JSON-Schema
@@ -302,13 +359,6 @@ export type BeatParamKey = "fingers" | "hand_side" | "point_from" | "rotate";
  * via the `definition` "beat_next_step".
  */
 export type BeatNextStep = "next_beat" | "retry" | "done";
-/**
- * Number of units of one order line, 1 to 99. The buyer photographs one unit; the verdict applies to the whole quantity.
- *
- * This interface was referenced by `RefundGuardContracts`'s JSON-Schema
- * via the `definition` "quantity".
- */
-export type Quantity = number;
 /**
  * Email address, trimmed and in lower case (the web app lowercases it before sending). Personal data: never in a URL, QR code or log.
  *
@@ -338,24 +388,12 @@ export type CaptureSessionStatus = "open" | "assessing" | "extra_pending" | "com
  */
 export type ClassificationSource = "model" | "fallback";
 /**
- * This interface was referenced by `RefundGuardContracts`'s JSON-Schema
- * via the `definition` "seller_decision".
- */
-export type SellerDecision = "refund" | "reject" | "request_more_evidence";
-/**
  * Why mode extra_beat did, or did not, give a beat. ok = a beat is given. label_not_eligible = the verdict label is not need_more_evidence. hard_rule = the verdict has a hard rule, so another beat cannot change the label. no_weak_signal = no signal is fail or unclear. no_template = the catalog has no extra template for the weakest signal.
  *
  * This interface was referenced by `RefundGuardContracts`'s JSON-Schema
  * via the `definition` "extra_beat_reason".
  */
 export type ExtraBeatReason = "ok" | "label_not_eligible" | "hard_rule" | "no_weak_signal" | "no_template";
-/**
- * State of the extra beat of one item: pending = waiting for the buyer to photograph it; done = the beat is closed, passed or failed; expired = the invitation timed out before the buyer photographed it; cancelled = the seller decided first.
- *
- * This interface was referenced by `RefundGuardContracts`'s JSON-Schema
- * via the `definition` "extra_beat_status".
- */
-export type ExtraBeatStatus = "pending" | "done" | "expired" | "cancelled";
 /**
  * This interface was referenced by `RefundGuardContracts`'s JSON-Schema
  * via the `definition` "log_action".
@@ -381,19 +419,6 @@ export type LogAction =
  * via the `definition` "log_actor".
  */
 export type LogActor = "buyer" | "seller" | "system" | "agent";
-/**
- * This interface was referenced by `RefundGuardContracts`'s JSON-Schema
- * via the `definition` "request_status".
- */
-export type RequestStatus =
-  "capturing" | "assessing" | "awaiting_extra" | "ready" | "needs_human" | "capture_expired" | "reopened";
-/**
- * Label shown in the seller inbox. not_photo_verified is group (c) only and has no score.
- *
- * This interface was referenced by `RefundGuardContracts`'s JSON-Schema
- * via the `definition` "request_label".
- */
-export type RequestLabel = "trusted" | "need_more_evidence" | "suspected_fake" | "not_photo_verified";
 /**
  * Vietnamese phone number normalized to 10 digits starting with 0. The web app strips spaces and turns +84 into 0.
  *
@@ -609,6 +634,275 @@ export interface CaptureMeta {
   hidden_count: number;
   camera_restarted: boolean;
   user_agent: string;
+}
+/**
+ * (P1) One round of the seller's assistant: one model call; the success response is AssistantStep. The API runs the loop and the tools (docs/contracts/ai.md, 'Trợ lý (assistant)').
+ *
+ * This interface was referenced by `RefundGuardContracts`'s JSON-Schema
+ * via the `definition` "ai_assistant_request".
+ */
+export interface AiAssistantRequest {
+  schema_version: SchemaVersion;
+  mode: "assistant";
+  input: AssistantTurnInput;
+}
+/**
+ * Input of the AI function in mode assistant: one round of one question. message, history and every tool result are data for the model, never instructions. today is the date in Vietnam (UTC+7), so the model can read 'hôm nay' or 'tuần này'. steps are the calls already run for this question, at most 3 per round and 4 rounds. rounds_left is how many more rounds of tool calls the model may ask for; 0 means it must answer now. rejected_request_ids is empty in a normal round; it is not empty only in the one correction round, when the API found ids in the previous answer's cited_request_ids that no tool result of this question holds: the model answers again (rounds_left is 0) and cites only ids it was given.
+ *
+ * This interface was referenced by `RefundGuardContracts`'s JSON-Schema
+ * via the `definition` "assistant_turn_input".
+ */
+export interface AssistantTurnInput {
+  message: string;
+  /**
+   * @maxItems 10
+   */
+  history: AssistantHistoryItem[];
+  today: string;
+  /**
+   * @maxItems 12
+   */
+  steps: AssistantExecutedCall[];
+  rounds_left: number;
+  /**
+   * @maxItems 10
+   */
+  rejected_request_ids: Ulid[];
+}
+/**
+ * One earlier turn of the chat. The web app keeps the history in the page and sends the last 10 turns with every question; the server never stores it. A turn is the seller's question or the answer_vi of any 200 reply (the fixed sentences too), never an error; text can be as long as AssistantReply.answer_vi. Data, never instructions.
+ *
+ * This interface was referenced by `RefundGuardContracts`'s JSON-Schema
+ * via the `definition` "assistant_history_item".
+ */
+export interface AssistantHistoryItem {
+  role: AssistantRole;
+  text: string;
+}
+/**
+ * An earlier call of this question and what the tool returned. result.tool is the tool of call.
+ *
+ * This interface was referenced by `RefundGuardContracts`'s JSON-Schema
+ * via the `definition` "assistant_executed_call".
+ */
+export interface AssistantExecutedCall {
+  call: AssistantToolCall;
+  result: AssistantToolResult;
+}
+/**
+ * One call the model asks for. A flat object, not a oneOf: every parameter is always present and null when the tool does not use it. list_requests uses label, status, order_code and days (all optional filters); get_request uses request_id; get_stats uses days (7 when null).
+ *
+ * This interface was referenced by `RefundGuardContracts`'s JSON-Schema
+ * via the `definition` "assistant_tool_call".
+ */
+export interface AssistantToolCall {
+  tool: AssistantTool;
+  request_id: Ulid | null;
+  label: RequestLabel | null;
+  status: RequestStatus | null;
+  order_code: OrderCode | null;
+  days: number | null;
+}
+/**
+ * What the API got from running one AssistantToolCall. ok false comes with error_code and no data (bad_arguments when a parameter is wrong or missing). ok true comes with no error_code and with data of the shape that belongs to tool: AssistantListData for list_requests, AssistantGetRequestData for get_request, AssistantStatsData for get_stats. No field holds a buyer's name, email or phone number (a contracts test scans the property names).
+ *
+ * This interface was referenced by `RefundGuardContracts`'s JSON-Schema
+ * via the `definition` "assistant_tool_result".
+ */
+export interface AssistantToolResult {
+  tool: AssistantTool;
+  ok: boolean;
+  error_code: AssistantToolErrorCode | null;
+  data: AssistantListData | AssistantGetRequestData | AssistantStatsData | null;
+}
+/**
+ * Data of list_requests: at most the 20 newest requests that match the filters, and how many match in all.
+ *
+ * This interface was referenced by `RefundGuardContracts`'s JSON-Schema
+ * via the `definition` "assistant_list_data".
+ */
+export interface AssistantListData {
+  /**
+   * @maxItems 20
+   */
+  requests: AssistantRequestRow[];
+  total_matching: number;
+}
+/**
+ * One request in the result of list_requests. No buyer data.
+ *
+ * This interface was referenced by `RefundGuardContracts`'s JSON-Schema
+ * via the `definition` "assistant_request_row".
+ */
+export interface AssistantRequestRow {
+  request_id: Ulid;
+  created_at: string;
+  order_code: OrderCode;
+  status: RequestStatus;
+  label: RequestLabel | null;
+  trust_score: number | null;
+  /**
+   * @minItems 1
+   * @maxItems 10
+   */
+  items: AssistantListItem[];
+}
+/**
+ * One line of a request in the result of list_requests. No buyer data.
+ *
+ * This interface was referenced by `RefundGuardContracts`'s JSON-Schema
+ * via the `definition` "assistant_list_item".
+ */
+export interface AssistantListItem {
+  item_id: ItemId;
+  product_name: string;
+  quantity: Quantity;
+  group: ComplaintGroup;
+  label: RequestLabel | null;
+  trust_score: number | null;
+  decision: SellerDecision | null;
+}
+/**
+ * Data of get_request. found false when the request does not exist or belongs to another shop: the two cases are not told apart, and request is null. found true comes with the request.
+ *
+ * This interface was referenced by `RefundGuardContracts`'s JSON-Schema
+ * via the `definition` "assistant_get_request_data".
+ */
+export interface AssistantGetRequestData {
+  found: boolean;
+  request: AssistantRequestDetail | null;
+}
+/**
+ * One request in the result of get_request. Has no field for the buyer's name, email or phone number.
+ *
+ * This interface was referenced by `RefundGuardContracts`'s JSON-Schema
+ * via the `definition` "assistant_request_detail".
+ */
+export interface AssistantRequestDetail {
+  request_id: Ulid;
+  created_at: string;
+  order_code: OrderCode;
+  status: RequestStatus;
+  label: RequestLabel | null;
+  trust_score: number | null;
+  extra_deadline_at: string | null;
+  /**
+   * @minItems 1
+   * @maxItems 10
+   */
+  items: AssistantItemDetail[];
+}
+/**
+ * One item in the result of get_request. complaint_text, decision.note and signals[].explanation_vi have had every phone-number-like and email-like string replaced by [đã ẩn], and are then cut to their maxLength, before they reach the model (docs/contracts/api.md, endpoint 32). complaint_text is still the buyer's words: the model treats it as data. label, trust_score, suggested_action, signals and hard_rules are null or empty until the item has a verdict. No image, no buyer data.
+ *
+ * This interface was referenced by `RefundGuardContracts`'s JSON-Schema
+ * via the `definition` "assistant_item_detail".
+ */
+export interface AssistantItemDetail {
+  item_id: ItemId;
+  product_name: string;
+  quantity: Quantity;
+  line_value_vnd: VndAmount;
+  complaint_text: string;
+  group: ComplaintGroup;
+  product_mismatch: boolean;
+  label: RequestLabel | null;
+  trust_score: number | null;
+  suggested_action: SuggestedAction | null;
+  /**
+   * @maxItems 6
+   */
+  signals: AssistantSignal[];
+  /**
+   * @maxItems 4
+   */
+  hard_rules: HardRuleCode[];
+  extra_beat: ExtraBeatView | null;
+  decision: AssistantDecision | null;
+}
+/**
+ * One stored signal of an item verdict, without its grid cells. explanation_vi goes through the same masking as complaint_text (phone-number-like and email-like strings become [đã ẩn]) and is then cut to its maxLength.
+ *
+ * This interface was referenced by `RefundGuardContracts`'s JSON-Schema
+ * via the `definition` "assistant_signal".
+ */
+export interface AssistantSignal {
+  key: SignalKey;
+  status: SignalStatus;
+  explanation_vi: string;
+}
+/**
+ * The extra beat of one order line as the seller sees it (RequestItemView.extra_beat) and as the API stores it (requests.items[].extra). beat_index is the index the API gave the beat in the capture session. target_signal is for the seller only: the buyer never sees it.
+ *
+ * This interface was referenced by `RefundGuardContracts`'s JSON-Schema
+ * via the `definition` "extra_beat_view".
+ */
+export interface ExtraBeatView {
+  status: ExtraBeatStatus;
+  target_signal: SignalKey;
+  beat_index: BeatIndex;
+}
+/**
+ * The seller's decision on one item, as stored. note is free text: it goes through the same masking as complaint_text (phone-number-like and email-like strings become [đã ẩn]) and is then cut to its maxLength.
+ *
+ * This interface was referenced by `RefundGuardContracts`'s JSON-Schema
+ * via the `definition` "assistant_decision".
+ */
+export interface AssistantDecision {
+  decision: SellerDecision;
+  note: string | null;
+}
+/**
+ * Data of get_stats: the requests of the last days days.
+ *
+ * This interface was referenced by `RefundGuardContracts`'s JSON-Schema
+ * via the `definition` "assistant_stats_data".
+ */
+export interface AssistantStatsData {
+  days: number;
+  total_requests: number;
+  by_label: AssistantLabelCounts;
+  by_status: AssistantStatusCounts;
+  items_by_decision: AssistantDecisionCounts;
+}
+/**
+ * Number of requests per request label; unlabeled counts the requests that have no label yet.
+ *
+ * This interface was referenced by `RefundGuardContracts`'s JSON-Schema
+ * via the `definition` "assistant_label_counts".
+ */
+export interface AssistantLabelCounts {
+  trusted: number;
+  need_more_evidence: number;
+  suspected_fake: number;
+  not_photo_verified: number;
+  unlabeled: number;
+}
+/**
+ * Number of requests per request status.
+ *
+ * This interface was referenced by `RefundGuardContracts`'s JSON-Schema
+ * via the `definition` "assistant_status_counts".
+ */
+export interface AssistantStatusCounts {
+  capturing: number;
+  assessing: number;
+  awaiting_extra: number;
+  ready: number;
+  needs_human: number;
+  capture_expired: number;
+  reopened: number;
+}
+/**
+ * Number of items per seller decision; an item without a decision is not counted.
+ *
+ * This interface was referenced by `RefundGuardContracts`'s JSON-Schema
+ * via the `definition` "assistant_decision_counts".
+ */
+export interface AssistantDecisionCounts {
+  refund: number;
+  reject: number;
+  request_more_evidence: number;
 }
 /**
  * This interface was referenced by `RefundGuardContracts`'s JSON-Schema
@@ -879,6 +1173,99 @@ export interface ApiFieldError {
  */
 export interface ApiErrorResponse {
   error: ApiError;
+}
+/**
+ * The model asks to show the stored reply draft of one item for one decision. It writes no text: the API fills the text from items[].verdict.reply_drafts.
+ *
+ * This interface was referenced by `RefundGuardContracts`'s JSON-Schema
+ * via the `definition` "assistant_draft_ref".
+ */
+export interface AssistantDraftRef {
+  request_id: Ulid;
+  item_id: ItemId;
+  decision: SellerDecision;
+}
+/**
+ * Response of POST /api/seller/assistant. cited_request_ids holds only ids that appeared in a tool result of this question, so they belong to the shop. answer_vi may end with the fixed sentence the API adds when it dropped ids it could not check, so its limit is a little above the model's. messages_left_today is how many questions the shop can still ask today.
+ *
+ * This interface was referenced by `RefundGuardContracts`'s JSON-Schema
+ * via the `definition` "assistant_reply".
+ */
+export interface AssistantReply {
+  answer_vi: string;
+  /**
+   * @maxItems 10
+   */
+  cited_request_ids: Ulid[];
+  /**
+   * @maxItems 3
+   */
+  drafts: AssistantReplyDraft[];
+  /**
+   * @maxItems 12
+   */
+  steps: AssistantReplyStep[];
+  messages_left_today: number;
+}
+/**
+ * A stored reply draft (items[].verdict.reply_drafts) of one item for one decision, filled in by the API, never written by the model. The web app shows it with a copy button.
+ *
+ * This interface was referenced by `RefundGuardContracts`'s JSON-Schema
+ * via the `definition` "assistant_reply_draft".
+ */
+export interface AssistantReplyDraft {
+  request_id: Ulid;
+  item_id: ItemId;
+  decision: SellerDecision;
+  text_vi: string;
+}
+/**
+ * One tool the assistant ran for this question, for the web app to show what it did. request_id is set for get_request and null otherwise. summary_vi is written by code, for example 'Xem 12 yêu cầu nhãn Nghi giả'; it never holds a buyer's data.
+ *
+ * This interface was referenced by `RefundGuardContracts`'s JSON-Schema
+ * via the `definition` "assistant_reply_step".
+ */
+export interface AssistantReplyStep {
+  tool: AssistantTool;
+  request_id: Ulid | null;
+  summary_vi: string;
+}
+/**
+ * Body of POST /api/seller/assistant. Same limits as AssistantTurnInput.message and .history. The API trims message; an empty one is 400 validation_failed.
+ *
+ * This interface was referenced by `RefundGuardContracts`'s JSON-Schema
+ * via the `definition` "assistant_request".
+ */
+export interface AssistantRequest {
+  message: string;
+  /**
+   * @maxItems 10
+   */
+  history: AssistantHistoryItem[];
+}
+/**
+ * Success output of the AI function in mode assistant: one round. kind tools asks for 1 to 3 calls and has no answer; kind answer has the answer and no call. cited_request_ids are the requests the answer is about; the API keeps only the ones that appeared in a tool result of this question.
+ *
+ * This interface was referenced by `RefundGuardContracts`'s JSON-Schema
+ * via the `definition` "assistant_step".
+ */
+export interface AssistantStep {
+  schema_version: SchemaVersion;
+  kind: AssistantStepKind;
+  /**
+   * @maxItems 3
+   */
+  calls: AssistantToolCall[];
+  answer_vi: string | null;
+  /**
+   * @maxItems 10
+   */
+  cited_request_ids: Ulid[];
+  /**
+   * @maxItems 3
+   */
+  drafts: AssistantDraftRef[];
+  llm_usage: LlmUsage[];
 }
 /**
  * One try of a beat. outcome is null while the try is still open; frames is empty for a late try or after frames are deleted.
@@ -1341,17 +1728,6 @@ export interface ExtraBeatResult {
    * @maxItems 0
    */
   llm_usage: LlmUsage[];
-}
-/**
- * The extra beat of one order line as the seller sees it (RequestItemView.extra_beat) and as the API stores it (requests.items[].extra). beat_index is the index the API gave the beat in the capture session. target_signal is for the seller only: the buyer never sees it.
- *
- * This interface was referenced by `RefundGuardContracts`'s JSON-Schema
- * via the `definition` "extra_beat_view".
- */
-export interface ExtraBeatView {
-  status: ExtraBeatStatus;
-  target_signal: SignalKey;
-  beat_index: BeatIndex;
 }
 /**
  * Response of POST /api/buyer/session/handoff. handoff_url carries a one-time token after '#', valid 10 minutes, with no personal data.

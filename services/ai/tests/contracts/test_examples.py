@@ -32,6 +32,12 @@ AJV_ONLY = {
     "extra_beat_result.not-ok-with-beat",
     "beat_template.extra-without-target-signal",
     "beat_template.closeup-with-target-signal",
+    # The rules of the seller's assistant (B6a1) are cross-field rules in x-validation-only defs: AssistantStep and
+    # AssistantToolResult -> B6a2 (the AI package builds the step), B6a3 (the API builds the tool results).
+    "assistant_step.tools-with-answer",
+    "assistant_step.answer-with-calls",
+    "assistant_tool_result.data-wrong-shape",
+    "assistant_get_request_data.found-without-request",
 }
 
 # Invalid examples whose rule Pydantic does enforce (range, extra="forbid"): both validators reject them.

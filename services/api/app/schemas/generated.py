@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+from datetime import date
 from enum import StrEnum
 from typing import Annotated, Literal
 
@@ -64,6 +65,60 @@ class ApiFieldError(BaseModel):
     )
     field: str = Field(..., max_length=100, min_length=1)
     message_vi: str = Field(..., max_length=200, min_length=1)
+
+
+class AssistantDecisionCounts(BaseModel):
+    model_config = ConfigDict(
+        extra="forbid",
+    )
+    refund: int = Field(..., ge=0)
+    reject: int = Field(..., ge=0)
+    request_more_evidence: int = Field(..., ge=0)
+
+
+class AssistantLabelCounts(BaseModel):
+    model_config = ConfigDict(
+        extra="forbid",
+    )
+    trusted: int = Field(..., ge=0)
+    need_more_evidence: int = Field(..., ge=0)
+    suspected_fake: int = Field(..., ge=0)
+    not_photo_verified: int = Field(..., ge=0)
+    unlabeled: int = Field(..., ge=0)
+
+
+class AssistantRole(StrEnum):
+    user = "user"
+    assistant = "assistant"
+
+
+class AssistantStatusCounts(BaseModel):
+    model_config = ConfigDict(
+        extra="forbid",
+    )
+    capturing: int = Field(..., ge=0)
+    assessing: int = Field(..., ge=0)
+    awaiting_extra: int = Field(..., ge=0)
+    ready: int = Field(..., ge=0)
+    needs_human: int = Field(..., ge=0)
+    capture_expired: int = Field(..., ge=0)
+    reopened: int = Field(..., ge=0)
+
+
+class AssistantStepKind(StrEnum):
+    tools = "tools"
+    answer = "answer"
+
+
+class AssistantTool(StrEnum):
+    list_requests = "list_requests"
+    get_request = "get_request"
+    get_stats = "get_stats"
+
+
+class AssistantToolErrorCode(StrEnum):
+    bad_arguments = "bad_arguments"
+    not_found = "not_found"
 
 
 class BeatAttemptOutcome(StrEnum):
@@ -272,6 +327,7 @@ class LlmTask(StrEnum):
     classify = "classify"
     check_beat = "check_beat"
     assess = "assess"
+    assistant = "assistant"
 
 
 class LlmTier(StrEnum):
@@ -336,6 +392,17 @@ class NextBeatRequest(BaseModel):
         extra="forbid",
     )
     camera_ready: Literal[True]
+
+
+type OrderCode = Annotated[
+    str,
+    Field(
+        ...,
+        description="Order code after normalization (trimmed, upper case). Unique within a shop.",
+        pattern="^[A-Z0-9][A-Z0-9_-]{2,31}$",
+        title="OrderCode",
+    ),
+]
 
 
 class OrderCodeSuggestion(BaseModel):
@@ -549,6 +616,157 @@ class ApiErrorDetails(BaseModel):
     )
     retry_after_s: int | None = Field(None, ge=0)
     fields: list[ApiFieldError] | None = None
+
+
+class AssistantDecision(BaseModel):
+    model_config = ConfigDict(
+        extra="forbid",
+    )
+    decision: SellerDecision
+    note: str | None = Field(..., max_length=1000)
+
+
+class AssistantDraftRef(BaseModel):
+    model_config = ConfigDict(
+        extra="forbid",
+    )
+    request_id: str = Field(
+        ...,
+        description="ULID in Crockford base32; sorts by creation time.",
+        pattern="^[0-9A-HJKMNP-TV-Z]{26}$",
+        title="Ulid",
+    )
+    item_id: str = Field(
+        ...,
+        description="One line of an order: i1..i10 in line order. A line is one product with a quantity; an order never has two lines of the same product. Every line has its own request lock.",
+        pattern="^i([1-9]|10)$",
+        title="ItemId",
+    )
+    decision: SellerDecision
+
+
+class AssistantHistoryItem(BaseModel):
+    model_config = ConfigDict(
+        extra="forbid",
+    )
+    role: AssistantRole
+    text: str = Field(..., max_length=2100, min_length=1)
+
+
+class AssistantListItem(BaseModel):
+    model_config = ConfigDict(
+        extra="forbid",
+    )
+    item_id: str = Field(
+        ...,
+        description="One line of an order: i1..i10 in line order. A line is one product with a quantity; an order never has two lines of the same product. Every line has its own request lock.",
+        pattern="^i([1-9]|10)$",
+        title="ItemId",
+    )
+    product_name: str = Field(..., max_length=120, min_length=1)
+    quantity: int = Field(
+        ...,
+        description="Number of units of one order line, 1 to 99. The buyer photographs one unit; the verdict applies to the whole quantity.",
+        ge=1,
+        le=99,
+        title="Quantity",
+    )
+    group: ComplaintGroup
+    label: RequestLabel | None
+    trust_score: int | None = Field(..., ge=0, le=100)
+    decision: SellerDecision | None
+
+
+class AssistantReplyDraft(BaseModel):
+    model_config = ConfigDict(
+        extra="forbid",
+    )
+    request_id: str = Field(
+        ...,
+        description="ULID in Crockford base32; sorts by creation time.",
+        pattern="^[0-9A-HJKMNP-TV-Z]{26}$",
+        title="Ulid",
+    )
+    item_id: str = Field(
+        ...,
+        description="One line of an order: i1..i10 in line order. A line is one product with a quantity; an order never has two lines of the same product. Every line has its own request lock.",
+        pattern="^i([1-9]|10)$",
+        title="ItemId",
+    )
+    decision: SellerDecision
+    text_vi: str = Field(..., max_length=1000, min_length=1)
+
+
+class AssistantReplyStep(BaseModel):
+    model_config = ConfigDict(
+        extra="forbid",
+    )
+    tool: AssistantTool
+    request_id: Ulid | None
+    summary_vi: str = Field(..., max_length=200, min_length=1)
+
+
+class AssistantRequest(BaseModel):
+    model_config = ConfigDict(
+        extra="forbid",
+    )
+    message: str = Field(..., max_length=500, min_length=1)
+    history: list[AssistantHistoryItem] = Field(..., max_length=10)
+
+
+class AssistantRequestRow(BaseModel):
+    model_config = ConfigDict(
+        extra="forbid",
+    )
+    request_id: str = Field(
+        ...,
+        description="ULID in Crockford base32; sorts by creation time.",
+        pattern="^[0-9A-HJKMNP-TV-Z]{26}$",
+        title="Ulid",
+    )
+    created_at: AwareDatetime
+    order_code: str = Field(
+        ...,
+        description="Order code after normalization (trimmed, upper case). Unique within a shop.",
+        pattern="^[A-Z0-9][A-Z0-9_-]{2,31}$",
+        title="OrderCode",
+    )
+    status: RequestStatus
+    label: RequestLabel | None
+    trust_score: int | None = Field(..., ge=0, le=100)
+    items: list[AssistantListItem] = Field(..., max_length=10, min_length=1)
+
+
+class AssistantSignal(BaseModel):
+    model_config = ConfigDict(
+        extra="forbid",
+    )
+    key: SignalKey
+    status: SignalStatus
+    explanation_vi: str = Field(..., max_length=300, min_length=1)
+
+
+class AssistantStatsData(BaseModel):
+    model_config = ConfigDict(
+        extra="forbid",
+    )
+    days: int = Field(..., ge=1, le=30)
+    total_requests: int = Field(..., ge=0)
+    by_label: AssistantLabelCounts
+    by_status: AssistantStatusCounts
+    items_by_decision: AssistantDecisionCounts
+
+
+class AssistantToolCall(BaseModel):
+    model_config = ConfigDict(
+        extra="forbid",
+    )
+    tool: AssistantTool
+    request_id: Ulid | None
+    label: RequestLabel | None
+    status: RequestStatus | None
+    order_code: OrderCode | None
+    days: int | None = Field(..., ge=1, le=30)
 
 
 class BeatCheckItem(BaseModel):
@@ -1330,6 +1548,99 @@ class ApiErrorResponse(BaseModel):
     error: ApiError
 
 
+class AssistantItemDetail(BaseModel):
+    model_config = ConfigDict(
+        extra="forbid",
+    )
+    item_id: str = Field(
+        ...,
+        description="One line of an order: i1..i10 in line order. A line is one product with a quantity; an order never has two lines of the same product. Every line has its own request lock.",
+        pattern="^i([1-9]|10)$",
+        title="ItemId",
+    )
+    product_name: str = Field(..., max_length=120, min_length=1)
+    quantity: int = Field(
+        ...,
+        description="Number of units of one order line, 1 to 99. The buyer photographs one unit; the verdict applies to the whole quantity.",
+        ge=1,
+        le=99,
+        title="Quantity",
+    )
+    line_value_vnd: int = Field(
+        ...,
+        description="Amount in VND, for example a line value or an order total: at most 10 lines, each at most 99 units of at most 1,000,000,000 (990,000,000,000 in all).",
+        ge=0,
+        le=990000000000,
+        title="VndAmount",
+    )
+    complaint_text: str = Field(..., max_length=1000, min_length=1)
+    group: ComplaintGroup
+    product_mismatch: bool
+    label: RequestLabel | None
+    trust_score: int | None = Field(..., ge=0, le=100)
+    suggested_action: SuggestedAction | None
+    signals: list[AssistantSignal] = Field(..., max_length=6)
+    hard_rules: list[HardRuleCode] = Field(..., max_length=4)
+    extra_beat: ExtraBeatView | None
+    decision: AssistantDecision | None
+
+
+class AssistantListData(BaseModel):
+    model_config = ConfigDict(
+        extra="forbid",
+    )
+    requests: list[AssistantRequestRow] = Field(..., max_length=20)
+    total_matching: int = Field(..., ge=0)
+
+
+class AssistantReply(BaseModel):
+    model_config = ConfigDict(
+        extra="forbid",
+    )
+    answer_vi: str = Field(..., max_length=2100, min_length=1)
+    cited_request_ids: list[Ulid] = Field(..., max_length=10)
+    drafts: list[AssistantReplyDraft] = Field(..., max_length=3)
+    steps: list[AssistantReplyStep] = Field(..., max_length=12)
+    messages_left_today: int = Field(..., ge=0)
+
+
+class AssistantRequestDetail(BaseModel):
+    model_config = ConfigDict(
+        extra="forbid",
+    )
+    request_id: str = Field(
+        ...,
+        description="ULID in Crockford base32; sorts by creation time.",
+        pattern="^[0-9A-HJKMNP-TV-Z]{26}$",
+        title="Ulid",
+    )
+    created_at: AwareDatetime
+    order_code: str = Field(
+        ...,
+        description="Order code after normalization (trimmed, upper case). Unique within a shop.",
+        pattern="^[A-Z0-9][A-Z0-9_-]{2,31}$",
+        title="OrderCode",
+    )
+    status: RequestStatus
+    label: RequestLabel | None
+    trust_score: int | None = Field(..., ge=0, le=100)
+    extra_deadline_at: AwareDatetime | None
+    items: list[AssistantItemDetail] = Field(..., max_length=10, min_length=1)
+
+
+class AssistantStep(BaseModel):
+    model_config = ConfigDict(
+        extra="forbid",
+    )
+    schema_version: Literal["1.0"] = Field(..., title="SchemaVersion")
+    kind: AssistantStepKind
+    calls: list[AssistantToolCall] = Field(..., max_length=3)
+    answer_vi: str | None = Field(..., max_length=2000, min_length=1)
+    cited_request_ids: list[Ulid] = Field(..., max_length=10)
+    drafts: list[AssistantDraftRef] = Field(..., max_length=3)
+    llm_usage: list[LlmUsage]
+
+
 class AttemptView(BaseModel):
     model_config = ConfigDict(
         extra="forbid",
@@ -1821,6 +2132,24 @@ class AssessInput(BaseModel):
     tier: LlmTier
 
 
+class AssistantGetRequestData(BaseModel):
+    model_config = ConfigDict(
+        extra="forbid",
+    )
+    found: bool
+    request: AssistantRequestDetail | None
+
+
+class AssistantToolResult(BaseModel):
+    model_config = ConfigDict(
+        extra="forbid",
+    )
+    tool: AssistantTool
+    ok: bool
+    error_code: AssistantToolErrorCode | None
+    data: AssistantListData | AssistantGetRequestData | AssistantStatsData | None
+
+
 class RequestDetail(BaseModel):
     model_config = ConfigDict(
         extra="forbid",
@@ -1855,7 +2184,36 @@ class AiAssessRequest(BaseModel):
     input: AssessInput
 
 
+class AssistantExecutedCall(BaseModel):
+    model_config = ConfigDict(
+        extra="forbid",
+    )
+    call: AssistantToolCall
+    result: AssistantToolResult
+
+
+class AssistantTurnInput(BaseModel):
+    model_config = ConfigDict(
+        extra="forbid",
+    )
+    message: str = Field(..., max_length=500, min_length=1)
+    history: list[AssistantHistoryItem] = Field(..., max_length=10)
+    today: date
+    steps: list[AssistantExecutedCall] = Field(..., max_length=12)
+    rounds_left: int = Field(..., ge=0, le=4)
+    rejected_request_ids: list[Ulid] = Field(..., max_length=10)
+
+
+class AiAssistantRequest(BaseModel):
+    model_config = ConfigDict(
+        extra="forbid",
+    )
+    schema_version: Literal["1.0"] = Field(..., title="SchemaVersion")
+    mode: Literal["assistant"]
+    input: AssistantTurnInput
+
+
 type AiRequest = Annotated[
-    AiClassifyRequest | AiCheckBeatRequest | AiAssessRequest | AiExtraBeatRequest,
+    AiClassifyRequest | AiCheckBeatRequest | AiAssessRequest | AiExtraBeatRequest | AiAssistantRequest,
     Field(..., description="Any request to the AI function; mode selects the input type.", title="AiRequest"),
 ]

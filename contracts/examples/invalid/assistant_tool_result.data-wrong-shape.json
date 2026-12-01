@@ -1,0 +1,29 @@
+{
+  "tool": "get_stats",
+  "ok": true,
+  "error_code": null,
+  "data": {
+    "requests": [
+      {
+        "request_id": "01KB35R2M8X4C6V9B1N3P5Q7S9",
+        "created_at": "2026-11-30T03:12:00.000Z",
+        "order_code": "DH-3M5R7T",
+        "status": "ready",
+        "label": "suspected_fake",
+        "trust_score": 22,
+        "items": [
+          {
+            "item_id": "i1",
+            "product_name": "Bình gốm men lam",
+            "quantity": 1,
+            "group": "physical_damage",
+            "label": "suspected_fake",
+            "trust_score": 22,
+            "decision": null
+          }
+        ]
+      }
+    ],
+    "total_matching": 1
+  }
+}

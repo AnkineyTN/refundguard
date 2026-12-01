@@ -1,0 +1,22 @@
+{
+  "answer_vi": "Tuần này có 1 yêu cầu nhãn Nghi giả: đơn DH-3M5R7T (mã yêu cầu 01KB35R2M8X4C6V9B1N3P5Q7S9), Bình gốm men lam, điểm 22, chưa có quyết định. Nghi giả luôn do bạn quyết định; mình soạn sẵn tin từ chối để bạn tham khảo.",
+  "cited_request_ids": [
+    "01KB35R2M8X4C6V9B1N3P5Q7S9"
+  ],
+  "drafts": [
+    {
+      "request_id": "01KB35R2M8X4C6V9B1N3P5Q7S9",
+      "item_id": "i1",
+      "decision": "reject",
+      "text_vi": "Shop đã xem ảnh bạn chụp nhưng chưa đủ căn cứ để hoàn tiền cho Bình gốm men lam trong đơn DH-3M5R7T. Bạn nhắn shop nếu cần trao đổi thêm."
+    }
+  ],
+  "steps": [
+    {
+      "tool": "list_requests",
+      "request_id": null,
+      "summary_vi": "Xem 1 yêu cầu nhãn Nghi giả trong 7 ngày qua"
+    }
+  ],
+  "messages_left_today": 29
+}
