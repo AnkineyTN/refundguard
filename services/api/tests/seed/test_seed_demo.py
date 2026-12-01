@@ -189,7 +189,7 @@ def _requests() -> list[dict[str, Any]]:
 def test_sample_requests_are_marked_and_cover_the_three_labels_and_group_c(references: Path, manifest: Path) -> None:
     assert run_seed("--accounts", "5", "--references", str(references), "--requests", str(manifest)) == 0
     rows = _requests()
-    assert len(rows) == 5
+    assert len(rows) == 6
     assert all(row["is_sample"] is True and row["status"] == "ready" for row in rows)
     item_labels = {item["label"] for row in rows for item in row["items"]}
     assert item_labels == {"trusted", "need_more_evidence", "suspected_fake", "not_photo_verified"}

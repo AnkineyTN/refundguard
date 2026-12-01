@@ -40,6 +40,7 @@ ENV_VARS: tuple[str, ...] = (
     "RATE_REQUESTS_PER_IP_DAY",
     "RATE_SESSIONS_PER_SHOP_DAY",
     "RATE_IMAGES_PER_SHOP_DAY",
+    "RATE_ASSISTANT_PER_SHOP_DAY",
     "EXTRA_BEAT_ENABLED",
 )
 
@@ -57,6 +58,7 @@ DEFAULT_ASSESS_CONCURRENCY = 3  # C3b: how many `assess` calls PipelineFunction 
 DEFAULT_RATE_REQUESTS_PER_IP_DAY = 20
 DEFAULT_RATE_SESSIONS_PER_SHOP_DAY = 40
 DEFAULT_RATE_IMAGES_PER_SHOP_DAY = 60
+DEFAULT_RATE_ASSISTANT_PER_SHOP_DAY = 30  # B6a3: questions to the seller's assistant per shop per day (endpoint 32)
 
 
 class ConfigError(ValueError):
@@ -89,6 +91,7 @@ class Settings:
     rate_requests_per_ip_day: int = DEFAULT_RATE_REQUESTS_PER_IP_DAY
     rate_sessions_per_shop_day: int = DEFAULT_RATE_SESSIONS_PER_SHOP_DAY
     rate_images_per_shop_day: int = DEFAULT_RATE_IMAGES_PER_SHOP_DAY
+    rate_assistant_per_shop_day: int = DEFAULT_RATE_ASSISTANT_PER_SHOP_DAY
     # A7a3: the P1 extra beat (api.md section 6). Off by default, so a deploy without it behaves as before.
     extra_beat_enabled: bool = False
 
@@ -132,6 +135,9 @@ class Settings:
             ),
             rate_images_per_shop_day=_count(
                 env, "RATE_IMAGES_PER_SHOP_DAY", DEFAULT_RATE_IMAGES_PER_SHOP_DAY, minimum=1
+            ),
+            rate_assistant_per_shop_day=_count(
+                env, "RATE_ASSISTANT_PER_SHOP_DAY", DEFAULT_RATE_ASSISTANT_PER_SHOP_DAY, minimum=1
             ),
             extra_beat_enabled=_flag(env, "EXTRA_BEAT_ENABLED"),
         )

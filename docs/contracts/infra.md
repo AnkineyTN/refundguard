@@ -44,7 +44,7 @@ Mọi hàm chạy Python 3.12 trên arm64.
 **Biến môi trường:**
 
 - `ApiFunction`, `PipelineFunction`: `STAGE`, `TABLE_PREFIX`, `MEDIA_BUCKET`, `PUBLIC_BASE_URL`, `SESSION_KEY_PARAM`, `ORIGIN_VERIFY_SECRET`, `AI_RUNTIME`, `AI_FUNCTION_NAME`, `AI_AGENT_RUNTIME_ARN`, `PIPELINE_FUNCTION_NAME`, `DAILY_COST_SOFT_USD` (0,9), `DAILY_COST_HARD_USD` (1,2). Hai biến này lấy từ tham số stack `DailyCostSoftUsd` và `DailyCostHardUsd`.
-- `ApiFunction` đặt thêm từ tham số stack: `RATE_REQUESTS_PER_IP_DAY` (20, tham số `RateRequestsPerIpDay`) và `RATE_SESSIONS_PER_SHOP_DAY` (40, tham số `RateSessionsPerShopDay`).
+- `ApiFunction` đặt thêm từ tham số stack: `RATE_REQUESTS_PER_IP_DAY` (20, tham số `RateRequestsPerIpDay`), `RATE_SESSIONS_PER_SHOP_DAY` (40, tham số `RateSessionsPerShopDay`) và (P1) `RATE_ASSISTANT_PER_SHOP_DAY` (30, tham số `RateAssistantPerShopDay`: số câu mỗi shop được hỏi trợ lý mỗi ngày UTC, endpoint 32).
 - Công tắc nhịp bổ sung P1 (cả hai hàm Lambda đều đọc): `EXTRA_BEAT_ENABLED` (`true` hoặc `false`, mặc định `false`), lấy từ tham số stack `ExtraBeatEnabled`. `EXTRA_BEAT_WINDOW_S` (600) là hằng số trong code, không phải biến môi trường (`api.md` mục 6).
 - `ApiFunction` đọc thêm `APP_VERSION`: phiên bản trả trong `GET /api/health`, mặc định `0.1.0`, tối đa 40 ký tự.
 - **Email quyết định (E1; `ApiFunction`).** Mô tả, chưa có trong template; E2 thêm các biến này vào danh sách biến môi trường ở trên cùng lúc thêm vào `config.py`, `template.yaml` và `.env.example`:
