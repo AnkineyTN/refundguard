@@ -691,7 +691,7 @@ def reopen(shop_id: str, request_id: str) -> RequestDetail:
             request_id,
             LogActor.seller,
             LogAction.request_reopened,
-            f"Người bán mở lại yêu cầu cho {len(item_ids)} món của đơn {row['order_code']}.",
+            f"Người bán mở lại yêu cầu cho {len(freed)} món của đơn {row['order_code']}.",
         )
         return _detail_of(shop_id, _load(shop_id, request_id))
     raise invalid_state("Yêu cầu này vừa thay đổi trạng thái. Bạn tải lại trang rồi thử lại.")

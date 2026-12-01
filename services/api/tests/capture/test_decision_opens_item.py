@@ -63,12 +63,20 @@ def decision_lines(request_id: str) -> list[str]:
     return [str(row["detail_vi"]) for row in page["Items"] if row["action"] == "decision_recorded"]
 
 
-def together(monkeypatch: pytest.MonkeyPatch, *calls: Callable[[], dict[str, Any]]) -> list[dict[str, Any]]:
-    """Run `calls` at once; every `transact_write_items` waits for the others (the Q01 device)."""
+def together(
+    monkeypatch: pytest.MonkeyPatch, *calls: Callable[[], dict[str, Any]], delays: Sequence[float] = ()
+) -> list[dict[str, Any]]:
+    """Run `calls` at once; the first `transact_write_items` of each waits for the others (the Q01 device). `delays[i]`
+    is how long call i sleeps after that barrier, so the others take the lock first."""
     serial = SerialTransactions(db.dynamodb_client(), parties=len(calls))
     monkeypatch.setattr(db, "dynamodb_client", lambda: serial)
+
+    def run(index: int, call_: Callable[[], dict[str, Any]]) -> dict[str, Any]:
+        serial.delay_here(delays[index] if index < len(delays) else 0.0)
+        return call_()
+
     with ThreadPoolExecutor(max_workers=len(calls)) as pool:
-        futures = [pool.submit(call_) for call_ in calls]
+        futures = [pool.submit(run, index, call_) for index, call_ in enumerate(calls)]
         return [future.result(timeout=60) for future in futures]
 
 
@@ -182,21 +190,27 @@ def test_two_decisions_at_once_open_the_item_once(monkeypatch: pytest.MonkeyPatc
     assert sum(OPENED in line for line in decision_lines(request_id)) == 1  # only the writer that removed the lock
 
 
-def test_a_decision_and_a_reopen_at_once_end_in_one_consistent_state(monkeypatch: pytest.MonkeyPatch) -> None:
+@pytest.mark.parametrize(
+    ("delays", "decision_code"), [((0.0, 0.3), 200), ((0.3, 0.0), 409)], ids=["decision_first", "reopen_first"]
+)
+def test_a_decision_and_a_reopen_at_once_end_in_one_consistent_state(
+    monkeypatch: pytest.MonkeyPatch, delays: tuple[float, float], decision_code: int
+) -> None:
+    """Both orders. Decision first: the reopen is cancelled and retries (the retry skips the barrier), both 200.
+    Reopen first: the decision is cancelled, reads the request as `reopened` and answers 409 `invalid_state`."""
     shop = make_shop(("Cốc", "Bát"))
     request_id = send(shop, ["i1", "i2"])
     answers = together(
         monkeypatch,
         lambda: decide(shop, request_id, i2="request_more_evidence"),
         lambda: reopen(shop, request_id),
+        delays=delays,
     )
-    codes = [answer["statusCode"] for answer in answers]
-    assert 500 not in codes
-    assert codes[1] == 200  # the reopen always works: it frees what is still the request's
+    assert [answer["statusCode"] for answer in answers] == [decision_code, 200], [a["body"] for a in answers]
+    if decision_code == 409:
+        assert error_code(answers[0]) == "invalid_state"
     assert status_of(shop, request_id) == "reopened"
     assert locks(shop) == {}
-    if codes[0] == 409:
-        assert error_code(answers[0]) == "invalid_state"
 
 
 def test_a_decision_racing_a_new_request_never_removes_the_new_lock(monkeypatch: pytest.MonkeyPatch) -> None:

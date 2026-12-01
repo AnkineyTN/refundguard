@@ -49,3 +49,18 @@
 ## Cần điều phối quyết định
 
 - Không có. Lưu ý: `export-eval.yml` có CRLF trong worktree này (test `eval_export` đỏ), nên kiểm lại trên `main`.
+
+## V?ng 2
+
+?? s?a:
+- `app/inbox.py`: d?ng nh?t k? c?a `reopen` ??m `len(freed)` (s? m?n th?c s? ???c g? kh?a), kh?ng ??m `len(item_ids)`.
+- `tests/extra_beat/helpers.py`: barrier c?a `SerialTransactions` ch? ch?n l?n ghi ??u c?a m?i lu?ng (l?n th? l?i sau khi giao d?ch b? h?y kh?ng c?n ??i th? ?? ch?). Th?m `delay_here(seconds)` ?? m?t lu?ng ng? sau barrier, test ch?n ???c lu?ng n?o gi? kh?a tr??c.
+- `tests/capture/test_decision_opens_item.py`: `test_a_decision_and_a_reopen_at_once_end_in_one_consistent_state` tham s? h?a c? hai th? t?. Quy?t ??nh tr??c: `200` v? `200`. M? l?i tr??c: quy?t ??nh `409 invalid_state`, m? l?i `200`. C? hai: y?u c?u `reopened`, kh?ng c?n kh?a.
+
+K?t qu?:
+- `uv run pytest -q tests/capture/test_decision_opens_item.py tests/inbox tests/extra_beat`: 168 passed. C?c test ?ua c?a A7a3 trong `tests/extra_beat` v?n xanh.
+- Test ?ua ch?y 10 l?n li?n (`-k "reopen_at_once or at_once"`): 10/10 xanh (3 passed m?i l?n).
+- `ruff check .`, `ruff format --check .`, `mypy app tests`: s?ch. `tests/extra_beat/helpers.py` ?? ??i v? LF.
+- Kh?ng ch?y to?n b? `pytest` (kho?ng 20 ph?t; CI ch?y).
+
+V? sao test ?ua gi?a quy?t ??nh v? (20) gi? l?p b?ng c?ch thay `_still_locked`: (20) tr? `409` ngay ? b??c ??c, tr??c khi t?i `transact_write_items`, n?n kh?ng th? ch?y hai lu?ng th?t qua barrier.
