@@ -47,7 +47,7 @@ Mọi hàm chạy Python 3.12 trên arm64.
 - Công tắc nhịp bổ sung P1 (cả hai hàm Lambda đều đọc): `EXTRA_BEAT_ENABLED` (`true` hoặc `false`, mặc định `false`), lấy từ tham số stack `ExtraBeatEnabled`. `EXTRA_BEAT_WINDOW_S` (600) là hằng số trong code, không phải biến môi trường (`api.md` mục 6).
 - `ApiFunction` đọc thêm `APP_VERSION`: phiên bản trả trong `GET /api/health`, mặc định `0.1.0`, tối đa 40 ký tự.
 - Biến tùy chọn, có giá trị mặc định trong code nên template không cần đặt: `ASSESS_CONCURRENCY` (3: số lời gọi `assess` chạy cùng lúc trong `PipelineFunction`); `COST_EST_CHECK_BEAT_MICROS` (500), `COST_EST_ASSESS_STRONG_MICROS` (25000), `COST_EST_ASSESS_FAST_MICROS` (1500): ước tính chi phí ở bước gửi yêu cầu (`api.md`). A1 chỉnh các con số này theo số đo thật. `AI_INVOKE_TIMEOUT_S` (25: số giây `ApiFunction` chờ hàm AI trả lời, nằm trong 29 giây của API Gateway; mặc định đọc từ `app/config.py`). `RATE_IMAGES_PER_SHOP_DAY` (60): giới hạn tần suất theo ngày UTC (`api.md` mục 2).
-- `AiFunction`: `LLM_PROVIDER=anthropic`, `LLM_FAST_MODEL=claude-haiku-5-5`, `LLM_STRONG_MODEL=claude-sonnet-5-5`, các biến `LLM_*` khác theo `llm.md`, `ANTHROPIC_KEY_PARAM`, `MEDIA_BUCKET`, `HIGH_VALUE_ORDER_VND` (1.000.000).
+- `AiFunction`: `LLM_PROVIDER=anthropic`, `LLM_FAST_MODEL=claude-haiku-5-5`, `LLM_STRONG_MODEL=claude-sonnet-5-5`, các biến `LLM_*` khác theo `llm.md` (kể cả `LLM_MAX_TOKENS_ASSISTANT` = 1024 cho chế độ `assistant`), `ANTHROPIC_KEY_PARAM`, `MEDIA_BUCKET`, `HIGH_VALUE_ORDER_VND` (1.000.000).
 
 **IAM, quyền vừa đủ:**
 

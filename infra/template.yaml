@@ -473,6 +473,7 @@ Resources:
           LLM_MAX_TOKENS_CLASSIFY: "512"
           LLM_MAX_TOKENS_CHECK_BEAT: "1024"
           LLM_MAX_TOKENS_ASSESS: "4096"
+          LLM_MAX_TOKENS_ASSISTANT: "1024"
           ANTHROPIC_KEY_PARAM: !Sub /thatkhong/${Stage}/anthropic-api-key
           MEDIA_BUCKET: !Ref MediaBucket
           HIGH_VALUE_ORDER_VND: "1000000"
