@@ -1,3 +1,5 @@
+import { useQueryClient } from "@tanstack/react-query";
+import { ImagePlus, RotateCw, Scan, ZoomIn, type LucideIcon } from "lucide-react";
 import { useCallback, useEffect, useMemo, useReducer, useRef, useState } from "react";
 import { Link, Navigate, useLocation, useNavigate } from "react-router";
 import { errorMessageVi, isApiError } from "@/api/errors";
@@ -15,17 +17,22 @@ import { Alert } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
 import { createServerClock, type Clock } from "@/lib/time";
 import { cn } from "@/lib/utils";
-import { useBuyerSession } from "@/queries/buyer";
+import { buyerKeys, useBuyerSession } from "@/queries/buyer";
+import { AssessmentWait } from "./AssessmentWait";
 import { CameraGate } from "./CameraGate";
 import { claimedFrom, type ClaimedState } from "./claimed";
 import { CaptureIntro } from "./CaptureIntro";
+import { ExtraIntro } from "./ExtraIntro";
 import { HandoffQr } from "./HandoffQr";
 import { ResultPanel } from "./ResultPanel";
 
 const FRAMES_PER_BEAT = 3;
 const FRAME_GAP_MS = 400;
 
-const ROLE_VI = { overview: "Toàn cảnh", closeup: "Cận cảnh", rotate: "Đổi góc", extra: "Chụp bổ sung" } as const;
+const ROLE_VI = { overview: "Toàn cảnh", closeup: "Cận cảnh", rotate: "Đổi góc", extra: "Chụp thêm" } as const;
+
+/** Small illustration of each beat role, shown next to its name. */
+const ROLE_ICON: Record<keyof typeof ROLE_VI, LucideIcon> = { overview: Scan, closeup: ZoomIn, rotate: RotateCw, extra: ImagePlus };
 
 const END_VI: Record<EndReason, string> = {
   moved: "Phiên chụp đã chuyển sang điện thoại khác.",
@@ -50,7 +57,19 @@ function CaptureScreen() {
   /** Router state for /done: what was just sent, and that it was photographed. */
   const doneState = useMemo<ClaimedState>(() => ({ claimed, captured: true }), [claimed]);
   const session = useBuyerSession();
+  const qc = useQueryClient();
   const [state, dispatch] = useReducer(captureReducer, initialCapture);
+  /** (P1) The first beats are done: wait for the assessment until the session leaves "open". */
+  const [waiting, setWaiting] = useState(false);
+  /** (P1) First index and count of the extra beats, fixed when the extra phase starts ("Chụp thêm i/k"). */
+  const [extraSpan, setExtraSpan] = useState<{ first: number; total: number } | null>(null);
+  const sessionData = session.data;
+  useEffect(() => {
+    if (sessionData?.status !== "extra_pending" || state.phase !== "idle") return;
+    const total = Math.max(1, sessionData.extra_items?.length ?? 1);
+    const first = sessionData.beats.length - total + 1;
+    setExtraSpan((cur) => (cur?.first === first && cur.total === total ? cur : { first, total }));
+  }, [sessionData, state.phase]);
   const [clock, setClock] = useState<Clock | null>(null);
   const [loadingBeat, setLoadingBeat] = useState(false);
   const videoRef = useRef<HTMLVideoElement>(null);
@@ -198,13 +217,24 @@ function CaptureScreen() {
     }
   };
 
+  const toDone = useCallback(() => navigate("/done", { replace: true, state: doneState }), [navigate, doneState]);
+  const refetchSession = useCallback(() => void session.refetch(), [session]);
+
   const onNext = () => {
     if (!state.result) return;
     if (state.result.next === "done") {
       activeRef.current = false;
       stopStream(streamRef.current);
-      dispatch({ type: "COMPLETED" });
-      navigate("/done", { replace: true, state: doneState });
+      streamRef.current = null;
+      if (state.beat?.role === "extra") {
+        dispatch({ type: "COMPLETED" });
+        toDone();
+        return;
+      }
+      // (P1) The session goes on to assessing, then extra_pending or complete; with P1 off it is complete at once.
+      dispatch({ type: "RESET" });
+      setWaiting(true);
+      void qc.invalidateQueries({ queryKey: buyerKeys.session });
       return;
     }
     dispatch({ type: "REQUEST_BEAT" });
@@ -223,33 +253,48 @@ function CaptureScreen() {
       </div>
     );
   }
-  if (session.data.status === "complete") return <Navigate to="/done" replace state={doneState} />;
+  const status = session.data.status;
+  if (status === "complete" || status === "expired") return <Navigate to="/done" replace state={doneState} />;
   if (state.phase === "unavailable" && state.unavailable) return <HandoffQr reason={state.unavailable} />;
   if (state.phase === "ended" && state.ended) return <Alert tone="error">{END_VI[state.ended]}</Alert>;
+  if (status === "assessing" || (waiting && status === "open")) return <AssessmentWait onGiveUp={toDone} />;
 
   const beat = state.beat;
   const active = state.phase !== "idle";
+  const extraPhase = status === "extra_pending";
   const resuming = session.data.beats.some((b) => b.status !== "pending");
   const beatCount = session.data.beats.length;
+  const progress =
+    beat?.role === "extra" && extraSpan
+      ? { label: `Chụp thêm ${beat.index - extraSpan.first + 1}/${extraSpan.total}`, done: (beat.index - extraSpan.first) / extraSpan.total }
+      : beat
+        ? { label: `Nhịp ${beat.index}/${beatCount}`, done: (beat.index - 1) / beatCount }
+        : null;
+  const RoleIcon = beat ? ROLE_ICON[beat.role] : null;
   /** Closeup and rotate beats of a product bought in quantity: one unit is enough (docs/11-ui-changes.md §4.2). The quantities come from the server, so they survive a move to the phone. */
   const reminderFor =
     beat && (beat.role === "closeup" || beat.role === "rotate") ? beat.item_labels.filter((_, i) => (beat.item_quantities[i] ?? 1) > 1) : [];
   return (
     <>
-      {!active && <CaptureIntro claimed={claimed} items={session.data.items} beats={beatCount} onStart={onStart} pending={false} error={state.error} resuming={resuming} />}
+      {!active &&
+        (extraPhase ? (
+          <ExtraIntro session={session.data} onStart={onStart} onExpire={refetchSession} error={state.error} />
+        ) : (
+          <CaptureIntro claimed={claimed} items={session.data.items} beats={beatCount} onStart={onStart} pending={false} error={state.error} resuming={resuming} />
+        ))}
       <section className={cn("mx-auto flex max-w-lg flex-col gap-3", !active && "hidden")} aria-label="Màn hình chụp">
         {beat && (
           <div className="flex flex-col gap-2">
             <div className="flex items-center justify-between text-sm text-slate-600 dark:text-slate-400">
               <span className="font-medium">
-                Nhịp {beat.index}/{beatCount} · Lần {beat.attempt}/{beat.max_attempts}
+                {progress?.label} · Lần {beat.attempt}/{beat.max_attempts}
               </span>
               {clock && state.phase === "live" && <Countdown deadlineAt={beat.deadline_at} clock={clock} />}
             </div>
             <div className="h-2 overflow-hidden rounded-full bg-slate-200 dark:bg-slate-800" aria-hidden>
               <div
                 className="h-full rounded-full bg-gradient-to-r from-indigo-500 to-violet-500 transition-all duration-300"
-                style={{ width: `${Math.max(8, ((beat.index - 1) / beatCount) * 100)}%` }}
+                style={{ width: `${Math.max(8, (progress?.done ?? 0) * 100)}%` }}
               />
             </div>
             <p
@@ -257,6 +302,7 @@ function CaptureScreen() {
               data-testid="beat-items"
             >
               <span className="font-semibold">
+                {RoleIcon && <RoleIcon className="mr-1 inline size-4 align-[-2px]" aria-hidden data-testid={`role-icon-${beat.role}`} />}
                 {ROLE_VI[beat.role]} {beat.item_labels.length > 1 ? `${beat.item_labels.length} món` : "món"}:
               </span>{" "}
               {beat.item_labels.join(", ")}

@@ -1,4 +1,4 @@
-import type { ComplaintGroup, ImageSlot, RequestLabel, RequestStatus, SellerDecision, SignalKey, SignalStatus, SuggestedAction } from "@refundguard/contracts/types";
+import type { ComplaintGroup, ExtraBeatStatus, ImageSlot, LogAction, RequestLabel, RequestStatus, SellerDecision, SignalKey, SignalStatus, SuggestedAction } from "@refundguard/contracts/types";
 
 /** UI copy for contract enums (docs/plan.md §3.6). AI only suggests; the seller decides. */
 export const LABEL_VI: Record<RequestLabel, string> = {
@@ -52,7 +52,7 @@ export const DECISION_VI: Record<SellerDecision, string> = {
   request_more_evidence: "Yêu cầu thêm bằng chứng",
 };
 
-const SLOT_BASE_VI = { overview: "Toàn cảnh", closeup: "Cận cảnh", rotate: "Đổi góc" } as const;
+const SLOT_BASE_VI = { overview: "Toàn cảnh", closeup: "Cận cảnh", rotate: "Đổi góc", extra: "Chụp thêm" } as const;
 
 /** Caption of an evidence image slot: overview, closeup, rotate, reference_1..3. */
 export function slotVi(slot: ImageSlot | string): string {
@@ -61,4 +61,19 @@ export function slotVi(slot: ImageSlot | string): string {
   return slot;
 }
 
-export const BEAT_ROLE_VI = { overview: "Toàn cảnh", closeup: "Cận cảnh", rotate: "Đổi góc", extra: "Bổ sung" } as const;
+export const BEAT_ROLE_VI = { overview: "Toàn cảnh", closeup: "Cận cảnh", rotate: "Đổi góc", extra: "Chụp thêm" } as const;
+
+/** (P1) State of the extra beat of one item, on the seller's item card. */
+export const EXTRA_BEAT_STATUS_VI: Record<ExtraBeatStatus, string> = {
+  pending: "Đang chờ",
+  done: "Đã chụp",
+  expired: "Hết hạn, người mua không chụp",
+  cancelled: "Đã hủy vì bạn đã quyết định",
+};
+
+/** Fallback names of the log actions added for P1, when an entry has no detail_vi. */
+export const LOG_ACTION_VI: Partial<Record<LogAction, string>> = {
+  extra_beat_requested: "Mời chụp thêm",
+  extra_beat_expired: "Hết hạn chụp thêm",
+  extra_beat_cancelled: "Hủy chụp thêm",
+};

@@ -1,4 +1,4 @@
-import type { BuyerRequestCreate } from "@refundguard/contracts/types";
+import type { BuyerRequestCreate, BuyerSession } from "@refundguard/contracts/types";
 import { useMutation, useQuery } from "@tanstack/react-query";
 import { api } from "@/api/http";
 
@@ -19,6 +19,27 @@ export function useCreateRequest(shopId: string) {
   return useMutation({ mutationFn: (body: BuyerRequestCreate) => api("buyer.createRequest", { params: { shop_id: shopId }, body }) });
 }
 
-export function useBuyerSession() {
-  return useQuery({ queryKey: buyerKeys.session, queryFn: () => api("buyer.session", {}), retry: false });
+/** (P1) The session is still moving on its own: the first assessment runs, or an extra beat waits. */
+export const sessionWaits = (s: BuyerSession | undefined): boolean => s?.status === "assessing" || s?.status === "extra_pending";
+
+/** Past capture_expires_at by the server's own clock (server_now), when the server sent it. */
+const pastCaptureWindow = (s: BuyerSession): boolean => s.server_now !== undefined && Date.parse(s.server_now) >= Date.parse(s.capture_expires_at);
+
+/**
+ * Endpoint 21. With `pollMs`, it is called again while the session waits (assessing or extra_pending), and stops on
+ * complete or expired, on any error (410 included), or past capture_expires_at (docs/12-ui-extra-beat.md §2.1, §2.3).
+ */
+export function useBuyerSession({ pollMs, enabled = true }: { pollMs?: number; enabled?: boolean } = {}) {
+  return useQuery({
+    queryKey: buyerKeys.session,
+    queryFn: () => api("buyer.session", {}),
+    retry: false,
+    enabled,
+    refetchInterval: (q) => {
+      const d = q.state.data;
+      if (!pollMs || q.state.status === "error") return false;
+      if (!d) return pollMs;
+      return sessionWaits(d) && !pastCaptureWindow(d) ? pollMs : false;
+    },
+  });
 }

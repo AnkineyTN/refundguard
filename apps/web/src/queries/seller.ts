@@ -174,11 +174,16 @@ export function useOrderRequests(orderCode: OrderCode | undefined) {
   });
 }
 
+/** Endpoint 14 is read again every 2 s while the assessment runs, every 5 s while awaiting_extra (P1: it only waits for the buyer or the deadline). */
+export function detailRefetchMs(status: RequestStatus | undefined): number | false {
+  return status === "assessing" ? 2000 : status === "awaiting_extra" ? 5000 : false;
+}
+
 export function useRequestDetail(id: string) {
   return useQuery({
     queryKey: sellerKeys.request(id),
     queryFn: () => api("seller.request", { params: { request_id: id } }),
-    refetchInterval: (q) => (q.state.data?.status === "assessing" || q.state.data?.status === "awaiting_extra" ? 2000 : false),
+    refetchInterval: (q) => detailRefetchMs(q.state.data?.status),
   });
 }
 

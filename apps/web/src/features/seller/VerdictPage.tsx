@@ -1,7 +1,7 @@
 import type { RequestDetail, RequestItemView } from "@refundguard/contracts/types";
-import { useState } from "react";
+import { useCallback, useEffect, useState } from "react";
 import { Link, useParams } from "react-router";
-import { errorMessageVi } from "@/api/errors";
+import { errorMessageVi, isApiError } from "@/api/errors";
 import { GridImage } from "@/components/GridImage";
 import { Alert } from "@/components/ui/alert";
 import { Badge } from "@/components/ui/badge";
@@ -9,7 +9,8 @@ import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { formatVnd, lineLabel } from "@/lib/items";
 import { LabelBadge } from "@/components/LabelBadge";
-import { BEAT_ROLE_VI, DECISION_VI, REQUEST_STATUS_VI, slotVi } from "@/lib/sellerLabels";
+import { BEAT_ROLE_VI, DECISION_VI, EXTRA_BEAT_STATUS_VI, LOG_ACTION_VI, REQUEST_STATUS_VI, SIGNAL_VI, slotVi } from "@/lib/sellerLabels";
+import { deviceClock, formatMmSs, useRemainingMs } from "@/lib/time";
 import { useDecide, useDeleteFrames, useReopen, useRequestDetail } from "@/queries/seller";
 import { DecisionPanel, type DecisionDraft } from "./DecisionPanel";
 import { VerdictSummary } from "./VerdictSummary";
@@ -17,6 +18,36 @@ import { VerdictSummary } from "./VerdictSummary";
 const OUTCOME_VI = { pass: "Đạt", fail: "Không đạt", unclear: "Chưa rõ", late: "Quá hạn" } as const;
 
 const NoPhotoBadge = () => <Badge variant="secondary">Không cần chụp</Badge>;
+
+/** Answer of endpoint 15 when the request just went back to assessing for the reassessment (P1). */
+const REASSESSING_VI = "Đang thẩm định lại, vui lòng quyết định sau";
+
+/**
+ * (P1) Banner while the buyer may still photograph an extra beat. The countdown uses the device clock and is for show
+ * only: at 0 the page reads endpoint 14 again, which has already moved the request to its final state.
+ */
+function AwaitingExtraBanner({ deadlineAt, onExpire }: { deadlineAt: string | null; onExpire: () => void }) {
+  const ms = useRemainingMs(deadlineAt, deviceClock);
+  useEffect(() => {
+    if (deadlineAt && ms === 0) onExpire();
+  }, [deadlineAt, ms, onExpire]);
+  return (
+    <Alert tone="warning">
+      <span data-testid="awaiting-extra-banner">
+        Đang chờ người mua chụp thêm
+        {deadlineAt && (
+          <>
+            {" "}
+            · còn lại{" "}
+            <span className="font-mono tabular-nums" role="timer">
+              {formatMmSs(ms)}
+            </span>
+          </>
+        )}
+      </span>
+    </Alert>
+  );
+}
 
 /** One card per item: reference photos, complaint, verdict with the 4×4 grid on its evidence, decision. */
 function ItemCard({
@@ -75,6 +106,11 @@ function ItemCard({
           )}
         </div>
         <div className="flex flex-col gap-4">
+          {item.extra_beat && (
+            <p className="rounded-xl border border-amber-200/80 bg-amber-50/80 px-3 py-2 text-sm text-amber-950 dark:border-amber-900/50 dark:bg-amber-950/40 dark:text-amber-200" data-testid="extra-beat-line">
+              Đã mời chụp thêm để làm rõ: <strong>{SIGNAL_VI[item.extra_beat.target_signal]}</strong> · {EXTRA_BEAT_STATUS_VI[item.extra_beat.status]}
+            </p>
+          )}
           <VerdictSummary item={item} onRef={(image, cell) => setFocus(focus?.image === image && focus.cell === cell ? null : { image, cell })} />
           <DecisionPanel item={item} status={status} value={draft} onChange={onDraft} />
         </div>
@@ -91,6 +127,8 @@ export default function VerdictPage() {
   const reopen = useReopen(id);
   const del = useDeleteFrames(id);
   const [drafts, setDrafts] = useState<Record<string, DecisionDraft>>({});
+  const refetch = q.refetch;
+  const reload = useCallback(() => void refetch(), [refetch]);
   if (q.isPending) return <p className="p-6 text-center text-sm text-slate-500">Đang tải…</p>;
   if (q.isError) return <Alert tone="error">{errorMessageVi(q.error)}</Alert>;
   const d = q.data;
@@ -107,7 +145,13 @@ export default function VerdictPage() {
   const send = () =>
     decide.mutate(
       { items: picked.map((i) => ({ item_id: i.item_id, decision: drafts[i.item_id]!.decision, note: drafts[i.item_id]!.note.trim() || null })) },
-      { onSuccess: () => setDrafts({}) },
+      {
+        onSuccess: () => setDrafts({}),
+        // The request may have gone back to assessing (reassessment) just before: read it again, keep the drafts and notes.
+        onError: (e) => {
+          if (isApiError(e, "invalid_state")) reload();
+        },
+      },
     );
   return (
     <div className="animate-fade-in flex flex-col gap-4">
@@ -129,7 +173,8 @@ export default function VerdictPage() {
           <p className="text-slate-500 dark:text-slate-400">
             Trạng thái: {REQUEST_STATUS_VI[d.status]} · {d.items.length} món · gửi lúc {new Date(d.created_at).toLocaleString("vi-VN")}
           </p>
-          {(d.status === "assessing" || d.status === "awaiting_extra") && <Alert tone="info">Đang thẩm định… trang tự cập nhật.</Alert>}
+          {d.status === "assessing" && <Alert tone="info">Đang thẩm định… trang tự cập nhật.</Alert>}
+          {d.status === "awaiting_extra" && <AwaitingExtraBanner deadlineAt={d.extra_deadline_at ?? null} onExpire={reload} />}
           {d.status === "needs_human" && <Alert tone="warning">Cần người xem: thẩm định tự động không xong, bạn xem ảnh và tự quyết định.</Alert>}
           <div className="flex flex-col gap-1.5">
             <p className="font-medium text-slate-900 dark:text-slate-100">Yêu cầu gồm {d.items.length} món:</p>
@@ -169,7 +214,7 @@ export default function VerdictPage() {
           <span className="text-sm font-medium text-slate-800 dark:text-slate-200">
             {picked.map((i) => `${labelOf(i.item_id)}: ${DECISION_VI[drafts[i.item_id]!.decision]}`).join(" · ")}
           </span>
-          {decide.isError && <Alert tone="error">{errorMessageVi(decide.error)}</Alert>}
+          {decide.isError && <Alert tone="error">{isApiError(decide.error, "invalid_state") ? REASSESSING_VI : errorMessageVi(decide.error)}</Alert>}
           <span className="ml-auto flex gap-2">
             <Button variant="outline" onClick={() => setDrafts({})} disabled={decide.isPending}>
               Bỏ chọn
@@ -239,7 +284,7 @@ export default function VerdictPage() {
           <ol className="flex flex-col gap-1.5 text-xs text-slate-600 dark:text-slate-400">
             {d.log.map((l, i) => (
               <li key={i}>
-                <span className="tabular-nums">{new Date(l.at).toLocaleString("vi-VN")}</span> · {l.detail_vi}
+                <span className="tabular-nums">{new Date(l.at).toLocaleString("vi-VN")}</span> · {l.detail_vi ?? LOG_ACTION_VI[l.action]}
               </li>
             ))}
           </ol>

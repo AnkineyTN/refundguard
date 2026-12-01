@@ -7,6 +7,7 @@ import type {
   CaptureMeta,
   ComplaintGroup,
   DecisionView,
+  ExtraBeatView,
   LogEntry,
   ItemId,
   RequestLabel,
@@ -26,6 +27,7 @@ export const SCENARIOS = [
   "wrong_item",
   "virtual_camera",
   "assess_failed",
+  "extra_beat",
 ] as const;
 export type Scenario = (typeof SCENARIOS)[number];
 
@@ -38,6 +40,7 @@ export const SCENARIO_VI: Record<Scenario, string> = {
   wrong_item: "Sai mẫu, sai màu",
   virtual_camera: "Camera ảo → Nghi giả",
   assess_failed: "Thẩm định lỗi → Chờ người xem",
+  extra_beat: "Cần thêm bằng chứng, mời chụp thêm",
 };
 
 /** Per-call context: the mock server clock, randomness and the origin used for absolute URLs. */
@@ -122,7 +125,7 @@ export interface MockAttempt {
 
 export interface MockBeat {
   index: number;
-  role: "overview" | "closeup" | "rotate";
+  role: "overview" | "closeup" | "rotate" | "extra";
   template_id: string;
   /** Units this beat shows: up to 4 for an overview, one otherwise. */
   item_ids: ItemId[];
@@ -153,6 +156,8 @@ export interface MockRequestItem extends MockOrderItem {
   trust_score: number | null;
   verdict: Verdict | null;
   decision: DecisionView | null;
+  /** (P1) The extra beat of this line, if one was issued (requests.items[].extra of docs/contracts/data.md). */
+  extra?: ExtraBeatView | null;
 }
 
 export interface MockRequest {
@@ -167,6 +172,10 @@ export interface MockRequest {
   is_sample: boolean;
   scenario: Scenario;
   assess_ready_at: number | null;
+  /** (P1) End of the invitation to photograph more; set while awaiting_extra. */
+  extra_deadline_at?: number | null;
+  /** (P1) The pending assessment is the reassessment after the extra beats (never issues extra beats again). */
+  reassess?: boolean;
   log: LogEntry[];
 }
 
@@ -196,6 +205,10 @@ export const LIMITS = {
   framesPerBeat: 3,
   handoffTtlMs: 10 * 60_000,
   verdictLatencyMs: { normal: 20_000, fast: 2_000 },
+  /** (P1) EXTRA_BEAT_WINDOW_S of the API: 10 minutes from the first verdict. */
+  extraWindowMs: 10 * 60_000,
+  /** (P1) The pipeline issues extra beats only when the session has at least this long left. */
+  extraMinSessionLeftMs: 60_000,
 } as const;
 
 export const iso = (ms: number): string => new Date(ms).toISOString();

@@ -28,13 +28,19 @@ export function DecisionPanel({
   value: DecisionDraft | null;
   onChange: (next: DecisionDraft | null) => void;
 }) {
-  if (status === "assessing" || status === "awaiting_extra") return <Alert tone="info">Đang thẩm định… trang tự cập nhật.</Alert>;
+  if (status === "assessing") return <Alert tone="info">Đang thẩm định… trang tự cập nhật.</Alert>;
   if (status === "capturing") return <Alert tone="info">Người mua đang chụp.</Alert>;
-  if (status !== "ready" && status !== "needs_human") return null;
+  // (P1) awaiting_extra already has the first verdict, so the seller can decide now (AGENTS rule 11).
+  if (status !== "ready" && status !== "needs_human" && status !== "awaiting_extra") return null;
   const drafts = item.verdict?.reply_drafts;
   return (
     <div className="flex flex-col gap-3" data-testid={`decision-panel-${item.item_id}`}>
       {status === "needs_human" && <Alert tone="warning">Thẩm định tự động không xong. Bạn xem ảnh và tự quyết định.</Alert>}
+      {status === "awaiting_extra" && (
+        <p className="text-xs font-medium text-amber-700 dark:text-amber-400" data-testid="extra-cancel-note">
+          Quyết định bây giờ sẽ hủy nhịp chụp thêm
+        </p>
+      )}
       {drafts && (
         <div className="flex flex-col gap-2">
           <p className="text-sm font-semibold text-slate-900 dark:text-slate-100">Tin nhắn soạn sẵn</p>

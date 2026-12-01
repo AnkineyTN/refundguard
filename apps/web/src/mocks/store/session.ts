@@ -5,10 +5,24 @@ import type {
   BeatView,
   BuyerSession,
   NextBeatRequest,
+  SignalKey,
 } from "@refundguard/contracts/types";
 import { isVirtualCameraLabel } from "@/camera/metaCollector";
-import { drawParams, FAIL_HINT_VI, renderInstruction } from "./catalog";
-import { addLog, iso, LIMITS, MockError, photoItems, type Ctx, type MockAttempt, type MockBeat, type MockRequestItem, type MockSession, type MockState } from "./state";
+import { drawParams, extraTemplateFor, FAIL_HINT_VI, renderInstruction } from "./catalog";
+import {
+  addLog,
+  iso,
+  LIMITS,
+  MockError,
+  photoItems,
+  type Ctx,
+  type MockAttempt,
+  type MockBeat,
+  type MockRequest,
+  type MockRequestItem,
+  type MockSession,
+  type MockState,
+} from "./state";
 
 const BUSY_HINT_VI = "Hệ thống đang bận";
 const LATE_HINT_VI = "Đã quá thời gian cho nhịp này. Chụp lại nhanh hơn nhé.";
@@ -105,7 +119,19 @@ function close(state: MockState, ctx: Ctx, s: MockSession, beat: MockBeat, a: Mo
   beat.retry = null;
   const req = state.requests[s.request_id]!;
   addLog(req, ctx, "system", "beat_completed", `Nhịp ${beat.index}: ${beat.status === "passed" ? "đạt" : "không đạt"}.`);
+  if (beat.role === "extra") {
+    for (const item of req.items) if (item.extra?.beat_index === beat.index) item.extra.status = "done";
+  }
   if (!isComplete(s)) return { next: "next_beat", attemptsLeft };
+  if (beat.role === "extra") {
+    // Exit (a) of data.md "Nhịp bổ sung (P1)": every extra beat is done, so the session completes and the photographed lines are reassessed.
+    req.status = "assessing";
+    req.reassess = true;
+    req.extra_deadline_at = null;
+    req.assess_ready_at = ctx.now + LIMITS.verdictLatencyMs[state.settings.latency];
+    addLog(req, ctx, "system", "capture_completed", "Người mua chụp xong nhịp bổ sung.");
+    return { next: "done", attemptsLeft };
+  }
   req.status = "assessing";
   req.assess_ready_at = ctx.now + LIMITS.verdictLatencyMs[state.settings.latency];
   addLog(req, ctx, "system", "capture_completed", `Người mua chụp xong ${s.beats.length} nhịp.`);
@@ -157,6 +183,8 @@ export function nextBeat(state: MockState, ctx: Ctx, requestId: string, dev: str
 
 function openAttempt(s: MockSession, index: number): { beat: MockBeat; a: MockAttempt } {
   const beat = current(s);
+  // No beat left and the index is an extra beat (closed, or gone because the seller decided or the 10 minutes ran out): the extra phase is over.
+  if (!beat && !s.beats.some((b) => b.index === index && b.role !== "extra")) throw new MockError(409, "session_complete", "Bạn đã chụp xong.");
   if (!beat || index < beat.index) throw new MockError(410, "beat_closed", "Nhịp này đã đóng.");
   const a = lastAttempt(beat);
   if (index > beat.index || !a) throw new MockError(409, "beat_not_ready", "Nhịp này chưa tới lượt.");
@@ -242,15 +270,81 @@ export function completeBeat(state: MockState, ctx: Ctx, requestId: string, dev:
 /** Endpoint 21. */
 export function getSession(state: MockState, ctx: Ctx, requestId: string, dev: string): BuyerSession {
   const s = sessionFor(state, ctx, requestId, dev);
+  const req = state.requests[requestId]!;
   const beat = current(s);
   const last = beat && lastAttempt(beat);
   const open = beat && last && last.outcome === null && ctx.now <= last.deadline_at + LIMITS.uploadGraceMs;
+  // Only the extra_beat scenario behaves like the server with EXTRA_BEAT_ENABLED on; every other one stays as with the flag off.
+  const p1 = req.scenario === "extra_beat";
+  const extraPending = req.status === "awaiting_extra" && s.beats.some((b) => b.role === "extra" && (b.status === "pending" || b.status === "issued"));
+  const status: BuyerSession["status"] = extraPending ? "extra_pending" : !isComplete(s) ? "open" : p1 && req.status === "assessing" && !req.reassess ? "assessing" : "complete";
+  const p1Fields: Partial<BuyerSession> = p1
+    ? {
+        extra_expires_at: extraPending && req.extra_deadline_at != null ? iso(req.extra_deadline_at) : null,
+        extra_items: extraPending ? req.items.filter((i) => i.extra?.status === "pending").map((i) => ({ item_label: i.item_label, quantity: i.quantity })) : [],
+        server_now: iso(ctx.now),
+      }
+    : {};
   return {
-    status: isComplete(s) ? "complete" : "open",
+    ...p1Fields,
+    status,
     capture_expires_at: iso(s.expires_at),
     // Every photographed line in request order: nothing here says which one gets the rotate beat.
     items: photoItems(state.requests[requestId]!).map((i) => ({ item_label: i.item_label, quantity: i.quantity })),
     beats: s.beats.map((b) => ({ index: b.index, status: b.status })),
     current_beat: open ? view(state, s, beat, last, ctx) : null,
   };
+}
+
+/**
+ * (P1) After the first verdicts: one extra beat for each line labelled need_more_evidence, numbered after the last beat
+ * (docs/contracts/api.md "Nhịp bổ sung trong pipeline"). Returns false when no line gets one.
+ */
+export function issueExtraBeats(state: MockState, ctx: Ctx, req: MockRequest, s: MockSession): boolean {
+  if (s.expires_at - ctx.now < LIMITS.extraMinSessionLeftMs) return false;
+  const target: SignalKey = "damage_consistency";
+  const templateId = extraTemplateFor(target);
+  if (!templateId) return false;
+  let index = s.beats.length + 1;
+  for (const item of photoItems(req)) {
+    if (item.label !== "need_more_evidence") continue;
+    s.beats.push({ index, role: "extra", template_id: templateId, item_ids: [item.item_id], status: "pending", attempts: [], retry: null, busy_used: false });
+    item.extra = { status: "pending", target_signal: target, beat_index: index };
+    addLog(req, ctx, "system", "extra_beat_requested", `${item.item_label}: mời người mua chụp thêm 1 nhịp.`);
+    index++;
+  }
+  if (!req.items.some((i) => i.extra?.status === "pending")) return false;
+  req.extra_deadline_at = Math.min(ctx.now + LIMITS.extraWindowMs, s.expires_at);
+  req.status = "awaiting_extra";
+  return true;
+}
+
+/**
+ * (P1) Ends the extra phase without the buyer finishing it: exit (b) when the 10 minutes run out, exit (c) when the
+ * seller decides or reopens first (docs/contracts/data.md "Nhịp bổ sung (P1)"). Pending lines become expired or
+ * cancelled and the session completes; expired with a photographed line goes back to assessing for the reassessment.
+ */
+export function endExtraPhase(state: MockState, ctx: Ctx, req: MockRequest, how: "expired" | "cancelled"): void {
+  const s = state.sessions[req.request_id];
+  const ended = new Set<number>();
+  for (const item of req.items) {
+    if (item.extra?.status !== "pending") continue;
+    item.extra.status = how;
+    ended.add(item.extra.beat_index);
+    if (how === "expired") addLog(req, ctx, "system", "extra_beat_expired", `${item.item_label}: hết hạn, người mua không chụp thêm.`);
+    else addLog(req, ctx, "seller", "extra_beat_cancelled", `${item.item_label}: hủy nhịp chụp thêm vì người bán đã quyết định.`);
+  }
+  if (s) {
+    // Beats never issued disappear; one in progress is closed, so its next upload or completion gets session_complete.
+    s.beats = s.beats.filter((b) => !(ended.has(b.index) && b.attempts.length === 0));
+    for (const b of s.beats) if (ended.has(b.index)) b.status = "failed";
+  }
+  req.extra_deadline_at = null;
+  if (how === "expired" && req.items.some((i) => i.extra?.status === "done")) {
+    req.status = "assessing";
+    req.reassess = true;
+    req.assess_ready_at = ctx.now + LIMITS.verdictLatencyMs[state.settings.latency];
+  } else {
+    req.status = "ready";
+  }
 }
