@@ -29,7 +29,8 @@ describe("verdicts by scenario", () => {
   it.each(SCENARIOS.filter((s) => s !== "not_verifiable" && s !== "assess_failed"))("%s verdict validates", (s) => {
     const req = finished(s);
     const item = req.items[0]!;
-    expect(req.status).toBe("ready");
+    // extra_beat stops at the first verdict and waits for the extra beat (P1).
+    expect(req.status).toBe(s === "extra_beat" ? "awaiting_extra" : "ready");
     expect(contractErrors("verdict", item.verdict)).toEqual([]);
     expect(item.label).toBe(item.verdict!.label);
     expect(item.verdict).toMatchObject({ request_id: req.request_id, item_id: "i1" });

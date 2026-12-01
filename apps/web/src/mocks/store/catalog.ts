@@ -1,13 +1,13 @@
-import type { BeatCatalog, BeatParams, BeatTemplate, ItemId, WrongItemKind } from "@refundguard/contracts/types";
+import type { BeatCatalog, BeatParams, BeatTemplate, ItemId, SignalKey, WrongItemKind } from "@refundguard/contracts/types";
 import type { Rng } from "./rng";
 import type { MockBeat } from "./state";
 
 /**
- * Copy of services/ai/app/challenge/catalog.json (catalog-2026-11-30) so the mock shows the same sentences as the
+ * Copy of services/ai/app/challenge/catalog.json (catalog-2026-12-01) so the mock shows the same sentences as the
  * real challenge builder. The web app never imports services/ai; update this copy when the catalog changes.
  */
 export const MOCK_CATALOG: BeatCatalog = {
-  catalog_version: "catalog-2026-11-30",
+  catalog_version: "catalog-2026-12-01",
   code_instruction_vi: "Viết số {code} lên một tờ giấy và đặt tờ giấy trong khung.",
   templates: [
     {
@@ -46,7 +46,47 @@ export const MOCK_CATALOG: BeatCatalog = {
       must_see_en: "Change of angle. The item is turned toward the requested side so the view differs clearly from the closeup, it is still the same object, and the spot the buyer complains about stays in the frame.",
       measured_accuracy_pct: null,
     },
-  ],
+    {
+      id: "extra_same_object",
+      role: "extra",
+      wrong_item_kind: null,
+      random_params: ["fingers", "hand_side"],
+      instruction_vi: "Để cả {product_name} trong khung, thấy rõ {damage_location_vi}, giơ {fingers} ngón tay bên {hand_side_vi}.",
+      must_see_en: "Extra shot in one continuous scene. The whole item is inside the frame, none of it cut by the edge. For a damage complaint, the damaged spot is also clearly visible on the item in the same frame. A hand next to the item shows exactly the requested number of fingers, on the requested side of the item: left or right as seen from the camera (the left of the image is left). It must be the same physical object as in the closeup.",
+      measured_accuracy_pct: null,
+      target_signal: "same_object",
+    },
+    {
+      id: "extra_damage_angle",
+      role: "extra",
+      wrong_item_kind: null,
+      random_params: ["rotate"],
+      instruction_vi: "Nghiêng {product_name} sang {rotate_vi} để thấy {damage_location_vi} từ một góc khác, vẫn giữ vật trong khung.",
+      must_see_en: "Extra shot of the damage from another angle. The item is tilted or turned toward the requested side so the view differs clearly from the closeup, it is still the same physical object, and the spot the buyer complains about stays in the frame.",
+      measured_accuracy_pct: null,
+      target_signal: "damage_consistency",
+    },
+    {
+      id: "extra_reference_view",
+      role: "extra",
+      wrong_item_kind: null,
+      random_params: ["fingers", "hand_side"],
+      instruction_vi: "Quay mặt có logo hoặc nhãn của {product_name} về phía máy, để cả món trong khung, giơ {fingers} ngón tay bên {hand_side_vi}.",
+      must_see_en: "Extra shot of the item with the side that has its logo or label turned toward the camera. A hand next to the item shows exactly the requested number of fingers, on the requested side of the item: left or right as seen from the camera (the left of the image is left).",
+      measured_accuracy_pct: null,
+      target_signal: "reference_match",
+    },
+    {
+      id: "extra_claim_point",
+      role: "extra",
+      wrong_item_kind: null,
+      random_params: ["point_from"],
+      instruction_vi: "Dùng ngón trỏ chỉ thẳng vào {damage_location_vi} của {product_name} từ {point_from_vi}, giữ máy gần cho rõ nét.",
+      must_see_en: "Extra close shot. One index finger points straight at the exact spot the buyer names in the complaint (the damage, or the part that differs from the order), coming from the requested direction, and that spot is sharp and clearly visible.",
+      measured_accuracy_pct: null,
+      target_signal: "claim_match",
+    },
+  ]
 };
 
 const HAND_SIDE_VI = { left: "trái", right: "phải" } as const;
@@ -64,6 +104,11 @@ export function template(id: string): BeatTemplate {
 export function templateFor(role: MockBeat["role"], kind: WrongItemKind | null = null): string {
   const ofRole = MOCK_CATALOG.templates.filter((t) => t.role === role);
   return (ofRole.find((t) => kind !== null && t.wrong_item_kind === kind) ?? ofRole.find((t) => t.wrong_item_kind === null)!).id;
+}
+
+/** (P1) The extra template aimed at a signal (code maps the weakest signal to it, docs/contracts/ai.md §6a). */
+export function extraTemplateFor(signal: SignalKey): string | null {
+  return MOCK_CATALOG.templates.find((t) => t.role === "extra" && t.target_signal === signal)?.id ?? null;
 }
 
 /** Draws the random part of a beat; `avoid` forces at least one value to differ (attempt 2). */
@@ -123,4 +168,8 @@ export const FAIL_HINT_VI: Record<string, string> = {
   closeup_point: "Chưa thấy ngón tay chỉ vào chỗ hỏng. Đưa ngón trỏ sát chỗ hỏng hơn.",
   size_label: "Chưa đọc được nhãn cỡ. Đưa máy lại gần nhãn hơn.",
   rotate_view: "Góc nhìn chưa đổi. Xoay sản phẩm đúng hướng rồi chụp lại.",
+  extra_same_object: "Chưa thấy cả món và số ngón tay trong cùng khung. Lùi máy ra rồi chụp lại.",
+  extra_damage_angle: "Góc nhìn chưa đổi hoặc chỗ hỏng ra khỏi khung. Nghiêng món đúng hướng rồi chụp lại.",
+  extra_reference_view: "Chưa thấy mặt có logo hoặc nhãn. Quay mặt đó về phía máy rồi chụp lại.",
+  extra_claim_point: "Chưa thấy ngón trỏ chỉ vào đúng chỗ khiếu nại. Đưa máy lại gần hơn.",
 };

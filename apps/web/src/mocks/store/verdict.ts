@@ -1,6 +1,6 @@
 import type { EvidenceImage, HardRule, ImageSlot, Signal, Verdict, VerdictLabel } from "@refundguard/contracts/types";
 import trustedExample from "../../../../../contracts/examples/valid/verdict.trusted.json";
-import { frameKey } from "./session";
+import { endExtraPhase, frameKey, issueExtraBeats } from "./session";
 import { addLog, iso, photoItems, type Ctx, type MockBeat, type MockProduct, type MockRequest, type MockRequestItem, type MockSession, type MockState, type Scenario } from "./state";
 
 /**
@@ -53,6 +53,24 @@ const VARIANTS: Record<Exclude<Scenario, "not_verifiable" | "assess_failed">, Va
     hard_rules: [{ code: "virtual_camera", message_vi: "Nhãn thiết bị camera cho thấy camera ảo (OBS Virtual Camera)." }],
     signals: { capture_integrity: { status: "fail", explanation_vi: "Nhãn camera là \"OBS Virtual Camera\", không phải camera của điện thoại." } },
   },
+  extra_beat: {
+    label: "need_more_evidence",
+    trust_score: 55,
+    suggested_action: "request_more_evidence",
+    summary_vi: "Các nhịp đều đạt, nhưng chỗ hỏng chỉ thấy rõ ở một góc nên chưa chắc vết hỏng nhất quán.",
+    hard_rules: [],
+    signals: { damage_consistency: { status: "unclear", explanation_vi: "Chỗ hỏng chỉ thấy rõ ở cận cảnh; ảnh đổi góc không thấy rõ." } },
+  },
+};
+
+/** (P1) Verdict after the reassessment of a line with its extra beat (mock: the extra beat settles the doubt). */
+const REASSESSED: Variant = {
+  label: "trusted",
+  trust_score: 84,
+  suggested_action: "refund",
+  summary_vi: "Nhịp chụp thêm thấy rõ chỗ hỏng từ góc khác; bằng chứng nhất quán.",
+  hard_rules: [],
+  signals: { damage_consistency: { status: "pass", explanation_vi: "Ảnh chụp thêm thấy cùng vết hỏng từ một góc khác." } },
 };
 
 /** Best frame of a beat for this item: the middle frame of the passing (else last) attempt. */
@@ -69,7 +87,7 @@ function evidenceFor(req: MockRequest, item: MockRequestItem, session: MockSessi
   const out: EvidenceImage[] = [];
   const beats = session?.beats ?? [];
   const find = (role: MockBeat["role"], id: string) => beats.find((b) => b.role === role && b.item_ids.includes(id));
-  for (const role of ["overview", "closeup", "rotate"] as const) {
+  for (const role of ["overview", "closeup", "rotate", "extra"] as const) {
     const beat = find(role, item.item_id);
     if (beat) out.push({ slot: role, s3_key: beatFrame(req, beat) });
   }
@@ -83,7 +101,14 @@ function variantFor(scenario: Scenario): Variant | null {
   return scenario in VARIANTS ? VARIANTS[scenario as keyof typeof VARIANTS] : null;
 }
 
-export function buildVerdict(req: MockRequest, item: MockRequestItem, session: MockSession | undefined, products: MockProduct[], scenario: Scenario): Verdict {
+export function buildVerdict(
+  req: MockRequest,
+  item: MockRequestItem,
+  session: MockSession | undefined,
+  products: MockProduct[],
+  scenario: Scenario,
+  override?: Variant,
+): Verdict {
   const v: Verdict = structuredClone(base);
   v.request_id = req.request_id;
   v.item_id = item.item_id;
@@ -93,7 +118,7 @@ export function buildVerdict(req: MockRequest, item: MockRequestItem, session: M
   v.evidence_images = evidenceFor(req, item, session, products);
   const slots = new Set(v.evidence_images.map((e) => e.slot));
   v.signals = v.signals.map((s) => ({ ...s, grid_refs: s.grid_refs.filter((g) => slots.has(g.image)) }));
-  const variant = variantFor(scenario);
+  const variant = override ?? variantFor(scenario);
   if (variant) {
     v.label = variant.label;
     v.trust_score = variant.trust_score;
@@ -108,6 +133,8 @@ export function buildVerdict(req: MockRequest, item: MockRequestItem, session: M
 /** Applies verdicts whose (mock) assessment time has passed. Call before reading requests. */
 export function settle(state: MockState, ctx: Ctx): void {
   for (const req of Object.values(state.requests)) {
+    // (P1) The 10 minutes are checked before every read, like the API does (data.md "Hạn 10 phút").
+    if (req.status === "awaiting_extra" && req.extra_deadline_at != null && ctx.now > req.extra_deadline_at) endExtraPhase(state, ctx, req, "expired");
     if (req.status !== "assessing" || req.assess_ready_at === null || ctx.now < req.assess_ready_at) continue;
     req.assess_ready_at = null;
     if (req.scenario === "assess_failed") {
@@ -116,12 +143,26 @@ export function settle(state: MockState, ctx: Ctx): void {
       continue;
     }
     const session = state.sessions[req.request_id];
+    if (req.reassess) {
+      // Only the lines whose extra beat was photographed; the others keep their first verdict. Never a second extra beat.
+      req.reassess = false;
+      for (const item of photoItems(req)) {
+        if (item.extra?.status !== "done") continue;
+        item.verdict = buildVerdict(req, item, session, state.products, req.scenario, REASSESSED);
+        item.label = item.verdict.label;
+        item.trust_score = item.verdict.trust_score;
+        addLog(req, ctx, "agent", "assessment_ready", `${item.item_label} (thẩm định lại): ${item.verdict.summary_vi}`);
+      }
+      req.status = "ready";
+      continue;
+    }
     for (const item of photoItems(req)) {
       item.verdict = buildVerdict(req, item, session, state.products, req.scenario);
       item.label = item.verdict.label;
       item.trust_score = item.verdict.trust_score;
       addLog(req, ctx, "agent", "assessment_ready", `${item.item_label}: ${item.verdict.summary_vi}`);
     }
+    if (req.scenario === "extra_beat" && session && issueExtraBeats(state, ctx, req, session)) continue;
     req.status = "ready";
   }
 }

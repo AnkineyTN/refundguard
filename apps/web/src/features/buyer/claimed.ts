@@ -32,3 +32,7 @@ export function capturedFrom(state: unknown): boolean {
 
 /** "Bánh x3, Cốc x1" for the lines just sent. */
 export const claimedLabels = (claimed: readonly ClaimedLine[]): string[] => claimed.map(lineLabel);
+
+/** (P1) "Bình gốm x3, Cốc": the lines waiting for an extra beat, " x{quantity}" only above 1 (docs/12-ui-extra-beat.md §2.1). */
+export const extraItemsText = (items: readonly { item_label: string; quantity: number }[]): string =>
+  items.map((i) => (i.quantity > 1 ? `${i.item_label} x${i.quantity}` : i.item_label)).join(", ");

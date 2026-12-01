@@ -11,6 +11,7 @@ import type {
 } from "@refundguard/contracts/types";
 import { DECISION_VI } from "@/lib/sellerLabels";
 import { normalizeOrderCode } from "./lookup";
+import { endExtraPhase } from "./session";
 import {
   absUrl,
   addLog,
@@ -146,6 +147,7 @@ function itemView(state: MockState, ctx: Ctx, r: MockRequest, i: MockRequestItem
     trust_score: i.trust_score,
     evidence_images: evidence,
     decision: i.decision,
+    ...(i.extra !== undefined ? { extra_beat: i.extra } : {}),
   };
 }
 
@@ -184,6 +186,7 @@ export function requestDetail(state: MockState, ctx: Ctx, shopId: string, reques
     capture,
     frames_deleted: r.frames_deleted,
     log: r.log,
+    ...(r.extra_deadline_at !== undefined ? { extra_deadline_at: r.extra_deadline_at === null ? null : iso(r.extra_deadline_at) } : {}),
   };
 }
 
@@ -193,7 +196,7 @@ export function requestDetail(state: MockState, ctx: Ctx, shopId: string, reques
  */
 export function decide(state: MockState, ctx: Ctx, shopId: string, requestId: string, body: DecisionRequest): RequestDetail {
   const r = own(state, shopId, requestId);
-  if (r.status !== "ready" && r.status !== "needs_human") throw new MockError(409, "invalid_state", "Yêu cầu chưa có kết luận để quyết định.");
+  if (r.status !== "ready" && r.status !== "needs_human" && r.status !== "awaiting_extra") throw new MockError(409, "invalid_state", "Yêu cầu chưa có kết luận để quyết định.");
   const ids = body.items.map((d) => d.item_id);
   const bad = body.items.findIndex((d, n) => ids.indexOf(d.item_id) !== n || !r.items.some((i) => i.item_id === d.item_id));
   if (bad >= 0) {
@@ -201,6 +204,8 @@ export function decide(state: MockState, ctx: Ctx, shopId: string, requestId: st
       fields: [{ field: `items.${bad}.item_id`, message_vi: "Món này trùng hoặc không thuộc yêu cầu." }],
     });
   }
+  // (P1) Deciding while awaiting_extra ends the extra phase first (exit (c) of data.md): pending lines are cancelled.
+  if (r.status === "awaiting_extra") endExtraPhase(state, ctx, r, "cancelled");
   for (const d of body.items) {
     const item = r.items.find((i) => i.item_id === d.item_id)!;
     item.decision = { decision: d.decision, note: d.note, decided_at: iso(ctx.now) };
@@ -213,6 +218,7 @@ export function decide(state: MockState, ctx: Ctx, shopId: string, requestId: st
 export function reopen(state: MockState, ctx: Ctx, shopId: string, requestId: string): RequestDetail {
   const r = own(state, shopId, requestId);
   if (r.status === "reopened") throw new MockError(409, "invalid_state", "Yêu cầu này đã được mở lại.");
+  if (r.status === "awaiting_extra") endExtraPhase(state, ctx, r, "cancelled");
   r.status = "reopened";
   const order = state.orders.find((o) => o.shop_id === shopId && o.order_code === r.order_code);
   for (const i of r.items) if (order && order.active_requests[i.item_id] === requestId) delete order.active_requests[i.item_id];

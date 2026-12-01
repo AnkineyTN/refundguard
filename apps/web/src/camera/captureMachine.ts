@@ -29,7 +29,9 @@ export type CaptureEvent =
   /** Past deadline + 5 s: the old beat is gone until beats/next answers. */
   | { type: "BEAT_EXPIRED"; message: string }
   | { type: "ENDED"; reason: EndReason; message?: string }
-  | { type: "COMPLETED" };
+  | { type: "COMPLETED" }
+  /** (P1) Back to idle with the camera off: the first beats are done and the extra beat phase may follow. */
+  | { type: "RESET" };
 
 export const initialCapture: CaptureState = {
   phase: "idle",
@@ -87,5 +89,7 @@ export function captureReducer(s: CaptureState, e: CaptureEvent): CaptureState {
       return { ...s, phase: "ended", ended: e.reason, error: e.message ?? null };
     case "COMPLETED":
       return { ...s, phase: "done" };
+    case "RESET":
+      return initialCapture;
   }
 }
