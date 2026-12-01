@@ -75,6 +75,7 @@ Mọi khóa đều kiểu chuỗi (`S`).
 | `classification_source`, `prompt_version` | Nguồn (`model` \| `fallback`) và phiên bản prompt của lần phân loại |
 | `status`, `label`, `trust_score` | Trạng thái; nhãn tệ nhất và điểm thấp nhất trong các món, dùng để xếp hộp yêu cầu |
 | `assess_tier`, `cost_estimate_micros` | Hạng thẩm định và ước tính chi phí, chốt lúc gửi yêu cầu (`api.md`, bước gửi yêu cầu) |
+| `llm_cost_micros`, `llm_calls` | Chi phí thật (micro-USD) và số lần gọi mô hình của riêng yêu cầu này, cộng dồn mọi lần gọi hàm AI: `classify`, `check_beat` (kể cả lần thử không được tính) và `assess`, kể cả lần gọi lỗi có `llm_usage`. Xem bên dưới bảng |
 | `capture` | Bản tóm tắt các nhịp (3–15) cho trang kết luận (14), dạng `CaptureBeatView`, với khung hình `{frame_index, s3_key}` thay cho `{frame_index, url}`. Không phải nguồn: xem "Dữ liệu chụp" dưới bảng `capture_sessions` |
 | `frames_deleted`, `is_sample` | Cờ |
 | `created_at`, `updated_at`, `capture_expires_at`, `assessed_at` | Thời điểm |
@@ -84,6 +85,10 @@ Mọi khóa đều kiểu chuỗi (`S`).
   2. Put `requests` với `attribute_not_exists(request_id)`.
   3. Put `capture_sessions`, chỉ khi có món nhóm (a) hoặc (b).
 - Item lớn nhất (10 món, 14 nhịp) khoảng 150 KB, dưới giới hạn 400 KB của DynamoDB.
+- **Chi phí theo yêu cầu (A6b2):** mỗi lần gọi hàm AI, ngoài `ADD` vào `cost#<ngày>` (bảng `counters`), API còn `ADD llm_cost_micros :c, llm_calls :n` vào hàng `requests` của yêu cầu, với điều kiện `attribute_exists(request_id)` để không tạo hàng nửa vời.
+  - `classify` chạy trước khi có hàng, nên chi phí của nó là giá trị ban đầu của `llm_cost_micros` và `llm_calls` trong Put của giao dịch tạo yêu cầu. Lần `classify` lỗi không tạo yêu cầu nên chỉ vào bộ đếm ngày.
+  - Lỗi khi ghi chi phí theo yêu cầu chỉ được ghi log `cost_per_request_failed`, không làm hỏng luồng chính. Hàng cũ (và hàng mẫu của C5) không có hai thuộc tính này: coi là 0.
+  - Dùng cho `services/api/scripts/export_eval.py` (cột `llm_cost_usd`, `llm_calls` của `timing.csv`); không thuộc `contracts/` và không trả ra qua API.
 
 ### `capture_sessions`
 

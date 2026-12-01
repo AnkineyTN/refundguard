@@ -200,9 +200,9 @@ def _assess(client: AiClient, request: AiAssessRequest) -> _Answer:
     return _Answer(answer, usage, None)
 
 
-def _count_cost(usage: list[LlmUsage], request_id: str) -> None:
+def _count_cost(usage: list[LlmUsage], shop_id: str, request_id: str) -> None:
     try:
-        cost.add_usage(usage)
+        cost.add_usage(usage, shop_id=shop_id, request_id=request_id)
     except Exception as error:  # noqa: BLE001  the counter is lost for this call; the verdict is not
         logger.error("cost_write_failed request_id=%s type=%s", request_id, type(error).__name__)
 
@@ -342,7 +342,7 @@ def _run(shop_id: str, request_id: str, context: Any) -> str:
             for future in done:
                 item_id = futures[future]
                 answer = future.result()
-                _count_cost(answer.usage, request_id)
+                _count_cost(answer.usage, shop_id, request_id)
                 if answer.verdict is None:
                     logger.error(
                         "assess_failed request_id=%s item_id=%s reason=%s", request_id, item_id, answer.failure

@@ -3,13 +3,16 @@
 It reads a manifest in JSON Lines that a person prepares. One line is one attempt:
 
     {"input": {<BeatCheckInput>}, "frames": ["a.jpg", "b.jpg", "c.jpg"], "compare_frame": "x.jpg" | null,
-     "expected_outcome": "pass" | "fail" | "unclear"}
+     "expected_outcome": "pass" | "fail" | "unclear" | null, "template_id": "closeup_point"}
 
-``frames`` lists the files of ``input.frame_keys``, in the same order; ``compare_frame`` is the file of
+``expected_outcome`` may be missing or null while a person has not filled it yet (the export of
+``services/api/scripts/export_eval.py`` writes null): such a line is skipped and counted apart. ``template_id`` is
+optional; without it the one of ``input.template_id`` is used. ``frames`` lists the files of ``input.frame_keys``, in the same order; ``compare_frame`` is the file of
 ``input.compare_frame_key`` (omit or null when that key is null). Relative paths are read from the folder of the
 manifest. It runs ``check_beat(...)`` with the real model and prints:
 
-- how many attempts get the expected outcome (goal: at least 90% of 60 frames, deliberate wrong ones included);
+- how many attempts get the expected outcome (goal: at least 90% of 60 frames, deliberate wrong ones included),
+  overall and for each ``template_id`` (attempts, correct, rate);
 - the median time of a call (goal: under 3 seconds);
 - tokens and cost.
 
@@ -18,7 +21,8 @@ manifest. It runs ``check_beat(...)`` with the real model and prints:
 Run it from ``services/ai``. EVERY RUN COSTS REAL MONEY (one call to the fast model per line). pytest and CI never run
 this script against the real API: the tests call ``run_eval`` with a fake runner.
 
-Exit codes: 0 the evaluation ran; 2 missing configuration, unreadable data or bad arguments.
+Exit codes: 0 the evaluation ran; 2 missing configuration, unreadable data or bad arguments (a manifest in which no
+line has an ``expected_outcome`` is unreadable data).
 The API key is never printed.
 """
 
@@ -62,6 +66,19 @@ class EvalCase:
     expected_outcome: BeatCheckOutcome
     files: Mapping[str, Path]
     """S3 key of every frame of the case (and of the compare frame) -> file on disk."""
+    template_id: str = ""
+    """The template of the beat, for the table by template (empty: the one of ``beat_input``)."""
+
+    @property
+    def template(self) -> str:
+        return self.template_id or self.beat_input.template_id
+
+
+@dataclass(frozen=True)
+class Manifest:
+    cases: list[EvalCase]
+    skipped: int
+    """Lines left out because they have no ``expected_outcome`` yet."""
 
 
 class FileFrameReader:
@@ -76,6 +93,16 @@ class FileFrameReader:
 
 
 @dataclass
+class TemplateCount:
+    attempts: int = 0
+    correct: int = 0
+
+    @property
+    def correct_pct(self) -> float:
+        return 100.0 * self.correct / self.attempts if self.attempts else 0.0
+
+
+@dataclass
 class EvalReport:
     total: int = 0
     correct: int = 0
@@ -83,6 +110,8 @@ class EvalReport:
     seconds: list[float] = field(default_factory=list)
     usages: list[LlmUsage] = field(default_factory=list)
     wrong: list[str] = field(default_factory=list)
+    by_template: dict[str, TemplateCount] = field(default_factory=dict)
+    skipped_no_expected: int = 0
 
     @property
     def correct_pct(self) -> float:
@@ -105,13 +134,17 @@ class EvalReport:
         return sum(usage.cost_usd_micros for usage in self.usages) / 1_000_000
 
 
-def load_cases(manifest: Path) -> list[EvalCase]:
-    """Read the manifest. Raises ``EvalDataError`` for a missing file or a line that does not fit."""
+def load_manifest(manifest: Path) -> Manifest:
+    """Read the manifest. Raises ``EvalDataError`` for a missing file or a line that does not fit.
+
+    A line without ``expected_outcome`` (missing or null) is not an error: it is left out and counted.
+    """
     try:
         lines = manifest.read_text(encoding="utf-8").splitlines()
     except OSError as error:
         raise EvalDataError(f"cannot read {manifest.name}: {error.strerror or error}") from error
     cases: list[EvalCase] = []
+    skipped = 0
     for number, line in enumerate(lines, start=1):
         if not line.strip():
             continue
@@ -119,11 +152,18 @@ def load_cases(manifest: Path) -> list[EvalCase]:
         try:
             row = json.loads(line)
             beat_input = BeatCheckInput.model_validate(row["input"])
-            expected = BeatCheckOutcome(row["expected_outcome"])
+            raw_expected = row.get("expected_outcome")
+            expected = None if raw_expected is None else BeatCheckOutcome(raw_expected)
             frames = row["frames"]
             compare = row.get("compare_frame")
-        except (ValueError, KeyError, TypeError, ValidationError) as error:
+            template_id = row.get("template_id") or beat_input.template_id
+            if not isinstance(template_id, str):
+                raise TypeError("template_id")
+        except (ValueError, KeyError, TypeError, AttributeError, ValidationError) as error:
             raise EvalDataError(f"{where} does not fit the format: {type(error).__name__}") from error
+        if expected is None:
+            skipped += 1
+            continue
         if not isinstance(frames, list) or len(frames) != len(beat_input.frame_keys):
             raise EvalDataError(f"{where}: frames must list one file per input.frame_keys")
         if (compare is None) != (beat_input.compare_frame_key is None):
@@ -134,10 +174,16 @@ def load_cases(manifest: Path) -> list[EvalCase]:
         missing = [path.name for path in files.values() if not path.is_file()]
         if missing:
             raise EvalDataError(f"{where}: missing file {missing[0]}")
-        cases.append(EvalCase(f"line {number}", beat_input, expected, files))
+        cases.append(EvalCase(f"line {number}", beat_input, expected, files, template_id))
     if not cases:
-        raise EvalDataError(f"{manifest.name} has no case")
-    return cases
+        reason = f"{skipped} lines have no expected_outcome yet" if skipped else "it is empty"
+        raise EvalDataError(f"{manifest.name} has no case ({reason})")
+    return Manifest(cases, skipped)
+
+
+def load_cases(manifest: Path) -> list[EvalCase]:
+    """The cases of ``load_manifest``, without the count of skipped lines."""
+    return load_manifest(manifest).cases
 
 
 def run_eval(
@@ -151,6 +197,8 @@ def run_eval(
     report = EvalReport()
     for case in cases:
         report.total += 1
+        counts = report.by_template.setdefault(case.template, TemplateCount())
+        counts.attempts += 1
         started = clock()
         try:
             result: BeatCheckResult = check_beat(case.beat_input, runner, images=reader_for(case))
@@ -164,6 +212,7 @@ def run_eval(
         report.usages.extend(result.llm_usage)
         if result.outcome is case.expected_outcome:
             report.correct += 1
+            counts.correct += 1
         else:
             hint = result.hint_code.value if result.hint_code else "none"
             report.wrong.append(
@@ -191,8 +240,23 @@ def format_report(report: EvalReport) -> str:
             f"({len(report.usages)} model calls)"
         ),
     ]
+    if report.skipped_no_expected:
+        lines.append(f"lines skipped (no expected_outcome): {report.skipped_no_expected}")
+    lines.extend(_template_table(report))
     lines.extend(f"  wrong: {entry}" for entry in report.wrong)
     return "\n".join(lines)
+
+
+def _template_table(report: EvalReport) -> list[str]:
+    """The rate of correct outcomes of each ``template_id``, in alphabetical order."""
+    if not report.by_template:
+        return []
+    width = max(len("template_id"), *(len(name) for name in report.by_template))
+    lines = ["by template_id:", f"  {'template_id':<{width}}  attempts  correct  rate"]
+    for name in sorted(report.by_template):
+        counts = report.by_template[name]
+        lines.append(f"  {name:<{width}}  {counts.attempts:>8}  {counts.correct:>7}  {counts.correct_pct:>5.1f}%")
+    return lines
 
 
 def main(
@@ -210,9 +274,10 @@ def main(
         print("usage: eval_check_beat.py <manifest.jsonl>", file=stderr)
         return 2
     try:
-        cases = load_cases(Path(argv[0]))
+        manifest = load_manifest(Path(argv[0]))
         runner = build_runner(environment)
-        report = run_eval(runner, cases)
+        report = run_eval(runner, manifest.cases)
+        report.skipped_no_expected = manifest.skipped
     except (EvalDataError, LLMConfigError, OSError) as error:
         message = str(error)
         key = environment.get("TK_ANTHROPIC_API_KEY")
