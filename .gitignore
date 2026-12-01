@@ -24,3 +24,6 @@ services/ai/requirements.txt
 # Playwright output (apps/web)
 test-results/
 playwright-report/
+
+# Kiro MCP config with the seller password (services/mcp)
+.kiro/settings/mcp.json

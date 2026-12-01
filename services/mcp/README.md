@@ -25,7 +25,7 @@ The seller cookie `tk_seller` lives in process memory only. On `401` the client 
 
 ## Use with Kiro
 
-1. Create `.kiro/settings/mcp.json` with the content below (the planned `.kiro/settings/mcp.json.example` could not be written by the agent, see `tasks/C6.report.md`).
+1. Copy `.kiro/settings/mcp.json.example` to `.kiro/settings/mcp.json` (the content is shown below). `.gitignore` keeps `mcp.json` out of git.
 2. Fill in the three variables. Never commit `mcp.json`; it holds the password.
 
    ```json
