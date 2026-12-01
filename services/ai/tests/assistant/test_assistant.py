@@ -10,8 +10,16 @@ import pytest
 from app.entrypoint import handle
 from app.llm.fake import FakeBadJSON, FakeTimeout
 from app.schemas.generated import LlmTask, LlmTier
-from tests.assistant.helpers import ULID_OTHER, answer_output, json_reply, request, runner_with, tools_output
-from tests.entrypoint.helpers import contract_def_errors
+from tests.assistant.helpers import (
+    ULID_CITED,
+    ULID_OTHER,
+    answer_output,
+    json_reply,
+    request,
+    runner_with,
+    tools_output,
+)
+from tests.entrypoint.helpers import contract_def_errors, example
 
 
 class NoReads:
@@ -153,17 +161,51 @@ def test_the_log_has_no_question_history_answer_or_tool_result(caplog: pytest.Lo
     secret_history = "SECRET-HISTORY-4711"
     secret_answer = "SECRET-ANSWER-4711"
     secret_name = "SECRET-PRODUCT-4711"
+    secret_complaint = "SECRET-COMPLAINT-4711"
+    secret_note = "SECRET-NOTE-4711"
+    secret_explanation = "SECRET-EXPLANATION-4711"
     payload = request()
     payload["input"]["message"] = secret_question
     payload["input"]["history"][0]["text"] = secret_history
     payload["input"]["steps"][0]["result"]["data"]["requests"][0]["items"][0]["product_name"] = secret_name
+    detail = example("assistant_tool_result.get-request")
+    items = detail["data"]["request"]["items"]
+    items[0]["complaint_text"] = secret_complaint
+    items[0]["signals"][0]["explanation_vi"] = secret_explanation
+    items[2]["decision"]["note"] = secret_note
+    get_request_call = {"tool": "get_request", "request_id": ULID_CITED, "label": None, "status": None}
+    get_request_call |= {"order_code": None, "days": None}
+    payload["input"]["steps"].append({"call": get_request_call, "result": detail})
     runner, _client = runner_with(FakeBadJSON(text=secret_answer), json_reply(answer_output(answer_vi=secret_answer)))
     caplog.set_level(logging.DEBUG)
     response = call(payload, runner)
     assert response["answer_vi"] == secret_answer  # it is in the answer, and only there
-    for fragment in (secret_question, secret_history, secret_answer, secret_name):
+    secrets = (
+        secret_question,
+        secret_history,
+        secret_answer,
+        secret_name,
+        secret_complaint,
+        secret_note,
+        secret_explanation,
+    )
+    for fragment in secrets:
         assert fragment not in caplog.text
     assert "mode=assistant" in caplog.text
+
+
+def test_the_assistant_log_line_has_the_kind_and_the_number_of_tool_calls(caplog: pytest.LogCaptureFixture) -> None:
+    caplog.set_level(logging.INFO)
+    first_payload = request()
+    first_payload["input"]["steps"] = []
+    first_payload["input"]["rounds_left"] = 4
+    runner, _client = runner_with(json_reply(tools_output()), json_reply(answer_output()))
+    call(first_payload, runner)
+    call(request(), runner)
+    lines = [r.getMessage() for r in caplog.records if r.getMessage().startswith("ai_request mode=assistant")]
+    assert len(lines) == 2
+    assert "kind=tools tool_calls=2" in lines[0]
+    assert "kind=answer tool_calls=0" in lines[1]
 
 
 def test_a_bad_request_is_bad_input_and_calls_no_model() -> None:

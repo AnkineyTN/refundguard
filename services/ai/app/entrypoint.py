@@ -185,13 +185,18 @@ def _dispatch(payload: object, runner: LLMRunner, frames: FrameReader) -> tuple[
 def _log_request(mode: str, response: Mapping[str, Any], usages: Sequence[LlmUsage], started: float) -> None:
     error = response.get("error")
     outcome = "ok" if error is None else str(error["code"])
+    extra = ""
+    if mode == "assistant" and error is None:
+        # Only the kind of step and a count, never the question, the answer or a tool result.
+        extra = f" kind={response.get('kind')} tool_calls={len(response.get('calls') or [])}"
     logger.info(
-        "ai_request mode=%s outcome=%s latency_ms=%d llm_calls=%d cost_usd_micros=%d",
+        "ai_request mode=%s outcome=%s latency_ms=%d llm_calls=%d cost_usd_micros=%d%s",
         mode,
         outcome,
         round((time.monotonic() - started) * 1000),
         len(usages),
         sum(usage.cost_usd_micros for usage in usages),
+        extra,
     )
 
 
