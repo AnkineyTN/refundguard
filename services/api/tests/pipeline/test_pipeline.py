@@ -9,6 +9,7 @@ from __future__ import annotations
 import copy
 import json
 import threading
+import time
 from collections import deque
 from typing import Any
 
@@ -406,11 +407,67 @@ def test_a_request_the_seller_reopened_while_assessing_is_not_overwritten(
     assert row["status"] == "reopened"
     assert all(item["verdict"] is None and item["label"] is None for item in row["items"])
     assert row["assessed_at"] is None and row["label"] is None
-    calls = fake_ai.calls[ASSESS]
-    assert 1 <= calls <= 2  # the next unit may already have started; the rest are not called
-    assert counter()["llm_calls"] - before["llm_calls"] == calls  # what ran is still paid for and counted
+    assert fake_ai.calls[ASSESS] == 1  # the next unit is only submitted after the result of the first is handled
+    assert counter()["llm_calls"] - before["llm_calls"] == 1  # what ran is still paid for and counted
     actions = [entry.action.value for entry in inbox._log_entries(started.request_id)]
     assert "assessment_ready" not in actions and "assessment_failed" not in actions
+
+
+def test_no_second_call_starts_before_the_first_result_is_handled(
+    fake_ai: FakeAiClient, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.setenv("ASSESS_CONCURRENCY", "1")
+    started = played(many_lines(3))
+    first_done = threading.Event()
+    release_main = threading.Event()
+    original_write = pipeline._write_verdict
+
+    def slow_write(*args: Any, **kwargs: Any) -> bool | None:
+        first_done.set()  # the first call has returned; the main thread is about to write its verdict
+        release_main.wait(10)
+        return original_write(*args, **kwargs)
+
+    monkeypatch.setattr(pipeline, "_write_verdict", slow_write)
+    probe = steer(fake_ai, monkeypatch)
+    outcome: list[str] = []
+    runner = threading.Thread(target=lambda: outcome.append(run(started)))
+    runner.start()
+    try:
+        assert first_done.wait(10)
+        time.sleep(0.3)  # long enough for a background thread to take a second unit, were one queued
+        assert probe.order == ["i1"]
+        assert fake_ai.calls[ASSESS] == 1
+    finally:
+        release_main.set()
+        runner.join(30)
+    assert outcome == ["ready"]
+    assert probe.order == ["i1", "i2", "i3"]
+    assert probe.peak == 1
+
+
+def test_units_never_submitted_before_the_deadline_are_counted_as_timed_out(
+    fake_ai: FakeAiClient, monkeypatch: pytest.MonkeyPatch, caplog: pytest.LogCaptureFixture
+) -> None:
+    monkeypatch.setenv("ASSESS_CONCURRENCY", "1")
+    release = threading.Event()
+
+    def hold_the_first_unit(request: Any) -> None:
+        if request.input.item_id == "i1":
+            release.wait(10)
+
+    probe = steer(fake_ai, monkeypatch, before=hold_the_first_unit)
+    monkeypatch.setattr(pipeline, "_budget_s", lambda _context: 0.5)
+    started = played(many_lines(3))
+    try:
+        with caplog.at_level("ERROR", logger=pipeline.logger.name):
+            assert run(started) == "needs_human"
+    finally:
+        release.set()
+    assert probe.order == ["i1"]  # i2 and i3 were never submitted
+    assert f"assess_timed_out request_id={started.request_id} units=3" in caplog.text
+    row = request_row(started)
+    assert row["status"] == "needs_human"
+    assert all(item["verdict"] is None for item in row["items"])
 
 
 def test_the_status_check_is_in_every_write(fake_ai: FakeAiClient, monkeypatch: pytest.MonkeyPatch) -> None:
