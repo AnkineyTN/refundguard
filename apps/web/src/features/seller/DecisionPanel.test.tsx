@@ -1,5 +1,5 @@
 import type { RequestDetail } from "@refundguard/contracts/types";
-import { render, screen } from "@testing-library/react";
+import { render, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { useState } from "react";
 import { describe, expect, it, vi } from "vitest";
@@ -46,7 +46,7 @@ describe("DecisionPanel", () => {
     const failed = (withEmails as unknown as RequestDetail).emails![1]!;
     render(<DecisionPanel item={trusted} status="ready" value={null} onChange={vi.fn()} email={failed} />);
     const status = screen.getByTestId(`email-status-${trusted.item_id}`);
-    expect(status).toHaveTextContent("Chưa gửi được email. Chưa gửi được email. Nội dung vẫn lưu ở đây.");
+    expect(within(status).getByText(/^Chưa gửi được email/).textContent).toBe("Chưa gửi được email. Nội dung vẫn lưu ở đây.");
     await userEvent.click(screen.getByText(/^Chưa gửi được email/));
     expect(screen.getByTestId("email-body").textContent).toBe(failed.body_text);
   });

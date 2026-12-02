@@ -2,7 +2,7 @@ import type { RequestDetail } from "@refundguard/contracts/types";
 import { render, screen } from "@testing-library/react";
 import { describe, expect, it } from "vitest";
 import withEmails from "../../../../../contracts/examples/valid/request_detail.with-emails.json";
-import { EmailStatus } from "./EmailStatus";
+import { EmailStatus, summaryOf } from "./EmailStatus";
 
 const [single, shared] = (withEmails as unknown as RequestDetail).emails!;
 
@@ -33,5 +33,19 @@ describe("EmailStatus", () => {
     const email = { ...shared!, body_text: "Chào bạn,\n\nCốc sứ (số lượng 1): shop đồng ý hoàn tiền 10.000 ₫.\n\nCốc: shop chưa đủ căn cứ để hoàn tiền." };
     render(<EmailStatus email={email} itemId="i2" productName="Cốc" />);
     expect(screen.getAllByTestId("email-own-paragraph").map((p) => p.textContent)).toEqual(["Cốc: shop chưa đủ căn cứ để hoàn tiền."]);
+  });
+
+  it("a failed email says why once: the SMTP sentence already starts with 'Chưa gửi được email', the rate-limit one does not", () => {
+    const failed = { ...single!, status: "failed" as const, sent_at: null };
+    expect(summaryOf({ ...failed, error_vi: "Chưa gửi được email. Nội dung vẫn lưu ở đây." })).toBe("Chưa gửi được email. Nội dung vẫn lưu ở đây.");
+    expect(summaryOf({ ...failed, error_vi: "Đã chạm giới hạn email hôm nay." })).toBe("Chưa gửi được email. Đã chạm giới hạn email hôm nay.");
+    expect(summaryOf({ ...failed, error_vi: null })).toBe("Chưa gửi được email");
+    expect(summaryOf({ ...failed, status: "not_sent", error_vi: "Chế độ thử: email không được gửi." })).toBe("Chế độ thử: email không được gửi.");
+  });
+
+  it("shows the failed sentence in the card without repeating it", () => {
+    const failed = { ...single!, status: "failed" as const, sent_at: null, error_vi: "Chưa gửi được email. Nội dung vẫn lưu ở đây." };
+    render(<EmailStatus email={failed} itemId="i3" productName="Cốc sứ trắng" />);
+    expect(screen.getByTestId("email-status-i3").querySelector("summary")!.textContent).toBe("Chưa gửi được email. Nội dung vẫn lưu ở đây.");
   });
 });
