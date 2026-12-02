@@ -31,6 +31,7 @@ const LATE_HINT_VI = "Đã quá thời gian cho nhịp này. Chụp lại nhanh 
 export function sessionFor(state: MockState, ctx: Ctx, requestId: string, dev: string): MockSession {
   const s = state.sessions[requestId];
   if (!s) throw new MockError(401, "unauthenticated", "Phiên chụp không còn. Mở lại link của shop.");
+  if (state.requests[requestId]?.status === "reopened") throw new MockError(410, "session_expired", "Phiên chụp đã hết hạn."); // the seller took the request back (api.md, load_session)
   if (s.dev !== dev) throw new MockError(409, "session_moved", "Phiên chụp đã chuyển sang điện thoại khác.");
   if (ctx.now > s.expires_at && !isComplete(s)) {
     expire(state, ctx, s);
