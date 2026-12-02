@@ -29,8 +29,9 @@ class ClassifyItemOutput(BaseModel):
     damage_location_vi: str | None = Field(
         max_length=80,
         description=(
-            "Short Vietnamese noun phrase (at most 6 words) naming where the damage or the difference is; "
-            "null when unknown or when the group is not_verifiable."
+            "Short Vietnamese noun phrase (at most 8 words) naming the defect and where it is, for example "
+            "'vết mẻ ở miệng chén' or 'chỗ sai màu ở thân áo'; null when the complaint does not say where, "
+            "when the whole item differs, or when the group is not_verifiable."
         ),
     )
     product_mismatch: bool = Field(description="True when the complaint cannot belong to the ordered product.")
