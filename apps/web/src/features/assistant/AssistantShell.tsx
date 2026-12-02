@@ -85,7 +85,13 @@ export default function AssistantShell() {
               aria-modal="true"
               aria-label="Trợ lý"
               className="flex h-dvh w-full min-w-0 flex-col gap-2 overflow-hidden bg-slate-100 p-2 pt-[max(0.5rem,env(safe-area-inset-top))] pb-[max(0.5rem,env(safe-area-inset-bottom))] sm:h-[85dvh] sm:max-w-md sm:rounded-t-2xl dark:bg-slate-950"
-              onClick={(e) => e.stopPropagation()}
+              onClick={(e) => {
+                e.stopPropagation(); // a click inside is not a click on the backdrop
+                // A plain click on a link of the chat (a cited request id) goes to that page, and the drawer would stay
+                // over it: close it. A modified click (new tab, new window) leaves the page where it is.
+                const plain = e.button === 0 && !e.metaKey && !e.ctrlKey && !e.shiftKey && !e.altKey;
+                if (plain && e.target instanceof Element && e.target.closest("a[href]")) setOpen(false);
+              }}
             >
               <Button variant="ghost" size="sm" onClick={() => setOpen(false)} aria-label="Đóng trợ lý" className="shrink-0 self-end">
                 <X className="size-4" aria-hidden />

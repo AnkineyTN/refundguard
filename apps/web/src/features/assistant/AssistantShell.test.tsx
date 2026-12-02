@@ -136,7 +136,7 @@ describe("narrow screen: a button opens the chat as a drawer", () => {
     expect(screen.queryByTestId("assistant-suggestions")).not.toBeInTheDocument();
   });
 
-  it("a click on a cited id goes to that verdict page and the drawer's conversation is still there", async () => {
+  it("a click on a cited id (chip or id in the answer) opens that verdict page and closes the drawer, so the page shows", async () => {
     const { router } = renderConsole();
     await screen.findByText("hộp yêu cầu");
     await userEvent.click(openButton());
@@ -144,6 +144,36 @@ describe("narrow screen: a button opens the chat as a drawer", () => {
     await userEvent.click(within(await screen.findByTestId("assistant-cited")).getByRole("link"));
     expect(router.state.location.pathname).toBe("/seller/requests/01KB30B4C6D8E0F2G4H6J8K0M2");
     expect(await screen.findByText("trang kết luận")).toBeInTheDocument();
+    expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
+    expect(screen.queryByTestId("assistant-backdrop")).not.toBeInTheDocument();
+
+    // The same for the id written inside the answer, and the conversation is still there on reopening.
+    await router.navigate("/seller/requests");
+    await userEvent.click(await screen.findByRole("button", { name: "Hỏi trợ lý" }));
+    expect(screen.getByTestId("assistant-reply")).toBeInTheDocument();
+    await userEvent.click(within(screen.getByTestId("assistant-answer")).getAllByRole("link")[0]!);
+    expect(router.state.location.pathname).toMatch(/^\/seller\/requests\/01KB/);
+    expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
+    await userEvent.click(screen.getByRole("button", { name: "Hỏi trợ lý" }));
+    expect(screen.getByText("Hồ sơ nào cần xem trước?")).toBeInTheDocument();
+  });
+
+  it("a click that is not a plain one (Ctrl/Cmd, Shift) and a click on text leave the drawer open", async () => {
+    const user = userEvent.setup(); // one session, so the held key counts for the click that follows
+    renderConsole();
+    await screen.findByText("hộp yêu cầu");
+    await user.click(openButton());
+    await user.type(box(), "Hồ sơ nào cần xem trước?");
+    await user.click(screen.getByRole("button", { name: "Gửi câu hỏi" }));
+    const chip = within(await screen.findByTestId("assistant-cited")).getByRole("link");
+    for (const key of ["Control", "Meta", "Shift"]) {
+      await user.keyboard(`{${key}>}`);
+      await user.click(chip);
+      await user.keyboard(`{/${key}}`);
+      expect(screen.getByRole("dialog")).toBeInTheDocument();
+    }
+    await user.click(screen.getByTestId("assistant-answer"));
+    expect(screen.getByRole("dialog")).toBeInTheDocument();
   });
 });
 
