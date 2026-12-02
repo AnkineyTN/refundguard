@@ -24,6 +24,17 @@ describe("DecisionPanel", () => {
     expect(screen.getByText(/Đang thẩm định/)).toBeInTheDocument();
   });
 
+  it.each([
+    ["reopened" as const, "Yêu cầu này đã được mở lại. Người mua sẽ gửi yêu cầu mới; bạn quyết định ở lần gửi mới."],
+    ["capture_expired" as const, "Người mua không chụp xong trong 30 phút nên không có kết luận."],
+  ])("%s: says why there is no decision, and has no decision buttons (F1b)", (status, line) => {
+    render(<DecisionPanel item={{ ...trusted, verdict: null }} status={status} value={null} onChange={vi.fn()} />);
+    expect(screen.getByText(line)).toBeInTheDocument();
+    for (const name of ["Hoàn tiền", "Từ chối", "Yêu cầu thêm bằng chứng"]) {
+      expect(screen.queryByRole("button", { name })).not.toBeInTheDocument();
+    }
+  });
+
   it("picks a decision and a note without sending anything; picking it again clears it", async () => {
     const onChange = vi.fn();
     render(<Harness onChange={onChange} />);
