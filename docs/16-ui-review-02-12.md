@@ -5,9 +5,10 @@ Tài liệu gửi bạn làm web. Ngày 02/12/2026. Điều phối kiểm bản 
 - bấm thử bằng tài khoản dùng thử và các đơn mẫu;
 - đối chiếu với danh sách sửa của Thái.
 
-**Tóm tắt:** phần lớn đã đúng. Còn **2 việc cần sửa**:
+**Tóm tắt:** phần lớn đã đúng. Còn **3 việc cần sửa**:
 1. email đang do trình duyệt tự soạn, có mã đơn và họ tên người mua, và không đọc bản ghi email của server;
-2. luồng người mua còn chữ "món".
+2. luồng người mua còn chữ "món";
+3. (thêm chiều 02/12) trên link thật, trang `/demo` và nút "Tôi là người mua" ở trang chủ trỏ tới shop và tài khoản của bản mock (mục 2.4).
 
 Việc "Tổng giá trị đơn" trên trang người mua đã được Thái xác nhận là đúng như hiện tại (mục 2.3).
 
@@ -85,6 +86,27 @@ Lệnh kiểm nhanh: `grep -rn "món" apps/web/src --include=*.tsx --include=*.t
 ### 2.3 (Đã chốt, không sửa) Trang người mua không có "Tổng giá trị đơn"
 
 Thái và bạn làm web đã thống nhất bỏ dòng "Tổng giá trị đơn", chỉ giữ "Tổng giá trị hoàn trả". Bản hiện tại (kể cả test `ShopPage.test.tsx:174`) đã đúng.
+
+### 2.4 Trang `/demo` và trang chủ trên link thật (thêm chiều 02/12)
+
+Bản build thật (gọi API thật, không có MSW) vẫn hiện dữ liệu của bản mock. Giám khảo làm theo sẽ gặp lỗi ngay bước đầu.
+
+| Chỗ | Hiện tại | Trên link thật thì |
+|---|---|---|
+| `features/common/DemoPage.tsx` | Link và QR của shop `k7m4q2xa`, nút "Đăng nhập người bán (SĐT 0912345678, mật khẩu demo1234)", 4 mã đơn `DH-…` | Shop không có, tài khoản không có, mã đơn không có |
+| `features/common/HomePage.tsx:55` | Nút "Tôi là người mua (shop dùng thử)" tới `/s/k7m4q2xa` | "Không tìm thấy shop" |
+
+**Sửa:** chỉ đổi khi không chạy mock (`mockedGroups().length === 0`, như `DemoPage` đang dùng cho khung kịch bản). Bản mock giữ nguyên.
+- `/demo`:
+  - bỏ link, QR của shop mock, tài khoản mock và các mã đơn mock;
+  - giữ 3 bước, với câu: "Đăng nhập bằng tài khoản dùng thử trong hướng dẫn kèm bài nộp, hoặc đăng ký tài khoản mới", kèm nút tới `/seller/login` và `/seller/register`;
+  - thêm một dòng: "Sau khi đăng nhập, link shop và mã QR nằm ở tab Link shop."
+- Trang chủ: ẩn nút "Tôi là người mua (shop dùng thử)", hoặc cho nút đó tới `/demo`.
+- "Tạo đơn dùng thử" (11) với tài khoản tự đăng ký trả `404 product_not_found` vì shop chưa có sản phẩm mẫu. Kiểm rằng trang hiện `message_vi` của server, không hiện màn lỗi chung.
+
+**Test:** render `DemoPage` và `HomePage` ở chế độ thật: không có `k7m4q2xa`, `0912345678`, `demo1234` hay `DH-7K2Q9M`.
+
+Tài khoản dùng thử thật do workflow `seed` nạp (Thái chạy), mật khẩu chỉ nằm trong hướng dẫn 1 trang, không đưa vào mã web.
 
 ## 3. Việc khác đã gửi trước
 
