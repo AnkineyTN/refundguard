@@ -17,7 +17,7 @@ Khi lệch nhau thì hợp đồng thắng:
 | Web | Đã làm với mock (`apps/web/src/features/assistant/`). Chưa thử trên link thật |
 
 Chỗ web làm khác bản đầu của tài liệu này (không lệch hợp đồng):
-- **Bố cục:** cột chat bên phải chỉ từ màn rộng **1280 px** trở lên (trang kết luận vốn đã có hai cột, nên mốc 768 px quá chật); dưới đó là nút "Hỏi trợ lý" mở ngăn kéo.
+- **Bố cục:** cột chat bên phải chỉ từ màn rộng **1280 px** trở lên (trang kết luận vốn đã có hai cột, nên mốc 768 px quá chật); dưới đó là một dòng nút "Hỏi trợ lý" dính dưới thanh tiêu đề, mở ngăn kéo.
 - **Lịch sử:** nằm ở `SellerLayout`, nên còn nguyên khi chuyển giữa các tab; chỉ mất khi tải lại hoặc đăng xuất.
 - **Tin soạn sẵn (`drafts`):** từ E1 hệ thống tự gửi email khi người bán gửi quyết định, nên thẻ tin có thêm dòng "Hệ thống tự gửi email khi bạn gửi quyết định; tin dưới đây chỉ để tham khảo."
 - **Mock:** kết quả của câu hỏi kế tiếp chọn ở devpanel hoặc `?assistant=ok|slow|rate_limited|daily_cap|ai_unavailable|network` (không nằm trong `?scenario=`, vì kịch bản đó là cách xử lý yêu cầu của người mua).
@@ -39,7 +39,7 @@ Chỗ web làm khác bản đầu của tài liệu này (không lệch hợp đ
 ## 2. Bố cục
 
 - **Màn rộng (từ 1280 px):** khung chat nằm ở cạnh phải tab Yêu cầu hoàn hàng (`/seller/requests` và trang kết luận `/seller/requests/:id`). Rộng khoảng 360–400 px, cao bằng vùng nội dung, có nút thu gọn.
-- **Màn hẹp hơn:** nút nổi "Hỏi trợ lý" mở khung chat dạng ngăn kéo từ dưới lên hoặc toàn màn hình. Không chiếm chỗ của danh sách yêu cầu.
+- **Màn hẹp hơn:** một dòng nút "Hỏi trợ lý" dính ngay dưới thanh tiêu đề (không nổi ở góc: nút nổi đè lên thanh "Gửi quyết định" dính đáy của trang kết luận, cao thấp thay đổi) mở khung chat dạng ngăn kéo toàn màn hình, có nút "Đóng". Không chiếm chỗ của danh sách yêu cầu.
 - Khung chat giữ nguyên khi người bán chuyển giữa hộp yêu cầu và trang kết luận, vì lịch sử nằm trong bộ nhớ trang. Tải lại trang thì mất lịch sử, đúng hợp đồng.
 - Các tab khác (Đơn hàng, Sản phẩm, Link shop) không có khung chat.
 

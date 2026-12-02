@@ -4,6 +4,8 @@
 
 @theme {
   --font-sans: ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+  /* Height of the sticky page header (its row plus 1 px of border): what a bar that sticks under it uses as `top`. */
+  --header-h: 61px;
 }
 
 @keyframes fadeInUp {

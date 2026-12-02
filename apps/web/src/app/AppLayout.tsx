@@ -16,7 +16,7 @@ export function AppLayout({ mocking }: { mocking: boolean }) {
       </div>
 
       <header className="sticky top-0 z-30 border-b border-slate-200/70 bg-white/80 backdrop-blur-md transition-colors duration-200 dark:border-slate-800/80 dark:bg-slate-900/80">
-        <div className="mx-auto flex max-w-5xl items-center justify-between gap-3 px-4 py-3">
+        <div className="mx-auto flex h-[calc(var(--header-h)-1px)] max-w-5xl items-center justify-between gap-3 px-4">
           <Link to="/" className="group flex items-center gap-2.5 font-semibold tracking-tight text-slate-900 dark:text-white">
             <span className="flex size-8 items-center justify-center rounded-xl bg-gradient-to-br from-indigo-600 to-violet-600 text-white shadow-sm shadow-indigo-500/30 transition-transform duration-200 group-hover:scale-105">
               <ShieldCheck className="size-4.5" aria-hidden />

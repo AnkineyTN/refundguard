@@ -94,17 +94,24 @@ describe("narrow screen: a button opens the chat as a drawer", () => {
     expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
   });
 
-  it("the button and the drawer sit directly under <body>, outside the page (a phone showed the drawer under the sticky header)", async () => {
+  it("the button is a row that sticks under the page header, never floating over the page's own bars; the drawer sits directly under <body>", async () => {
     renderConsole();
     await screen.findByText("hộp yêu cầu");
-    expect(openButton().parentElement).toBe(document.body);
+    // A floating (fixed) button covered the verdict page's sticky "Gửi quyết định" bar and the mock banner.
+    const bar = screen.getByTestId("assistant-bar");
+    expect(openButton().parentElement).toBe(bar);
+    expect(bar.className).toMatch(/\bsticky\b/);
+    expect(bar.className).toContain("top-[var(--header-h)]"); // right under the sticky header (z-30), above the page (z-20)
+    expect(bar.className).not.toMatch(/\bfixed\b|\babsolute\b/);
+    expect(openButton().className).not.toMatch(/\bfixed\b|\babsolute\b/);
+    expect(bar.parentElement).toBe(screen.getByText("hộp yêu cầu").parentElement);
     await userEvent.click(openButton());
     const backdrop = screen.getByTestId("assistant-backdrop");
     expect(backdrop.parentElement).toBe(document.body);
     expect(backdrop.className).toContain("z-[60]"); // above the sticky header (z-30) and the mock banner (z-40)
     expect(screen.getByRole("button", { name: "Đóng trợ lý" })).toBeVisible();
     await userEvent.click(screen.getByRole("button", { name: "Đóng trợ lý" }));
-    expect(openButton().parentElement).toBe(document.body);
+    expect(openButton().parentElement).toBe(bar);
   });
 
   it("keeps the conversation across the inbox, the verdict page and the other tabs", async () => {

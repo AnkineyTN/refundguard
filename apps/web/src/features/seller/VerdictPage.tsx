@@ -241,11 +241,11 @@ export default function VerdictPage() {
           <p className="w-full text-sm text-slate-600 dark:text-slate-400" data-testid="decision-email-note">
             Hệ thống sẽ gửi email kết quả tới {d.buyer.email} sau khi bạn gửi quyết định.
           </p>
-          <span className="ml-auto flex gap-2">
-            <Button variant="outline" onClick={() => setDrafts({})} disabled={decide.isPending}>
+          <span className="flex w-full gap-2 sm:ml-auto sm:w-auto">
+            <Button variant="outline" className="shrink-0" onClick={() => setDrafts({})} disabled={decide.isPending}>
               Bỏ chọn tất cả
             </Button>
-            <Button onClick={send} disabled={decide.isPending || d.status === "assessing"}>
+            <Button className="h-auto min-h-10 flex-1 whitespace-normal sm:flex-none" onClick={send} disabled={decide.isPending || d.status === "assessing"}>
               {decide.isPending ? "Đang gửi…" : `Gửi quyết định cho ${picked.length} sản phẩm`}
             </Button>
           </span>
