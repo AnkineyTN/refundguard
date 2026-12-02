@@ -1,8 +1,9 @@
-import type { RequestItemView, RequestStatus, SellerDecision } from "@refundguard/contracts/types";
+import type { DecisionEmailView, RequestItemView, RequestStatus, SellerDecision } from "@refundguard/contracts/types";
 import { Alert } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
 import { Label, Textarea } from "@/components/ui/form";
 import { DECISION_VI } from "@/lib/sellerLabels";
+import { EmailStatus } from "./EmailStatus";
 
 const DECISIONS: SellerDecision[] = ["refund", "reject", "request_more_evidence"];
 
@@ -14,18 +15,20 @@ export interface DecisionDraft {
 
 /**
  * The seller's choice for one item. It only picks: the verdict page sends every picked item in one call of endpoint 15,
- * and the buyer gets one email built from all of them (lib/decisionEmail.ts).
+ * and the server emails the buyer once per call (E1). `email` is the newest decision email holding this line.
  */
 export function DecisionPanel({
   item,
   status,
   value,
   onChange,
+  email = null,
 }: {
   item: RequestItemView;
   status: RequestStatus;
   value: DecisionDraft | null;
   onChange: (next: DecisionDraft | null) => void;
+  email?: DecisionEmailView | null;
 }) {
   if (status === "assessing") return <Alert tone="info">Đang thẩm định… trang tự cập nhật.</Alert>;
   if (status === "capturing") return <Alert tone="info">Người mua đang chụp.</Alert>;
@@ -44,6 +47,12 @@ export function DecisionPanel({
           Đã quyết định: <strong>{DECISION_VI[item.decision.decision]}</strong> lúc {new Date(item.decision.decided_at).toLocaleString("vi-VN")}
         </p>
       )}
+      {item.decision?.decision === "request_more_evidence" && (
+        <p className="text-xs text-slate-600 dark:text-slate-400" data-testid="reopened-note">
+          Người mua đã gửi lại được sản phẩm này. Email gửi người mua có kèm link shop.
+        </p>
+      )}
+      {email && <EmailStatus email={email} itemId={item.item_id} productName={item.product_name} />}
       <div className="flex flex-wrap gap-2" role="group" aria-label="Quyết định cho sản phẩm này">
         {DECISIONS.map((d) => (
           <Button
@@ -56,6 +65,11 @@ export function DecisionPanel({
           </Button>
         ))}
       </div>
+      {value?.decision === "request_more_evidence" && (
+        <p className="animate-fade-in text-xs font-medium text-indigo-700 dark:text-indigo-300" data-testid="reopen-note">
+          Sản phẩm này sẽ được mở lại để người mua gửi yêu cầu mới và chụp lại.
+        </p>
+      )}
       {value && (
         <div className="animate-fade-in flex flex-col gap-1">
           <Label htmlFor={`decision-note-${item.item_id}`}>Ghi chú nội bộ</Label>

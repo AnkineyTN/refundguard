@@ -13,7 +13,7 @@ function finished(scenario: Scenario, order_code = "DH-7K2Q9M", items = [{ item_
     buyer_name: "Minh",
     buyer_email: "minh@example.com",
     consent: true,
-    items: scenario === "not_verifiable" ? [{ item_id: "i1", complaint_text: "Giao thiếu một món." }] : items,
+    items: scenario === "not_verifiable" ? [{ item_id: "i1", complaint_text: "Giao thiếu một sản phẩm." }] : items,
   });
   const req = f.state.requests[requestId]!;
   if (req.status === "capturing") {

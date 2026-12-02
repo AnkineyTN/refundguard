@@ -6,6 +6,7 @@ import type {
   BeatStatus,
   CaptureMeta,
   ComplaintGroup,
+  DecisionEmailView,
   DecisionView,
   ExtraBeatView,
   LogEntry,
@@ -15,6 +16,7 @@ import type {
   Verdict,
   WrongItemKind,
 } from "@refundguard/contracts/types";
+import type { EmailOutcome } from "./decisionEmail";
 import type { Rng } from "./rng";
 
 /** Forced outcomes for demos and tests (dev panel, ?scenario=). */
@@ -176,16 +178,11 @@ export interface MockRequest {
   extra_deadline_at?: number | null;
   /** (P1) The pending assessment is the reassessment after the extra beats (never issues extra beats again). */
   reassess?: boolean;
+  /** (E1) Calls of endpoint 15 so far; the round of the next decision email is this plus 1. */
+  decision_rounds?: number;
+  /** (E1) Decision emails of the request, newest last (RequestDetail.emails). */
+  emails?: DecisionEmailView[];
   log: LogEntry[];
-}
-
-/** An email the mock "sent" to a buyer after the seller's decisions (the real API does not send it yet). */
-export interface MockEmail {
-  request_id: string;
-  to: string;
-  subject: string;
-  body: string;
-  sent_at: number;
 }
 
 export interface MockState {
@@ -200,9 +197,8 @@ export interface MockState {
   uploads: Record<string, number>;
   /** Times of wrong order lookups from this browser (the mock has one pseudo-IP). */
   lookupMisses: number[];
-  settings: { scenario: Scenario; latency: "normal" | "fast" };
-  /** Decision emails, newest last. Optional so a store saved before it still loads. */
-  outbox?: MockEmail[];
+  /** emailOutcome: what the next decision email does (dev panel, ?email=); absent means sent. */
+  settings: { scenario: Scenario; latency: "normal" | "fast"; emailOutcome?: EmailOutcome };
 }
 
 export const LIMITS = {

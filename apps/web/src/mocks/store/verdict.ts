@@ -33,9 +33,9 @@ const VARIANTS: Record<Exclude<Scenario, "not_verifiable" | "assess_failed">, Va
     label: "trusted",
     trust_score: 81,
     suggested_action: "refund",
-    summary_vi: "Món trong khung hình khác ảnh gốc đúng ở màu người mua nêu.",
+    summary_vi: "Sản phẩm trong khung hình khác ảnh gốc đúng ở màu người mua nêu.",
     hard_rules: [],
-    signals: { reference_match: { status: "pass", explanation_vi: "Món nhận được khác màu so với ảnh gốc của shop, đúng như lời khiếu nại." } },
+    signals: { reference_match: { status: "pass", explanation_vi: "Sản phẩm nhận được khác màu so với ảnh gốc của shop, đúng như lời khiếu nại." } },
   },
   wrong_gesture_twice: {
     label: "need_more_evidence",

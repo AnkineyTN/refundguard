@@ -18,7 +18,7 @@ test("W04 flow: order with quantity 3 → buyer picks it and shoots one unit →
   await expect(page.getByTestId("item-refund-i1")).toHaveText("360.000 ₫");
   await page.getByRole("checkbox", { name: "Cốc gốm men lam", exact: true }).check();
   await expect(page.getByTestId("quantity-note-i1")).toHaveText("Bạn chỉ cần chụp 1 chiếc bị lỗi. Nếu được chấp nhận, cả 3 chiếc Cốc gốm men lam sẽ được hoàn.");
-  await page.getByLabel("Món này gặp vấn đề gì?").fill("Một chiếc cốc bị nứt ở quai.");
+  await page.getByLabel("Sản phẩm này gặp vấn đề gì?").fill("Một chiếc cốc bị nứt ở quai.");
   await shot(page, "buyer-picker");
   await fillBuyerAndSend(page);
 

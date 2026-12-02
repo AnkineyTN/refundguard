@@ -41,7 +41,7 @@ test("E-03 late frame → Quá hạn, then retake", async ({ page }) => {
 });
 
 test("E-12 not verifiable → no camera, Chưa xác thực bằng ảnh tab", async ({ page }) => {
-  await buyerClaims(page, "all_pass", "Shop giao thiếu một món trong đơn.");
+  await buyerClaims(page, "all_pass", "Shop giao thiếu một sản phẩm trong đơn.");
   await expect(page.getByText("Đã gửi, người bán sẽ phản hồi")).toBeVisible();
   await expect(page.locator("video")).toHaveCount(0);
   await sellerOpensLatest(page, "c");
@@ -53,12 +53,12 @@ test("E-01 broken + missing in one request: 3 beats, seller sees both items and 
   await page.getByLabel("Mã đơn hàng").fill("DH-7K2Q9M");
   await page.getByRole("button", { name: "Xác nhận" }).click();
   await page.getByRole("checkbox", { name: "Bình gốm men lam", exact: true }).check();
-  await page.getByLabel("Món này gặp vấn đề gì?").nth(0).fill("Bình bị vỡ ở miệng.");
+  await page.getByLabel("Sản phẩm này gặp vấn đề gì?").nth(0).fill("Bình bị vỡ ở miệng.");
   await page.getByRole("checkbox", { name: "Bộ 6 chén men rạn", exact: true }).check();
-  await page.getByLabel("Món này gặp vấn đề gì?").nth(1).fill("Shop giao thiếu hàng.");
+  await page.getByLabel("Sản phẩm này gặp vấn đề gì?").nth(1).fill("Shop giao thiếu hàng.");
   await fillBuyerAndSend(page);
-  await expect(page.getByTestId("claimed-items")).toContainText("2 món");
-  await expect(page.getByText("Chụp món hàng theo 3 nhịp")).toBeVisible();
+  await expect(page.getByTestId("claimed-items")).toContainText("2 sản phẩm");
+  await expect(page.getByText("Chụp sản phẩm theo 3 nhịp")).toBeVisible();
   await shootAllBeats(page);
   await sellerLogin(page);
   await openLatestSubmission(page, "DH-7K2Q9M");
@@ -69,7 +69,8 @@ test("E-01 broken + missing in one request: 3 beats, seller sees both items and 
   await expect(page.getByTestId("decision-chip-i1")).toContainText("Hoàn tiền");
   await expect(page.getByTestId("decision-chip-i2")).toContainText("Từ chối");
   await page.getByRole("button", { name: "Gửi quyết định cho 2 sản phẩm" }).click();
-  await expect(page.getByTestId("decision-email-sent")).toContainText("Đã gửi email kết quả tới");
+  await expect(page.getByTestId("email-status-i1")).toContainText("Đã gửi email");
+  await expect(page.getByTestId("email-status-i2")).toContainText("Đã gửi email");
   await expect(page.getByTestId("item-card-i2").getByTestId("decided")).toContainText("Từ chối");
   await expect(page.getByTestId("item-card-i1").getByTestId("decided")).toContainText("Hoàn tiền");
 });

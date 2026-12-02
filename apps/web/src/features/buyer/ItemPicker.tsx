@@ -40,7 +40,7 @@ export function ItemPicker({
   };
   return (
     <fieldset className="flex flex-col gap-2.5">
-      <legend className="mb-1 text-sm font-medium text-slate-700 dark:text-slate-300">Chọn các món bạn muốn khiếu nại</legend>
+      <legend className="mb-1 text-sm font-medium text-slate-700 dark:text-slate-300">Chọn các sản phẩm bạn muốn khiếu nại</legend>
       {items.map((p) => {
         const picked = p.item_id in value;
         const text = value[p.item_id] ?? "";
@@ -81,7 +81,7 @@ export function ItemPicker({
                     {formatVnd(refund)}
                   </span>
                 </span>
-                {p.has_active_request && <span className="text-xs text-slate-500 dark:text-slate-400">Món này đã gửi yêu cầu</span>}
+                {p.has_active_request && <span className="text-xs text-slate-500 dark:text-slate-400">Sản phẩm này đã gửi yêu cầu</span>}
               </span>
             </label>
             {picked && p.quantity > 1 && (
@@ -94,7 +94,7 @@ export function ItemPicker({
             )}
             {picked && (
               <div className="animate-fade-in flex flex-col gap-1.5">
-                <Label htmlFor={`complaint-${p.item_id}`}>Món này gặp vấn đề gì?</Label>
+                <Label htmlFor={`complaint-${p.item_id}`}>Sản phẩm này gặp vấn đề gì?</Label>
                 <div className="flex flex-wrap gap-1.5" role="group" aria-label={`Gợi ý lỗi cho ${p.product_name}`}>
                   {COMPLAINT_PRESETS.map((preset) => {
                     const active = text.trim() === preset.text;
@@ -119,7 +119,7 @@ export function ItemPicker({
                 <Textarea
                   id={`complaint-${p.item_id}`}
                   maxLength={COMPLAINT_MAX}
-                  placeholder="Mô tả lỗi: vỡ, rách, sai màu, sai cỡ, thiếu món…"
+                  placeholder="Mô tả lỗi: vỡ, rách, sai màu, sai cỡ, thiếu hàng…"
                   value={text}
                   onChange={(e) => onChange({ ...value, [p.item_id]: e.target.value })}
                 />

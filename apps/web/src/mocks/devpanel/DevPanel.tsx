@@ -1,15 +1,21 @@
 import { useQueryClient } from "@tanstack/react-query";
 import { useState, useSyncExternalStore } from "react";
 import { getState, resetStore, subscribe, updateSettings } from "../store";
+import type { EmailOutcome } from "../store/decisionEmail";
 import { SCENARIO_VI, SCENARIOS, type Scenario } from "../store/state";
+
+/** Outcome of the next decision email (the mock never sends one). */
+const EMAIL_OUTCOMES: [EmailOutcome, string][] = [
+  ["sent", "Gửi được"],
+  ["failed", "Gửi lỗi"],
+  ["not_sent", "Chế độ thử (không gửi)"],
+];
 
 /** Mock-only controls: forced scenario, latency, reset. Shown as a ⚙ button. */
 export default function DevPanel() {
   const qc = useQueryClient();
   const [open, setOpen] = useState(false);
   const settings = useSyncExternalStore(subscribe, () => getState().settings);
-  const outbox = useSyncExternalStore(subscribe, () => getState().outbox);
-  const recent = (outbox ?? []).slice(-3).reverse();
   return (
     <div className="fixed bottom-8 right-3 z-50 flex flex-col items-end gap-2">
       {open && (
@@ -34,17 +40,20 @@ export default function DevPanel() {
             Phản hồi nhanh (bỏ độ trễ của AI)
           </label>
           <p className="mt-2 text-xs text-slate-500">Kịch bản áp dụng cho yêu cầu gửi sau khi chọn.</p>
-          <details className="mt-2" data-testid="dev-outbox">
-            <summary className="cursor-pointer">Email đã gửi cho người mua ({outbox?.length ?? 0})</summary>
-            {recent.length === 0 && <p className="mt-1 text-xs text-slate-500">Chưa có email nào.</p>}
-            {recent.map((m) => (
-              <div key={`${m.request_id}-${m.sent_at}`} className="mt-2 rounded border border-slate-200 p-2 text-xs">
-                <p className="font-medium">{m.subject}</p>
-                <p className="text-slate-500">Tới: {m.to}</p>
-                <pre className="mt-1 max-h-40 overflow-auto whitespace-pre-wrap font-sans">{m.body}</pre>
-              </div>
-            ))}
-          </details>
+          <label className="mt-2 flex flex-col gap-1">
+            Email quyết định
+            <select
+              className="rounded border border-slate-300 p-1"
+              value={settings.emailOutcome ?? "sent"}
+              onChange={(e) => updateSettings({ emailOutcome: e.target.value as EmailOutcome })}
+            >
+              {EMAIL_OUTCOMES.map(([value, label]) => (
+                <option key={value} value={value}>
+                  {label}
+                </option>
+              ))}
+            </select>
+          </label>
           <button
             className="mt-2 w-full rounded bg-slate-900 px-2 py-1 text-white"
             onClick={() => {

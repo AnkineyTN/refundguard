@@ -76,4 +76,6 @@ export const LOG_ACTION_VI: Partial<Record<LogAction, string>> = {
   extra_beat_requested: "Mời chụp thêm",
   extra_beat_expired: "Hết hạn chụp thêm",
   extra_beat_cancelled: "Hủy chụp thêm",
+  email_sent: "Đã gửi email",
+  email_failed: "Chưa gửi được email",
 };

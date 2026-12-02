@@ -6,6 +6,7 @@ import { describe, expect, it, vi } from "vitest";
 import { DecisionPanel, type DecisionDraft } from "./DecisionPanel";
 import detailExample from "../../../../../contracts/examples/valid/request_detail.trusted.json";
 import notVerifiable from "../../../../../contracts/examples/valid/request_detail.not-verifiable.json";
+import withEmails from "../../../../../contracts/examples/valid/request_detail.with-emails.json";
 
 const trusted = (detailExample as unknown as RequestDetail).items[0]!;
 const groupC = (notVerifiable as unknown as RequestDetail).items[0]!;
@@ -39,6 +40,23 @@ describe("DecisionPanel", () => {
     expect(screen.queryByText("Tin nhắn soạn sẵn")).not.toBeInTheDocument();
     expect(screen.queryByRole("button", { name: "Sao chép" })).not.toBeInTheDocument();
     expect(screen.queryByText(trusted.verdict!.reply_drafts.refund)).not.toBeInTheDocument();
+  });
+
+  it("under the decision, shows the state of the newest email that holds the line; opening it shows the text", async () => {
+    const failed = (withEmails as unknown as RequestDetail).emails![1]!;
+    render(<DecisionPanel item={trusted} status="ready" value={null} onChange={vi.fn()} email={failed} />);
+    const status = screen.getByTestId(`email-status-${trusted.item_id}`);
+    expect(status).toHaveTextContent("Chưa gửi được email. Chưa gửi được email. Nội dung vẫn lưu ở đây.");
+    await userEvent.click(screen.getByText(/^Chưa gửi được email/));
+    expect(screen.getByTestId("email-body").textContent).toBe(failed.body_text);
+  });
+
+  it("a not_sent email reads as the test mode; an older server without emails shows no email line", () => {
+    const notSent = { ...(withEmails as unknown as RequestDetail).emails![0]!, status: "not_sent" as const, error_vi: "Chế độ thử: email không được gửi.", sent_at: null };
+    const { rerender } = render(<DecisionPanel item={trusted} status="ready" value={null} onChange={vi.fn()} email={notSent} />);
+    expect(screen.getByTestId(`email-status-${trusted.item_id}`).querySelector("summary")).toHaveTextContent(/^Chế độ thử: email không được gửi\.$/);
+    rerender(<DecisionPanel item={trusted} status="ready" value={null} onChange={vi.fn()} />);
+    expect(screen.queryByTestId(`email-status-${trusted.item_id}`)).not.toBeInTheDocument();
   });
 
   it("group (c) can still be decided", () => {

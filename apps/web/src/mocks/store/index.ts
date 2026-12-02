@@ -67,7 +67,7 @@ export function updateSettings(patch: Partial<MockState["settings"]>): void {
   save();
 }
 
-/** ?scenario=<key>, ?latency=fast|normal, ?reset=1 on any URL. */
+/** ?scenario=<key>, ?latency=fast|normal, ?email=sent|failed|not_sent, ?reset=1 on any URL. */
 export function applyUrlFlags(search: string): void {
   const q = new URLSearchParams(search);
   if (q.get("reset") === "1") resetStore();
@@ -75,4 +75,6 @@ export function applyUrlFlags(search: string): void {
   if (scenario && (SCENARIOS as readonly string[]).includes(scenario)) updateSettings({ scenario: scenario as Scenario });
   const latency = q.get("latency");
   if (latency === "fast" || latency === "normal") updateSettings({ latency });
+  const email = q.get("email");
+  if (email === "sent" || email === "failed" || email === "not_sent") updateSettings({ emailOutcome: email });
 }

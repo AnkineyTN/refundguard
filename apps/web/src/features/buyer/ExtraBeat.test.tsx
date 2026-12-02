@@ -125,7 +125,7 @@ describe("capture page with an extra beat (P1)", () => {
 
     await userEvent.click(screen.getByRole("button", { name: "Chụp thêm" }));
     expect(await screen.findByText(/Chụp thêm 1\/1 · Lần 1\/2/)).toBeInTheDocument();
-    expect(screen.getByTestId("beat-items")).toHaveTextContent("Chụp thêm món:");
+    expect(screen.getByTestId("beat-items")).toHaveTextContent("Chụp thêm sản phẩm:");
     expect(screen.getByTestId("role-icon-extra")).toBeInTheDocument();
     expect(screen.getByTestId("beat-instruction").textContent).toMatch(/^Nghiêng .+ sang (trái|phải)/);
   }, 10_000);

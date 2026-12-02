@@ -307,7 +307,7 @@ function CaptureScreen() {
             >
               <span className="font-semibold">
                 {RoleIcon && <RoleIcon className="mr-1 inline size-4 align-[-2px]" aria-hidden data-testid={`role-icon-${beat.role}`} />}
-                {ROLE_VI[beat.role]} {beat.item_labels.length > 1 ? `${beat.item_labels.length} món` : "món"}:
+                {ROLE_VI[beat.role]} {beat.item_labels.length > 1 ? `${beat.item_labels.length} sản phẩm` : "sản phẩm"}:
               </span>{" "}
               {beat.item_labels.join(", ")}
             </p>

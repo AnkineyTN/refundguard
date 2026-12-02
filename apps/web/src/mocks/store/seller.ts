@@ -249,7 +249,7 @@ export function createOrder(state: MockState, ctx: Ctx, shopId: string, body: Or
  */
 export function createTrialOrder(state: MockState, ctx: Ctx, shopId: string): Order {
   const pool = state.products.filter((p) => p.shop_id === shopId && p.is_sample).map((p) => p.product_id);
-  if (pool.length === 0) throw new MockError(404, "product_not_found", "Shop chưa có sản phẩm mẫu nào.");
+  if (pool.length === 0) throw new MockError(404, "product_not_found", "Shop chưa có sản phẩm mẫu để tạo đơn dùng thử.");
   const want = Math.min(pool.length, 1 + Math.floor(ctx.rng.next() * 2));
   const picked: string[] = [];
   while (picked.length < want) picked.push(pool.splice(Math.floor(ctx.rng.next() * pool.length), 1)[0]!);

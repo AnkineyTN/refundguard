@@ -41,12 +41,15 @@ async function lookup(code: string) {
 describe("ShopPage", () => {
   it("picks two lines (one sold twice), one complaint each, and sends them in one request; the code never enters the URL", async () => {
     const { router } = await lookup(" dh-cup2x2 ");
-    expect(await screen.findByText(/Đơn DH-CUP2X2 · 2 món/)).toBeInTheDocument();
+    expect(await screen.findByText(/Đơn DH-CUP2X2 · 2 sản phẩm/)).toBeInTheDocument();
     expect(router.state.location.pathname).toBe("/s/k7m4q2xa");
     await userEvent.click(screen.getByRole("checkbox", { name: "Cốc gốm men lam" }));
     await userEvent.click(screen.getByRole("checkbox", { name: "Tai nghe không dây" }));
-    const boxes = screen.getAllByLabelText("Món này gặp vấn đề gì?");
+    const boxes = screen.getAllByLabelText("Sản phẩm này gặp vấn đề gì?");
     expect(boxes).toHaveLength(2);
+    // One product is one order line (S1): the word "món" is never shown, the placeholder included.
+    expect(document.body.textContent).not.toMatch(/món/i);
+    expect(boxes[0]).toHaveAttribute("placeholder", "Mô tả lỗi: vỡ, rách, sai màu, sai cỡ, thiếu hàng…");
     await userEvent.type(boxes[0]!, "Cốc bị nứt ở quai.");
     await userEvent.type(boxes[1]!, "Tai nghe bị mẻ ở vỏ.");
     await userEvent.type(screen.getByLabelText("Họ tên"), "Trần Minh");
@@ -69,9 +72,9 @@ describe("ShopPage", () => {
     const { router } = await lookup("DH-TRIAL2");
     const claimed = await screen.findByRole("checkbox", { name: "Bình gốm men lam" });
     expect(claimed).toBeDisabled();
-    expect(screen.getByText("Món này đã gửi yêu cầu")).toBeInTheDocument();
+    expect(screen.getByText("Sản phẩm này đã gửi yêu cầu")).toBeInTheDocument();
     await userEvent.click(screen.getByRole("checkbox", { name: "Tai nghe không dây" }));
-    await userEvent.type(screen.getByLabelText("Món này gặp vấn đề gì?"), "Shop giao thiếu tai nghe.");
+    await userEvent.type(screen.getByLabelText("Sản phẩm này gặp vấn đề gì?"), "Shop giao thiếu tai nghe.");
     await userEvent.type(screen.getByLabelText("Họ tên"), "Trần Minh");
     await userEvent.type(screen.getByLabelText("Email"), "minh@example.com");
     await userEvent.click(screen.getByRole("checkbox", { name: /Tôi đồng ý/ }));
@@ -89,7 +92,7 @@ describe("ShopPage", () => {
     const { router } = await lookup("DH-7K2Q9M");
     await userEvent.click(await screen.findByRole("checkbox", { name: "Bình gốm men lam" }));
     await userEvent.click(screen.getByRole("checkbox", { name: "Bộ 6 chén men rạn" }));
-    const boxes = screen.getAllByLabelText("Món này gặp vấn đề gì?");
+    const boxes = screen.getAllByLabelText("Sản phẩm này gặp vấn đề gì?");
     await userEvent.type(boxes[0]!, "Bình bị vỡ ở miệng.");
     await userEvent.type(boxes[1]!, "Shop giao thiếu hàng.");
     await userEvent.type(screen.getByLabelText("Họ tên"), "Trần Minh");
@@ -123,7 +126,7 @@ describe("ShopPage", () => {
   it("hands the capture screen the product and quantity of every line sent", async () => {
     const { router } = await lookup("DH-CUP2X2");
     await userEvent.click(await screen.findByRole("checkbox", { name: "Cốc gốm men lam" }));
-    await userEvent.type(screen.getByLabelText("Món này gặp vấn đề gì?"), "Cốc bị nứt ở quai.");
+    await userEvent.type(screen.getByLabelText("Sản phẩm này gặp vấn đề gì?"), "Cốc bị nứt ở quai.");
     await userEvent.type(screen.getByLabelText("Họ tên"), "Trần Minh");
     await userEvent.type(screen.getByLabelText("Email"), "minh@example.com");
     await userEvent.click(screen.getByRole("checkbox", { name: /Tôi đồng ý/ }));
@@ -138,7 +141,7 @@ describe("ShopPage", () => {
     await userEvent.click(await screen.findByRole("checkbox", { name: "Cốc gốm men lam" }));
     const preset = screen.getByRole("button", { name: "Sai màu sắc" });
     await userEvent.click(preset);
-    expect(screen.getByLabelText("Món này gặp vấn đề gì?")).toHaveValue("Sản phẩm giao sai màu so với mô tả.");
+    expect(screen.getByLabelText("Sản phẩm này gặp vấn đề gì?")).toHaveValue("Sản phẩm giao sai màu so với mô tả.");
     expect(preset).toHaveAttribute("aria-pressed", "true");
   });
 

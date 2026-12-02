@@ -17,7 +17,7 @@ test("P1 buyer: first beats → waiting → invited → extra beat → submitted
   await shot(page, "p1-buyer-extra-intro");
   await page.getByRole("button", { name: "Chụp thêm" }).click();
   await expect(page.getByText(/Chụp thêm 1\/1 · Lần 1\/2/)).toBeVisible();
-  await expect(page.getByTestId("beat-items")).toContainText("Chụp thêm món: Bộ 6 chén men rạn");
+  await expect(page.getByTestId("beat-items")).toContainText("Chụp thêm sản phẩm: Bộ 6 chén men rạn");
   await shot(page, "p1-buyer-extra-beat");
   await page.getByRole("button", { name: "Chụp", exact: true }).click();
   const done = page.getByRole("button", { name: "Hoàn tất" });

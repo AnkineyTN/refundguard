@@ -66,7 +66,7 @@ export default function SubmittedPage() {
           <p className="rounded-xl bg-slate-50 p-3 text-sm text-slate-700 dark:bg-slate-800/60 dark:text-slate-300" data-testid="claimed-items">
             {captured
               ? `Sản phẩm đã gửi: ${claimedLabels(claimed).join(", ")}.`
-              : `Shop đã nhận đủ yêu cầu cho ${claimed.length} món (${claimedLabels(claimed).join(", ")}). Các món này không cần chụp ảnh.`}
+              : `Shop đã nhận đủ yêu cầu cho ${claimed.length} sản phẩm (${claimedLabels(claimed).join(", ")}). Các sản phẩm này không cần chụp ảnh.`}
           </p>
         )}
         {del.isSuccess ? (
