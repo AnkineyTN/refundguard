@@ -123,7 +123,8 @@ describe("a new tab whose browser cache holds a 410 of (21)", () => {
     renderRoutes(routes, `/s/${SHOP}`); // a fresh QueryClient
     await sendOrder();
     expect(await screen.findByRole("button", { name: "Bật camera và bắt đầu" })).toBeInTheDocument();
-    expect(screen.queryByText(EXPIRED)).not.toBeInTheDocument();
+    // Any wording of the capture page's "expired" line (F3 changed it): the stored 410 must never reach the page.
+    expect(screen.queryByText(/Phiên chụp đã hết hạn/)).not.toBeInTheDocument();
     expect(served).toEqual([]); // (21) went to the server
     expect(getBuyerCookie()!.request_id).not.toBe(oldId);
   });
