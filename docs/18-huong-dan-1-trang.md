@@ -30,4 +30,5 @@ AI giúp người bán nhỏ biết một yêu cầu hoàn tiền có đáng tin
 - Email kết quả có thể vào thư mục Spam; hãy kiểm tra cả Spam và bấm "Không phải thư rác" để mở được link.
 - Mỗi sản phẩm của một đơn chỉ gửi được một yêu cầu. Muốn thử lại, người bán bấm "Tạo đơn dùng thử" để lấy mã đơn mới.
 - Chụp dở thì tiếp tục được trong 30 phút. AI chỉ gợi ý, người bán quyết định.
+- Đơn từ 1.000.000 ₫ có thêm thử thách mã viết tay: tạo đơn thường, sửa giá để tổng đơn từ 1.000.000 ₫, chuẩn bị giấy bút.
 - Sản phẩm mẫu là đồ thông dụng (ly thủy tinh, chén sứ, bình nước): bạn dùng ly, chén hay bình bất kỳ đang có để chụp. Nếu vật của bạn khác mẫu trong ảnh gốc của shop, hệ thống có thể báo khác mẫu. Đó là hành vi đúng: hệ thống so vật được chụp với ảnh gốc.
