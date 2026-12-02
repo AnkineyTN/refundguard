@@ -38,7 +38,7 @@ Thái đã chốt cách gửi email (hợp đồng E1, đã ở `main`):
 - `docs/contracts/api.md`: ghi chú (15) và mục "Email quyết định cho người mua";
 - `contracts/api-seller.schema.json`: `DecisionEmailView` và `RequestDetail.emails`.
 
-Theo hợp đồng này, **server** soạn và gửi email (Gmail SMTP), lưu thành bản ghi trong `RequestDetail.emails`. Thẻ E2 đang làm phần server. `docs/15-decision-email.md` là đề xuất trước khi có E1; hợp đồng E1 thay cho nó.
+Theo hợp đồng này, **server** soạn và gửi email (Gmail SMTP), lưu thành bản ghi trong `RequestDetail.emails`. Thẻ E2 đang làm phần server. Đề xuất SES trước đó (`docs/15-decision-email.md`, đã xóa ở PR #48) không còn dùng; hợp đồng E1 thay cho nó.
 
 Hiện web lệch hợp đồng ở ba chỗ:
 1. **Nội dung:** `apps/web/src/lib/decisionEmail.ts` tự soạn email có **mã đơn** (tiêu đề "Kết quả yêu cầu hoàn hàng đơn DH-…" và trong thân thư) và **họ tên người mua** ("Chào Lê Thị Hoa,").

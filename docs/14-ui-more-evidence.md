@@ -13,7 +13,7 @@ Không đổi schema, nên web chạy đúng mà không phải sửa. Các thay 
 
 **Trang kết luận (14):**
 - Cạnh nút "Yêu cầu thêm bằng chứng" (hoặc trong dòng xác nhận trước khi gửi), thêm dòng nhỏ: "Món này sẽ được mở lại để người mua gửi yêu cầu mới và chụp lại."
-- Món đã có quyết định "Yêu cầu thêm bằng chứng": sau dòng "Đã quyết định: Yêu cầu thêm bằng chứng lúc …", thêm "Người mua đã gửi lại được món này. Gửi tin soạn sẵn (có link shop) cho người mua."
+- Món đã có quyết định "Yêu cầu thêm bằng chứng": sau dòng "Đã quyết định: Yêu cầu thêm bằng chứng lúc …", thêm "Người mua đã gửi lại được sản phẩm này." (02/12, sau E1: tin soạn sẵn đã bỏ, hệ thống tự gửi email có link shop; khi email mới nhất của sản phẩm là `sent` hoặc `pending` thì thêm "Email gửi người mua có kèm link shop.")
 - Tin soạn sẵn "Yêu cầu thêm bằng chứng" giờ dài hơn một chút vì có link. Kiểm thẻ tin và nút "Sao chép" vẫn hiện gọn, link xuống dòng được.
 
 **Tab Yêu cầu hoàn hàng (theo đơn):** khi người mua gửi lại, đơn có thêm một lần gửi mới, xếp mới nhất trước như hiện nay (`order_code=`). Không cần đổi gì; chỉ kiểm hiển thị đúng khi một đơn có 2 lần gửi cho cùng một món.
