@@ -15,7 +15,7 @@ from tests.events import json_body
 from tests.fake_clock import FakeClock
 from tests.inbox.conftest import BUYER_EMAIL, BUYER_NAME, Built, Line, build_request
 from tests.mail_helpers import MailSetup, Outbox
-from tests.seller_helpers import Seller, call, make_seller
+from tests.seller_helpers import PHONE, Seller, call, make_seller
 
 SELLER_NOTE = "Ghi chú riêng của người bán."
 
@@ -64,9 +64,16 @@ def set_buyer_email(built: Built, address: str) -> None:
     )
 
 
+def seller_phone_forms(phone: str) -> tuple[str, ...]:
+    """The seller's phone as it may be written: `0912345678` and `+84912345678`."""
+    return phone, "+84" + phone.removeprefix("0")
+
+
 def assert_no_personal_data(text: str, built: Built) -> None:
     for secret in (built.order_code, BUYER_NAME, BUYER_EMAIL, SELLER_NOTE, "Ghi chú cũ", "trust", "điểm"):
         assert secret not in text, secret
+    for form in seller_phone_forms(PHONE):  # the code never puts it in a mail; this stops a regression
+        assert form not in text, form
 
 
 __all__ = [

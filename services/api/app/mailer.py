@@ -40,7 +40,7 @@ import boto3
 from botocore.config import Config
 from botocore.exceptions import BotoCoreError, ClientError
 
-from app import audit, clock, crypto, db, rate_limit
+from app import audit, clock, crypto, db, deadline, rate_limit
 from app.config import Settings, get_settings
 from app.decision_email import clean_shop_name, normalize_recipient
 from app.errors import HttpError
@@ -362,7 +362,9 @@ def deliver(
 ) -> None:
     """Send the email of `record` (the `pending` record just saved) and save the result. Never raises.
 
-    `request_started_at` is `monotonic()` at the start of the request: the second attempt needs 9 seconds of the 29.
+    The second attempt needs 9 seconds left. They are read from the deadline of the Lambda invocation
+    (`app.deadline`); `request_started_at` (`monotonic()` at the start of the request) is the fallback when there is
+    none, and then 29 seconds are counted from it.
     """
     email_id = str(record["email_id"])
     result = SendResult(DecisionEmailErrorCode.smtp_unavailable, 0)
@@ -414,9 +416,11 @@ def _send_record(
         )
     except Exception:  # noqa: BLE001  an address that cannot be written as a header: nothing to send
         return SendResult(DecisionEmailErrorCode.smtp_rejected, 0)
-    return send(
-        credentials,
-        buyer_email,
-        message,
-        request_remaining_s=lambda: REQUEST_BUDGET_S - (monotonic() - request_started_at),
-    )
+
+    def request_remaining_s() -> float:
+        # The real time the Lambda has left (cold start, cookie check and loading included); without a context
+        # (a test, a local run) it is the 29 seconds counted from the start of the request.
+        left = deadline.remaining_s()
+        return REQUEST_BUDGET_S - (monotonic() - request_started_at) if left is None else left
+
+    return send(credentials, buyer_email, message, request_remaining_s=request_remaining_s)

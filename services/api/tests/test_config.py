@@ -160,6 +160,18 @@ def test_infra_md_variable_list_has_not_drifted() -> None:
     assert documented == INFRA_ENV_VARS
 
 
+def test_env_example_names_every_variable_config_py_reads() -> None:
+    """A variable `config.py` reads but `.env.example` lacks (assigned or in a `# NAME=` comment) turns this red."""
+    source = (API_DIR / "app" / "config.py").read_text(encoding="utf-8")
+    read = set(re.findall(r"\b(?:text|_count|_usd|_flag)\((?:env, )?\"([A-Z][A-Z0-9_]+)\"", source))
+    read |= set(ENV_VARS)
+    read -= {"AWS_REGION", "AWS_DEFAULT_REGION"}  # read for boto3's sake and listed as comments; not app settings
+    assert {"SMTP_SENDER_PARAM", "EMAIL_SENDING_ENABLED", "RATE_EMAILS_PER_SHOP_DAY"} <= read  # the scan found them
+    text = (API_DIR / ".env.example").read_text(encoding="utf-8")
+    named = set(re.findall(r"^#?\s*([A-Z][A-Z0-9_]+)=", text, flags=re.MULTILINE))
+    assert sorted(read - named) == []
+
+
 def test_env_example_lists_the_variables_without_real_secrets() -> None:
     lines = (API_DIR / ".env.example").read_text(encoding="utf-8").splitlines()
     assignments = dict(

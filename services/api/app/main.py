@@ -18,6 +18,7 @@ from typing import Any
 
 from botocore.exceptions import ClientError
 
+from app import deadline
 from app.config import ConfigError, get_settings
 from app.errors import HttpError, forbidden, internal_error, not_found
 from app.gateway import Request, Response
@@ -91,6 +92,7 @@ def create_handler(router: Router) -> LambdaHandler:
     def handler(event: dict[str, Any], context: object) -> dict[str, Any]:
         method = ""
         route: str | None = None
+        token = deadline.start(context)  # the time this invocation has left, for code that must not outlive it
         try:
             settings = get_settings()
             request = Request.from_event(event)
@@ -110,6 +112,8 @@ def create_handler(router: Router) -> LambdaHandler:
         except Exception as error:  # noqa: BLE001  the last line of defence: nothing may escape as a Lambda error
             _log_unhandled(error, method, route, context)
             response = Response.from_error(internal_error())
+        finally:
+            deadline.finish(token)
         return response.to_lambda()
 
     return handler

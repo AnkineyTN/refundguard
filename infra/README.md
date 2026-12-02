@@ -60,10 +60,13 @@ Cost and rate limits are stack parameters too (`String`, so they can be changed 
 | `RateRequestsPerIpDay` | `20` | `RATE_REQUESTS_PER_IP_DAY` (`ApiFunction`) | `rate_requests_per_ip_day` |
 | `RateSessionsPerShopDay` | `40` | `RATE_SESSIONS_PER_SHOP_DAY` (`ApiFunction`) | `rate_sessions_per_shop_day` |
 | `ExtraBeatEnabled` | `true` | `EXTRA_BEAT_ENABLED` (`ApiFunction`, `PipelineFunction`) | `extra_beat_enabled` |
-| `EmailSendingEnabled` | `true` | `EMAIL_SENDING_ENABLED` (`ApiFunction`) | none yet (the workflow does not pass it, so the default applies) |
+| `EmailSendingEnabled` | `true` | `EMAIL_SENDING_ENABLED` (`ApiFunction`) | none (the workflow does not pass it; see the note below) |
 
 `EmailSendingEnabled` (`"true"` or `"false"`) decides whether the decision email is really sent (`docs/contracts/api.md`,
 "Email quyết định cho người mua"). With `"false"` the record is saved as `not_sent` and no SMTP connection is opened.
+The workflow does not pass `EmailSendingEnabled`, so the default `true` applies only on the first deploy. From the second
+deploy `sam deploy` reuses the value the parameter had before; whoever set it to `false` by hand must set it back to
+`true` by hand.
 Two more SSM parameters must exist before an email can go out, created by hand like the three above:
 `/thatkhong/{stage}/smtp-sender` (the Gmail address) and `/thatkhong/{stage}/smtp-app-password` (SecureString, a Gmail
 app password). `ApiFunction` may read these two and nothing else new. Without them the email is `failed` with
