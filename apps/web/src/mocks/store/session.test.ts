@@ -5,6 +5,7 @@ import { createRequest } from "./request";
 import type { Scenario } from "./state";
 import { completeBeat, getSession, nextBeat, recordUpload, uploadUrls } from "./session";
 import { fixture } from "./testkit";
+import { settle } from "./verdict";
 
 const SHOP = "k7m4q2xa";
 const meta = (at: string): CaptureMeta => ({
@@ -153,6 +154,23 @@ describe("capture session", () => {
     const f = start();
     f.tick(31 * 60 * 1000);
     expect(() => nextBeat(f.state, f.ctx, f.rid, f.dev, { camera_ready: true })).toThrow(expect.objectContaining({ code: "session_expired" }));
+  });
+
+  it("a capture past 30 minutes ends as capture_expired and frees its line, without the buyer coming back (F3)", () => {
+    const f = start();
+    const order = f.state.orders.find((o) => o.order_code === "DH-7K2Q9M")!;
+    expect(order.active_requests["i1"]).toBe(f.rid);
+    f.tick(29 * 60 * 1000);
+    settle(f.state, f.ctx);
+    expect(f.state.requests[f.rid]!.status).toBe("capturing");
+    expect(order.active_requests["i1"]).toBe(f.rid);
+    f.tick(2 * 60 * 1000);
+    settle(f.state, f.ctx);
+    expect(f.state.requests[f.rid]!.status).toBe("capture_expired");
+    expect(order.active_requests["i1"]).toBeUndefined();
+    expect(f.state.requests[f.rid]!.log.filter((e) => e.action === "capture_expired")).toHaveLength(1);
+    settle(f.state, f.ctx);
+    expect(f.state.requests[f.rid]!.log.filter((e) => e.action === "capture_expired")).toHaveLength(1);
   });
 });
 

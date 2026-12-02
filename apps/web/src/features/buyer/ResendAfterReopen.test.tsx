@@ -19,7 +19,7 @@ import SubmittedPage from "./SubmittedPage";
  * page must belong to the NEW session, never to what the cache kept of the old one.
  */
 
-const EXPIRED = "Phiên chụp đã hết hạn (30 phút). Liên hệ shop để được mở lại yêu cầu.";
+const EXPIRED = "Phiên chụp đã hết hạn (30 phút). Bạn mở lại link của shop để gửi yêu cầu mới.";
 const WAITING = "Đang thẩm định, vui lòng chờ…";
 const SHOP = "k7m4q2xa";
 

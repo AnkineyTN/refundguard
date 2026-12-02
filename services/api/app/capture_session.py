@@ -21,7 +21,7 @@ from __future__ import annotations
 import hmac
 import logging
 import math
-from collections.abc import Sequence
+from collections.abc import Collection, Mapping, Sequence
 from copy import deepcopy
 from dataclasses import dataclass
 from datetime import datetime, timedelta
@@ -77,6 +77,7 @@ ROW_TTL_AFTER_EXPIRY_S = 24 * 60 * 60  # data.md: `ttl` = `expires_at` + 1 day
 BEAT_LIMIT_S = 20
 GRACE_S = 5  # upload URLs and "done" are accepted this long after the deadline
 MAX_ATTEMPTS = 2
+_ROUNDS = 3  # tries of `expire_if_due` when the rows changed between the read and the write
 FRAMES_PER_ATTEMPT = 3
 MAX_FRAME_BYTES = 1_572_864  # 1.5 MB
 
@@ -225,13 +226,89 @@ def device_nonce_update(row: dict[str, Any], dev: str) -> dict[str, Any]:
 
 
 def _mark_expired(row: dict[str, Any], now: datetime) -> None:
-    """Best effort: an open session that ran out becomes `expired`, and its request `capture_expired`."""
+    """An open session that ran out (found by its own `expires_at`) ends its request too: `capture_expired`, with the
+    order lines freed (`expire_if_due`)."""
     if row.get("status") != OPEN:
         return
-    stamp = _iso(now)
-    try:
-        db.dynamodb_client().transact_write_items(
-            TransactItems=[
+    request_row = db.get_item("requests", {"shop_id": row["shop_id"], "request_id": row["request_id"]})
+    if request_row is not None:
+        expire_if_due(request_row, now, force=True)
+
+
+# ----------------------------------------------------------------------------- the end of a capture (F3)
+
+
+def request_due(row: Mapping[str, Any], now: datetime) -> bool:
+    """A `capturing` request whose 30 minutes (`capture_expires_at`) are over."""
+    stamp = row.get("capture_expires_at")
+    return row.get("status") == "capturing" and bool(stamp) and _parse(str(stamp)) <= now
+
+
+def _unlock_item(row: Mapping[str, Any]) -> dict[str, Any] | None:
+    """The `orders` entry that frees the lines of the request that still point at it: `REMOVE
+    active_requests.<item_id>`, each only while it holds this `request_id` (the form of `inbox._unlock_update`).
+    None when no line is locked by it."""
+    order = db.get_item(
+        "orders", {"shop_id": row["shop_id"], "order_code": row["order_code"]}, attributes=["active_requests"]
+    )
+    held: Mapping[str, Any] = (order or {}).get("active_requests") or {}
+    item_ids = [item["item_id"] for item in row["items"] if held.get(item["item_id"]) == row["request_id"]]
+    if not item_ids:
+        return None
+    names = {f"#i{number}": item_id for number, item_id in enumerate(item_ids)}
+    return {
+        "Update": {
+            "TableName": db.table_name("orders"),
+            "Key": {"shop_id": row["shop_id"], "order_code": row["order_code"]},
+            "UpdateExpression": "REMOVE " + ", ".join(f"active_requests.{name}" for name in names),
+            "ConditionExpression": " AND ".join(f"active_requests.{name} = :rid" for name in names),
+            "ExpressionAttributeNames": names,
+            "ExpressionAttributeValues": {":rid": row["request_id"]},
+        }
+    }
+
+
+def expire_if_due(row: dict[str, Any], now: datetime | None = None, *, force: bool = False) -> dict[str, Any]:
+    """The request row to use after the deadline check of every read (13, 14, 19, 20, the order list, 21 to 26).
+
+    A `capturing` request past `capture_expires_at` (or any `capturing` one with `force`, when the session itself says
+    it ran out) ends in one `TransactWriteItems`:
+
+    - `requests`: `capture_expired`, with what was captured so far (when the session row is still there);
+    - `capture_sessions`: `expired` (only while `open`, and only if nobody wrote it since it was read);
+    - `orders`: the lines of the request freed, each only while it still holds this request.
+
+    Of two readers that both see the end, one writes; the other meets the condition, reads the row again and takes
+    what the winner wrote. Only the winner logs `capture_expired`. A request that is not `capturing`, or not due, is
+    returned as it is. There is no background job: the clock is the server's, read when somebody asks.
+    """
+    now = now or clock.now()
+    key = {"shop_id": row["shop_id"], "request_id": row["request_id"]}
+    for _ in range(_ROUNDS):
+        if row.get("status") != "capturing" or not (force or request_due(row, now)):
+            return row
+        session_row = db.get_item("capture_sessions", {"request_id": row["request_id"]})
+        if session_row is not None and session_row.get("status") != OPEN:
+            session_row = None  # not open any more: only the request ends
+        sets = ["#s = :expired", "updated_at = :now"]
+        values: dict[str, Any] = {":expired": "capture_expired", ":capturing": "capturing", ":now": _iso(now)}
+        if session_row is not None:
+            sets.append("capture = :capture")
+            values[":capture"] = capture_summary(session_row)
+        transaction: list[dict[str, Any]] = [
+            {
+                "Update": {
+                    "TableName": db.table_name("requests"),
+                    "Key": key,
+                    "UpdateExpression": "SET " + ", ".join(sets),
+                    "ConditionExpression": "#s = :capturing",
+                    "ExpressionAttributeNames": {"#s": "status"},
+                    "ExpressionAttributeValues": values,
+                }
+            }
+        ]
+        if session_row is not None:
+            transaction.append(
                 {
                     "Update": {
                         "TableName": db.table_name("capture_sessions"),
@@ -242,33 +319,51 @@ def _mark_expired(row: dict[str, Any], now: datetime) -> None:
                         "ExpressionAttributeValues": {
                             ":expired": EXPIRED,
                             ":open": OPEN,
-                            ":rev": row["rev"],
-                            ":new": row["rev"] + 1,
+                            ":rev": session_row["rev"],
+                            ":new": session_row["rev"] + 1,
                         },
                     }
-                },
-                {
-                    "Update": {
-                        "TableName": db.table_name("requests"),
-                        "Key": {"shop_id": row["shop_id"], "request_id": row["request_id"]},
-                        "UpdateExpression": "SET #s = :expired, capture = :capture, updated_at = :now",
-                        "ConditionExpression": "#s = :capturing",
-                        "ExpressionAttributeNames": {"#s": "status"},
-                        "ExpressionAttributeValues": {
-                            ":expired": "capture_expired",
-                            ":capturing": "capturing",
-                            ":capture": capture_summary(row),
-                            ":now": stamp,
-                        },
-                    }
-                },
-            ]
+                }
+            )
+        unlock = _unlock_item(row)
+        if unlock is not None:
+            transaction.append(unlock)
+        client: Any = db.dynamodb_client()
+        try:
+            client.transact_write_items(TransactItems=transaction)
+        except ClientError as error:
+            if error.response.get("Error", {}).get("Code") != "TransactionCanceledException":
+                raise
+            fresh = db.get_item("requests", key)  # the winner's row, or the same one when a line or the session moved
+            if fresh is None:
+                return row
+            row = fresh
+            continue
+        audit.record_best_effort(
+            row["shop_id"], row["request_id"], LogActor.system, LogAction.capture_expired, "Phiên chụp đã hết hạn."
         )
-    except ClientError:
-        return  # someone else moved the request first (a reopen, a late write): nothing to do
-    audit.record_best_effort(
-        row["shop_id"], row["request_id"], LogActor.system, LogAction.capture_expired, "Phiên chụp đã hết hạn."
-    )
+        break
+    return db.get_item("requests", key) or row
+
+
+def settle_locks(
+    order: dict[str, Any], now: datetime | None = None, *, only: Collection[str] | None = None
+) -> dict[str, Any]:
+    """The `orders` row to use after the buyer-side deadline check (19, 20): every line locked by a `capturing`
+    request that ran out ends that request (`expire_if_due`), then the order is read again. `only` limits the check to
+    those lines (item ids). One read per locking request; no table is scanned. Without such a request, `order` as is."""
+    now = now or clock.now()
+    held: Mapping[str, Any] = order.get("active_requests") or {}
+    request_ids = {str(rid) for item_id, rid in held.items() if only is None or item_id in only}
+    ended = False
+    for request_id in request_ids:
+        request_row = db.get_item("requests", {"shop_id": order["shop_id"], "request_id": request_id})
+        if request_row is not None and request_due(request_row, now):
+            expire_if_due(request_row, now)
+            ended = True
+    if not ended:
+        return order
+    return db.get_item("orders", {"shop_id": order["shop_id"], "order_code": order["order_code"]}) or order
 
 
 def _expire_session_only(row: dict[str, Any]) -> None:
