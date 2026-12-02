@@ -161,7 +161,7 @@ def build_request(
         "client_ip_hash": "0" * 32,
         "items": items,
         "classification_source": "model",
-        "prompt_version": "classify-v3",
+        "prompt_version": "classify-v4",
         "status": status,
         "label": request_label,
         "trust_score": request_score,

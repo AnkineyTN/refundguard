@@ -3,11 +3,11 @@ import type { Rng } from "./rng";
 import type { MockBeat } from "./state";
 
 /**
- * Copy of services/ai/app/challenge/catalog.json (catalog-2026-12-03) so the mock shows the same sentences as the
+ * Copy of services/ai/app/challenge/catalog.json (catalog-2026-12-03b) so the mock shows the same sentences as the
  * real challenge builder. The web app never imports services/ai; update this copy when the catalog changes.
  */
 export const MOCK_CATALOG: BeatCatalog = {
-  catalog_version: "catalog-2026-12-03",
+  catalog_version: "catalog-2026-12-03b",
   code_instruction_vi: "Viết số {code} lên một tờ giấy và đặt tờ giấy trong khung.",
   templates: [
     {
@@ -24,8 +24,8 @@ export const MOCK_CATALOG: BeatCatalog = {
       role: "closeup",
       wrong_item_kind: null,
       random_params: ["point_from"],
-      instruction_vi: "Đưa máy lại gần {product_name}, dùng ngón trỏ chỉ vào {damage_location_vi} từ {point_from_vi}.",
-      must_see_en: "Close-up of one item. One index finger points at the spot the buyer complains about (the damage, or the part that differs from the order), coming from the requested direction, and that spot is sharp and clearly visible.",
+      instruction_vi: "Đưa máy lại gần {product_name}, đặt đầu ngón trỏ sát cạnh {damage_location_vi} (không che nó), từ {point_from_vi}.",
+      must_see_en: "Close-up of one item. One index fingertip is right next to the spot the buyer complains about, without covering it, coming from the requested direction; the spot is sharp and fully visible.",
       measured_accuracy_pct: null,
     },
     {
@@ -42,8 +42,8 @@ export const MOCK_CATALOG: BeatCatalog = {
       role: "rotate",
       wrong_item_kind: null,
       random_params: ["rotate"],
-      instruction_vi: "Xoay {product_name} sang {rotate_vi} để thấy mặt bên, vẫn giữ {damage_location_vi} trong khung.",
-      must_see_en: "Change of angle. The item is turned toward the requested side so the view differs clearly from the closeup, it is still the same object, and the spot the buyer complains about stays in the frame.",
+      instruction_vi: "Nhấc {product_name} lên và nghiêng sang {rotate_vi} để thấy thân hoặc đáy, vẫn giữ {damage_location_vi} trong khung.",
+      must_see_en: "Change of angle. The item is lifted and tilted toward the requested side, so its perspective differs clearly from the overview and the closeup (more of the body, base or inside shows). A hand holds it. It is the same object, and the spot the buyer complains about stays in the frame.",
       measured_accuracy_pct: null,
     },
     {
@@ -61,8 +61,8 @@ export const MOCK_CATALOG: BeatCatalog = {
       role: "extra",
       wrong_item_kind: null,
       random_params: ["rotate"],
-      instruction_vi: "Nghiêng {product_name} sang {rotate_vi} để thấy {damage_location_vi} từ một góc khác, vẫn giữ vật trong khung.",
-      must_see_en: "Extra shot of the damage from another angle. The item is tilted or turned toward the requested side so the view differs clearly from the closeup, it is still the same physical object, and the spot the buyer complains about stays in the frame.",
+      instruction_vi: "Nhấc {product_name} lên và nghiêng sang {rotate_vi} để thấy {damage_location_vi} từ một góc khác, vẫn giữ vật trong khung.",
+      must_see_en: "Extra shot of the damage from another angle. The item is lifted and tilted toward the requested side, so its perspective differs clearly from the closeup (more of the body, base or inside shows). A hand holds it. It is still the same physical object, and the spot the buyer complains about stays in the frame.",
       measured_accuracy_pct: null,
       target_signal: "damage_consistency",
     },
@@ -81,8 +81,8 @@ export const MOCK_CATALOG: BeatCatalog = {
       role: "extra",
       wrong_item_kind: null,
       random_params: ["point_from"],
-      instruction_vi: "Dùng ngón trỏ chỉ thẳng vào {damage_location_vi} của {product_name} từ {point_from_vi}, giữ máy gần cho rõ nét.",
-      must_see_en: "Extra close shot. One index finger points straight at the exact spot the buyer names in the complaint (the damage, or the part that differs from the order), coming from the requested direction, and that spot is sharp and clearly visible.",
+      instruction_vi: "Đưa máy lại gần {product_name}, đặt đầu ngón trỏ sát cạnh {damage_location_vi} (không che nó), từ {point_from_vi}.",
+      must_see_en: "Extra close shot. One index fingertip is right next to the spot the buyer complains about, without covering it, coming from the requested direction; the spot is sharp and fully visible.",
       measured_accuracy_pct: null,
       target_signal: "claim_match",
     },

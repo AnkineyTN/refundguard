@@ -127,7 +127,7 @@ describe("capture page with an extra beat (P1)", () => {
     expect(await screen.findByText(/Chụp thêm 1\/1 · Lần 1\/2/)).toBeInTheDocument();
     expect(screen.getByTestId("beat-items")).toHaveTextContent("Chụp thêm sản phẩm:");
     expect(screen.getByTestId("role-icon-extra")).toBeInTheDocument();
-    expect(screen.getByTestId("beat-instruction").textContent).toMatch(/^Nghiêng .+ sang (trái|phải)/);
+    expect(screen.getByTestId("beat-instruction").textContent).toMatch(/^Nhấc .+ lên và nghiêng sang (trái|phải)/);
   }, 10_000);
 
   it("P1 off: the last first beat → 'Hoàn tất' → a short wait → complete → /done", async () => {

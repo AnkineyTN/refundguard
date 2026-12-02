@@ -11,7 +11,7 @@
     }
   ],
   "source": "model",
-  "prompt_version": "classify-v3",
+  "prompt_version": "classify-v4",
   "llm_usage": [
     {
       "task": "classify",

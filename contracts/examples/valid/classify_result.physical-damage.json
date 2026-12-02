@@ -13,7 +13,7 @@
       }
     ],
     "source": "model",
-    "prompt_version": "classify-v3",
+    "prompt_version": "classify-v4",
     "llm_usage": [
       {
         "task": "classify",
@@ -32,7 +32,7 @@
   },
   "challenge": {
     "schema_version": "1.0",
-    "catalog_version": "catalog-2026-12-03",
+    "catalog_version": "catalog-2026-12-03b",
     "code_required": true,
     "beats": [
       {
