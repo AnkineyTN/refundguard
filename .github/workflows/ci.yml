@@ -2,8 +2,26 @@ name: ci
 
 on:
   pull_request:
+    # A change that only touches these files runs no job: Actions minutes of this private repo ran out on 02/12,
+    # mostly on pushes of the task board. No test reads them (docs/contracts/** and infra/README.md are still covered).
+    # Keep the two lists the same.
+    paths-ignore:
+      - "tasks/**"
+      - "docs/[0-9][0-9]-*.md"
+      - "docs/licenses.md"
+      - "README.md"
   push:
     branches: [main]
+    paths-ignore:
+      - "tasks/**"
+      - "docs/[0-9][0-9]-*.md"
+      - "docs/licenses.md"
+      - "README.md"
+
+# A newer push to the same pull request cancels the run still going; runs on main always finish.
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 # Every job runs offline: no Anthropic or AWS secret is available here.
 jobs:
