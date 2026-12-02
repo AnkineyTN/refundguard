@@ -27,11 +27,12 @@ concurrency:
 permissions:
   contents: read
   pull-requests: read # job `changes` asks which pull request a commit on main came from
+  actions: read # and whether that pull request's CI run passed
 
 # Every job runs offline: no Anthropic or AWS secret is available here.
 jobs:
   # Which jobs this change needs (.github/scripts/ci-changes.sh): a job runs only when a folder it reads changed, and a
-  # push to main that came from a merged pull request runs nothing, since that pull request already ran CI.
+  # push to main that came from a merged pull request whose CI passed runs nothing.
   changes:
     runs-on: ubuntu-latest
     timeout-minutes: 5

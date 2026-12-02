@@ -13,14 +13,23 @@ all_jobs() {
   for job in "${JOBS[@]}"; do echo "$job=$1" >> "$GITHUB_OUTPUT"; done
 }
 
-# 1. A push to main whose commit came from a merged pull request: that pull request already ran CI on the same change.
+# 1. A push to main whose commit came from a merged pull request whose last CI run passed: that run already tested the
+#    change. A pull request whose CI never ran (Actions blocked on 02/12, PR #53) or failed does not count.
 if [[ "$EVENT" == "push" && -z "${SKIP_PR_LOOKUP:-}" ]]; then
-  prs=$(gh api "repos/$REPO/commits/$SHA/pulls" --jq '[.[] | select(.merged_at != null) | "#\(.number)"] | join(", ")' 2>/dev/null || true)
-  if [[ -n "$prs" ]]; then
-    echo "Commit $SHA came from pull request $prs, which already ran CI: no job runs." | tee -a "$summary"
-    all_jobs false
-    exit 0
-  fi
+  mapfile -t merged < <(gh api "repos/$REPO/commits/$SHA/pulls" \
+    --jq '.[] | select(.merged_at != null) | "\(.number) \(.head.sha)"' 2>/dev/null || true)
+  for pr in "${merged[@]}"; do
+    number="${pr%% *}"
+    head_sha="${pr#* }"
+    conclusion=$(gh api "repos/$REPO/actions/runs?head_sha=$head_sha&event=pull_request" \
+      --jq '[.workflow_runs[] | select(.name == "ci")] | sort_by(.created_at) | last | .conclusion // ""' 2>/dev/null || true)
+    if [[ "$conclusion" == "success" ]]; then
+      echo "Commit $SHA came from pull request #$number, whose CI passed: no job runs." | tee -a "$summary"
+      all_jobs false
+      exit 0
+    fi
+    echo "Pull request #$number has no passing CI run (last: ${conclusion:-none}): the jobs run here." | tee -a "$summary"
+  done
 fi
 
 # 2. The changed files. A pull request is checked out as its merge commit, whose first parent is the base branch.
