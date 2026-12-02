@@ -17,6 +17,11 @@ Test: 319/319 vitest, lint và typecheck sạch. CI của PR #49 xanh cả 6 job
 ### 1.1 Nút "Hỏi trợ lý" che nút "Gửi quyết định"
 
 - **Ở đâu:** trên điện thoại và màn 1024 px. Nút nổi "Hỏi trợ lý" (`AssistantShell.tsx:66`, `fixed`, góc phải dưới) che nửa phải nút "Gửi quyết định cho N sản phẩm" mỗi khi thanh quyết định dính đáy trang kết luận (`VerdictPage.tsx:216`).
+- **Cách thấy lỗi:** thanh quyết định chỉ hiện sau khi người bán **chọn ít nhất một quyết định**. Chưa chọn thì không thấy lỗi.
+  1. Ở màn 375 px hoặc 1024 px, mở trang kết luận của một yêu cầu đã có kết luận.
+  2. Bấm "Hoàn tiền" (hoặc "Từ chối", "Yêu cầu thêm bằng chứng") ở một sản phẩm.
+  3. Thanh quyết định dính đáy màn hình, nút "Gửi quyết định cho 1 sản phẩm" nằm ở góc phải dưới, ngay dưới nút "Hỏi trợ lý".
+  - Điều phối đã chụp ở 375 px và 1024 px trên bản mock của PR #49 (`69eefd6`): nút "Hỏi trợ lý" che gần hết chữ "Gửi quyết định cho 1 sản phẩm".
 - **Vì sao phải sửa:** đây là thao tác chính của người bán. `docs/13` mục 2 ghi nút chat "không chiếm chỗ".
 - **Cách sửa**, chọn một:
   - ẩn nút "Hỏi trợ lý" khi thanh quyết định đang hiện (người bán đang chọn quyết định thì chưa cần hỏi);
