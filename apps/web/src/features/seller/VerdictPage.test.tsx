@@ -130,6 +130,13 @@ describe("VerdictPage", () => {
     expect(body.textContent).toMatch(/^Chào bạn,/);
     expect(status1).not.toHaveTextContent(/DH-7K2Q9M|Minh|Khách quen|minh@example\.com/);
     expect(screen.queryByTestId("decision-email-note")).not.toBeInTheDocument();
+
+    // One email for both products: each card says it is shared and marks its own paragraph.
+    const [l1, l2] = getState().requests[id]!.items;
+    expect(within(status1).getByTestId("email-shared")).toHaveTextContent("(chung cho 2 sản phẩm)");
+    expect(within(status1).getByTestId("email-own-paragraph")).toHaveTextContent(new RegExp(`^${l1!.product_name} \\(số lượng ${l1!.quantity}\\): shop đồng ý hoàn tiền`));
+    await userEvent.click(within(status2).getByText("Đã gửi email"));
+    expect(within(status2).getByTestId("email-own-paragraph")).toHaveTextContent(new RegExp(`^${l2!.product_name}: shop cần thêm ảnh`));
   });
 
   it("the email state survives a reload of the page (it is read from endpoint 14, not kept in the page)", async () => {

@@ -47,7 +47,7 @@ export function DecisionPanel({
           Đã quyết định: <strong>{DECISION_VI[item.decision.decision]}</strong> lúc {new Date(item.decision.decided_at).toLocaleString("vi-VN")}
         </p>
       )}
-      {email && <EmailStatus email={email} itemId={item.item_id} />}
+      {email && <EmailStatus email={email} itemId={item.item_id} productName={item.product_name} />}
       <div className="flex flex-wrap gap-2" role="group" aria-label="Quyết định cho sản phẩm này">
         {DECISIONS.map((d) => (
           <Button
