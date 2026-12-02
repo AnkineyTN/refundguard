@@ -1,4 +1,4 @@
-import { useEffect, useSyncExternalStore } from "react";
+import { useEffect, useRef, useSyncExternalStore } from "react";
 import { createPortal } from "react-dom";
 import { Button } from "@/components/ui/button";
 
@@ -22,6 +22,8 @@ export type ConfirmResult = "approved" | "cancelled" | "busy";
 
 interface Pending {
   request: ConfirmRequest;
+  /** What had focus before the dialog opened (autoFocus moves it), so closing can give it back. */
+  opener: HTMLElement | null;
   settle: (result: ConfirmResult) => void;
 }
 
@@ -41,6 +43,7 @@ export function requestConfirm(request: ConfirmRequest, signal?: AbortSignal): P
     const onAbort = () => entry.settle("cancelled");
     const entry: Pending = {
       request,
+      opener: document.activeElement instanceof HTMLElement ? document.activeElement : null,
       settle: (result) => {
         if (pending !== entry) return;
         signal?.removeEventListener("abort", onAbort);
@@ -53,6 +56,11 @@ export function requestConfirm(request: ConfirmRequest, signal?: AbortSignal): P
     signal?.addEventListener("abort", onAbort, { once: true });
     emit();
   });
+}
+
+/** True while a dialog is open: a tool checks it before it moves the page or loads anything. */
+export function isConfirmPending(): boolean {
+  return pending !== null;
 }
 
 /** Closes the open dialog as "Hủy": the tools were removed (sign-out, left /seller) while it was open. */
@@ -72,12 +80,28 @@ const snapshot = () => pending;
  */
 export function ConfirmHost() {
   const current = useSyncExternalStore(subscribe, snapshot, snapshot);
+  const box = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
     if (!current) return;
-    const onKey = (e: KeyboardEvent) => e.key === "Escape" && current.settle("cancelled");
-    document.addEventListener("keydown", onKey);
-    return () => document.removeEventListener("keydown", onKey);
+    // Capture phase, and stopped there: one Esc closes the dialog only, not the assistant drawer under it.
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key !== "Escape") return;
+      e.stopPropagation();
+      e.preventDefault();
+      current.settle("cancelled");
+    };
+    // aria-modal alone does not hold focus: when it lands outside the box (Tab), bring it back to "Hủy".
+    const onFocusIn = (e: FocusEvent) => {
+      if (box.current && e.target instanceof Node && !box.current.contains(e.target)) box.current.querySelector<HTMLButtonElement>("[data-cancel]")?.focus();
+    };
+    document.addEventListener("keydown", onKey, true);
+    document.addEventListener("focusin", onFocusIn);
+    return () => {
+      document.removeEventListener("keydown", onKey, true);
+      document.removeEventListener("focusin", onFocusIn);
+      if (current.opener?.isConnected) current.opener.focus();
+    };
   }, [current]);
 
   if (!current) return null;
@@ -88,6 +112,7 @@ export function ConfirmHost() {
       onClick={(e) => e.target === e.currentTarget && current.settle("cancelled")}
     >
       <div
+        ref={box}
         role="dialog"
         aria-modal="true"
         aria-labelledby="webmcp-confirm-title"
@@ -110,7 +135,7 @@ export function ConfirmHost() {
         </ul>
         {request.footer && <p className="text-xs text-slate-600 dark:text-slate-400">{request.footer}</p>}
         <div className="flex justify-end gap-2">
-          <Button variant="outline" autoFocus onClick={() => current.settle("cancelled")}>
+          <Button data-cancel variant="outline" autoFocus onClick={() => current.settle("cancelled")}>
             Hủy
           </Button>
           <Button onClick={() => current.settle("approved")}>Đồng ý gửi</Button>

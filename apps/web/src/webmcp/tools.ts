@@ -20,6 +20,9 @@ import {
 export interface ToolDeps {
   navigate: (to: string) => unknown;
   queryClient: QueryClient;
+  /** Aborted when the tools are removed (sign-out, left /seller/*): nothing may be shown or sent after that. */
+  signal: AbortSignal;
+  isConfirmPending: () => boolean;
   confirm: (request: ConfirmRequest, signal?: AbortSignal) => Promise<ConfirmResult>;
 }
 
@@ -90,6 +93,20 @@ const cancelled = () => ({ cancelled: true, message_vi: "Người bán chưa đ�
 const cancelledOrder = () => ({ cancelled: true, message_vi: "Người bán chưa đồng ý, chưa tạo đơn." });
 const busy = () => ({ error: "confirmation_pending", message_vi: "Đang chờ người bán xác nhận việc trước." });
 
+/** Aborts when any of the signals does (AbortSignal.any, written out so it does not depend on the runtime). */
+function anySignal(...signals: (AbortSignal | undefined)[]): AbortSignal {
+  const ac = new AbortController();
+  for (const s of signals) {
+    if (!s) continue;
+    if (s.aborted) {
+      ac.abort();
+      break;
+    }
+    s.addEventListener("abort", () => ac.abort(), { once: true });
+  }
+  return ac.signal;
+}
+
 const requestPath = (id: string) => `/seller/requests/${encodeURIComponent(id)}`;
 
 const fetchDetail = (qc: QueryClient, id: string) =>
@@ -99,7 +116,9 @@ const fetchProducts = (qc: QueryClient) => qc.query({ queryKey: sellerKeys.produ
 const NONE = { type: "object", properties: {}, additionalProperties: false } as const;
 
 export function createTools(deps: ToolDeps): WebMcpTool[] {
-  const { navigate, queryClient: qc, confirm } = deps;
+  const { navigate, queryClient: qc, confirm, isConfirmPending } = deps;
+  /** The signal of one call: the agent's own, and the one that ends with the tools. */
+  const callSignal = (ctx?: { signal?: AbortSignal }) => anySignal(deps.signal, ctx?.signal);
 
   const listRequests: WebMcpTool = {
     name: "list_requests",
@@ -132,6 +151,7 @@ export function createTools(deps: ToolDeps): WebMcpTool[] {
     execute: (input) =>
       run(async () => {
         const id = readString(inputRecord(input).request_id, "request_id");
+        if (isConfirmPending()) return busy(); // the page behind an open dialog must not change
         await navigate(requestPath(id)); // the seller sees what the agent sees
         return summarizeRequestDetail(await fetchDetail(qc, id));
       }),
@@ -166,6 +186,7 @@ export function createTools(deps: ToolDeps): WebMcpTool[] {
     annotations: { consequentialHint: true },
     execute: (input, ctx) =>
       run(async () => {
+        const signal = callSignal(ctx);
         const a = inputRecord(input);
         const requestId = readString(a.request_id, "request_id");
         const items: DecisionItem[] = readArray(a.decisions, "decisions", 10).map((raw, n) => {
@@ -178,6 +199,7 @@ export function createTools(deps: ToolDeps): WebMcpTool[] {
         const body = { items };
         checkBody("decision_request", body, "Đề nghị quyết định");
 
+        if (isConfirmPending()) return busy(); // before moving the page: the open dialog belongs to another request
         await navigate(requestPath(requestId));
         const detail = await fetchDetail(qc, requestId);
         const known = new Map(detail.items.map((i) => [i.item_id, i]));
@@ -201,11 +223,11 @@ export function createTools(deps: ToolDeps): WebMcpTool[] {
           };
         });
         const answer = await confirm(
-          { title: "Agent đề nghị gửi quyết định", lines, footer: "Hệ thống sẽ gửi email kết quả tới người mua sau khi bạn đồng ý." },
-          ctx?.signal,
+          { title: `Agent đề nghị gửi quyết định · đơn ${detail.order.order_code}`, lines, footer: "Hệ thống sẽ gửi email kết quả tới người mua sau khi bạn đồng ý." },
+          signal,
         );
         if (answer === "busy") return busy();
-        if (answer === "cancelled") return cancelled();
+        if (answer === "cancelled" || signal.aborted) return cancelled();
 
         // One call, with exactly the body the seller read.
         const result = await api("seller.decide", { params: { request_id: requestId }, body });
@@ -247,7 +269,9 @@ export function createTools(deps: ToolDeps): WebMcpTool[] {
     annotations: { consequentialHint: true },
     execute: (input, ctx) =>
       run(async () => {
+        const signal = callSignal(ctx);
         const a = inputRecord(input);
+        if (isConfirmPending()) return busy();
         const wanted = readArray(a.items, "items", 10).map((raw, n) => {
           if (!isRecord(raw)) throw new InputError(`items[${n}] phải là một object.`);
           const quantity = raw.quantity === undefined || raw.quantity === null ? 1 : raw.quantity;
@@ -267,9 +291,9 @@ export function createTools(deps: ToolDeps): WebMcpTool[] {
         }
 
         const lines: ConfirmLine[] = wanted.map((w) => ({ primary: products.get(w.product_id)!.name, secondary: `Số lượng: ${w.quantity}` }));
-        const answer = await confirm({ title: `Agent đề nghị tạo đơn ${code}`, lines, footer: "Đơn được tạo trong shop của bạn sau khi bạn đồng ý." }, ctx?.signal);
+        const answer = await confirm({ title: `Agent đề nghị tạo đơn ${code}`, lines, footer: "Đơn được tạo trong shop của bạn sau khi bạn đồng ý." }, signal);
         if (answer === "busy") return busy();
-        if (answer === "cancelled") return cancelledOrder();
+        if (answer === "cancelled" || signal.aborted) return cancelledOrder();
 
         const order = await api("seller.createOrder", { body });
         afterOrderCreated(qc, { dropCodeSuggestion: true });
@@ -284,14 +308,16 @@ export function createTools(deps: ToolDeps): WebMcpTool[] {
     annotations: { consequentialHint: true },
     execute: (_input, ctx) =>
       run(async () => {
+        const signal = callSignal(ctx);
+        if (isConfirmPending()) return busy();
         // The server picks the code and the lines, so the dialog names what it can: the shop's sample products.
         const samples = (await fetchProducts(qc)).items.filter((p) => p.is_sample);
         const lines: ConfirmLine[] = samples.length
           ? samples.map((p) => ({ primary: p.name, secondary: "Sản phẩm mẫu của shop" }))
           : [{ primary: "Đơn dùng thử", secondary: "Dùng sản phẩm mẫu của shop" }];
-        const answer = await confirm({ title: "Agent đề nghị tạo đơn dùng thử", lines, footer: "Mã đơn và các dòng do hệ thống chọn khi tạo." }, ctx?.signal);
+        const answer = await confirm({ title: "Agent đề nghị tạo đơn dùng thử", lines, footer: "Mã đơn và các dòng do hệ thống chọn khi tạo." }, signal);
         if (answer === "busy") return busy();
-        if (answer === "cancelled") return cancelledOrder();
+        if (answer === "cancelled" || signal.aborted) return cancelledOrder();
 
         const order = await api("seller.createTrialOrder", {});
         afterOrderCreated(qc, { dropCodeSuggestion: false });
