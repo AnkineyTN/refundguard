@@ -198,8 +198,13 @@ Hai phần: (P1) khung chat nối với endpoint 32, và (P2) WebMCP. Hợp đ�
 - Lỗi và giới hạn: `429 rate_limited` hiện "Hôm nay bạn đã hỏi đủ 30 câu." (lấy `message_vi` của server); `503 daily_cap_reached` và `502 ai_unavailable` hiện `message_vi` tương ứng và giữ nguyên câu người bán đã nhập. Hiện `messages_left_today` khi còn ít (ví dụ dưới 5). Một câu hỏi có thể mất tới khoảng 25 giây, nên khung hiện trạng thái đang trả lời và khóa nút gửi trong lúc chờ.
 - Nhập bằng giọng nói (Web Speech API của trình duyệt) là tùy chọn; trình duyệt không hỗ trợ thì ẩn nút.
 
-**(P2) WebMCP.** Chỉ làm khi mọi việc P0 đã xong và đã qua tổng duyệt.
-- Đăng ký tool WebMCP bằng `navigator.modelContext.registerTool()`: `list_products`, `create_product`, `list_orders`, `create_order`, `list_requests`, `open_request`, `draft_reply`, `set_decision`, `get_shop_link`. Tool đổi dữ liệu (`create_*`, `set_decision`) gắn `consequentialHint` để agent phải chờ người bán xác nhận.
+**(P2) WebMCP.** Chi tiết ở `docs/17-ui-webmcp.md`.
+- Đăng ký tool bằng `document.modelContext.registerTool(tool, { signal })`, chỉ trên console người bán khi đã đăng nhập. 8 tool:
+  - chỉ đọc: `list_requests`, `open_request`, `list_orders`, `list_products`, `get_shop_link`;
+  - đổi dữ liệu, gắn `consequentialHint`: `set_decision`, `create_order`, `create_trial_order`.
+- Tool đổi dữ liệu luôn mở hộp thoại xác nhận của trang trước khi gọi API; người bán bấm Hủy thì không gửi gì.
+- Bỏ `draft_reply` (đã thay bằng email tự gửi, E1) và `create_product` (sản phẩm cần ảnh).
+- Kết quả tool không có họ tên, email người mua hay URL ảnh.
 - Trình duyệt không hỗ trợ WebMCP thì trang vẫn chạy bình thường.
 - Đây là việc khác với khung chat (P1): tool WebMCP chạy ở trình duyệt, gọi các endpoint của người bán bằng cookie của người dùng; khung chat chỉ đọc, qua endpoint 32.
 
