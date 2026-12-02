@@ -25,7 +25,7 @@
   "hint_code": null,
   "hint_vi": null,
   "best_frame_index": 2,
-  "prompt_version": "check-beat-v1",
+  "prompt_version": "check-beat-v2",
   "llm_usage": [
     {
       "task": "check_beat",

@@ -148,7 +148,7 @@
         },
         "model_tier": "strong",
         "scoring_version": "scoring-v3",
-        "prompt_version": "assess-v3",
+        "prompt_version": "assess-v5",
         "llm_usage": [
           {
             "task": "assess",
@@ -315,7 +315,7 @@
         },
         "model_tier": "strong",
         "scoring_version": "scoring-v3",
-        "prompt_version": "assess-v3",
+        "prompt_version": "assess-v5",
         "llm_usage": [
           {
             "task": "assess",
