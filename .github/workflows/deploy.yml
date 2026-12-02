@@ -171,6 +171,9 @@ jobs:
       # Real build (calls the real API), not the mock build.
       - name: Build web
         if: inputs.deploy_web && hashFiles('apps/web/package.json') != ''
+        env:
+          # Public WebMCP origin trial token for this stage's origin (docs/17-ui-webmcp.md section 6). Empty: no meta tag.
+          VITE_WEBMCP_OT_TOKEN: ${{ vars.WEBMCP_OT_TOKEN }}
         run: pnpm --filter web --fail-if-no-match build
 
       # Rule 8 of AGENTS.md: a failure stops the workflow before anything is uploaded.

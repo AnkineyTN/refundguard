@@ -12,6 +12,22 @@ Thư mục này giữ dữ liệu và kết quả của các lần đo bằng m�
 
 Dữ liệu chụp nằm trên bản deploy, mà máy cá nhân không có khóa AWS, nên bước xuất chạy bằng workflow GitHub Actions `export-eval`.
 
+**Trước buổi chụp:** deploy lại `prod` với trần chi phí và giới hạn nới ra (3 / 4 / 100 / 100), vì mặc định (0.9 / 1.2 / 20 / 40) không đủ cho cả bộ kiểm thử:
+
+```bash
+gh workflow run deploy.yml --ref main -f stage=prod -f public_base_url=https://d3bed9ugxzwag2.cloudfront.net \
+  -f daily_cost_soft_usd=3 -f daily_cost_hard_usd=4 -f rate_requests_per_ip_day=100 -f rate_sessions_per_shop_day=100
+```
+
+- Nhịp bổ sung đang bật: món có nhãn `need_more_evidence` được mời chụp thêm 1 nhịp trong 10 phút. Chụp luôn nhịp đó như người mua thật, để số đo gồm cả nhịp bổ sung.
+- Email quyết định: người bán bấm "Gửi quyết định" thì hệ thống gửi email tới địa chỉ người mua. Mỗi địa chỉ nhận tối đa 5 email mỗi ngày, mỗi shop gửi tối đa 50. Buổi chụp không cần bấm quyết định; nếu bấm, email vượt giới hạn sẽ báo "Chưa gửi được email" nhưng quyết định vẫn lưu.
+
+**Sau buổi chụp, trước 04/12:** deploy lại với mặc định (bỏ 4 tham số trên):
+
+```bash
+gh workflow run deploy.yml --ref main -f stage=prod -f public_base_url=https://d3bed9ugxzwag2.cloudfront.net
+```
+
 1. **Chụp trên link thật bằng một shop riêng.**
    - Dùng một tài khoản và shop chỉ để đo, không dùng shop demo.
    - Đặt mã đơn theo mẫu `^[A-D][0-9]+$`: chữ cái là lớp của bộ kiểm thử (A hồ sơ thật, B giao sai hàng, C khung hình bị sửa, D khiếu nại gian), số là số thứ tự trong lớp. Ví dụ `A07`, `C12`. Số chia hết cho 3 thì món đó thuộc phần giữ riêng (`holdout`), nên đánh số sao cho khoảng một phần ba mỗi lớp rơi vào đó. Đơn có mã khác mẫu (ví dụ `X99`) bị bỏ qua.

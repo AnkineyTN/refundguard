@@ -184,9 +184,22 @@ def test_environment_variables(resources: dict[str, dict[str, Any]]) -> None:
         "ASSESS_CONCURRENCY",
         "RATE_IMAGES_PER_SHOP_DAY",
     }
-    rate_api_only = {"RATE_REQUESTS_PER_IP_DAY", "RATE_SESSIONS_PER_SHOP_DAY"}
+    # Set on ApiFunction only (infra.md section 3): rate limits of API routes, the assistant (B6a3) and the
+    # decision email (E2).
+    api_only = {
+        "RATE_REQUESTS_PER_IP_DAY",
+        "RATE_SESSIONS_PER_SHOP_DAY",
+        "RATE_ASSISTANT_PER_SHOP_DAY",
+        "SMTP_HOST",
+        "SMTP_PORT",
+        "SMTP_SENDER_PARAM",
+        "SMTP_PASSWORD_PARAM",
+        "EMAIL_SENDING_ENABLED",
+        "RATE_EMAILS_PER_SHOP_DAY",
+        "RATE_EMAILS_PER_RECIPIENT_DAY",
+    }
     api_expected = set(config.ENV_VARS) - optional
-    shared = api_expected - {"APP_VERSION"} - rate_api_only
+    shared = api_expected - {"APP_VERSION"} - api_only
     api_env = set(_function(resources, "ApiFunction")["Environment"]["Variables"])
     pipeline_env = set(_function(resources, "PipelineFunction")["Environment"]["Variables"])
     assert api_env == api_expected
@@ -426,7 +439,7 @@ def test_web_build_is_real_and_bundle_check_precedes_sync() -> None:
 def test_web_targets_come_from_stack_outputs_and_cache_headers_are_set() -> None:
     steps = _deploy_steps()
     text = DEPLOY.read_text(encoding="utf-8")
-    assert "describe-stacks --stack-name \"$STACK_NAME\"" in text
+    assert 'describe-stacks --stack-name "$STACK_NAME"' in text
     assert "thatkhong-${{ inputs.stage }}" in text
     for key in ("WebBucketName", "DistributionId"):
         assert key in text
@@ -697,7 +710,7 @@ def test_limits_are_checked_before_the_build_and_never_inlined() -> None:
     check = steps[_step_index(steps, "must be at most 10")]
     assert steps.index(check) < _step_index(steps, "sam build")
     assert "${{" not in check["run"] and "exit 1" in check["run"]
-    for name, (_default, env, input_name, _functions) in LIMIT_PARAMETERS.items():
+    for _default, env, input_name, _functions in LIMIT_PARAMETERS.values():
         assert check["env"][env] == "${{ inputs." + input_name + " }}"
     summary = steps[_step_index(steps, "GITHUB_STEP_SUMMARY")]
     assert "${{" not in summary["run"]
