@@ -1,0 +1,580 @@
+{
+  "answer": {
+    "hand_visible": true,
+    "finger_count": 3,
+    "image_quality": "clear"
+  },
+  "request": {
+    "provider": "anthropic",
+    "task": "check_beat",
+    "tier": "fast",
+    "model": "claude-haiku-5-5",
+    "max_output_tokens": 1024,
+    "timeout_s": 10.0,
+    "endpoint": "messages.create",
+    "effort": "low",
+    "thinking": "disabled",
+    "betas": [],
+    "fallbacks": "off",
+    "image": {
+      "file": "3c46cc6464f4e4aabde57.jpg",
+      "resized": true,
+      "original_size": [
+        1920,
+        2560
+      ],
+      "sent_size": [
+        576,
+        768
+      ],
+      "sent_bytes": 36397,
+      "estimated_tokens": 588
+    }
+  },
+  "usage": {
+    "attempts": 1,
+    "model": "claude-haiku-5-5",
+    "input_tokens": 1060,
+    "output_tokens": 31,
+    "latency_ms": 1719,
+    "cost_usd_micros": 122,
+    "cost_usd": 0.000122
+  },
+  "attempts": [
+    {
+      "task": "check_beat",
+      "tier": "fast",
+      "provider": "anthropic",
+      "model": "claude-haiku-5-5",
+      "attempt": 1,
+      "input_tokens": 1060,
+      "output_tokens": 31,
+      "latency_ms": 1719,
+      "cost_usd_micros": 122,
+      "ok": true,
+      "error_code": null
+    }
+  ]
+}
+{
+  "answer": {
+    "hand_visible": true,
+    "finger_count": 3,
+    "image_quality": "clear"
+  },
+  "request": {
+    "provider": "anthropic",
+    "task": "check_beat",
+    "tier": "strong",
+    "model": "claude-sonnet-5-5",
+    "max_output_tokens": 1024,
+    "timeout_s": 45.0,
+    "endpoint": "messages.create",
+    "effort": "low",
+    "thinking": "adaptive (parameter not sent)",
+    "betas": [],
+    "fallbacks": "off",
+    "image": {
+      "file": "3c46cc6464f4e4aabde57.jpg",
+      "resized": true,
+      "original_size": [
+        1920,
+        2560
+      ],
+      "sent_size": [
+        576,
+        768
+      ],
+      "sent_bytes": 36397,
+      "estimated_tokens": 588
+    }
+  },
+  "usage": {
+    "attempts": 1,
+    "model": "claude-sonnet-5-5",
+    "input_tokens": 1061,
+    "output_tokens": 31,
+    "latency_ms": 2297,
+    "cost_usd_micros": 2432,
+    "cost_usd": 0.002432
+  },
+  "attempts": [
+    {
+      "task": "check_beat",
+      "tier": "strong",
+      "provider": "anthropic",
+      "model": "claude-sonnet-5-5",
+      "attempt": 1,
+      "input_tokens": 1061,
+      "output_tokens": 31,
+      "latency_ms": 2297,
+      "cost_usd_micros": 2432,
+      "ok": true,
+      "error_code": null
+    }
+  ]
+}
+{
+  "answer": {
+    "hand_visible": true,
+    "finger_count": 5,
+    "image_quality": "clear"
+  },
+  "request": {
+    "provider": "anthropic",
+    "task": "check_beat",
+    "tier": "fast",
+    "model": "claude-haiku-5-5",
+    "max_output_tokens": 1024,
+    "timeout_s": 10.0,
+    "endpoint": "messages.create",
+    "effort": "low",
+    "thinking": "disabled",
+    "betas": [],
+    "fallbacks": "off",
+    "image": {
+      "file": "989ce0a14931c96f90208.jpg",
+      "resized": true,
+      "original_size": [
+        1920,
+        2560
+      ],
+      "sent_size": [
+        576,
+        768
+      ],
+      "sent_bytes": 44451,
+      "estimated_tokens": 588
+    }
+  },
+  "usage": {
+    "attempts": 1,
+    "model": "claude-haiku-5-5",
+    "input_tokens": 1060,
+    "output_tokens": 30,
+    "latency_ms": 1625,
+    "cost_usd_micros": 121,
+    "cost_usd": 0.000121
+  },
+  "attempts": [
+    {
+      "task": "check_beat",
+      "tier": "fast",
+      "provider": "anthropic",
+      "model": "claude-haiku-5-5",
+      "attempt": 1,
+      "input_tokens": 1060,
+      "output_tokens": 30,
+      "latency_ms": 1625,
+      "cost_usd_micros": 121,
+      "ok": true,
+      "error_code": null
+    }
+  ]
+}
+{
+  "answer": {
+    "hand_visible": true,
+    "finger_count": 5,
+    "image_quality": "clear"
+  },
+  "request": {
+    "provider": "anthropic",
+    "task": "check_beat",
+    "tier": "strong",
+    "model": "claude-sonnet-5-5",
+    "max_output_tokens": 1024,
+    "timeout_s": 45.0,
+    "endpoint": "messages.create",
+    "effort": "low",
+    "thinking": "adaptive (parameter not sent)",
+    "betas": [],
+    "fallbacks": "off",
+    "image": {
+      "file": "989ce0a14931c96f90208.jpg",
+      "resized": true,
+      "original_size": [
+        1920,
+        2560
+      ],
+      "sent_size": [
+        576,
+        768
+      ],
+      "sent_bytes": 44451,
+      "estimated_tokens": 588
+    }
+  },
+  "usage": {
+    "attempts": 1,
+    "model": "claude-sonnet-5-5",
+    "input_tokens": 1061,
+    "output_tokens": 31,
+    "latency_ms": 2922,
+    "cost_usd_micros": 2432,
+    "cost_usd": 0.002432
+  },
+  "attempts": [
+    {
+      "task": "check_beat",
+      "tier": "strong",
+      "provider": "anthropic",
+      "model": "claude-sonnet-5-5",
+      "attempt": 1,
+      "input_tokens": 1061,
+      "output_tokens": 31,
+      "latency_ms": 2922,
+      "cost_usd_micros": 2432,
+      "ok": true,
+      "error_code": null
+    }
+  ]
+}
+{
+  "answer": {
+    "hand_visible": true,
+    "finger_count": 0,
+    "image_quality": "clear"
+  },
+  "request": {
+    "provider": "anthropic",
+    "task": "check_beat",
+    "tier": "fast",
+    "model": "claude-haiku-5-5",
+    "max_output_tokens": 1024,
+    "timeout_s": 10.0,
+    "endpoint": "messages.create",
+    "effort": "low",
+    "thinking": "disabled",
+    "betas": [],
+    "fallbacks": "off",
+    "image": {
+      "file": "b0ac438eeb1e6b40320f9.jpg",
+      "resized": true,
+      "original_size": [
+        1920,
+        2560
+      ],
+      "sent_size": [
+        576,
+        768
+      ],
+      "sent_bytes": 32892,
+      "estimated_tokens": 588
+    }
+  },
+  "usage": {
+    "attempts": 1,
+    "model": "claude-haiku-5-5",
+    "input_tokens": 1060,
+    "output_tokens": 30,
+    "latency_ms": 1641,
+    "cost_usd_micros": 121,
+    "cost_usd": 0.000121
+  },
+  "attempts": [
+    {
+      "task": "check_beat",
+      "tier": "fast",
+      "provider": "anthropic",
+      "model": "claude-haiku-5-5",
+      "attempt": 1,
+      "input_tokens": 1060,
+      "output_tokens": 30,
+      "latency_ms": 1641,
+      "cost_usd_micros": 121,
+      "ok": true,
+      "error_code": null
+    }
+  ]
+}
+{
+  "answer": {
+    "hand_visible": true,
+    "finger_count": 0,
+    "image_quality": "clear"
+  },
+  "request": {
+    "provider": "anthropic",
+    "task": "check_beat",
+    "tier": "strong",
+    "model": "claude-sonnet-5-5",
+    "max_output_tokens": 1024,
+    "timeout_s": 45.0,
+    "endpoint": "messages.create",
+    "effort": "low",
+    "thinking": "adaptive (parameter not sent)",
+    "betas": [],
+    "fallbacks": "off",
+    "image": {
+      "file": "b0ac438eeb1e6b40320f9.jpg",
+      "resized": true,
+      "original_size": [
+        1920,
+        2560
+      ],
+      "sent_size": [
+        576,
+        768
+      ],
+      "sent_bytes": 32892,
+      "estimated_tokens": 588
+    }
+  },
+  "usage": {
+    "attempts": 1,
+    "model": "claude-sonnet-5-5",
+    "input_tokens": 1061,
+    "output_tokens": 31,
+    "latency_ms": 1781,
+    "cost_usd_micros": 2432,
+    "cost_usd": 0.002432
+  },
+  "attempts": [
+    {
+      "task": "check_beat",
+      "tier": "strong",
+      "provider": "anthropic",
+      "model": "claude-sonnet-5-5",
+      "attempt": 1,
+      "input_tokens": 1061,
+      "output_tokens": 31,
+      "latency_ms": 1781,
+      "cost_usd_micros": 2432,
+      "ok": true,
+      "error_code": null
+    }
+  ]
+}
+{
+  "answer": {
+    "hand_visible": true,
+    "finger_count": 1,
+    "image_quality": "clear"
+  },
+  "request": {
+    "provider": "anthropic",
+    "task": "check_beat",
+    "tier": "fast",
+    "model": "claude-haiku-5-5",
+    "max_output_tokens": 1024,
+    "timeout_s": 10.0,
+    "endpoint": "messages.create",
+    "effort": "low",
+    "thinking": "disabled",
+    "betas": [],
+    "fallbacks": "off",
+    "image": {
+      "file": "ca8ac93261a2e1fcb8b35.jpg",
+      "resized": true,
+      "original_size": [
+        1920,
+        2560
+      ],
+      "sent_size": [
+        576,
+        768
+      ],
+      "sent_bytes": 40306,
+      "estimated_tokens": 588
+    }
+  },
+  "usage": {
+    "attempts": 1,
+    "model": "claude-haiku-5-5",
+    "input_tokens": 1060,
+    "output_tokens": 31,
+    "latency_ms": 1500,
+    "cost_usd_micros": 122,
+    "cost_usd": 0.000122
+  },
+  "attempts": [
+    {
+      "task": "check_beat",
+      "tier": "fast",
+      "provider": "anthropic",
+      "model": "claude-haiku-5-5",
+      "attempt": 1,
+      "input_tokens": 1060,
+      "output_tokens": 31,
+      "latency_ms": 1500,
+      "cost_usd_micros": 122,
+      "ok": true,
+      "error_code": null
+    }
+  ]
+}
+{
+  "answer": {
+    "hand_visible": true,
+    "finger_count": 1,
+    "image_quality": "clear"
+  },
+  "request": {
+    "provider": "anthropic",
+    "task": "check_beat",
+    "tier": "strong",
+    "model": "claude-sonnet-5-5",
+    "max_output_tokens": 1024,
+    "timeout_s": 45.0,
+    "endpoint": "messages.create",
+    "effort": "low",
+    "thinking": "adaptive (parameter not sent)",
+    "betas": [],
+    "fallbacks": "off",
+    "image": {
+      "file": "ca8ac93261a2e1fcb8b35.jpg",
+      "resized": true,
+      "original_size": [
+        1920,
+        2560
+      ],
+      "sent_size": [
+        576,
+        768
+      ],
+      "sent_bytes": 40306,
+      "estimated_tokens": 588
+    }
+  },
+  "usage": {
+    "attempts": 1,
+    "model": "claude-sonnet-5-5",
+    "input_tokens": 1061,
+    "output_tokens": 31,
+    "latency_ms": 2140,
+    "cost_usd_micros": 2432,
+    "cost_usd": 0.002432
+  },
+  "attempts": [
+    {
+      "task": "check_beat",
+      "tier": "strong",
+      "provider": "anthropic",
+      "model": "claude-sonnet-5-5",
+      "attempt": 1,
+      "input_tokens": 1061,
+      "output_tokens": 31,
+      "latency_ms": 2140,
+      "cost_usd_micros": 2432,
+      "ok": true,
+      "error_code": null
+    }
+  ]
+}
+{
+  "answer": {
+    "hand_visible": true,
+    "finger_count": 2,
+    "image_quality": "clear"
+  },
+  "request": {
+    "provider": "anthropic",
+    "task": "check_beat",
+    "tier": "fast",
+    "model": "claude-haiku-5-5",
+    "max_output_tokens": 1024,
+    "timeout_s": 10.0,
+    "endpoint": "messages.create",
+    "effort": "low",
+    "thinking": "disabled",
+    "betas": [],
+    "fallbacks": "off",
+    "image": {
+      "file": "e31d992030b0b0eee9a16.jpg",
+      "resized": true,
+      "original_size": [
+        1920,
+        2560
+      ],
+      "sent_size": [
+        576,
+        768
+      ],
+      "sent_bytes": 42273,
+      "estimated_tokens": 588
+    }
+  },
+  "usage": {
+    "attempts": 1,
+    "model": "claude-haiku-5-5",
+    "input_tokens": 1060,
+    "output_tokens": 31,
+    "latency_ms": 8687,
+    "cost_usd_micros": 122,
+    "cost_usd": 0.000122
+  },
+  "attempts": [
+    {
+      "task": "check_beat",
+      "tier": "fast",
+      "provider": "anthropic",
+      "model": "claude-haiku-5-5",
+      "attempt": 1,
+      "input_tokens": 1060,
+      "output_tokens": 31,
+      "latency_ms": 8687,
+      "cost_usd_micros": 122,
+      "ok": true,
+      "error_code": null
+    }
+  ]
+}
+{
+  "answer": {
+    "hand_visible": true,
+    "finger_count": 2,
+    "image_quality": "clear"
+  },
+  "request": {
+    "provider": "anthropic",
+    "task": "check_beat",
+    "tier": "strong",
+    "model": "claude-sonnet-5-5",
+    "max_output_tokens": 1024,
+    "timeout_s": 45.0,
+    "endpoint": "messages.create",
+    "effort": "low",
+    "thinking": "adaptive (parameter not sent)",
+    "betas": [],
+    "fallbacks": "off",
+    "image": {
+      "file": "e31d992030b0b0eee9a16.jpg",
+      "resized": true,
+      "original_size": [
+        1920,
+        2560
+      ],
+      "sent_size": [
+        576,
+        768
+      ],
+      "sent_bytes": 42273,
+      "estimated_tokens": 588
+    }
+  },
+  "usage": {
+    "attempts": 1,
+    "model": "claude-sonnet-5-5",
+    "input_tokens": 1061,
+    "output_tokens": 31,
+    "latency_ms": 1844,
+    "cost_usd_micros": 2432,
+    "cost_usd": 0.002432
+  },
+  "attempts": [
+    {
+      "task": "check_beat",
+      "tier": "strong",
+      "provider": "anthropic",
+      "model": "claude-sonnet-5-5",
+      "attempt": 1,
+      "input_tokens": 1061,
+      "output_tokens": 31,
+      "latency_ms": 1844,
+      "cost_usd_micros": 2432,
+      "ok": true,
+      "error_code": null
+    }
+  ]
+}
