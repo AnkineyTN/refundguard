@@ -632,7 +632,7 @@ BTC chỉ chấm bài nộp gần nhất trước hạn, nên nộp sớm một 
 **Cách làm:**
 
 1. Đặt khung chat bên phải hàng đợi, nối với agent của A7.
-2. Nếu còn thời gian: đăng ký origin trial WebMCP cho tên miền, khai báo 4 tool `list_claims`, `open_claim`, `draft_reply`, `set_decision`; riêng `set_decision` gắn `consequentialHint`.
+2. Nếu còn thời gian: đăng ký origin trial WebMCP cho tên miền, khai báo 8 tool theo `docs/17-ui-webmcp.md` (`list_requests`, `open_request`, `set_decision`, `list_orders`, `create_order`, `create_trial_order`, `list_products`, `get_shop_link`); ba tool đổi dữ liệu gắn `consequentialHint` và luôn qua hộp thoại xác nhận của trang.
 
 **Nghiệm thu:**
 

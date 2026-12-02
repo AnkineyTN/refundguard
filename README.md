@@ -27,7 +27,7 @@ Chỉ liệt kê những gì đã có trên `main`.
 - Email quyết định gửi người mua khi người bán bấm "Gửi quyết định" (Gmail SMTP).
 - MCP server (`services/mcp`): ba tool `verify_claim`, `create_trial_order`, `get_verdict` cho agent bên ngoài, ví dụ Kiro.
 - Giới hạn tần suất và trần chi phí theo ngày (mục 9).
-- WebMCP (tool trên console người bán, mọi thao tác đổi dữ liệu đều qua hộp thoại xác nhận): **đang làm ở phía web** (`apps/web` chưa có mã đăng ký tool). Chưa tính là tính năng đã có.
+- WebMCP (P2): 8 tool trên console người bán, đăng ký bằng `document.modelContext.registerTool` khi đã đăng nhập (`apps/web/src/webmcp/`). Ba tool đổi dữ liệu (`set_decision`, `create_order`, `create_trial_order`) luôn mở hộp thoại xác nhận của trang; trình duyệt không hỗ trợ WebMCP thì trang chạy như cũ. Cần Chrome 149+ bật flag, hoặc token origin trial (mục deploy).
 
 ## 3. Kiến trúc
 

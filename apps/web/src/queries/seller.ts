@@ -3,12 +3,13 @@ import type {
   OrderCode,
   OrderCreateRequest,
   OrderUpdateRequest,
+  RequestDetail,
   RequestLabel,
   RequestStatus,
   SellerLoginRequest,
   SellerRegisterRequest,
 } from "@refundguard/contracts/types";
-import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { useMutation, useQuery, useQueryClient, type QueryClient } from "@tanstack/react-query";
 import { api } from "@/api/http";
 import { putFrame } from "@/api/upload";
 
@@ -113,15 +114,18 @@ export function useOrderCodeSuggestion() {
   return useQuery({ queryKey: ["seller", "order-code"], queryFn: () => api("seller.orderCodeSuggestion", {}), staleTime: Infinity });
 }
 
+/** After an order is created (by the form or by a WebMCP tool): lists are stale, and the suggested code is used up. */
+export function afterOrderCreated(qc: QueryClient, opts: { dropCodeSuggestion: boolean }) {
+  void qc.invalidateQueries({ queryKey: sellerKeys.orders });
+  void qc.invalidateQueries({ queryKey: sellerKeys.products }); // Product.in_use may flip
+  if (opts.dropCodeSuggestion) qc.removeQueries({ queryKey: ["seller", "order-code"] });
+}
+
 export function useCreateOrder() {
   const qc = useQueryClient();
   return useMutation({
     mutationFn: (body: OrderCreateRequest) => api("seller.createOrder", { body }),
-    onSuccess: () => {
-      void qc.invalidateQueries({ queryKey: sellerKeys.orders });
-      void qc.invalidateQueries({ queryKey: sellerKeys.products }); // Product.in_use may flip
-      qc.removeQueries({ queryKey: ["seller", "order-code"] });
-    },
+    onSuccess: () => afterOrderCreated(qc, { dropCodeSuggestion: true }),
   });
 }
 
@@ -129,10 +133,7 @@ export function useCreateTrialOrder() {
   const qc = useQueryClient();
   return useMutation({
     mutationFn: () => api("seller.createTrialOrder", {}),
-    onSuccess: () => {
-      void qc.invalidateQueries({ queryKey: sellerKeys.orders });
-      void qc.invalidateQueries({ queryKey: sellerKeys.products });
-    },
+    onSuccess: () => afterOrderCreated(qc, { dropCodeSuggestion: false }),
   });
 }
 
@@ -187,16 +188,16 @@ export function useRequestDetail(id: string) {
   });
 }
 
+/** After a decision, reopen or frame deletion (by the page or by a WebMCP tool): the answer is the new detail. */
+export function afterRequestChanged(qc: QueryClient, id: string, d: RequestDetail) {
+  qc.setQueryData(sellerKeys.request(id), d);
+  void qc.invalidateQueries({ queryKey: ["seller", "requests"] });
+  void qc.invalidateQueries({ queryKey: sellerKeys.orders });
+}
+
 function useDetailMutation<V>(fn: (v: V) => ReturnType<typeof api<"seller.request">>, id: string) {
   const qc = useQueryClient();
-  return useMutation({
-    mutationFn: fn,
-    onSuccess: (d) => {
-      qc.setQueryData(sellerKeys.request(id), d);
-      void qc.invalidateQueries({ queryKey: ["seller", "requests"] });
-      void qc.invalidateQueries({ queryKey: sellerKeys.orders });
-    },
-  });
+  return useMutation({ mutationFn: fn, onSuccess: (d) => afterRequestChanged(qc, id, d) });
 }
 
 export function useDecide(id: string) {
