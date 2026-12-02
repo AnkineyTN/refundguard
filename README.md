@@ -183,7 +183,7 @@ Người deploy chạy workflow `deploy` trên GitHub Actions (`.github/workflow
   - `/thatkhong/{stage}/origin-verify-secret` (String)
   - `/thatkhong/{stage}/smtp-sender` (String, địa chỉ Gmail gửi thư) và `/thatkhong/{stage}/smtp-app-password` (SecureString, mật khẩu ứng dụng Gmail): cần cho email quyết định; thiếu thì email `failed`, quyết định vẫn lưu.
 - Dữ liệu mẫu (workflow `seed`): biến `TRIAL_PHONES`, secret `TRIAL_ACCOUNT_PASSWORD`.
-- WebMCP (khi web có mã): biến repo `WEBMCP_OT_TOKEN`, workflow truyền thành `VITE_WEBMCP_OT_TOKEN`.
+- WebMCP: biến repo `WEBMCP_OT_TOKEN` (token origin trial, không phải bí mật), workflow truyền thành `VITE_WEBMCP_OT_TOKEN`; để trống thì chỉ máy đã bật `chrome://flags/#enable-webmcp-testing` thấy tool.
 
 **Input của workflow `deploy`:**
 

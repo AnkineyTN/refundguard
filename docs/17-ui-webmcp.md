@@ -114,6 +114,10 @@ Ba tool có `consequentialHint` **không bao giờ** gọi API ghi dữ liệu t
 
 Đây là quy tắc 11 của dự án: nghi giả luôn do người quyết định, API không tự hoàn tiền.
 
+**Ghi chú sau khi làm (02/12):**
+- `create_trial_order`: server mới chọn mã đơn khi tạo, nên hộp thoại không có mã đơn, chỉ liệt kê các sản phẩm mẫu. Chấp nhận.
+- **Giới hạn:** hộp thoại chặn được agent gọi tool, nhưng không chặn được một agent tự bấm phần tử trên trang. Một agent trình duyệt có quyền bấm thì về lý thuyết có thể tự bấm "Đồng ý gửi". Trang không ngăn được việc này. Ghi vào phần rủi ro của slide và README.
+
 ## 4. Gợi ý cấu trúc mã
 
 ```
