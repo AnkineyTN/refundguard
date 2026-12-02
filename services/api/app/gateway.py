@@ -22,6 +22,8 @@ from app.schemas.contract_json import to_contract_json
 
 JSON_CONTENT_TYPE = "application/json; charset=utf-8"
 VIEWER_ADDRESS_HEADER = "cloudfront-viewer-address"
+CACHE_CONTROL_HEADER = "Cache-Control"
+NO_STORE = "no-store"
 
 
 def _mapping(value: object) -> Mapping[str, Any]:
@@ -233,7 +235,14 @@ class Response:
         return cls.json(error.response_model, error.status)
 
     def to_lambda(self) -> dict[str, Any]:
-        result: dict[str, Any] = {"statusCode": self.status, "headers": dict(self.headers), "body": self.body}
+        """The proxy result. Every answer is `Cache-Control: no-store`, whatever the route set (F2b).
+
+        WebKit treats a `410` without cache headers as fresh for 365 days, so Safari replayed an old
+        `410 session_expired` to every capture page. API answers are per buyer and per moment: none may be kept.
+        """
+        headers = {name: value for name, value in self.headers.items() if name.lower() != "cache-control"}
+        headers[CACHE_CONTROL_HEADER] = NO_STORE
+        result: dict[str, Any] = {"statusCode": self.status, "headers": headers, "body": self.body}
         if self.cookies:
             result["cookies"] = list(self.cookies)
         return result
