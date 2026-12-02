@@ -1,7 +1,7 @@
 import { useQueryClient } from "@tanstack/react-query";
 import { useEffect } from "react";
 import { useNavigate } from "react-router";
-import { cancelPendingConfirm, requestConfirm } from "./confirm";
+import { cancelPendingConfirm, isConfirmPending, requestConfirm } from "./confirm";
 import { injectOriginTrial } from "./originTrial";
 import { createTools } from "./tools";
 
@@ -27,7 +27,7 @@ export function useWebMcp(enabled: boolean): void {
     const modelContext = document.modelContext;
 
     const ac = new AbortController();
-    for (const tool of createTools({ navigate, queryClient, confirm: requestConfirm })) {
+    for (const tool of createTools({ navigate, queryClient, confirm: requestConfirm, signal: ac.signal, isConfirmPending })) {
       try {
         // A tool that fails to register must not stop the others or the page.
         void Promise.resolve(modelContext.registerTool(tool, { signal: ac.signal })).catch((e: unknown) => warn(tool.name, e));

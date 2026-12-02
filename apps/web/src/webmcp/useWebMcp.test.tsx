@@ -1,3 +1,4 @@
+import { QueryClient } from "@tanstack/react-query";
 import { screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { setupServer } from "msw/node";
@@ -7,6 +8,8 @@ import { sellerHandlers } from "@/mocks/handlers/seller";
 import { clearJar, setSellerCookie } from "@/mocks/jar";
 import { getState, resetStore, updateSettings } from "@/mocks/store";
 import { renderRoutes } from "@/test/render";
+import { isConfirmPending, requestConfirm } from "./confirm";
+import { createTools } from "./tools";
 
 const server = setupServer(...sellerHandlers);
 beforeAll(() => server.listen({ onUnhandledFrame: "error" }));
@@ -59,10 +62,10 @@ async function mountWithTools() {
   const calls = registerTool.mock.calls as [WebMcpTool, { signal: AbortSignal }][];
   const tools = new Map(calls.map(([t]) => [t.name, t]));
   const signal = calls[0]![1].signal;
-  const call = async (name: string, input: unknown): Promise<Record<string, any>> => // eslint-disable-line @typescript-eslint/no-explicit-any
-    JSON.parse(await tools.get(name)!.execute(input, { signal: new AbortController().signal }));
+  const call = async (name: string, input: unknown, callSignal: AbortSignal = new AbortController().signal): Promise<Record<string, any>> => // eslint-disable-line @typescript-eslint/no-explicit-any
+    JSON.parse(await tools.get(name)!.execute(input, { signal: callSignal }));
   /** Starts a tool that asks the seller; returns its pending result. */
-  const start = (name: string, input: unknown) => call(name, input);
+  const start = call;
   return { ...view, registerTool, tools, signal, call, start };
 }
 
@@ -114,14 +117,30 @@ describe("registration (docs/17 section 2)", () => {
     expect(signal.aborted).toBe(false);
     await router.navigate("/s/k7m4q2xa");
     expect(await screen.findByText("trang người mua")).toBeInTheDocument();
-    expect(signal.aborted).toBe(true);
+    // React runs the cleanup of SellerLayout after the new page is shown: wait for it.
+    await waitFor(() => expect(signal.aborted).toBe(true));
+  });
+
+  it.each(["/s/k7m4q2xa", "/capture", "/done"])("the buyer page %s registers no tool", async (path) => {
+    const registerTool = installModelContext();
+    renderRoutes(
+      [
+        { path: "/seller", element: <SellerLayout />, children: [{ path: "requests", element: <p>hộp yêu cầu</p> }] },
+        { path: "/s/:shopId", element: <p>trang người mua</p> },
+        { path: "/capture", element: <p>trang chụp</p> },
+        { path: "/done", element: <p>đã gửi</p> },
+      ],
+      path,
+    );
+    await screen.findByText(/trang người mua|trang chụp|đã gửi/);
+    expect(registerTool).not.toHaveBeenCalled();
   });
 
   it("signing out aborts the signal", async () => {
     const { signal } = await mountWithTools();
     await userEvent.click(screen.getByRole("button", { name: /Đăng xuất/ }));
     expect(await screen.findByText("trang đăng nhập")).toBeInTheDocument();
-    expect(signal.aborted).toBe(true);
+    await waitFor(() => expect(signal.aborted).toBe(true));
   });
 
   it("not signed in: no tool is registered", async () => {
@@ -192,7 +211,7 @@ describe("set_decision always asks the seller", () => {
     const fetchSpy = vi.spyOn(globalThis, "fetch");
     const pending = start("set_decision", input);
     const d = await dialog();
-    expect(within(d).getByText("Agent đề nghị gửi quyết định")).toBeInTheDocument();
+    expect(within(d).getByText("Agent đề nghị gửi quyết định · đơn DH-TRIAL2")).toBeInTheDocument();
     expect(within(d).getByText(/Bình gốm men lam/)).toBeInTheDocument();
     expect(within(d).getByText(/Hoàn tiền/)).toBeInTheDocument();
     expect(within(d).getByText(/Hệ thống sẽ gửi email kết quả tới người mua/)).toBeInTheDocument();
@@ -297,6 +316,57 @@ describe("set_decision always asks the seller", () => {
     await first;
   });
 
+  it("the signal of the call aborted while the dialog is open counts as Hủy: no POST, the dialog closes", async () => {
+    const { start } = await mountWithTools();
+    const fetchSpy = vi.spyOn(globalThis, "fetch");
+    const ac = new AbortController();
+    const pending = start("set_decision", input, ac.signal);
+    await dialog();
+    ac.abort();
+    expect(await pending).toMatchObject({ cancelled: true });
+    await waitFor(() => expect(screen.queryByRole("dialog")).not.toBeInTheDocument());
+    expect(posts(fetchSpy, "/decision")).toHaveLength(0);
+  });
+
+  it("while a dialog is open, open_request and set_decision answer 'busy' without moving the page or loading anything", async () => {
+    const { start, call, router } = await mountWithTools();
+    const first = start("create_trial_order", {});
+    const d = await dialog();
+    const fetchSpy = vi.spyOn(globalThis, "fetch");
+    expect(await call("open_request", { request_id: REQUEST_ID })).toMatchObject({ error: "confirmation_pending" });
+    expect(await call("set_decision", input)).toMatchObject({ error: "confirmation_pending" });
+    expect(await call("create_order", { items: [{ product_id: VASE }] })).toMatchObject({ error: "confirmation_pending" });
+    expect(router.state.location.pathname).toBe("/seller/requests");
+    expect(fetchSpy).not.toHaveBeenCalled();
+    await userEvent.click(within(d).getByRole("button", { name: "Hủy" }));
+    await first;
+  });
+
+  it("the dialog names the order, so the seller knows which request it is about", async () => {
+    const { start } = await mountWithTools();
+    const pending = start("set_decision", input);
+    const d = await dialog();
+    expect(within(d).getByRole("heading")).toHaveTextContent("đơn DH-TRIAL2");
+    await userEvent.click(within(d).getByRole("button", { name: "Hủy" }));
+    await pending;
+  });
+
+  it("tools removed while a tool is still loading: no dialog appears later, nothing is sent", async () => {
+    const qc = new QueryClient();
+    const registration = new AbortController();
+    let release: () => void = () => {};
+    const gate = new Promise<void>((resolve) => (release = resolve));
+    const tools = createTools({ navigate: () => gate, queryClient: qc, confirm: requestConfirm, signal: registration.signal, isConfirmPending });
+    const setDecision = tools.find((t) => t.name === "set_decision")!;
+    const fetchSpy = vi.spyOn(globalThis, "fetch");
+    const pending = setDecision.execute(input);
+    registration.abort(); // the seller signed out or left /seller/*
+    release();
+    expect(JSON.parse(await pending)).toMatchObject({ cancelled: true });
+    expect(isConfirmPending()).toBe(false);
+    expect(posts(fetchSpy, "/decision")).toHaveLength(0);
+  });
+
   it("the tools going away (sign-out) while the dialog is open counts as Hủy", async () => {
     const { start } = await mountWithTools();
     const fetchSpy = vi.spyOn(globalThis, "fetch");
@@ -305,6 +375,40 @@ describe("set_decision always asks the seller", () => {
     await userEvent.click(screen.getByRole("button", { name: /Đăng xuất/ }));
     expect(await pending).toMatchObject({ cancelled: true });
     expect(posts(fetchSpy, "/decision")).toHaveLength(0);
+  });
+});
+
+describe("the dialog", () => {
+  const input = { request_id: REQUEST_ID, decisions: [{ item_id: "i1", decision: "reject" }] };
+
+  it("keeps focus inside: focus that lands outside goes back to Hủy, and the old focus returns on close", async () => {
+    const { start } = await mountWithTools();
+    const outside = document.createElement("button");
+    document.body.append(outside);
+    outside.focus();
+    const pending = start("set_decision", input);
+    const d = await dialog();
+    expect(within(d).getByRole("button", { name: "Hủy" })).toHaveFocus();
+    outside.focus();
+    await waitFor(() => expect(within(d).getByRole("button", { name: "Hủy" })).toHaveFocus());
+    await userEvent.click(within(d).getByRole("button", { name: "Hủy" }));
+    await pending;
+    await waitFor(() => expect(outside).toHaveFocus());
+    outside.remove();
+  });
+
+  it("one Esc closes the dialog only: a listener of the page under it (the assistant drawer) does not see it", async () => {
+    const { start } = await mountWithTools();
+    const pageListener = vi.fn();
+    document.addEventListener("keydown", pageListener);
+    const pending = start("set_decision", input);
+    await dialog();
+    await userEvent.keyboard("{Escape}");
+    expect(await pending).toMatchObject({ cancelled: true });
+    expect(pageListener).not.toHaveBeenCalled();
+    await userEvent.keyboard("{Escape}"); // no dialog now: the page gets Esc as before
+    expect(pageListener).toHaveBeenCalledTimes(1);
+    document.removeEventListener("keydown", pageListener);
   });
 });
 
