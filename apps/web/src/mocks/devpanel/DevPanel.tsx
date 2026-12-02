@@ -1,6 +1,7 @@
 import { useQueryClient } from "@tanstack/react-query";
 import { useState, useSyncExternalStore } from "react";
 import { getState, resetStore, subscribe, updateSettings } from "../store";
+import { ASSISTANT_OUTCOMES, type AssistantOutcome } from "../store/assistant";
 import type { EmailOutcome } from "../store/decisionEmail";
 import { SCENARIO_VI, SCENARIOS, type Scenario } from "../store/state";
 
@@ -40,6 +41,20 @@ export default function DevPanel() {
             Phản hồi nhanh (bỏ độ trễ của AI)
           </label>
           <p className="mt-2 text-xs text-slate-500">Kịch bản áp dụng cho yêu cầu gửi sau khi chọn.</p>
+          <label className="mt-2 flex flex-col gap-1">
+            Trợ lý (câu hỏi kế tiếp)
+            <select
+              className="rounded border border-slate-300 p-1"
+              value={settings.assistantOutcome ?? "ok"}
+              onChange={(e) => updateSettings({ assistantOutcome: e.target.value as AssistantOutcome })}
+            >
+              {ASSISTANT_OUTCOMES.map(([value, label]) => (
+                <option key={value} value={value}>
+                  {label}
+                </option>
+              ))}
+            </select>
+          </label>
           <label className="mt-2 flex flex-col gap-1">
             Email quyết định
             <select

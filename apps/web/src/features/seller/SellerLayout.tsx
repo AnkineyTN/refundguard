@@ -2,6 +2,7 @@ import { Inbox, LogOut, Package, QrCode, ShoppingBag, Store } from "lucide-react
 import { NavLink, Navigate, Outlet, useLocation, useNavigate } from "react-router";
 import { isApiError } from "@/api/errors";
 import { Button } from "@/components/ui/button";
+import { AssistantProvider } from "@/features/assistant/AssistantProvider";
 import { cn } from "@/lib/utils";
 import { useLogout, useSellerMe } from "@/queries/seller";
 
@@ -57,7 +58,9 @@ export default function SellerLayout() {
           Đăng xuất
         </Button>
       </nav>
-      <Outlet />
+      <AssistantProvider>
+        <Outlet />
+      </AssistantProvider>
     </div>
   );
 }

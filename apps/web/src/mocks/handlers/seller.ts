@@ -1,7 +1,7 @@
-import type { DecisionRequest, OrderCreateRequest, RequestLabel, RequestStatus, ProductCreateRequest, SellerLoginRequest, SellerRegisterRequest } from "@refundguard/contracts/types";
-import { http, HttpResponse } from "msw";
+import type { AssistantRequest, DecisionRequest, OrderCreateRequest, RequestLabel, RequestStatus, ProductCreateRequest, SellerLoginRequest, SellerRegisterRequest } from "@refundguard/contracts/types";
+import { delay, http, HttpResponse } from "msw";
 import { getSellerCookie, setSellerCookie } from "../jar";
-import { transact } from "../store";
+import { getState, transact } from "../store";
 import {
   createOrder,
   createProduct,
@@ -19,6 +19,7 @@ import {
   updateOrder,
   updateProduct,
 } from "../store/seller";
+import { answerAssistant, forcedAssistantError } from "../store/assistant";
 import { decide, deleteFrames, listRequests, reopen, requestDetail } from "../store/inbox";
 import { MockError } from "../store/state";
 import { body, guard, latency, rawBody } from "./common";
@@ -131,6 +132,25 @@ export const sellerInboxHandlers = [
   http.post("*/api/seller/requests/:id/reopen", ({ params }) => guard(() => json(transact((s, c) => reopen(s, c, sellerShop(), String(params.id)))))),
   http.delete("*/api/seller/requests/:id/frames", ({ params }) =>
     guard(() => json(transact((s, c) => deleteFrames(s, c, sellerShop(), String(params.id))))),
+  ),
+  // Endpoint 32 (docs/contracts/api.md): the seller's assistant. Order of checks as the API: cookie, body, limits, answer.
+  http.post("*/api/seller/assistant", ({ request }) =>
+    guard(async () => {
+      const shop = sellerShop();
+      const b = await body<AssistantRequest>(request, "assistant_request");
+      if (b.message.trim() === "") {
+        throw new MockError(400, "validation_failed", "Dữ liệu gửi lên chưa hợp lệ. Bạn kiểm tra lại rồi thử lại.", {
+          fields: [{ field: "message", message_vi: "Câu hỏi không được để trống." }],
+        });
+      }
+      const outcome = getState().settings.assistantOutcome ?? "ok";
+      if (outcome === "network") return HttpResponse.error();
+      const forced = transact((_s, c) => forcedAssistantError(outcome, c));
+      if (forced) throw forced;
+      if (outcome === "slow" && import.meta.env.MODE !== "test") await delay(20_000);
+      await latency("check");
+      return json(transact((s, c) => answerAssistant(s, c, shop, b)));
+    }),
   ),
 ];
 

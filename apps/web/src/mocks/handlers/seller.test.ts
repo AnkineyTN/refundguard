@@ -185,3 +185,56 @@ describe("quantity, in_use and has_requests (T03)", () => {
     noContractWarnings();
   });
 });
+
+describe("assistant endpoint 32", () => {
+  const ask = (message: string, history: { role: "user" | "assistant"; text: string }[] = []) => api("seller.assistant", { body: { message, history } });
+  const signIn = () => api("seller.login", { body: { phone: "0912345678", password: "demo1234" } });
+
+  it("needs the seller cookie (401)", async () => {
+    await expect(ask("Hồ sơ nào cần xem trước?")).rejects.toSatisfy((e) => isApiError(e, "unauthenticated"));
+  });
+
+  it("answers with an AssistantReply that follows the contract", async () => {
+    await signIn();
+    const reply = await ask("Hồ sơ nào cần xem trước hôm nay?", [{ role: "user", text: "Chào" }, { role: "assistant", text: "Chào bạn." }]);
+    expect(contractErrors("assistant_reply", reply)).toEqual([]);
+    expect(reply.messages_left_today).toBe(29);
+    noContractWarnings();
+  });
+
+  it("refuses a body the schema refuses (400 validation_failed): empty, blank, over 500 characters, 11 turns", async () => {
+    await signIn();
+    for (const body of [
+      { message: "", history: [] },
+      { message: "a".repeat(501), history: [] },
+      { message: "ok", history: Array.from({ length: 11 }, () => ({ role: "user" as const, text: "x" })) },
+    ]) {
+      await expect(api("seller.assistant", { body })).rejects.toSatisfy((e) => isApiError(e, "validation_failed"));
+    }
+    await expect(ask("   ")).rejects.toSatisfy((e) => isApiError(e, "validation_failed"));
+  });
+
+  it.each([
+    ["rate_limited", 429, "Hôm nay bạn đã hỏi đủ 30 câu."],
+    ["daily_cap", 503, "Hệ thống đã đạt giới hạn trong ngày. Bạn quay lại vào ngày mai nhé."],
+    ["ai_unavailable", 502, "Hệ thống đang bận. Bạn thử gửi lại sau ít phút."],
+  ] as const)("outcome %s answers %i with the API's sentence and does not use up a question", async (outcome, status, messageVi) => {
+    await signIn();
+    updateSettings({ assistantOutcome: outcome });
+    await expect(ask("Một câu")).rejects.toMatchObject({ status, messageVi });
+    updateSettings({ assistantOutcome: "ok" });
+    expect((await ask("Một câu")).messages_left_today).toBe(29);
+  });
+
+  it("outcome network fails like a lost connection (status 0)", async () => {
+    await signIn();
+    updateSettings({ assistantOutcome: "network" });
+    await expect(ask("Một câu")).rejects.toMatchObject({ status: 0 });
+  });
+
+  it("the 31st question of the day is 429", async () => {
+    await signIn();
+    for (let n = 0; n < 30; n++) await ask("Câu hỏi");
+    await expect(ask("Câu hỏi nữa")).rejects.toSatisfy((e) => isApiError(e, "rate_limited"));
+  });
+});

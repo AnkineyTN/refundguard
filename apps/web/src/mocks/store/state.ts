@@ -16,6 +16,7 @@ import type {
   Verdict,
   WrongItemKind,
 } from "@refundguard/contracts/types";
+import type { AssistantOutcome } from "./assistant";
 import type { EmailOutcome } from "./decisionEmail";
 import type { Rng } from "./rng";
 
@@ -197,8 +198,10 @@ export interface MockState {
   uploads: Record<string, number>;
   /** Times of wrong order lookups from this browser (the mock has one pseudo-IP). */
   lookupMisses: number[];
-  /** emailOutcome: what the next decision email does (dev panel, ?email=); absent means sent. */
-  settings: { scenario: Scenario; latency: "normal" | "fast"; emailOutcome?: EmailOutcome };
+  /** emailOutcome / assistantOutcome: what the next decision email and the next assistant question do (dev panel, ?email=, ?assistant=); absent means the normal result. */
+  settings: { scenario: Scenario; latency: "normal" | "fast"; emailOutcome?: EmailOutcome; assistantOutcome?: AssistantOutcome };
+  /** Questions the assistant answered today, per shop (limit 30). Optional so a store saved before it still loads. */
+  assistant_used?: Record<string, number>;
 }
 
 export const LIMITS = {

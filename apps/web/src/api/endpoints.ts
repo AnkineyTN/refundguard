@@ -45,6 +45,7 @@ export const ENDPOINTS = {
   "seller.deleteProduct": ep("DELETE", "/api/seller/products/{product_id}", null), // 29
   "seller.updateOrder": ep<C.OrderUpdateRequest, C.Order>("PUT", "/api/seller/orders/{order_code}", "order"), // 30
   "seller.deleteOrder": ep("DELETE", "/api/seller/orders/{order_code}", null), // 31
+  "seller.assistant": ep<C.AssistantRequest, C.AssistantReply>("POST", "/api/seller/assistant", "assistant_reply"), // 32
   "buyer.shop": ep<never, C.ShopPublic>("GET", "/api/buyer/shops/{shop_id}", "shop_public"), // 18
   "buyer.orderLookup": ep<C.OrderLookupRequest, C.OrderLookupResult>("POST", "/api/buyer/shops/{shop_id}/order-lookup", "order_lookup_result"), // 19
   "buyer.createRequest": ep<C.BuyerRequestCreate, C.BuyerRequestCreated>("POST", "/api/buyer/shops/{shop_id}/requests", "buyer_request_created"), // 20

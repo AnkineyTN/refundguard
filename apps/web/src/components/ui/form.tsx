@@ -1,4 +1,4 @@
-import type { InputHTMLAttributes, LabelHTMLAttributes, SelectHTMLAttributes, TextareaHTMLAttributes } from "react";
+import type { ComponentProps, InputHTMLAttributes, LabelHTMLAttributes, SelectHTMLAttributes } from "react";
 import { cn } from "@/lib/utils";
 
 const field =
@@ -7,7 +7,8 @@ const field =
 export function Input({ className, ...p }: InputHTMLAttributes<HTMLInputElement>) {
   return <input className={cn(field, "h-10", className)} {...p} />;
 }
-export function Textarea({ className, ...p }: TextareaHTMLAttributes<HTMLTextAreaElement>) {
+/** `ref` is a plain prop in React 19. */
+export function Textarea({ className, ...p }: ComponentProps<"textarea">) {
   return <textarea className={cn(field, "min-h-24", className)} {...p} />;
 }
 export function Select({ className, ...p }: SelectHTMLAttributes<HTMLSelectElement>) {
