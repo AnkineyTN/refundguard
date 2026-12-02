@@ -59,18 +59,18 @@ export function ItemPicker({
             <label className={cn("flex items-center gap-3", p.has_active_request ? "cursor-not-allowed" : "cursor-pointer")}>
               <input
                 type="checkbox"
-                className="size-4 accent-indigo-600"
+                className="size-4 shrink-0 accent-indigo-600"
                 disabled={p.has_active_request}
                 checked={picked}
                 onChange={() => toggle(p.item_id)}
                 aria-label={p.product_name}
               />
               {p.images[0] ? (
-                <img src={p.images[0].url} alt="" className="size-16 rounded-lg border border-slate-200 object-cover shadow-2xs dark:border-slate-700" />
+                <img src={p.images[0].url} alt="" className="size-16 shrink-0 rounded-lg border border-slate-200 object-cover shadow-2xs dark:border-slate-700" />
               ) : (
-                <div className="size-16 rounded-lg bg-slate-100 dark:bg-slate-800" />
+                <div className="size-16 shrink-0 rounded-lg bg-slate-100 dark:bg-slate-800" />
               )}
-              <span className="flex flex-col">
+              <span className="flex min-w-0 flex-1 flex-col">
                 <span className="inline-flex flex-wrap items-center gap-1.5">
                   <span className="font-semibold text-slate-900 dark:text-slate-100">{p.product_name}</span>
                   <QuantityTag quantity={p.quantity} />

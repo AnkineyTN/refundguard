@@ -94,6 +94,19 @@ describe("narrow screen: a button opens the chat as a drawer", () => {
     expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
   });
 
+  it("the button and the drawer sit directly under <body>, outside the page (a phone showed the drawer under the sticky header)", async () => {
+    renderConsole();
+    await screen.findByText("hộp yêu cầu");
+    expect(openButton().parentElement).toBe(document.body);
+    await userEvent.click(openButton());
+    const backdrop = screen.getByTestId("assistant-backdrop");
+    expect(backdrop.parentElement).toBe(document.body);
+    expect(backdrop.className).toContain("z-[60]"); // above the sticky header (z-30) and the mock banner (z-40)
+    expect(screen.getByRole("button", { name: "Đóng trợ lý" })).toBeVisible();
+    await userEvent.click(screen.getByRole("button", { name: "Đóng trợ lý" }));
+    expect(openButton().parentElement).toBe(document.body);
+  });
+
   it("keeps the conversation across the inbox, the verdict page and the other tabs", async () => {
     const { router } = renderConsole();
     await screen.findByText("hộp yêu cầu");

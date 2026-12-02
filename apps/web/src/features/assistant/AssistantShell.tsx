@@ -1,5 +1,6 @@
 import { Bot, PanelRightClose, PanelRightOpen, X } from "lucide-react";
 import { useEffect, useState } from "react";
+import { createPortal } from "react-dom";
 import { Outlet } from "react-router";
 import { Button } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
@@ -10,6 +11,10 @@ import { useWide } from "./useWide";
  * Parent of the two request pages (the inbox and the verdict page), so the chat is there and only there. On a wide
  * screen it is a column on the right that can be folded; below that, a button opens it as a drawer. The conversation
  * itself lives in AssistantProvider, so moving between pages keeps it.
+ *
+ * The button and the drawer are portaled to <body>. Inside the page they are not fixed to the screen: the page fades in
+ * with a transform that stays on it (a containing block for `position: fixed`), and <main> is a stacking context below
+ * the sticky header, which then covered the close button on a phone.
  */
 export default function AssistantShell() {
   const wide = useWide();
@@ -54,33 +59,37 @@ export default function AssistantShell() {
       <div className="pb-20">
         <Outlet />
       </div>
-      {!open && (
-        <Button
-          onClick={() => setOpen(true)}
-          className="fixed right-3 bottom-14 z-20 rounded-full px-4 shadow-lg shadow-indigo-500/30"
-          aria-haspopup="dialog"
-        >
-          <Bot className="size-4" aria-hidden />
-          Hỏi trợ lý
-        </Button>
-      )}
-      {open && (
-        <div className="fixed inset-0 z-50 flex items-end bg-slate-950/40 backdrop-blur-xs sm:items-end sm:justify-end" onClick={() => setOpen(false)} data-testid="assistant-backdrop">
-          <div
-            role="dialog"
-            aria-modal="true"
-            aria-label="Trợ lý"
-            className="flex h-dvh w-full flex-col gap-2 bg-slate-100 p-2 sm:h-[85dvh] sm:max-w-md sm:rounded-t-2xl dark:bg-slate-950"
-            onClick={(e) => e.stopPropagation()}
+      {!open &&
+        createPortal(
+          <Button
+            onClick={() => setOpen(true)}
+            className="fixed right-3 bottom-[max(3.5rem,calc(env(safe-area-inset-bottom)+1rem))] z-40 rounded-full px-4 shadow-lg shadow-indigo-500/30"
+            aria-haspopup="dialog"
           >
-            <Button variant="ghost" size="sm" onClick={() => setOpen(false)} aria-label="Đóng trợ lý" className="self-end">
-              <X className="size-4" aria-hidden />
-              Đóng
-            </Button>
-            <AssistantPanel className="flex-1" />
-          </div>
-        </div>
-      )}
+            <Bot className="size-4" aria-hidden />
+            Hỏi trợ lý
+          </Button>,
+          document.body,
+        )}
+      {open &&
+        createPortal(
+          <div className="fixed inset-0 z-[60] flex items-end bg-slate-950/40 backdrop-blur-xs sm:justify-end" onClick={() => setOpen(false)} data-testid="assistant-backdrop">
+            <div
+              role="dialog"
+              aria-modal="true"
+              aria-label="Trợ lý"
+              className="flex h-dvh w-full min-w-0 flex-col gap-2 overflow-hidden bg-slate-100 p-2 pt-[max(0.5rem,env(safe-area-inset-top))] pb-[max(0.5rem,env(safe-area-inset-bottom))] sm:h-[85dvh] sm:max-w-md sm:rounded-t-2xl dark:bg-slate-950"
+              onClick={(e) => e.stopPropagation()}
+            >
+              <Button variant="ghost" size="sm" onClick={() => setOpen(false)} aria-label="Đóng trợ lý" className="shrink-0 self-end">
+                <X className="size-4" aria-hidden />
+                Đóng
+              </Button>
+              <AssistantPanel className="min-h-0 flex-1" />
+            </div>
+          </div>,
+          document.body,
+        )}
     </>
   );
 }

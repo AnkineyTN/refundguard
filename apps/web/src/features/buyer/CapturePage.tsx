@@ -286,10 +286,10 @@ function CaptureScreen() {
         ) : (
           <CaptureIntro claimed={claimed} items={session.data.items} beats={beatCount} onStart={onStart} pending={false} error={state.error} resuming={resuming} />
         ))}
-      <section className={cn("mx-auto flex max-w-lg flex-col gap-3", !active && "hidden")} aria-label="Màn hình chụp">
+      <section className={cn("mx-auto flex max-w-lg flex-col gap-2.5 sm:gap-3", !active && "hidden")} aria-label="Màn hình chụp">
         {beat && (
-          <div className="flex flex-col gap-2">
-            <div className="flex items-center justify-between text-sm text-slate-600 dark:text-slate-400">
+          <div className="flex flex-col gap-1.5 sm:gap-2">
+            <div className="flex items-center justify-between text-xs text-slate-600 sm:text-sm dark:text-slate-400">
               <span className="font-medium">
                 {progress?.label} · Lần {beat.attempt}/{beat.max_attempts}
               </span>
@@ -302,7 +302,7 @@ function CaptureScreen() {
               />
             </div>
             <p
-              className="rounded-xl border border-indigo-200/70 bg-indigo-50/90 px-3.5 py-2 text-base text-indigo-950 dark:border-indigo-800/60 dark:bg-indigo-950/60 dark:text-indigo-100"
+              className="rounded-xl border border-indigo-200/70 bg-indigo-50/90 px-3 py-1.5 text-sm text-indigo-950 sm:px-3.5 sm:py-2 sm:text-base dark:border-indigo-800/60 dark:bg-indigo-950/60 dark:text-indigo-100"
               data-testid="beat-items"
             >
               <span className="font-semibold">
@@ -311,13 +311,13 @@ function CaptureScreen() {
               </span>{" "}
               {beat.item_labels.join(", ")}
             </p>
-            <p className="text-lg font-semibold leading-snug text-slate-900 dark:text-slate-50" data-testid="beat-instruction">
+            <p className="text-base font-semibold leading-snug text-slate-900 sm:text-lg dark:text-slate-50" data-testid="beat-instruction">
               {beat.instruction_vi}
             </p>
           </div>
         )}
         <div className="relative overflow-hidden rounded-2xl border-2 border-slate-200 bg-black shadow-lg dark:border-slate-800">
-          <video ref={videoRef} playsInline muted autoPlay className="aspect-[3/4] w-full object-cover" />
+          <video ref={videoRef} playsInline muted autoPlay className="aspect-[3/4] max-h-[50dvh] w-full object-cover sm:max-h-[58dvh]" />
           <div aria-hidden className="pointer-events-none absolute inset-4">
             <span className="absolute top-0 left-0 size-5 rounded-tl-lg border-t-2 border-l-2 border-white/70" />
             <span className="absolute top-0 right-0 size-5 rounded-tr-lg border-t-2 border-r-2 border-white/70" />

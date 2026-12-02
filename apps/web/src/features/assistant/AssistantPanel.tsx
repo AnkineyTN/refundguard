@@ -113,7 +113,7 @@ export function AssistantPanel({ className }: { className?: string }) {
             ref={box}
             aria-label="Câu hỏi cho trợ lý"
             rows={2}
-            className="min-h-[3.25rem] resize-none text-sm"
+            className="min-h-[3.25rem] min-w-0 resize-none text-sm"
             placeholder="Hỏi về các yêu cầu hoàn hàng của shop…"
             value={draft}
             disabled={waiting || locked}

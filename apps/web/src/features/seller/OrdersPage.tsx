@@ -108,9 +108,11 @@ export default function OrdersPage() {
           )}
         </CardContent>
       </Card>
-      {orders.data?.items.map((o) => (
-        <OrderCard key={o.order_code} order={o} products={products.data?.items ?? []} />
-      ))}
+      <div className="grid items-start gap-4 md:grid-cols-2">
+        {orders.data?.items.map((o) => (
+          <OrderCard key={o.order_code} order={o} products={products.data?.items ?? []} />
+        ))}
+      </div>
     </div>
   );
 }

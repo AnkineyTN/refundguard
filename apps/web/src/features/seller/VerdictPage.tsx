@@ -213,7 +213,7 @@ export default function VerdictPage() {
       ))}
       {picked.length > 0 && (
         <div
-          className="animate-pop-in sticky bottom-2 z-10 flex flex-wrap items-center gap-2 rounded-2xl border border-indigo-300/80 bg-white/95 p-3.5 shadow-xl backdrop-blur-md dark:border-indigo-700/70 dark:bg-slate-900/95"
+          className="animate-pop-in sticky bottom-8 z-20 flex flex-wrap items-center gap-2 rounded-2xl border border-indigo-300/80 bg-white/95 p-3.5 shadow-xl backdrop-blur-md sm:bottom-3 dark:border-indigo-700/70 dark:bg-slate-900/95"
           data-testid="decision-bar"
         >
           <ul className="flex flex-wrap items-center gap-2" aria-label="Quyết định sắp gửi">
