@@ -241,6 +241,8 @@ def _submit(shop_id: str, request: Request, body: BuyerRequestCreate, holds: rat
     line_ids = {item["item_id"] for item in row["items"]}
     if any(item_id not in line_ids for item_id in chosen_ids):
         raise item_not_in_order()
+    # (F3) A line held by a capture that ran out is freed here, so the buyer sends again without a reopen.
+    row = capture_session.settle_locks(row, only=chosen_ids)
     if any(item_id in (row.get("active_requests") or {}) for item_id in chosen_ids):
         raise request_exists()
     holds.reserve(rate_limit.REQUESTS, ip_hash, settings.rate_requests_per_ip_day, now_s)  # 429 rate_limited

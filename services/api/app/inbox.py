@@ -24,7 +24,20 @@ from typing import Any
 from boto3.dynamodb.conditions import Key
 from botocore.exceptions import ClientError
 
-from app import accounts, audit, clock, db, decision_email, extra_beat, ids, mailer, media, orders, products
+from app import (
+    accounts,
+    audit,
+    capture_session,
+    clock,
+    db,
+    decision_email,
+    extra_beat,
+    ids,
+    mailer,
+    media,
+    orders,
+    products,
+)
 from app.errors import HttpError, validation_failed
 from app.replies import drafts_for_seller
 from app.schemas.generated import (
@@ -217,6 +230,16 @@ def _summary(row: dict[str, Any], label: str | None, score: int | None) -> Reque
     )
 
 
+def _settled(row: dict[str, Any], now: datetime) -> dict[str, Any]:
+    """The row after the deadline checks every seller read makes first: the extra beat phase (P1) and the 30 minutes
+    of the capture (F3). The two apply to different statuses (`awaiting_extra`, `capturing`)."""
+    if extra_beat.request_due(row, now):
+        return extra_beat.settle_request(row, now)
+    if capture_session.request_due(row, now):
+        return capture_session.expire_if_due(row, now)
+    return row
+
+
 def list_requests(
     shop_id: str, *, label: str | None = None, status: str | None = None, order_code: str | None = None
 ) -> RequestList:
@@ -234,8 +257,9 @@ def list_requests(
     if code is not None:
         rows = [row for row in rows if row.get("order_code") == code]
     now = clock.now()
-    # (P1) Every read ends an extra beat phase that ran out of time before the row is looked at.
-    rows = [extra_beat.settle_request(row, now) if extra_beat.request_due(row, now) else row for row in rows]
+    # (P1) Every read ends an extra beat phase that ran out of time before the row is looked at, and (F3) a capture
+    # that ran out of its 30 minutes.
+    rows = [_settled(row, now) for row in rows]
     matching = [row for row in rows if _matches(row, label, status, of_order=code is not None)][:MAX_LISTED_REQUESTS]
     ranked: list[tuple[dict[str, Any], str | None, int | None]] = []
     for row in matching:
@@ -326,7 +350,8 @@ def _load(shop_id: str, request_id: str) -> dict[str, Any]:
     row = db.get_item("requests", {"shop_id": shop_id, "request_id": request_id})
     if row is None:
         raise request_not_found()
-    return extra_beat.settle_request(row)  # (P1) past `extra_deadline_at` the phase ends before the row is used
+    # (P1) past `extra_deadline_at` the phase ends before the row is used; (F3) so does a capture past its 30 minutes
+    return _settled(row, clock.now())
 
 
 def _verdict_for_seller(stored: dict[str, Any], shop_id: str) -> Verdict:

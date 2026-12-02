@@ -44,13 +44,20 @@ function isComplete(s: MockSession): boolean {
   return s.beats.every((b) => b.status === "passed" || b.status === "failed");
 }
 
-function expire(state: MockState, ctx: Ctx, s: MockSession): void {
+/**
+ * A `capturing` request whose 30 minutes ran out ends as `capture_expired` and frees the order lines that still point
+ * at it, like the API does on every read (api.md, F3). `settle` calls it before every mock operation.
+ */
+export function expireCapture(state: MockState, ctx: Ctx, s: MockSession): void {
   const req = state.requests[s.request_id];
-  if (req && req.status === "capturing") {
-    req.status = "capture_expired";
-    addLog(req, ctx, "system", "capture_expired", `Phiên chụp hết hạn khi chưa xong ${s.beats.length} nhịp.`);
-  }
+  if (!req || req.status !== "capturing") return;
+  req.status = "capture_expired";
+  const order = state.orders.find((o) => o.shop_id === req.shop_id && o.order_code === req.order_code);
+  for (const i of req.items) if (order && order.active_requests[i.item_id] === req.request_id) delete order.active_requests[i.item_id];
+  addLog(req, ctx, "system", "capture_expired", `Phiên chụp hết hạn khi chưa xong ${s.beats.length} nhịp.`);
 }
+
+const expire = expireCapture;
 
 const current = (s: MockSession): MockBeat | undefined => s.beats.find((b) => b.status === "pending" || b.status === "issued");
 const lastAttempt = (b: MockBeat): MockAttempt | undefined => b.attempts[b.attempts.length - 1];

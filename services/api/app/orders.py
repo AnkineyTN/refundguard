@@ -20,7 +20,7 @@ from typing import Any
 
 from botocore.exceptions import ClientError
 
-from app import clock, db, ids, media, products
+from app import capture_session, clock, db, ids, media, products
 from app.errors import (
     HttpError,
     order_code_taken,
@@ -307,13 +307,27 @@ def _request_refs(row: dict[str, Any], requests_by_id: dict[str, dict[str, Any]]
 
 def list_orders(shop_id: str) -> OrderList:
     """Endpoint 12: the shop's orders, newest first. The `requests` table is read once, and only when some order has
-    a locked line."""
+    a locked line.
+
+    (F3) A locking request that is `capturing` past its `capture_expires_at` ends as `capture_expired` first, and its
+    lines are free in the answer."""
     rows = db.query_by_shop("orders", shop_id)
     rows.sort(key=lambda row: (row["created_at"], row["order_code"]), reverse=True)
     rows = rows[:MAX_LISTED_ORDERS]
     requests_by_id: dict[str, dict[str, Any]] = {}
     if any(row.get("active_requests") for row in rows):
-        for request in db.query_by_shop("requests", shop_id, attributes=["request_id", "status", "items"]):
+        now = clock.now()
+        for request in db.query_by_shop(
+            "requests",
+            shop_id,
+            attributes=["shop_id", "request_id", "order_code", "status", "items", "capture_expires_at"],
+        ):
+            if capture_session.request_due(request, now):
+                request = capture_session.expire_if_due(request, now)
+                for row in rows:  # the lines it held are free now (the transaction freed them in the table)
+                    held = row.get("active_requests") or {}
+                    if request["status"] == "capture_expired" and request["request_id"] in held.values():
+                        row["active_requests"] = {k: v for k, v in held.items() if v != request["request_id"]}
             requests_by_id[request["request_id"]] = request
     return OrderList(items=[order_of(row, _request_refs(row, requests_by_id)) for row in rows])
 
@@ -331,6 +345,7 @@ def find_order(shop_id: str, order_code: str) -> dict[str, Any] | None:
 def lookup_view(shop_id: str, row: dict[str, Any]) -> OrderLookupResult:
     """Every line of the order for the buyer to pick from: name, price, quantity, reference images and whether the line
     already has an open request. The images of all the lines come from one `BatchGetItem` on `products`."""
+    row = capture_session.settle_locks(row)  # (F3) a line held by a capture that ran out is free, and shown so
     found = products.get_many(shop_id, {item["product_id"] for item in row["items"]})
     locked = row.get("active_requests") or {}
     items: list[BuyerOrderItem] = []

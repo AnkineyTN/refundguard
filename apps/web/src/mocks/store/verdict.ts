@@ -1,6 +1,6 @@
 import type { EvidenceImage, HardRule, ImageSlot, Signal, Verdict, VerdictLabel } from "@refundguard/contracts/types";
 import trustedExample from "../../../../../contracts/examples/valid/verdict.trusted.json";
-import { endExtraPhase, frameKey, issueExtraBeats } from "./session";
+import { endExtraPhase, expireCapture, frameKey, issueExtraBeats } from "./session";
 import { addLog, iso, photoItems, type Ctx, type MockBeat, type MockProduct, type MockRequest, type MockRequestItem, type MockSession, type MockState, type Scenario } from "./state";
 
 /**
@@ -135,6 +135,9 @@ export function settle(state: MockState, ctx: Ctx): void {
   for (const req of Object.values(state.requests)) {
     // (P1) The 10 minutes are checked before every read, like the API does (data.md "Hạn 10 phút").
     if (req.status === "awaiting_extra" && req.extra_deadline_at != null && ctx.now > req.extra_deadline_at) endExtraPhase(state, ctx, req, "expired");
+    // (F3) The 30 minutes of the capture too: the request ends and its lines are free, without the buyer coming back.
+    const capture = state.sessions[req.request_id];
+    if (req.status === "capturing" && capture && ctx.now > capture.expires_at) expireCapture(state, ctx, capture);
     if (req.status !== "assessing" || req.assess_ready_at === null || ctx.now < req.assess_ready_at) continue;
     req.assess_ready_at = null;
     if (req.scenario === "assess_failed") {

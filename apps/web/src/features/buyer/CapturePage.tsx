@@ -36,7 +36,7 @@ const ROLE_ICON: Record<keyof typeof ROLE_VI, LucideIcon> = { overview: Scan, cl
 
 const END_VI: Record<EndReason, string> = {
   moved: "Phiên chụp đã chuyển sang điện thoại khác.",
-  expired: "Phiên chụp đã hết hạn (30 phút). Liên hệ shop để được mở lại yêu cầu.",
+  expired: "Phiên chụp đã hết hạn (30 phút). Bạn mở lại link của shop để gửi yêu cầu mới.",
   complete: "Bạn đã chụp xong.",
   other: "Không tiếp tục được phiên chụp.",
 };
