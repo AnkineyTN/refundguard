@@ -47,7 +47,7 @@ Mọi hàm chạy Python 3.12 trên arm64.
 - `ApiFunction` đặt thêm từ tham số stack: `RATE_REQUESTS_PER_IP_DAY` (20, tham số `RateRequestsPerIpDay`), `RATE_SESSIONS_PER_SHOP_DAY` (40, tham số `RateSessionsPerShopDay`) và (P1) `RATE_ASSISTANT_PER_SHOP_DAY` (30, tham số `RateAssistantPerShopDay`: số câu mỗi shop được hỏi trợ lý mỗi ngày UTC, endpoint 32).
 - Công tắc nhịp bổ sung P1 (cả hai hàm Lambda đều đọc): `EXTRA_BEAT_ENABLED` (`true` hoặc `false`, mặc định `false`), lấy từ tham số stack `ExtraBeatEnabled`. `EXTRA_BEAT_WINDOW_S` (600) là hằng số trong code, không phải biến môi trường (`api.md` mục 6).
 - `ApiFunction` đọc thêm `APP_VERSION`: phiên bản trả trong `GET /api/health`, mặc định `0.1.0`, tối đa 40 ký tự.
-- **Email quyết định (E1, E2; `ApiFunction`).** Template đặt các biến này; `config.py` đọc cùng danh sách (`tests/test_decision_email_infra.py` đối chiếu cả hai với dòng này):
+- **Email quyết định (E1, E2; `ApiFunction`).** Template đặt các biến này, biến mới phải có cả trong `services/api/.env.example`; `config.py` đọc cùng danh sách (`tests/test_decision_email_infra.py` đối chiếu cả hai với dòng này):
   - `SMTP_HOST` (`smtp.gmail.com`), `SMTP_PORT` (`587`, STARTTLS);
   - `SMTP_SENDER_PARAM` (`/thatkhong/{stage}/smtp-sender`), `SMTP_PASSWORD_PARAM` (`/thatkhong/{stage}/smtp-app-password`): tên tham số SSM, không phải giá trị;
   - `EMAIL_SENDING_ENABLED` (`true` khi deploy; stage `local` luôn coi là tắt dù biến thế nào, khi đó bản ghi email chỉ lưu với `status: not_sent`);

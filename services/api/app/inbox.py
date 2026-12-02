@@ -592,7 +592,7 @@ def decide(shop_id: str, request_id: str, body: DecisionRequest) -> RequestDetai
         text = f"Người bán chọn {_DECISION_VI[entry.decision.value]} cho {name}."
         if entry.item_id in opened:
             text += f" {_OPENED_VI}"
-        audit.record(shop_id, request_id, LogActor.seller, LogAction.decision_recorded, text)
+        audit.record_best_effort(shop_id, request_id, LogActor.seller, LogAction.decision_recorded, text)
     # (E2) Only now, with the decision saved: send the email. It never changes the answer of this endpoint.
     mailer.deliver(
         shop_id=shop_id,
