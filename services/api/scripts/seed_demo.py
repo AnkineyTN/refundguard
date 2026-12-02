@@ -63,9 +63,9 @@ from app.schemas.generated import (
 from app.signing_key import get_signing_key
 
 SAMPLE_PRODUCTS: tuple[tuple[str, int], ...] = (
-    ("Cốc gốm men lam", 250_000),
-    ("Bình hoa gốm men rạn", 480_000),
-    ("Đĩa gốm men lam", 320_000),
+    ("Cốc sứ", 89_000),
+    ("Bình nước", 120_000),
+    ("Sổ tay", 45_000),
 )
 SAMPLE_ORDERS_PER_SHOP = 20
 MAX_QUANTITY = 99  # data.md `orders.items[].quantity`

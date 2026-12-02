@@ -93,7 +93,7 @@ def test_the_complaints_and_the_damage_places_are_real_vietnamese() -> None:
     first = _lines()[0]["items"][0]
     assert first["complaint_text"] == "Cốc bị mẻ một miếng ở miệng cốc."
     assert first["classification"]["damage_location_vi"] == "miệng cốc"
-    assert _lines()[1]["items"][0]["complaint_text"] == "Đĩa giao tới có men xanh nhạt hơn ảnh của shop."
+    assert _lines()[1]["items"][0]["complaint_text"] == "Sổ tay giao tới có bìa màu nhạt hơn ảnh của shop."
 
 
 def test_the_weights_of_every_signal_are_the_public_ones() -> None:
@@ -131,7 +131,7 @@ def test_the_example_covers_the_three_labels() -> None:
 
 
 def test_the_verdicts_talk_about_the_product_of_their_line() -> None:
-    names = {1: "cốc", 3: "đĩa"}
+    names = {1: "cốc", 3: "sổ tay"}
     for line in _lines():
         for item in line["items"]:
             if "verdict" not in item:
