@@ -1,6 +1,7 @@
 import { QueryClient } from "@tanstack/react-query";
 import { screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
+import { http, HttpResponse } from "msw";
 import { setupServer } from "msw/node";
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 import SellerLayout from "@/features/seller/SellerLayout";
@@ -284,6 +285,36 @@ describe("set_decision always asks the seller", () => {
     expect(twice).toMatchObject({ error: "validation_failed" });
     expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
     expect(posts(fetchSpy, "/decision")).toHaveLength(0);
+  });
+
+  it("a line that already has a decision: already_decided with the Vietnamese sentence, no dialog, no POST (F5)", async () => {
+    getState().requests[REQUEST_ID]!.items[0]!.decision = { decision: "reject", note: null, decided_at: "2026-12-03T01:00:00.000Z" };
+    const { call } = await mountWithTools();
+    const fetchSpy = vi.spyOn(globalThis, "fetch");
+    const res = await call("set_decision", input);
+    expect(res).toMatchObject({ error: "already_decided", message_vi: "Sản phẩm này đã có quyết định. Muốn đổi, hãy mở lại yêu cầu.", item_ids: ["i1"] });
+    expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
+    expect(posts(fetchSpy, "/decision")).toHaveLength(0);
+    expect(getState().requests[REQUEST_ID]!.items[0]!.decision!.decision).toBe("reject");
+  });
+
+  it("the API answers 409 already_decided after the seller agreed: the tool returns that error, and the page reads the request again (F5)", async () => {
+    server.use(
+      http.post("*/api/seller/requests/:id/decision", () => {
+        getState().requests[REQUEST_ID]!.items[0]!.decision = { decision: "reject", note: null, decided_at: "2026-12-03T01:00:00.000Z" };
+        return HttpResponse.json({ error: { code: "already_decided", message_vi: "Sản phẩm này đã có quyết định. Muốn đổi, hãy mở lại yêu cầu.", details: {} } }, { status: 409 });
+      }),
+    );
+    const { start } = await mountWithTools();
+    const pending = start("set_decision", input);
+    await userEvent.click(within(await dialog()).getByRole("button", { name: "Đồng ý gửi" }));
+    expect(await pending).toEqual({ error: "already_decided", message_vi: "Sản phẩm này đã có quyết định. Muốn đổi, hãy mở lại yêu cầu." });
+  });
+
+  it("the description says a line is decided once", async () => {
+    const { tools } = await mountWithTools();
+    expect(tools.get("set_decision")!.description).toMatch(/chỉ quyết định một lần/);
+    expect(tools.get("set_decision")!.description).toMatch(/already_decided/);
   });
 
   it("a request that cannot be decided now (still capturing): an error, no dialog", async () => {

@@ -64,6 +64,7 @@ describe("VerdictPage while awaiting_extra (P1)", () => {
 
     await userEvent.click(within(card).getByRole("button", { name: "Hoàn tiền" }));
     await userEvent.click(screen.getByRole("button", { name: "Gửi quyết định cho 1 sản phẩm" }));
+    await userEvent.click(within(await screen.findByRole("dialog")).getByRole("button", { name: "Gửi" }));
 
     await waitFor(() => expect(within(card).getByTestId("decided")).toHaveTextContent("Hoàn tiền"));
     expect(screen.queryByTestId("awaiting-extra-banner")).not.toBeInTheDocument();
@@ -89,6 +90,7 @@ describe("VerdictPage while awaiting_extra (P1)", () => {
     await userEvent.type(within(card).getByLabelText("Ghi chú nội bộ"), "Ảnh chưa rõ");
     const before = detailReads;
     await userEvent.click(screen.getByRole("button", { name: "Gửi quyết định cho 1 sản phẩm" }));
+    await userEvent.click(within(await screen.findByRole("dialog")).getByRole("button", { name: "Gửi" }));
 
     expect(await screen.findByText("Đang thẩm định lại, vui lòng quyết định sau")).toBeInTheDocument();
     expect(within(card).getByLabelText("Ghi chú nội bộ")).toHaveValue("Ảnh chưa rõ");
@@ -114,6 +116,7 @@ describe("VerdictPage while awaiting_extra (P1)", () => {
     await userEvent.type(within(card).getByLabelText("Ghi chú nội bộ"), "Ảnh chưa rõ");
     const send = screen.getByRole("button", { name: "Gửi quyết định cho 1 sản phẩm" });
     await userEvent.click(send);
+    await userEvent.click(within(await screen.findByRole("dialog")).getByRole("button", { name: "Gửi" }));
     expect(await screen.findByText("Đang thẩm định lại, vui lòng quyết định sau")).toBeInTheDocument();
     await waitFor(() => expect(send).toBeDisabled());
     expect(screen.getByTestId("decision-bar")).toBeInTheDocument();

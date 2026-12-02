@@ -9,7 +9,7 @@ import notVerifiable from "../../../../../contracts/examples/valid/request_detai
 import withEmails from "../../../../../contracts/examples/valid/request_detail.with-emails.json";
 
 const trusted = (detailExample as unknown as RequestDetail).items[0]!;
-const groupC = (notVerifiable as unknown as RequestDetail).items[0]!;
+const groupC = { ...(notVerifiable as unknown as RequestDetail).items[0]!, decision: null };
 
 /** Holds the draft like the verdict page does, and reports every change. */
 function Harness({ onChange }: { onChange: (d: DecisionDraft | null) => void }) {
@@ -68,6 +68,27 @@ describe("DecisionPanel", () => {
     expect(screen.getByTestId(`email-status-${trusted.item_id}`).querySelector("summary")).toHaveTextContent(/^Chế độ thử: email không được gửi\.$/);
     rerender(<DecisionPanel item={trusted} status="ready" value={null} onChange={vi.fn()} />);
     expect(screen.queryByTestId(`email-status-${trusted.item_id}`)).not.toBeInTheDocument();
+  });
+
+  it.each(["ready", "needs_human", "awaiting_extra"] as const)("%s: an item that has a decision shows it and has no buttons and no note (F5)", (status) => {
+    const decided = { ...trusted, decision: { decision: "refund" as const, note: "Ghi chú cũ", decided_at: "2026-12-03T01:00:00Z" } };
+    const failed = (withEmails as unknown as RequestDetail).emails![1]!;
+    render(<DecisionPanel item={decided} status={status} value={{ decision: "reject", note: "Nháp" }} onChange={vi.fn()} email={failed} />);
+    expect(screen.getByTestId("decided")).toHaveTextContent(/^Đã quyết định: Hoàn tiền lúc /);
+    for (const name of ["Hoàn tiền", "Từ chối", "Yêu cầu thêm bằng chứng"]) {
+      expect(screen.queryByRole("button", { name })).not.toBeInTheDocument();
+    }
+    expect(screen.queryByLabelText("Ghi chú nội bộ")).not.toBeInTheDocument();
+    expect(screen.queryByTestId("extra-cancel-note")).not.toBeInTheDocument();
+    expect(screen.getByTestId(`email-status-${trusted.item_id}`)).toBeInTheDocument();
+    expect(screen.queryByTestId("reopened-note")).not.toBeInTheDocument();
+  });
+
+  it("an item decided request_more_evidence says the buyer could send it again (F5)", () => {
+    const decided = { ...trusted, decision: { decision: "request_more_evidence" as const, note: null, decided_at: "2026-12-03T01:00:00Z" } };
+    render(<DecisionPanel item={decided} status="ready" value={null} onChange={vi.fn()} />);
+    expect(screen.getByTestId("reopened-note")).toHaveTextContent("Người mua đã gửi lại được sản phẩm này.");
+    expect(screen.queryByRole("button", { name: "Hoàn tiền" })).not.toBeInTheDocument();
   });
 
   it("group (c) can still be decided", () => {

@@ -54,6 +54,7 @@ class ApiErrorCode(StrEnum):
     frame_too_large = "frame_too_large"
     handoff_invalid = "handoff_invalid"
     invalid_state = "invalid_state"
+    already_decided = "already_decided"
     daily_cap_reached = "daily_cap_reached"
     ai_unavailable = "ai_unavailable"
     internal_error = "internal_error"

@@ -332,6 +332,7 @@ export type ApiErrorCode =
   | "frame_too_large"
   | "handoff_invalid"
   | "invalid_state"
+  | "already_decided"
   | "daily_cap_reached"
   | "ai_unavailable"
   | "internal_error";

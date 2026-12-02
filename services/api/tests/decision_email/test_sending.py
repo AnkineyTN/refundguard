@@ -18,6 +18,7 @@ from tests.decision_email.conftest import (
     MailSetup,
     Outbox,
     decide,
+    decide_again,
     emails_of,
     set_buyer_email,
     stored,
@@ -251,10 +252,10 @@ def test_the_6th_email_to_one_person_is_rate_limited_recipient_however_the_addre
     spellings = ["x@gmail.com", "x+1@gmail.com", "x@googlemail.com", "x+news@gmail.com", "x@gmail.com"]
     for spelling in spellings:
         set_buyer_email(built, spelling)
-        records = emails_of(decide(seller, built.request_id, i1="refund"))
+        records = emails_of(decide_again(seller, built.request_id, i1="refund"))
         assert records[-1]["status"] == "sent", spelling
     set_buyer_email(built, "x+later@googlemail.com")
-    records = emails_of(decide(seller, built.request_id, i1="reject"))
+    records = emails_of(decide_again(seller, built.request_id, i1="reject"))
     assert len(records) == 6 and records[-1]["status"] == "failed"
     assert stored(built)["emails"][5]["error_code"] == "rate_limited_recipient"
     assert len(outbox.connections) == 5
@@ -290,9 +291,9 @@ def test_places_are_not_given_back_when_smtp_fails(seller: Seller, outbox: Outbo
     outbox.script(*(Attempt(fail_at="login", error=auth_error()) for _ in range(5)))
     built = two_lines(seller)
     for _ in range(5):
-        assert emails_of(decide(seller, built.request_id, i1="refund"))[-1]["status"] == "failed"
+        assert emails_of(decide_again(seller, built.request_id, i1="refund"))[-1]["status"] == "failed"
     assert counter(rate_limit.EMAILS, built.shop_id) == 5
-    records = emails_of(decide(seller, built.request_id, i1="reject"))
+    records = emails_of(decide_again(seller, built.request_id, i1="reject"))
     assert stored(built)["emails"][5]["error_code"] == "rate_limited_recipient"  # 5 failures used the 5 places
     assert records[-1]["status"] == "failed" and len(outbox.connections) == 5
 
@@ -346,7 +347,7 @@ def test_the_list_keeps_20_records_and_drops_the_oldest(seller: Seller, outbox: 
     mail_on.set(RATE_EMAILS_PER_SHOP_DAY="100", RATE_EMAILS_PER_RECIPIENT_DAY="100")
     built = two_lines(seller)
     for n in range(21):
-        records = emails_of(decide(seller, built.request_id, i1="refund" if n % 2 else "reject"))
+        records = emails_of(decide_again(seller, built.request_id, i1="refund" if n % 2 else "reject"))
         assert records[-1]["status"] == "sent", n
     ids = [record["email_id"] for record in get_detail(seller, built.request_id)["emails"]]
     assert ids == [f"{built.request_id}-{n}" for n in range(2, 22)]
@@ -456,7 +457,7 @@ def test_nothing_in_the_logs_holds_an_address_the_text_of_the_mail_or_the_server
     built = two_lines(seller)
     texts = []
     for _ in range(4):
-        records = emails_of(decide(seller, built.request_id, i1="refund"))
+        records = emails_of(decide_again(seller, built.request_id, i1="refund"))
         texts.append(records[-1]["body_text"])
     logged = caplog.text + "\n".join(record.getMessage() for record in caplog.records)
     for forbidden in (BUYER_EMAIL, "lan.pham", "example.com", "Username and Password", "not accepted", "5.7.8"):

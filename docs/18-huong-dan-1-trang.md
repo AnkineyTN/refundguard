@@ -21,7 +21,7 @@ AI giúp người bán nhỏ biết một yêu cầu hoàn tiền có đáng tin
 1. **Người bán lấy mã đơn.** Mở link sản phẩm, bấm "Tôi là người bán", đăng nhập bằng tài khoản trên. Vào tab "Đơn hàng", bấm "Tạo đơn dùng thử". Mã đơn mới hiện ra ngay cạnh nút; bấm "Sao chép mã" để lấy.
 2. **Người mua mở link shop trên điện thoại.** Mở link shop (hoặc quét mã QR; tab "Link shop" của người bán cũng hiện link và mã QR này). Nhập mã đơn ở ô "Mã đơn hàng", bấm "Xác nhận". Chọn một hoặc nhiều sản phẩm, viết lời khiếu nại cho từng sản phẩm (ví dụ "cốc bị mẻ miệng"), nhập họ tên và email, tick ô đồng ý, bấm "Gửi yêu cầu".
 3. **Chụp theo từng nhịp.** Bấm "Bật camera và bắt đầu". Làm đúng chỉ dẫn trên màn hình rồi bấm "Chụp". Mỗi nhịp có 20 giây. Một sản phẩm cần 3 nhịp, chỉ cần chụp 1 chiếc. Chụp xong, màn hình báo "Đã gửi, người bán sẽ phản hồi".
-4. **Người bán xem kết luận và gửi quyết định.** Quay lại tab "Yêu cầu hoàn hàng", mở yêu cầu vừa gửi: xem nhãn, điểm, bảng 6 tín hiệu và khung hình. Chọn "Hoàn tiền", "Từ chối" hoặc "Yêu cầu thêm bằng chứng" cho từng sản phẩm, rồi bấm "Gửi quyết định cho … sản phẩm".
+4. **Người bán xem kết luận và gửi quyết định.** Quay lại tab "Yêu cầu hoàn hàng", mở yêu cầu vừa gửi: xem nhãn, điểm, bảng 6 tín hiệu và khung hình. Chọn "Hoàn tiền", "Từ chối" hoặc "Yêu cầu thêm bằng chứng" cho từng sản phẩm, rồi bấm "Gửi quyết định cho … sản phẩm" và "Gửi" ở hộp xác nhận. Mỗi sản phẩm chỉ quyết định một lần; muốn làm lại thì bấm "Mở lại yêu cầu".
 
 **Lưu ý**
 

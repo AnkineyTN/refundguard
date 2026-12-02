@@ -38,7 +38,7 @@ from app import (
     orders,
     products,
 )
-from app.errors import HttpError, validation_failed
+from app.errors import HttpError, already_decided, validation_failed
 from app.replies import drafts_for_seller
 from app.schemas.generated import (
     ApiErrorCode,
@@ -560,9 +560,14 @@ def decide(shop_id: str, request_id: str, body: DecisionRequest) -> RequestDetai
     conditional on the status and on each position still holding its `item_id`: they are written together or not at
     all, items left out of the body keep their decision, and a request that was reopened a moment ago is not changed.
 
+    (F5) An item is decided once. A body with any item that already has a decision is `409 already_decided` as a
+    whole: nothing is written and no email is made. The write is also conditional on
+    `attribute_not_exists(items[n].decision)` (or a NULL there) for each item, so two calls racing for one item have
+    one winner; the loser reads the row again and answers `already_decided` (or `invalid_state` when the status
+    changed). Starting again is the reopening (16).
+
     (C2h) An item decided `request_more_evidence` is opened for the buyer: its `active_requests.<item_id>` is removed
     in the same transaction, only while it still points at this request. The status of the request does not change.
-    Changing that decision later does not lock the item again.
     """
     if not ids.is_ulid(request_id):
         raise request_not_found()
@@ -592,25 +597,35 @@ def decide(shop_id: str, request_id: str, body: DecisionRequest) -> RequestDetai
     def plan_email(current: Mapping[str, Any]) -> _EmailWrite:
         return _plan_email(current, body, profile.shop_name, profile.shop_url, decided_at)
 
+    def ensure_undecided(current: Mapping[str, Any]) -> None:
+        # (F5) Called on every row read: one item of the body that has a decision refuses the whole body.
+        current_items: list[Mapping[str, Any]] = current["items"]
+        if any(current_items[position[entry.item_id]].get("decision") for entry in body.items):
+            raise already_decided()
+
     # One UpdateItem for every decision: either all of them are written or none (the request was reopened meanwhile).
     sets = ["updated_at = :now"]
-    values: dict[str, Any] = {":now": decided_at}
+    values: dict[str, Any] = {":now": decided_at, ":null": "NULL"}
     conditions: list[str] = []
     for number, entry in enumerate(body.items):
         index = position[entry.item_id]
         sets.append(f"#it[{index}].#d = :d{number}")
         conditions.append(f"#it[{index}].item_id = :iid{number}")
+        # (F5) Decided once. A row made by the submit holds `decision: NULL`, so a NULL counts as no decision.
+        conditions.append(f"(attribute_not_exists(#it[{index}].#d) OR attribute_type(#it[{index}].#d, :null))")
         values[f":d{number}"] = {"decision": entry.decision.value, "note": entry.note, "decided_at": decided_at}
         values[f":iid{number}"] = entry.item_id
     # (C2h) A line decided `request_more_evidence` is opened for the buyer in the same write.
     wanted = [entry.item_id for entry in body.items if entry.decision == SellerDecision.request_more_evidence]
     if awaiting:
         row, opened, email = _decide_while_awaiting(
-            shop_id, request_id, row, sets, values, conditions, wanted, plan_email
+            shop_id, request_id, row, sets, values, conditions, wanted, plan_email, ensure_undecided
         )
         stored_items = row["items"]
     else:
-        opened, email = _write_decisions(shop_id, request_id, row, sets, values, conditions, wanted, plan_email)
+        opened, email = _write_decisions(
+            shop_id, request_id, row, sets, values, conditions, wanted, plan_email, ensure_undecided
+        )
     for entry in body.items:
         index = position[entry.item_id]
         name = stored_items[index]["product_name"]
@@ -640,6 +655,7 @@ def _decide_while_awaiting(
     conditions: list[str],
     wanted: Sequence[str],
     plan_email: Callable[[Mapping[str, Any]], _EmailWrite],
+    ensure_undecided: Callable[[Mapping[str, Any]], None],
 ) -> tuple[dict[str, Any], set[str], _EmailWrite]:
     """(P1) A decision on a request that is `awaiting_extra` ends the extra beat phase as way (c) of data.md: the
     decisions, the request going to `ready` (the first round's verdicts stay), the lines `pending` becoming
@@ -654,6 +670,7 @@ def _decide_while_awaiting(
     for _ in range(_DECIDE_ROUNDS):
         if row["status"] != RequestStatus.awaiting_extra.value:
             break
+        ensure_undecided(row)  # (F5) also after a lost write: the row was read again
         session_row = db.get_item("capture_sessions", {"request_id": request_id})
         if session_row is not None and session_row.get("status") != extra_beat.EXTRA_PENDING:
             session_row = None  # not in the phase any more: the request alone is closed
@@ -698,7 +715,9 @@ def _decide_while_awaiting(
         extra_beat.after_end(plan)
         return row, set(opened), email
     if row["status"] in _DECIDABLE:  # the phase ended meanwhile and the request is `ready` again: a plain decision
-        opened_plain, email = _write_decisions(shop_id, request_id, row, sets, values, conditions, wanted, plan_email)
+        opened_plain, email = _write_decisions(
+            shop_id, request_id, row, sets, values, conditions, wanted, plan_email, ensure_undecided
+        )
         return row, opened_plain, email
     raise invalid_state("Yêu cầu này vừa thay đổi trạng thái. Bạn tải lại trang rồi thử lại.")
 
@@ -741,6 +760,7 @@ def _write_decisions(
     conditions: list[str],
     wanted: Sequence[str],
     plan_email: Callable[[Mapping[str, Any]], _EmailWrite],
+    ensure_undecided: Callable[[Mapping[str, Any]], None],
 ) -> tuple[set[str], _EmailWrite]:
     """The decisions of a `ready` or `needs_human` request, conditional on the status and on each position still
     holding its `item_id`. Returns the lines opened for the buyer (C2h) and the email record written with them (E2).
@@ -755,6 +775,7 @@ def _write_decisions(
     then `409 invalid_state`.
     """
     for _ in range(_DECIDE_ROUNDS):
+        ensure_undecided(row)  # (F5) also after a lost write: the row was read again
         opened = _still_locked(shop_id, request_id, row["order_code"], wanted)
         unlock = _unlock_update(shop_id, request_id, row["order_code"], opened)
         email = plan_email(row)
