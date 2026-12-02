@@ -8,7 +8,7 @@ Cập nhật: 02/12/2026 (C7a). Bản nháp chữ cho PDF 1 trang A4 ở `docs/p
 
 ## Thật Không? – dùng thử trong 3 phút
 
-AI giúp người bán nhỏ biết một yêu cầu hoàn tiền có đáng tin không: người mua phải chụp món hàng trực tiếp theo thử thách ngẫu nhiên, AI thẩm định, người bán quyết định.
+AI giúp người bán nhỏ biết một yêu cầu hoàn tiền có đáng tin không: người mua phải chụp sản phẩm trực tiếp theo thử thách ngẫu nhiên, AI thẩm định, người bán quyết định.
 
 | | |
 |---|---|

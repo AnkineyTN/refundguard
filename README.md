@@ -181,7 +181,7 @@ Người deploy chạy workflow `deploy` trên GitHub Actions (`.github/workflow
   - `/thatkhong/{stage}/anthropic-api-key` (SecureString)
   - `/thatkhong/{stage}/session-signing-key` (SecureString, 32 byte ngẫu nhiên, base64)
   - `/thatkhong/{stage}/origin-verify-secret` (String)
-  - `/thatkhong/{stage}/smtp-sender` và `/thatkhong/{stage}/smtp-app-password` (SecureString, mật khẩu ứng dụng Gmail): cần cho email quyết định; thiếu thì email `failed`, quyết định vẫn lưu.
+  - `/thatkhong/{stage}/smtp-sender` (String, địa chỉ Gmail gửi thư) và `/thatkhong/{stage}/smtp-app-password` (SecureString, mật khẩu ứng dụng Gmail): cần cho email quyết định; thiếu thì email `failed`, quyết định vẫn lưu.
 - Dữ liệu mẫu (workflow `seed`): biến `TRIAL_PHONES`, secret `TRIAL_ACCOUNT_PASSWORD`.
 - WebMCP (khi web có mã): biến repo `WEBMCP_OT_TOKEN`, workflow truyền thành `VITE_WEBMCP_OT_TOKEN`.
 
