@@ -96,3 +96,26 @@ Test: 319/319 vitest, lint và typecheck sạch. CI của PR #49 xanh cả 6 job
 1. Sửa mục 1.1 và 1.2 trên nhánh `feat/web-ai-assistant`, rồi merge PR #49 khi CI xanh. Mục 2.1 sửa cùng PR này hoặc PR riêng đều được.
 2. Báo Thái để điều phối kiểm lại bằng ảnh chụp ở 375 px.
 3. Sau đó làm `docs/17-ui-webmcp.md` (WebMCP).
+
+## 4. Kiểm lại PR #49 ở bản `7ea369f` (tối 02/12)
+
+Điều phối build mock lại và thử ở khổ 375 px.
+
+| Mục | Kết quả |
+|---|---|
+| 1.1 Nút che "Gửi quyết định" | **Đã sửa.** "Hỏi trợ lý" giờ là một hàng dính dưới đầu trang. Chọn "Hoàn tiền" thì nút "Gửi quyết định cho 1 sản phẩm" hiện đủ, không bị che |
+| 2.1 Chữ lặp khi email lỗi | **Đã sửa** (`EmailStatus.tsx`, có test) |
+| 1.2 Ngăn kéo vẫn che trang | **Chưa sửa.** Hỏi "Hồ sơ nào cần xem trước?", bấm mã yêu cầu trong câu trả lời: URL đổi sang `/seller/requests/01KB…`, nhưng `dialog "Trợ lý"` vẫn mở, phủ kín màn hình. Người bán phải bấm "Đóng" mới thấy trang |
+
+**Cách sửa 1.2**, trong `AssistantShell.tsx`. Ở màn rộng, khung chat là cột bên phải, không che trang, nên không cần đóng:
+
+```tsx
+const { pathname } = useLocation();
+useEffect(() => {
+  if (!wide) setOpen(false); // a link in the drawer (cited request, chip) opened a page: show it
+}, [pathname]); // eslint-disable-line react-hooks/exhaustive-deps
+```
+
+Test: trong `AssistantShell.test.tsx` (màn hẹp), bấm link mã yêu cầu rồi `expect(screen.queryByRole("dialog")).not.toBeInTheDocument()`. Lịch sử chat vẫn còn khi mở lại.
+
+Sửa xong 1.2 là merge được PR #49 khi CI xanh.
