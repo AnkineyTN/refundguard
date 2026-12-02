@@ -39,7 +39,7 @@ Chỗ web làm khác bản đầu của tài liệu này (không lệch hợp đ
 ## 2. Bố cục
 
 - **Màn rộng (từ 1280 px):** khung chat nằm ở cạnh phải tab Yêu cầu hoàn hàng (`/seller/requests` và trang kết luận `/seller/requests/:id`). Rộng khoảng 360–400 px, cao bằng vùng nội dung, có nút thu gọn.
-- **Màn hẹp hơn:** một dòng nút "Hỏi trợ lý" dính ngay dưới thanh tiêu đề (không nổi ở góc: nút nổi đè lên thanh "Gửi quyết định" dính đáy của trang kết luận, cao thấp thay đổi) mở khung chat dạng ngăn kéo toàn màn hình, có nút "Đóng". Không chiếm chỗ của danh sách yêu cầu.
+- **Màn hẹp hơn:** một dòng nút "Hỏi trợ lý" dính ngay dưới thanh tiêu đề (không nổi ở góc: nút nổi đè lên thanh "Gửi quyết định" dính đáy của trang kết luận, cao thấp thay đổi) mở khung chat dạng ngăn kéo toàn màn hình, có nút "Đóng"; bấm vào một mã yêu cầu trong khung thì ngăn kéo tự đóng để hiện trang kết luận (bấm kèm Ctrl/Cmd/Shift thì giữ nguyên). Không chiếm chỗ của danh sách yêu cầu.
 - Khung chat giữ nguyên khi người bán chuyển giữa hộp yêu cầu và trang kết luận, vì lịch sử nằm trong bộ nhớ trang. Tải lại trang thì mất lịch sử, đúng hợp đồng.
 - Các tab khác (Đơn hàng, Sản phẩm, Link shop) không có khung chat.
 
