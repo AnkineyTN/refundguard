@@ -145,10 +145,13 @@ Số endpoint theo bảng ở `docs/contracts/api.md`.
 
 **Trang kết luận (14).**
 - **Đầu trang:** mã đơn, thông tin người mua (họ tên, email), trạng thái.
+  - Khi `capturing`: gọi lại (14) mỗi 4 giây, để người bán mở trang lúc người mua còn đang chụp vẫn thấy kết luận và 3 nút ngay khi có.
   - Khi `status` là `assessing`: hiện "Đang thẩm định" và gọi lại (14) mỗi 2 giây. Yêu cầu cũng về `assessing` khi đang thẩm định lại sau nhịp bổ sung.
   - (P1) Khi là `awaiting_extra`: hiện dải "Đang chờ người mua chụp thêm", kèm thời gian còn lại tới `extra_deadline_at` (đếm theo đồng hồ máy chỉ để hiển thị; về 0 thì gọi lại (14) ngay, vì server kiểm hạn và đã đưa yêu cầu về trạng thái cuối), kết luận, nhãn và điểm của vòng đầu. Gọi lại (14) mỗi **5 giây** (không phải 2). Người bán **vẫn quyết định được** (quy tắc 11 của `AGENTS.md`); nút quyết định có dòng nhắc "Quyết định bây giờ sẽ hủy nhịp chụp thêm".
   - (P1) Quyết định đụng lúc hết hạn có thể nhận `409 invalid_state` (yêu cầu vừa về `assessing` để thẩm định lại món đã chụp). Web gọi lại (14), báo "Đang thẩm định lại, vui lòng quyết định sau" và giữ nguyên ghi chú đã nhập, không mất.
   - Khi là `needs_human`: hiện "Cần người xem" và cho quyết định tay.
+  - Khi là `reopened`: thẻ sản phẩm hiện "Yêu cầu này đã được mở lại. Người mua sẽ gửi yêu cầu mới; bạn quyết định ở lần gửi mới." và không có nút.
+  - Khi là `capture_expired`: thẻ sản phẩm hiện "Người mua không chụp xong trong 30 phút nên không có kết luận." và không có nút.
 - **Mỗi món một thẻ**, gồm:
   - tên, giá, ảnh gốc, lời khiếu nại;
   - nhóm khiếu nại; cờ `product_mismatch` hiện như cảnh báo nhẹ;

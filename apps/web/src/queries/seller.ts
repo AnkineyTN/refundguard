@@ -175,9 +175,13 @@ export function useOrderRequests(orderCode: OrderCode | undefined) {
   });
 }
 
-/** Endpoint 14 is read again every 2 s while the assessment runs, every 5 s while awaiting_extra (P1: it only waits for the buyer or the deadline). */
+/**
+ * Endpoint 14 is read again every 2 s while the assessment runs, every 4 s while the buyer is still capturing (so a page opened
+ * early shows the verdict and the decision buttons as soon as they exist), and every 5 s while awaiting_extra (P1: it only waits
+ * for the buyer or the deadline). Every other status is final for this page.
+ */
 export function detailRefetchMs(status: RequestStatus | undefined): number | false {
-  return status === "assessing" ? 2000 : status === "awaiting_extra" ? 5000 : false;
+  return status === "assessing" ? 2000 : status === "capturing" ? 4000 : status === "awaiting_extra" ? 5000 : false;
 }
 
 export function useRequestDetail(id: string) {

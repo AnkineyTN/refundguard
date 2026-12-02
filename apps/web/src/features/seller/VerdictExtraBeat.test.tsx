@@ -141,6 +141,13 @@ describe("VerdictPage while awaiting_extra (P1)", () => {
     expect(detailRefetchMs("ready")).toBe(false);
   });
 
+  it("reads endpoint 14 every 4 s while capturing, and stops on every other state", () => {
+    expect(detailRefetchMs("capturing")).toBe(4000);
+    expect(detailRefetchMs("needs_human")).toBe(false);
+    expect(detailRefetchMs("capture_expired")).toBe(false);
+    expect(detailRefetchMs("reopened")).toBe(false);
+  });
+
   it("a request without the P1 fields (old server) still shows as before", async () => {
     updateSettings({ scenario: "all_pass" });
     const id = awaitingExtra();
@@ -180,5 +187,46 @@ describe("VerdictPage while awaiting_extra (P1)", () => {
     expect(within(card).getByText("Chụp thêm")).toBeInTheDocument();
     expect(within(card).getByTestId("extra-beat-line")).toHaveTextContent("Đã chụp");
     expect(screen.getByText(/Nhịp 4 · Chụp thêm/)).toBeInTheDocument();
+  });
+});
+
+describe("VerdictPage opened while the buyer is still capturing (F1b)", () => {
+  it("shows the capturing line without the 3 buttons, then the verdict and the 3 buttons by itself, with no reload", async () => {
+    vi.useFakeTimers({ shouldAdvanceTime: true });
+    updateSettings({ scenario: "all_pass" });
+    const id = transact((s, c) => {
+      const { requestId } = createRequest(s, c, "k7m4q2xa", {
+        order_code: "DH-7K2Q9M",
+        buyer_name: "Minh",
+        buyer_email: "minh@example.com",
+        consent: true,
+        items: [{ item_id: "i1", complaint_text: "Bình bị mẻ ở miệng bình." }],
+      });
+      return requestId;
+    });
+    expect(getState().requests[id]!.status).toBe("capturing");
+    renderVerdict(id);
+
+    const card = await screen.findByTestId("item-card-i1");
+    expect(within(card).getByText("Người mua đang chụp.")).toBeInTheDocument();
+    for (const name of ["Hoàn tiền", "Từ chối", "Yêu cầu thêm bằng chứng"]) {
+      expect(within(card).queryByRole("button", { name })).not.toBeInTheDocument();
+    }
+
+    // The buyer finishes: the server now holds a verdict. Nothing on the page is touched.
+    transact((s, c) => {
+      const r = s.requests[id]!;
+      r.status = "assessing";
+      r.assess_ready_at = c.now;
+      settle(s, c);
+    });
+    expect(getState().requests[id]!.status).toBe("ready");
+
+    await act(() => vi.advanceTimersByTimeAsync(4200));
+    await waitFor(() => expect(within(screen.getByTestId("item-card-i1")).getByRole("button", { name: "Hoàn tiền" })).toBeEnabled());
+    const after = screen.getByTestId("item-card-i1");
+    expect(within(after).getByRole("button", { name: "Từ chối" })).toBeEnabled();
+    expect(within(after).getByRole("button", { name: "Yêu cầu thêm bằng chứng" })).toBeEnabled();
+    expect(within(after).queryByText("Người mua đang chụp.")).not.toBeInTheDocument();
   });
 });

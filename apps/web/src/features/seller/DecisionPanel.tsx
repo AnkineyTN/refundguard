@@ -32,6 +32,8 @@ export function DecisionPanel({
 }) {
   if (status === "assessing") return <Alert tone="info">Đang thẩm định… trang tự cập nhật.</Alert>;
   if (status === "capturing") return <Alert tone="info">Người mua đang chụp.</Alert>;
+  if (status === "reopened") return <Alert tone="info">Yêu cầu này đã được mở lại. Người mua sẽ gửi yêu cầu mới; bạn quyết định ở lần gửi mới.</Alert>;
+  if (status === "capture_expired") return <Alert tone="info">Người mua không chụp xong trong 30 phút nên không có kết luận.</Alert>;
   // (P1) awaiting_extra already has the first verdict, so the seller can decide now (AGENTS rule 11).
   if (status !== "ready" && status !== "needs_human" && status !== "awaiting_extra") return null;
   return (
