@@ -41,7 +41,8 @@ gh workflow run deploy.yml --ref main -f stage=prod -f public_base_url=https://d
 2. **Chạy `export-eval` trong vòng 1 ngày sau khi chụp.**
    - GitHub, tab Actions, workflow `export-eval`, "Run workflow": `stage` (`prod`), `shop_id` (8 ký tự trong link của shop), `from_date` và `to_date` (ngày UTC của lúc chụp, dạng `2026-12-02`).
    - **Phải xuất trong vòng 1 ngày:** bảng `capture_sessions` hết hạn lúc `expires_at` + 1 ngày (xem `docs/contracts/data.md`), mà `AssessInput` và `BeatCheckInput` dựng từ bảng đó. Yêu cầu có phiên đã hết hạn thì không dựng được: nó không có dòng nào trong `cases.jsonl` và `beats.jsonl`, chỉ còn một dòng trong `timing.csv`, và tên của nó nằm trong log của lần chạy (`skipped_session_expired`). Yêu cầu đã bấm "Xóa ngay" cũng vậy (`skipped_frames_deleted`).
-   - Phần tóm tắt của lần chạy (`$GITHUB_STEP_SUMMARY`) chỉ ghi số yêu cầu, số món, số lần thử. Artifact có tên `eval-export-<shop_id>-<from>-<to>` và tự xóa sau 3 ngày.
+   - Phần tóm tắt của lần chạy (`$GITHUB_STEP_SUMMARY`) chỉ ghi số yêu cầu, số món, số lần thử. Artifact có tên `eval-export-<shop_id>-<from>-<to>` và tự xóa sau 1 ngày.
+   - **Tải artifact xong thì xóa ngay trên trang lần chạy** (mục Artifacts, biểu tượng thùng rác). Repo là public từ 03/12, nên ai đăng nhập GitHub cũng tải được artifact khi nó còn, mà artifact có ảnh khung hình và lời khiếu nại.
 3. **Tải artifact về `eval/data/<tên-đợt>/`** (giải nén ở đó). Thư mục này đã gitignore. Trong artifact:
    - `cases.jsonl`: mỗi món nhóm (a) hoặc (b) một dòng, theo định dạng của `services/ai/scripts/eval_cases.py`. `input` là `AssessInput` do chính hàm của pipeline dựng (`tier: strong`).
    - `beats.jsonl`: mỗi lần thử nhịp đã có khung hình một dòng, theo định dạng của `services/ai/scripts/eval_check_beat.py`, kèm `case_id`, `beat_index`, `attempt`, `template_id`; `expected_outcome` để `null`.

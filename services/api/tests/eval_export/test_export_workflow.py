@@ -129,9 +129,9 @@ def test_the_summary_has_counts_only(workflow: dict[str, Any]) -> None:
     assert not re.search(r"\b(cat|head|tail)\b[^\n]*(jsonl|csv)", script)
 
 
-def test_the_artifact_is_named_by_shop_and_days_and_kept_3_days(workflow: dict[str, Any]) -> None:
+def test_the_artifact_is_named_by_shop_and_days_and_kept_1_day(workflow: dict[str, Any]) -> None:
     upload = next(step for step in steps_of(workflow) if "upload-artifact" in step.get("uses", ""))
-    assert upload["with"]["retention-days"] == 3
+    assert upload["with"]["retention-days"] == 1  # the repo is public since 03/12
     assert upload["with"]["name"] == "${{ steps.inputs.outputs.artifact }}"
     assert upload["with"]["path"] == "${{ env.EXPORT_DIR }}"
     check = step_named(workflow, "Check the inputs")

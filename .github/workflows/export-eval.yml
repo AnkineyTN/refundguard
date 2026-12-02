@@ -126,10 +126,11 @@ jobs:
           } >> "$GITHUB_STEP_SUMMARY"
           echo "EXPORT_DIR=$out" >> "$GITHUB_ENV"
 
-      # The frames and complaints are the buyer's data: keep the artifact 3 days, then it is deleted.
+      # The frames and complaints are the buyer's data, and the repo is public since 03/12 (anyone signed in to GitHub
+      # can download an artifact while it exists): keep it 1 day. Whoever downloads it deletes it on the run page.
       - uses: actions/upload-artifact@v4
         with:
           name: ${{ steps.inputs.outputs.artifact }}
           path: ${{ env.EXPORT_DIR }}
-          retention-days: 3
+          retention-days: 1
           if-no-files-found: error
