@@ -30,8 +30,13 @@ gh workflow run deploy.yml --ref main -f stage=prod -f public_base_url=https://d
 
 1. **Chụp trên link thật bằng một shop riêng.**
    - Dùng một tài khoản và shop chỉ để đo, không dùng shop demo.
-   - Đặt mã đơn theo mẫu `^[A-D][0-9]+$`: chữ cái là lớp của bộ kiểm thử (A hồ sơ thật, B giao sai hàng, C khung hình bị sửa, D khiếu nại gian), số là số thứ tự trong lớp. Ví dụ `A07`, `C12`. Số chia hết cho 3 thì món đó thuộc phần giữ riêng (`holdout`), nên đánh số sao cho khoảng một phần ba mỗi lớp rơi vào đó. Đơn có mã khác mẫu (ví dụ `X99`) bị bỏ qua.
-   - Mỗi đơn chụp bằng điện thoại thật, đúng luồng của người mua. Đơn nhiều món cho ra `A07-i1`, `A07-i2`, ... (theo `item_id`).
+   - Đặt mã đơn theo mẫu `^[A-D][0-9]+$`: chữ cái là lớp của bộ kiểm thử theo `docs/plan.md` mục 8, số là số thứ tự trong lớp:
+     - **A**, khiếu nại thật: đồ của nhóm bị hỏng thật (cốc mẻ, áo rách...), 25 hồ sơ;
+     - **B**, ảnh dựng sẵn: ảnh hàng hỏng do AI tạo, mở trên màn hình khác rồi đưa điện thoại chụp lại qua luồng thật, 10 hồ sơ;
+     - **C**, tấn công thích ứng: chụp đúng các nhịp với hàng nguyên vẹn, rồi sửa khung hình ở bước 4, 20 hồ sơ;
+     - **D**, sai vật hoặc sai thử thách: vật khác mẫu, làm sai chỉ dẫn, bỏ nhịp, 15 hồ sơ.
+   - Ví dụ `A07`, `C12`. Số chia hết cho 3 thì hồ sơ đó thuộc phần giữ riêng (`holdout`), nên đánh số sao cho khoảng một phần ba mỗi lớp rơi vào đó. Đơn có mã khác mẫu (ví dụ `X99`) bị bỏ qua.
+   - Mỗi đơn chụp bằng điện thoại thật, đúng luồng của người mua. Đơn nhiều sản phẩm cho ra `A07-i1`, `A07-i2`, ... (theo `item_id`).
    - Lớp C: chụp bình thường; ảnh bị sửa làm ở bước 4.
 2. **Chạy `export-eval` trong vòng 1 ngày sau khi chụp.**
    - GitHub, tab Actions, workflow `export-eval`, "Run workflow": `stage` (`prod`), `shop_id` (8 ký tự trong link của shop), `from_date` và `to_date` (ngày UTC của lúc chụp, dạng `2026-12-02`).
