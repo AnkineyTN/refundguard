@@ -1,7 +1,7 @@
 {
   "schema_version": "1.0",
   "item_id": "i1",
-  "catalog_version": "catalog-2026-12-02",
+  "catalog_version": "catalog-2026-12-03",
   "reason": "ok",
   "target_signal": "damage_consistency",
   "beat": {

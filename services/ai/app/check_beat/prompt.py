@@ -1,4 +1,4 @@
-"""The prompt of the check_beat task (``prompt_version`` ``check-beat-v2``).
+"""The prompt of the check_beat task (``prompt_version`` ``check-beat-v3``).
 
 Rules it follows (AGENTS.md rules 2, 3 and 6, docs/contracts/ai.md section 5):
 
@@ -20,7 +20,7 @@ from collections.abc import Sequence
 
 from app.schemas.generated import BeatCheckInput
 
-PROMPT_VERSION = "check-beat-v2"
+PROMPT_VERSION = "check-beat-v3"
 
 SYSTEM_PROMPT = """\
 You look at photos taken by a buyer during one step of a photo challenge for a refund request, and you report \
@@ -64,8 +64,11 @@ show the damaged spot on the whole item, damage_visible is \
 true or false, never null: true when the damaged or different spot is visible and sharp, false when it is not. For \
 other steps it is null. \
 damage_location says where the spot is, in a short phrase; null when not visible or not applicable.
-- view_changed: only for a rotate step, or an extra step that asks to turn or tilt the unit. true when the angle of \
-the unit clearly differs from "compare". \
+- view_changed: only for a rotate step, or an extra step that asks to turn or tilt the unit. true when the perspective \
+of the unit clearly differs from "compare": the rim looks like a different ellipse, more of the body, base or \
+inside shows, or the unit is lifted or tilted. null when you are not sure, above all for a round, symmetric unit \
+(a cup, glass or bottle) that may only be turned about its vertical axis, since that looks the same. false only \
+when the frame is clearly the same view as "compare": the same perspective and the same layout. \
 rotation: "left" or "right", the side the unit was turned toward compared with "compare", as seen from the camera. \
 null when not applicable.
 - same_object_as_compare: true when the unit in the frames is the same physical object as in "compare" (same \

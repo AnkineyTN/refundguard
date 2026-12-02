@@ -134,6 +134,24 @@ def test_an_unseen_check_is_unclear_not_failed() -> None:
     assert result.hint_code is HintCode.finger_count_mismatch
 
 
+@pytest.mark.parametrize("rotation", ["right", None])
+def test_an_unsure_view_change_is_unclear_for_an_extra_beat_never_fail(rotation: str | None) -> None:
+    # a round plain item turned about its vertical axis: the model answers null, which must not cost the buyer
+    observations = passing_extra("extra_damage_angle", view_changed=None, rotation=rotation)
+    result, _c, _f = run_check(make_extra("extra_damage_angle"), observations)
+    assert result.outcome is BeatCheckOutcome.unclear
+    assert result.hint_code is HintCode.view_not_changed
+    assert_valid(result)
+
+
+def test_a_clear_no_on_the_view_change_still_fails_an_extra_beat() -> None:
+    result, _c, _f = run_check(
+        make_extra("extra_damage_angle"), passing_extra("extra_damage_angle", view_changed=False)
+    )
+    assert result.outcome is BeatCheckOutcome.fail
+    assert result.hint_code is HintCode.view_not_changed
+
+
 def test_a_different_object_only_fails_on_an_explicit_no() -> None:
     result, _c, _f = run_check(
         make_extra("extra_damage_angle"), passing_extra("extra_damage_angle", same_object_as_compare=None)

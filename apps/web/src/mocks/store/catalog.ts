@@ -3,11 +3,11 @@ import type { Rng } from "./rng";
 import type { MockBeat } from "./state";
 
 /**
- * Copy of services/ai/app/challenge/catalog.json (catalog-2026-12-02) so the mock shows the same sentences as the
+ * Copy of services/ai/app/challenge/catalog.json (catalog-2026-12-03) so the mock shows the same sentences as the
  * real challenge builder. The web app never imports services/ai; update this copy when the catalog changes.
  */
 export const MOCK_CATALOG: BeatCatalog = {
-  catalog_version: "catalog-2026-12-02",
+  catalog_version: "catalog-2026-12-03",
   code_instruction_vi: "Viết số {code} lên một tờ giấy và đặt tờ giấy trong khung.",
   templates: [
     {

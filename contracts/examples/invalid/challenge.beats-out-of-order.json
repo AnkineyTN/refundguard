@@ -1,6 +1,6 @@
 {
   "schema_version": "1.0",
-  "catalog_version": "catalog-2026-12-02",
+  "catalog_version": "catalog-2026-12-03",
   "code_required": true,
   "beats": [
     {
