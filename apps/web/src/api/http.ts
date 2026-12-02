@@ -34,6 +34,9 @@ export async function api<Id extends EndpointId>(id: Id, opts: Opts<Id>): Promis
     res = await globalThis.fetch(new URL(url, globalThis.location?.origin ?? "http://localhost").toString(), {
       method: spec.method,
       credentials: "same-origin",
+      // Safari keeps a 410 without cache headers for a year (F2b). The server says no-store too, but that cannot
+      // clear an answer an earlier visit already stored; only the request can skip the HTTP cache.
+      cache: "no-store",
       headers: hasBody ? { "Content-Type": "application/json" } : undefined,
       body: hasBody ? JSON.stringify(opts.body) : undefined,
       signal: opts.signal,

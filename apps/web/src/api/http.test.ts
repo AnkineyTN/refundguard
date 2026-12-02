@@ -1,13 +1,16 @@
 import type { OrderLookupResult, RequestDetail } from "@refundguard/contracts/types";
 import { http, HttpResponse } from "msw";
 import { setupServer } from "msw/node";
-import { afterAll, afterEach, beforeAll, describe, expect, expectTypeOf, it } from "vitest";
+import { afterAll, afterEach, beforeAll, describe, expect, expectTypeOf, it, vi } from "vitest";
 import { ApiError } from "./errors";
 import { api, type ResOf } from "./http";
 
 const server = setupServer();
 beforeAll(() => server.listen({ onUnhandledFrame: "error" }));
-afterEach(() => server.resetHandlers());
+afterEach(() => {
+  server.resetHandlers();
+  vi.restoreAllMocks();
+});
 afterAll(() => server.close());
 
 describe("api()", () => {
@@ -68,6 +71,15 @@ describe("api()", () => {
   it("resolves 204 to undefined", async () => {
     server.use(http.delete("*/api/buyer/session/frames", () => new HttpResponse(null, { status: 204 })));
     await expect(api("buyer.deleteFrames", {})).resolves.toBeUndefined();
+  });
+
+  it("always calls fetch with cache: no-store (Safari keeps a 410 without cache headers for a year)", async () => {
+    const spy = vi.spyOn(globalThis, "fetch").mockImplementation(() => Promise.resolve(Response.json({ items: [] })));
+    await api("seller.requests", {});
+    await api("buyer.orderLookup", { params: { shop_id: "k7m4q2xa" }, body: { order_code: "DH-7K2Q9M" } }).catch(() => undefined);
+    await api("buyer.deleteFrames", {}).catch(() => undefined);
+    expect(spy).toHaveBeenCalledTimes(3);
+    for (const call of spy.mock.calls) expect(call[1]).toMatchObject({ cache: "no-store" });
   });
 
   it("types responses from the contracts", () => {
