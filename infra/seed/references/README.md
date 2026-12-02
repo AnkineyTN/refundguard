@@ -1,15 +1,15 @@
 # Ảnh gốc cho sản phẩm mẫu
 
-Đặt đúng **3 ảnh JPEG** vào thư mục này trước khi chạy workflow `seed`. Script lấy theo thứ tự tên file và gán cho 3 sản phẩm mẫu:
+Thư mục này có **3 ảnh JPEG** gốc của 3 sản phẩm mẫu: ảnh thật do nhóm chụp đồ của nhóm (ngày 02/12/2026), cạnh dài 1024 px, đã xóa EXIF. Workflow `seed` lấy ảnh theo thứ tự tên file và gán cho 3 sản phẩm mẫu:
 
-| Thứ tự tên file | Sản phẩm mẫu | Chụp gì |
+| File | Sản phẩm mẫu | Trong ảnh |
 |---|---|---|
-| ảnh 1 | Ly thủy tinh | Một chiếc ly thủy tinh trong, trơn, không hoa văn hay chữ, thấy rõ miệng và đáy ly. Chụp trên nền tối, tránh lóa (đèn, cửa sổ phản chiếu trên thành ly) |
-| ảnh 2 | Chén sứ | Một chiếc chén sứ trắng trơn, không hoa văn hay chữ, thấy rõ miệng và lòng chén |
-| ảnh 3 | Bình nước | Một bình nước dùng nhiều lần (nhựa hoặc inox), màu trơn, thấy cả thân và nắp |
+| `1-ly.jpg` | Ly thủy tinh | Cốc thủy tinh trong **có quai**, thân có hoa văn nổi dạng ô tròn dài, đặt trên mặt bàn gỗ, nền tường trắng |
+| `2-chen.jpg` | Chén sứ | Chén sứ trắng trơn, không hoa văn, thấy rõ miệng và lòng chén, trên mặt bàn gỗ |
+| `3-binh.jpg` | Bình nước | Bình nhựa trong, **nắp tròn màu xanh ngọc**, thân in chữ "love what you do" màu xanh ngọc, chụp đứng (dọc) |
 
-Chọn mẫu trơn và phổ biến, để giám khảo chụp đồ tương tự của mình vẫn khớp ảnh gốc.
+Giám khảo chụp ly, chén, bình của chính họ, nên vật trong phiên chụp có thể khác ảnh gốc: khác hình, khác màu nắp, không có quai, không có chữ. Khi đó hệ thống có thể báo khác mẫu (tín hiệu "Khớp ảnh gốc" không đạt). Đó là hành vi đúng: hệ thống so vật được chụp với ảnh gốc của shop. `docs/18-huong-dan-1-trang.md` dặn giám khảo điều này.
 
-Yêu cầu: đuôi `.jpg` hoặc `.jpeg`, cạnh dài khoảng 1024 px, ảnh thật do nhóm chụp (không dùng ảnh của người khác). Nên đặt tên `1-ly.jpg`, `2-chen.jpg`, `3-binh.jpg` để thứ tự không đổi.
+Muốn đổi ảnh thì giữ yêu cầu: đuôi `.jpg` hoặc `.jpeg`, cạnh dài khoảng 1024 px, ảnh thật do nhóm chụp (không dùng ảnh của người khác), xóa EXIF, giữ tên `1-…`, `2-…`, `3-…` để thứ tự không đổi. Với đồ thủy tinh, tránh lóa trên thành ly (đèn, cửa sổ phản chiếu).
 
 Thiếu ảnh thì script dừng với thông báo rõ trước khi ghi bất cứ thứ gì.
