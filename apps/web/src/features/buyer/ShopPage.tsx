@@ -53,7 +53,7 @@ function CodeStep({ shopId, shopName, notice, onFound }: { shopId: string; shopN
     isApiError(e, "order_not_found")
       ? "Không tìm thấy mã đơn này. Kiểm tra lại mã trên gói hàng hoặc tin nhắn của shop."
       : isApiError(e, "request_exists")
-        ? "Mọi món trong đơn này đã được gửi yêu cầu hoàn hàng."
+        ? "Mọi sản phẩm trong đơn này đã được gửi yêu cầu hoàn hàng."
         : locked
           ? `Bạn đã nhập sai nhiều lần. Thử lại sau ${minutes} phút.`
           : errorMessageVi(e);
@@ -148,7 +148,7 @@ function ClaimStep({
       if (isApiError(e, "request_exists")) {
         // Someone sent a request for one of these lines first: refresh the lines and ask the buyer to pick again.
         const fresh = await relookup.mutateAsync(order.order_code).catch(() => null);
-        onOrder(fresh, "Có món vừa được gửi yêu cầu. Danh sách món đã cập nhật, bạn chọn lại nhé.");
+        onOrder(fresh, "Có sản phẩm vừa được gửi yêu cầu. Danh sách sản phẩm đã cập nhật, bạn chọn lại nhé.");
       } else if (isApiError(e, "item_not_in_order") || isApiError(e, "order_not_found")) {
         onOrder(null, "Đơn hàng đã thay đổi. Bạn tra lại mã đơn.");
       }
@@ -165,7 +165,7 @@ function ClaimStep({
         </div>
         <CardTitle>Gửi yêu cầu hoàn hàng</CardTitle>
         <CardDescription>
-          {shopName} · Đơn {order.order_code} · {order.items.length} món
+          {shopName} · Đơn {order.order_code} · {order.items.length} sản phẩm
         </CardDescription>
       </CardHeader>
       <CardContent>

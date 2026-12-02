@@ -32,17 +32,21 @@ export interface CreatedRequest {
 export function createRequest(state: MockState, ctx: Ctx, shopId: string, body: BuyerRequestCreate): CreatedRequest {
   const order = findOrder(state, ctx, shopId, body.order_code);
   const ids = body.items.map((i) => i.item_id);
-  if (new Set(ids).size !== ids.length) {
-    throw new MockError(400, "validation_failed", "Mỗi món chỉ chọn một lần.", { fields: [{ field: "items", message_vi: "Có món bị chọn trùng." }] });
+  // Same sentences as the API (services/api/app/buyer_requests.py, errors.py, after S1).
+  const repeated = ids.map((id, n) => ({ id, n })).filter(({ id, n }) => ids.indexOf(id) !== n);
+  if (repeated.length > 0) {
+    throw new MockError(400, "validation_failed", "Dữ liệu gửi lên chưa hợp lệ. Bạn kiểm tra lại rồi thử lại.", {
+      fields: repeated.map(({ n }) => ({ field: `items.${n}.item_id`, message_vi: "Mỗi sản phẩm chỉ được chọn một lần." })),
+    });
   }
   const lines = body.items.map((b) => {
     const line = order.items.find((i) => i.item_id === b.item_id);
     // Step 2: not counted as a wrong lookup.
-    if (!line) throw new MockError(422, "item_not_in_order", "Món bạn chọn không thuộc đơn này. Bạn tra lại mã đơn.");
+    if (!line) throw new MockError(422, "item_not_in_order", "Có sản phẩm không thuộc đơn hàng này. Bạn tải lại trang rồi chọn lại.");
     return { line, complaint: b.complaint_text };
   });
   if (lines.some((l) => l.line.item_id in order.active_requests)) {
-    throw new MockError(409, "request_exists", "Có món đã được gửi yêu cầu. Bạn chọn lại các món còn lại.");
+    throw new MockError(409, "request_exists", "Sản phẩm này đã gửi yêu cầu.");
   }
   const scenario = state.settings.scenario;
   const items: MockRequestItem[] = lines.map(({ line, complaint }) => {
@@ -81,15 +85,13 @@ export function createRequest(state: MockState, ctx: Ctx, shopId: string, body: 
   const units = photoItems(req);
   const capture = units.length > 0;
   if (!capture) req.status = "ready";
-  addLog(req, ctx, "buyer", "request_created", `Người mua gửi yêu cầu cho ${items.length} món.`);
+  addLog(req, ctx, "buyer", "request_created", `Người mua gửi yêu cầu cho ${items.length} sản phẩm.`);
   addLog(
     req,
     ctx,
     "agent",
     "request_classified",
-    capture
-      ? `AI xếp ${units.length} món vào nhóm cần chụp ảnh, ${items.length - units.length} món vào nhóm không chứng minh được bằng ảnh.`
-      : "AI xếp mọi món vào nhóm không chứng minh được bằng ảnh.",
+    `Đã phân loại ${items.length} sản phẩm: ${units.length} sản phẩm cần chụp ảnh, ${items.length - units.length} sản phẩm chưa xác thực bằng ảnh.`,
   );
   state.requests[requestId] = req;
   for (const i of items) order.active_requests[i.item_id] = requestId;

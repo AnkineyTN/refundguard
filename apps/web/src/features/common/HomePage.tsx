@@ -21,7 +21,7 @@ export default function HomePage() {
             Xác thực bằng chứng cho yêu cầu hoàn hàng
           </CardTitle>
           <CardDescription className="text-base">
-            Người mua nhập mã đơn, chọn một hoặc nhiều món bị lỗi rồi chụp các nhịp thử thách ngay trên điện thoại. AI đối chiếu và nêu căn cứ, người bán quyết định.
+            Người mua nhập mã đơn, chọn một hoặc nhiều sản phẩm bị lỗi rồi chụp các nhịp thử thách ngay trên điện thoại. AI đối chiếu và nêu căn cứ, người bán quyết định.
           </CardDescription>
         </CardHeader>
         <CardContent className="flex flex-col gap-5">

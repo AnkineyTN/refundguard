@@ -172,7 +172,7 @@ describe("quantity, in_use and has_requests (T03)", () => {
     const send = (code: string, item_id: string) =>
       api("buyer.createRequest", {
         params: { shop_id: me.shop_id },
-        body: { order_code: code, buyer_name: "Lê Thị Hoa", buyer_email: "hoa@example.com", consent: true, items: [{ item_id, complaint_text: "Món bị nứt ở quai." }] },
+        body: { order_code: code, buyer_name: "Lê Thị Hoa", buyer_email: "hoa@example.com", consent: true, items: [{ item_id, complaint_text: "Sản phẩm bị nứt ở quai." }] },
       });
     await send("DH-7K2Q9M", "i1");
     await send("DH-CUP2X2", "i1");

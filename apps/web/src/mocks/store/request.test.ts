@@ -105,7 +105,7 @@ describe("createRequest", () => {
 
   it("every item group (c) skips capture", () => {
     const { state, ctx } = fixture();
-    const out = createRequest(state, ctx, SHOP, body({ items: [{ item_id: "i1", complaint_text: "Shop giao thiếu một món trong đơn." }] }));
+    const out = createRequest(state, ctx, SHOP, body({ items: [{ item_id: "i1", complaint_text: "Shop giao thiếu một sản phẩm trong đơn." }] }));
     expect(out.created).toEqual({ capture_required: false, capture_expires_at: null });
     expect(state.requests[out.requestId]).toMatchObject({ status: "ready", items: [{ label: "not_photo_verified", group: "not_verifiable" }] });
     expect(state.sessions[out.requestId]).toBeUndefined();

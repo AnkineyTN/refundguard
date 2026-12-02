@@ -34,7 +34,7 @@ export function ExtraIntro({
           Chụp thêm
         </div>
         <CardTitle>Cần chụp thêm 1 nhịp cho {extraItemsText(items)}</CardTitle>
-        <CardDescription>Mỗi món chụp thêm 1 nhịp, 20 giây như trước. Hướng dẫn chỉ hiện sau khi camera đã bật.</CardDescription>
+        <CardDescription>Mỗi sản phẩm chụp thêm 1 nhịp, 20 giây như trước. Hướng dẫn chỉ hiện sau khi camera đã bật.</CardDescription>
       </CardHeader>
       <CardContent className="flex flex-col gap-3 text-sm">
         {session.extra_expires_at && (

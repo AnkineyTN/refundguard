@@ -12,7 +12,7 @@ export async function buyerClaims(
   await page.getByRole("button", { name: "Xác nhận" }).click();
   for (const [n, name] of items.entries()) {
     await page.getByRole("checkbox", { name, exact: true }).check();
-    await page.getByLabel("Món này gặp vấn đề gì?").nth(n).fill(complaint);
+    await page.getByLabel("Sản phẩm này gặp vấn đề gì?").nth(n).fill(complaint);
   }
   await fillBuyerAndSend(page);
 }

@@ -33,7 +33,7 @@ export function CaptureIntro({
           <Camera className="size-3.5" aria-hidden />
           {beats} nhịp thử thách
         </div>
-        <CardTitle>{resuming ? "Tiếp tục phiên chụp" : `Chụp món hàng theo ${beats} nhịp`}</CardTitle>
+        <CardTitle>{resuming ? "Tiếp tục phiên chụp" : `Chụp sản phẩm theo ${beats} nhịp`}</CardTitle>
         <CardDescription>
           Bạn sẽ chụp {beats} nhịp, mỗi nhịp 20 giây. Hệ thống tự chụp, bạn chỉ cần làm theo hướng dẫn. Hướng dẫn của từng nhịp chỉ hiện sau khi camera
           đã bật.
@@ -42,7 +42,7 @@ export function CaptureIntro({
       <CardContent className="flex flex-col gap-3 text-sm">
         {claimed.length > 0 && (
           <div className="rounded-xl border border-indigo-200/70 bg-indigo-50/70 p-3 dark:border-indigo-800/50 dark:bg-indigo-950/40" data-testid="claimed-items">
-            <p className="font-semibold text-indigo-950 dark:text-indigo-200">Bạn đã gửi yêu cầu cho {claimed.length} món:</p>
+            <p className="font-semibold text-indigo-950 dark:text-indigo-200">Bạn đã gửi yêu cầu cho {claimed.length} sản phẩm:</p>
             <ul className="mt-1 list-disc pl-5 text-indigo-900 dark:text-indigo-300">
               {claimedLabels(claimed).map((l) => (
                 <li key={l}>{l}</li>
@@ -52,11 +52,11 @@ export function CaptureIntro({
         )}
         <ul className="list-disc space-y-1.5 pl-5 text-slate-700 dark:text-slate-300">
           <li>
-            Món khiếu nại thiếu hàng, giao chậm… không cần chụp: shop vẫn nhận đủ yêu cầu của món đó. Chỉ món bị hỏng, sai mẫu, sai màu hoặc sai
+            Sản phẩm khiếu nại thiếu hàng, giao chậm… không cần chụp: shop vẫn nhận đủ yêu cầu của sản phẩm đó. Chỉ sản phẩm bị hỏng, sai mẫu, sai màu hoặc sai
             cỡ mới cần chụp.
           </li>
           {items.some((i) => i.quantity > 1) && <li data-testid="one-unit-note">Mỗi sản phẩm chỉ cần chụp một chiếc.</li>}
-          <li>Mỗi nhịp ghi rõ món cần chụp. Nhịp chưa đạt được chụp lại 1 lần.</li>
+          <li>Mỗi nhịp ghi rõ sản phẩm cần chụp. Nhịp chưa đạt được chụp lại 1 lần.</li>
           <li>Bấm "Chụp", ứng dụng tự lấy 3 khung hình liên tiếp. Giữ máy yên.</li>
           <li>Chỉ chụp trực tiếp bằng camera, không chọn ảnh có sẵn.</li>
           <li>Giữ trang này mở trong khi chụp.</li>

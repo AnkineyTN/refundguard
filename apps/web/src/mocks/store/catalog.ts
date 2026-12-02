@@ -3,11 +3,11 @@ import type { Rng } from "./rng";
 import type { MockBeat } from "./state";
 
 /**
- * Copy of services/ai/app/challenge/catalog.json (catalog-2026-12-01) so the mock shows the same sentences as the
+ * Copy of services/ai/app/challenge/catalog.json (catalog-2026-12-02) so the mock shows the same sentences as the
  * real challenge builder. The web app never imports services/ai; update this copy when the catalog changes.
  */
 export const MOCK_CATALOG: BeatCatalog = {
-  catalog_version: "catalog-2026-12-01",
+  catalog_version: "catalog-2026-12-02",
   code_instruction_vi: "Viết số {code} lên một tờ giấy và đặt tờ giấy trong khung.",
   templates: [
     {
@@ -71,7 +71,7 @@ export const MOCK_CATALOG: BeatCatalog = {
       role: "extra",
       wrong_item_kind: null,
       random_params: ["fingers", "hand_side"],
-      instruction_vi: "Quay mặt có logo hoặc nhãn của {product_name} về phía máy, để cả món trong khung, giơ {fingers} ngón tay bên {hand_side_vi}.",
+      instruction_vi: "Quay mặt có logo hoặc nhãn của {product_name} về phía máy, để cả sản phẩm trong khung, giơ {fingers} ngón tay bên {hand_side_vi}.",
       must_see_en: "Extra shot of the item with the side that has its logo or label turned toward the camera. A hand next to the item shows exactly the requested number of fingers, on the requested side of the item: left or right as seen from the camera (the left of the image is left).",
       measured_accuracy_pct: null,
       target_signal: "reference_match",
@@ -137,7 +137,7 @@ export function renderInstruction(templateId: string, p: BeatParams, labels: str
     point_from_vi: p.point_from ? POINT_FROM_VI[p.point_from] : "",
     rotate_vi: p.rotate ? ROTATE_VI[p.rotate] : "",
     damage_location_vi: damageLocation?.trim() || DEFAULT_LOCATION_VI,
-    product_name: labels[0] ?? "món này",
+    product_name: labels[0] ?? "sản phẩm này",
     product_names: joinNames(labels),
   };
   return template(templateId).instruction_vi.replace(/\{([^{}]*)\}/g, (_, k: string) => values[k] ?? "");
@@ -168,8 +168,8 @@ export const FAIL_HINT_VI: Record<string, string> = {
   closeup_point: "Chưa thấy ngón tay chỉ vào chỗ hỏng. Đưa ngón trỏ sát chỗ hỏng hơn.",
   size_label: "Chưa đọc được nhãn cỡ. Đưa máy lại gần nhãn hơn.",
   rotate_view: "Góc nhìn chưa đổi. Xoay sản phẩm đúng hướng rồi chụp lại.",
-  extra_same_object: "Chưa thấy cả món và số ngón tay trong cùng khung. Lùi máy ra rồi chụp lại.",
-  extra_damage_angle: "Góc nhìn chưa đổi hoặc chỗ hỏng ra khỏi khung. Nghiêng món đúng hướng rồi chụp lại.",
+  extra_same_object: "Chưa thấy cả sản phẩm và số ngón tay trong cùng khung. Lùi máy ra rồi chụp lại.",
+  extra_damage_angle: "Góc nhìn chưa đổi hoặc chỗ hỏng ra khỏi khung. Nghiêng sản phẩm đúng hướng rồi chụp lại.",
   extra_reference_view: "Chưa thấy mặt có logo hoặc nhãn. Quay mặt đó về phía máy rồi chụp lại.",
   extra_claim_point: "Chưa thấy ngón trỏ chỉ vào đúng chỗ khiếu nại. Đưa máy lại gần hơn.",
 };

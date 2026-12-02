@@ -21,7 +21,7 @@ describe("SubmittedPage", () => {
         { product_name: "Áo thun cotton xanh", quantity: 1 },
       ],
     });
-    expect(screen.getByTestId("claimed-items")).toHaveTextContent("2 món (Bộ 6 chén men rạn x3, Áo thun cotton xanh x1)");
+    expect(screen.getByTestId("claimed-items")).toHaveTextContent("2 sản phẩm (Bộ 6 chén men rạn x3, Áo thun cotton xanh x1)");
   });
 
   it("after the capture screen it lists what was sent without saying photos were not needed", () => {

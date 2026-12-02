@@ -45,7 +45,7 @@ export function lookupOrder(state: MockState, ctx: Ctx, shopId: string, rawCode:
     };
   });
   if (items.every((i) => i.has_active_request)) {
-    throw new MockError(409, "request_exists", "Mọi món trong đơn này đã được gửi yêu cầu hoàn hàng.");
+    throw new MockError(409, "request_exists", "Đơn này đã gửi yêu cầu.");
   }
   return { order_code: order.order_code, items };
 }

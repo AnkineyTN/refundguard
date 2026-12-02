@@ -19,7 +19,7 @@ describe("request inbox", () => {
   it("lists photo requests by risk and keeps not_photo_verified in its own tab", () => {
     const { state, ctx } = fixture();
     createRequest(state, ctx, SHOP, body());
-    createRequest(state, ctx, SHOP, body("Shop giao thiếu một món.", "i2"));
+    createRequest(state, ctx, SHOP, body("Shop giao thiếu một sản phẩm.", "i2"));
     const main = listRequests(state, ctx, SHOP, {});
     expect(contractErrors("request_list", main)).toEqual([]);
     expect(main.items.map((r) => r.status)).toEqual(["ready", "capturing"]);
@@ -95,7 +95,7 @@ describe("decisions", () => {
       ...body(),
       items: [
         { item_id: "i1", complaint_text: "Bình bị mẻ miệng." },
-        { item_id: "i2", complaint_text: "Shop giao thiếu một món." },
+        { item_id: "i2", complaint_text: "Shop giao thiếu một sản phẩm." },
       ],
     }).requestId;
     const r = state.requests[id]!;
@@ -111,7 +111,7 @@ describe("decisions", () => {
     const first = createRequest(state, ctx, SHOP, body("Bình bị mẻ miệng.")).requestId;
     ctx.now += 60_000;
     // A group (c) request is listed too: the order tab shows every submission of the order.
-    const second = createRequest(state, ctx, SHOP, body("Shop giao thiếu một món.", "i2")).requestId;
+    const second = createRequest(state, ctx, SHOP, body("Shop giao thiếu một sản phẩm.", "i2")).requestId;
     const other = createRequest(state, ctx, SHOP, {
       order_code: "DH-CUP2X2",
       buyer_name: "Minh",

@@ -10,7 +10,7 @@ test("E-01 buyer: order lookup → pick one line → 3 beats → submitted", asy
 });
 
 test("E-01 two lines of one order (one with quantity 2) → 4 beats, each naming its product", async ({ page }) => {
-  await buyerClaims(page, "all_pass", "Món bị nứt ở quai.", { code: "DH-CUP2X2", items: ["Cốc gốm men lam", "Tai nghe không dây"] });
+  await buyerClaims(page, "all_pass", "Sản phẩm bị nứt ở quai.", { code: "DH-CUP2X2", items: ["Cốc gốm men lam", "Tai nghe không dây"] });
   await page.getByRole("button", { name: /Bật camera/ }).click();
   await expect(page.getByText("Nhịp 1/4", { exact: false })).toBeVisible();
   await expect(page.getByTestId("beat-items")).toContainText("Cốc gốm men lam, Tai nghe không dây");
