@@ -1,10 +1,13 @@
 import { Camera, Play, ShieldCheck, ShoppingBag, Sparkles, Store } from "lucide-react";
 import { Link } from "react-router";
+import { mockedGroups } from "@/api/mode";
 import { buttonVariants } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
+import { cn } from "@/lib/utils";
 
 /** W-01 */
 export default function HomePage() {
+  const mocking = mockedGroups().length > 0;
   return (
     <div className="animate-fade-in mx-auto flex max-w-xl flex-col gap-5 py-2 sm:py-6">
       <Card className="overflow-hidden border-indigo-200/60 shadow-lg shadow-indigo-500/5 dark:border-indigo-900/40 dark:shadow-indigo-950/40">
@@ -51,11 +54,14 @@ export default function HomePage() {
               <Play className="size-4 fill-current" aria-hidden />
               Dùng thử bản demo
             </Link>
-            <div className="grid gap-2.5 sm:grid-cols-2">
-              <Link className={buttonVariants({ variant: "outline", className: "w-full justify-center" })} to="/s/k7m4q2xa">
-                <ShoppingBag className="size-4 text-indigo-600 dark:text-indigo-400" aria-hidden />
-                Tôi là người mua (shop dùng thử)
-              </Link>
+            <div className={cn("grid gap-2.5", mocking && "sm:grid-cols-2")}>
+              {/* The mock shop exists only in mock builds; on the real build buyers come from a seller's shop link. */}
+              {mocking && (
+                <Link className={buttonVariants({ variant: "outline", className: "w-full justify-center" })} to="/s/k7m4q2xa">
+                  <ShoppingBag className="size-4 text-indigo-600 dark:text-indigo-400" aria-hidden />
+                  Tôi là người mua (shop dùng thử)
+                </Link>
+              )}
               <Link className={buttonVariants({ variant: "outline", className: "w-full justify-center" })} to="/seller/login">
                 <Store className="size-4 text-violet-600 dark:text-violet-400" aria-hidden />
                 Tôi là người bán

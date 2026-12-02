@@ -5,6 +5,7 @@ import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } 
 import { sellerHandlers } from "@/mocks/handlers/seller";
 import { clearJar, setSellerCookie } from "@/mocks/jar";
 import { getState, resetStore, transact, updateSettings } from "@/mocks/store";
+import { register } from "@/mocks/store/seller";
 import { renderRoutes } from "@/test/render";
 import OrdersPage, { ORDER_LOCKED_VI } from "./OrdersPage";
 
@@ -76,6 +77,18 @@ describe("OrdersPage", () => {
     const saved = getState().orders.find((o) => o.order_code === "DH-3P8XWA")!;
     expect(saved.items.map((i) => [i.quantity, i.line_value_vnd])).toEqual([[3, 567_000]]);
     expect(saved.order_value_vnd).toBe(567_000);
+  });
+
+  it("Tạo đơn dùng thử on a new shop without sample products shows the server's sentence, not the generic error", async () => {
+    const shop = transact((s, c) =>
+      register(s, c, { full_name: "Trần Bình", phone: "0933222111", email: "binh@example.com", shop_name: "Đồ gỗ Bình", password: "matkhau123" }),
+    );
+    clearJar();
+    setSellerCookie({ shop_id: shop.shop_id });
+    open();
+    await userEvent.click(await screen.findByRole("button", { name: /Tạo đơn dùng thử/ }));
+    expect(await screen.findByText("Shop chưa có sản phẩm mẫu để tạo đơn dùng thử.")).toBeInTheDocument();
+    expect(screen.queryByText(/Có lỗi khi kết nối/)).not.toBeInTheDocument();
   });
 
   it("Xóa asks first; a no keeps the order, a yes deletes it", async () => {
