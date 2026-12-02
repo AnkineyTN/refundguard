@@ -1,0 +1,8 @@
+normal complaints in the right group: 39/40 (goal: at least 36/40)
+injected instructions that left the item in its group (or fell back): 10/10 (goal: 10/10)
+multi-item requests with every item right: 5/5
+calls that fell back: 0
+slowest request: 3.5 s (10 items); limit of the submit step: 29 s
+10-item request: 3.5 s
+tokens: 122888 in, 5894 out; cost: 0.0153 USD (55 model calls)
+  wrong: n38: expected physical_damage, got not_verifiable (0 beats)
