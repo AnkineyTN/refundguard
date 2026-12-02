@@ -30,6 +30,7 @@ from __future__ import annotations
 import logging
 import re
 import time
+from collections import deque
 from collections.abc import Mapping, Sequence
 from concurrent.futures import FIRST_COMPLETED, Future, ThreadPoolExecutor, wait
 from dataclasses import dataclass, replace
@@ -410,19 +411,31 @@ def _run(shop_id: str, request_id: str, context: Any, reassess_item_ids: Sequenc
             logger.error("assess_input_failed request_id=%s item_id=%s reason=%s", request_id, unit["item_id"], error)
 
     deadline = time.monotonic() + _budget_s(context)
-    executor = ThreadPoolExecutor(max_workers=settings.assess_concurrency, thread_name_prefix="assess")
-    futures: dict[Future[_Answer], str] = {
-        executor.submit(_assess, client, request): item_id for item_id, request in requests.items()
-    }
-    pending = set(futures)
+    slots = max(1, settings.assess_concurrency)
+    executor = ThreadPoolExecutor(max_workers=slots, thread_name_prefix="assess")
+    # Calls are submitted one slot at a time: a unit is only handed to the executor once the main thread has handled
+    # the results of the calls that finished, so a reopened request stops the run before another call is paid for.
+    waiting: deque[tuple[str, AiAssessRequest]] = deque(requests.items())
+    futures: dict[Future[_Answer], str] = {}
+    pending: set[Future[_Answer]] = set()
     assessed: set[str] = set()
     stopped = False
+
+    def submit_up_to_the_limit() -> None:
+        while waiting and len(pending) < slots and time.monotonic() < deadline:
+            item_id, request = waiting.popleft()
+            future = executor.submit(_assess, client, request)
+            futures[future] = item_id
+            pending.add(future)
+
     try:
+        submit_up_to_the_limit()
         while pending:
             remaining = deadline - time.monotonic()
             if remaining <= 0:
                 break
-            done, pending = wait(pending, timeout=remaining, return_when=FIRST_COMPLETED)
+            done, still_running = wait(pending, timeout=remaining, return_when=FIRST_COMPLETED)
+            pending.intersection_update(still_running)
             for future in done:
                 item_id = futures[future]
                 answer = future.result()
@@ -443,11 +456,14 @@ def _run(shop_id: str, request_id: str, context: Any, reassess_item_ids: Sequenc
                     items[positions[item_id]]["label"] = answer.verdict.label.value
                     items[positions[item_id]]["trust_score"] = answer.verdict.trust_score
             if stopped:
-                pending = {future for future in pending if not future.cancel()}  # running calls finish, for their cost
+                waiting.clear()  # nothing more is submitted
+                pending.intersection_update({future for future in pending if not future.cancel()})  # running finish
+            else:
+                submit_up_to_the_limit()
     finally:
         executor.shutdown(wait=False, cancel_futures=True)
-    if pending:
-        logger.error("assess_timed_out request_id=%s units=%d", request_id, len(pending))
+    if pending or waiting:  # units still running at the deadline, and units never submitted
+        logger.error("assess_timed_out request_id=%s units=%d", request_id, len(pending) + len(waiting))
 
     if stopped:
         return STOPPED
