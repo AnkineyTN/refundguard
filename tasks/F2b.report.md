@@ -13,7 +13,7 @@
 - `apps/web/src/api/http.ts`, `apps/web/src/api/http.test.ts`
 - `apps/web/src/features/buyer/NoStoreCache.test.tsx` (mới)
 - `services/api/app/gateway.py`
-- `services/api/tests/capture/test_no_store.py` (mới)
+- `services/api/tests/capture/test_no_store.py` (mới), `services/api/tests/test_gateway.py` (hai assert header)
 - `docs/contracts/api.md`
 - `tasks/F2b.report.md`
 
@@ -25,7 +25,7 @@
 ## Lệnh đã chạy
 
 - `cd apps/web && pnpm test`: 391 passed (391). `pnpm lint`, `pnpm typecheck`: sạch.
-- `cd services/api && uv run ruff check .`: sạch. `uv run mypy app tests`: sạch. `uv run pytest tests/capture/test_no_store.py -q`: 7 passed. Toàn bộ `uv run pytest -q`: xem dòng cuối của phiên điều phối.
+- `cd services/api && uv run ruff check .`: sạch. `uv run mypy app tests`: sạch. `uv run pytest tests/capture/test_no_store.py -q`: 7 passed. Toàn bộ `uv run pytest -q`: 1804 passed, 2 skipped, 1 failed (chỉ `eval_export::test_the_file_is_utf8_without_bom_and_lf`, đỏ vì CRLF của Windows như thẻ cho phép bỏ qua). Hai test cũ của `tests/test_gateway.py` assert đúng dict header nên được cập nhật thêm `Cache-Control: no-store`.
 
 ## Tiêu chí nghiệm thu
 

@@ -185,7 +185,7 @@ def test_json_response_uses_the_contract_wire_form() -> None:
     lambda_response = response.to_lambda()
     assert set(lambda_response) == {"statusCode", "headers", "body"}  # no "cookies" when there are none
     assert lambda_response["statusCode"] == 200
-    assert lambda_response["headers"] == {"Content-Type": "application/json; charset=utf-8"}
+    assert lambda_response["headers"] == {"Content-Type": "application/json; charset=utf-8", "Cache-Control": "no-store"}
     assert json.loads(lambda_response["body"]) == {"shop_id": "k7m4q2xa", "shop_name": "Gốm Lan Bát Tràng"}
     assert "Gốm Lan Bát Tràng" in lambda_response["body"]  # UTF-8, not \u escapes
 
@@ -205,7 +205,7 @@ def test_json_response_status_and_cookies() -> None:
 
 def test_no_content_response() -> None:
     lambda_response = Response.no_content().to_lambda()
-    assert lambda_response == {"statusCode": 204, "headers": {}, "body": ""}
+    assert lambda_response == {"statusCode": 204, "headers": {"Cache-Control": "no-store"}, "body": ""}
     cleared = Response.no_content(cookies=[expired_cookie("tk_seller", path="/api/seller")]).to_lambda()
     assert cleared["statusCode"] == 204 and len(cleared["cookies"]) == 1
 
