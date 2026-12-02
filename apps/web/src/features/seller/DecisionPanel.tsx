@@ -1,8 +1,9 @@
-import type { RequestItemView, RequestStatus, SellerDecision } from "@refundguard/contracts/types";
+import type { DecisionEmailView, RequestItemView, RequestStatus, SellerDecision } from "@refundguard/contracts/types";
 import { Alert } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
 import { Label, Textarea } from "@/components/ui/form";
 import { DECISION_VI } from "@/lib/sellerLabels";
+import { EmailStatus } from "./EmailStatus";
 
 const DECISIONS: SellerDecision[] = ["refund", "reject", "request_more_evidence"];
 
@@ -14,18 +15,20 @@ export interface DecisionDraft {
 
 /**
  * The seller's choice for one item. It only picks: the verdict page sends every picked item in one call of endpoint 15,
- * and the buyer gets one email built from all of them (lib/decisionEmail.ts).
+ * and the server emails the buyer once per call (E1). `email` is the newest decision email holding this line.
  */
 export function DecisionPanel({
   item,
   status,
   value,
   onChange,
+  email = null,
 }: {
   item: RequestItemView;
   status: RequestStatus;
   value: DecisionDraft | null;
   onChange: (next: DecisionDraft | null) => void;
+  email?: DecisionEmailView | null;
 }) {
   if (status === "assessing") return <Alert tone="info">Đang thẩm định… trang tự cập nhật.</Alert>;
   if (status === "capturing") return <Alert tone="info">Người mua đang chụp.</Alert>;
@@ -44,6 +47,7 @@ export function DecisionPanel({
           Đã quyết định: <strong>{DECISION_VI[item.decision.decision]}</strong> lúc {new Date(item.decision.decided_at).toLocaleString("vi-VN")}
         </p>
       )}
+      {email && <EmailStatus email={email} itemId={item.item_id} />}
       <div className="flex flex-wrap gap-2" role="group" aria-label="Quyết định cho sản phẩm này">
         {DECISIONS.map((d) => (
           <Button

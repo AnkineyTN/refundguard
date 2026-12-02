@@ -8,9 +8,9 @@ import type {
   RequestList,
   RequestStatus,
   RequestSummary,
+  SellerDecision,
 } from "@refundguard/contracts/types";
-import { composeDecisionEmail } from "@/lib/decisionEmail";
-import { DECISION_VI } from "@/lib/sellerLabels";
+import { composeDecisionEmail, EMAIL_ERROR_VI, type DecidedLine } from "./decisionEmail";
 import { normalizeOrderCode } from "./lookup";
 import { endExtraPhase } from "./session";
 import {
@@ -26,6 +26,13 @@ import {
   type MockRequestItem,
   type MockState,
 } from "./state";
+
+/** The decision names of the API's log lines (services/api/app/inbox.py `_DECISION_VI`). */
+const DECISION_LOG_VI: Record<SellerDecision, string> = {
+  refund: "Hoàn tiền",
+  reject: "Từ chối",
+  request_more_evidence: "Xin thêm bằng chứng",
+};
 
 const mediaUrl = (ctx: Ctx, key: string) => absUrl(ctx, `/__mock-s3/${encodeURIComponent(key)}`);
 
@@ -187,6 +194,7 @@ export function requestDetail(state: MockState, ctx: Ctx, shopId: string, reques
     capture,
     frames_deleted: r.frames_deleted,
     log: r.log,
+    emails: r.emails ?? [],
     ...(r.extra_deadline_at !== undefined ? { extra_deadline_at: r.extra_deadline_at === null ? null : iso(r.extra_deadline_at) } : {}),
   };
 }
@@ -201,31 +209,52 @@ export function decide(state: MockState, ctx: Ctx, shopId: string, requestId: st
   const ids = body.items.map((d) => d.item_id);
   const bad = body.items.findIndex((d, n) => ids.indexOf(d.item_id) !== n || !r.items.some((i) => i.item_id === d.item_id));
   if (bad >= 0) {
-    throw new MockError(400, "validation_failed", "Quyết định có món trùng hoặc không thuộc yêu cầu.", {
-      fields: [{ field: `items.${bad}.item_id`, message_vi: "Món này trùng hoặc không thuộc yêu cầu." }],
+    const repeated = ids.indexOf(body.items[bad]!.item_id) !== bad;
+    throw new MockError(400, "validation_failed", "Dữ liệu gửi lên chưa hợp lệ. Bạn kiểm tra lại rồi thử lại.", {
+      fields: [{ field: `items.${bad}.item_id`, message_vi: repeated ? "Sản phẩm này bị lặp lại." : "Sản phẩm này không thuộc yêu cầu." }],
     });
   }
   // (P1) Deciding while awaiting_extra ends the extra phase first (exit (c) of data.md): pending lines are cancelled.
   if (r.status === "awaiting_extra") endExtraPhase(state, ctx, r, "cancelled");
+  // "đã cập nhật" subject when a line of this round already had a decision (read before writing, as the API does).
+  const updated = body.items.some((d) => r.items.find((i) => i.item_id === d.item_id)!.decision !== null);
   for (const d of body.items) {
     const item = r.items.find((i) => i.item_id === d.item_id)!;
     item.decision = { decision: d.decision, note: d.note, decided_at: iso(ctx.now) };
-    addLog(r, ctx, "seller", "decision_recorded", `${item.item_label}: người bán chọn ${DECISION_VI[d.decision].toLowerCase()}.`);
+    addLog(r, ctx, "seller", "decision_recorded", `Người bán chọn ${DECISION_LOG_VI[d.decision]} cho ${item.product_name}.`);
   }
-  sendDecisionEmail(state, ctx, r, body);
+  recordDecisionEmail(state, ctx, r, body, updated);
   return requestDetail(state, ctx, shopId, requestId);
 }
 
-/** What the API would do once it sends decision emails: one email per call of endpoint 15, to the buyer's address. */
-function sendDecisionEmail(state: MockState, ctx: Ctx, r: MockRequest, body: DecisionRequest): void {
+/**
+ * (E1) One email per call of endpoint 15, saved with the decision as a DecisionEmailView (api.md "Email quyết định
+ * cho người mua"). The mock never sends anything: the dev panel picks the outcome (sent by default).
+ */
+function recordDecisionEmail(state: MockState, ctx: Ctx, r: MockRequest, body: DecisionRequest, updated: boolean): void {
   const shopName = state.shops.find((s) => s.shop_id === r.shop_id)?.shop_name ?? "Shop";
-  const lines = body.items.map((d) => {
-    const i = r.items.find((x) => x.item_id === d.item_id)!;
-    return { product_name: i.product_name, quantity: i.quantity, line_value_vnd: i.line_value_vnd, decision: d.decision };
+  const decided = new Map(body.items.map((d) => [d.item_id, d.decision]));
+  // In the order of the request's lines (i1, i2, … as the API sorts by item_id).
+  const lines: (DecidedLine & { item_id: string })[] = r.items
+    .filter((i) => decided.has(i.item_id))
+    .map((i) => ({ item_id: i.item_id, product_name: i.product_name, quantity: i.quantity, line_value_vnd: i.line_value_vnd, decision: decided.get(i.item_id)! }));
+  const [subject, body_text] = composeDecisionEmail(shopName, absUrl(ctx, `/s/${r.shop_id}`), lines, updated);
+  const round = (r.decision_rounds ?? 0) + 1;
+  r.decision_rounds = round;
+  const status = state.settings.emailOutcome ?? "sent";
+  (r.emails ??= []).push({
+    email_id: `${r.request_id}-${round}`,
+    created_at: iso(ctx.now),
+    item_ids: lines.map((l) => l.item_id),
+    status,
+    error_vi: EMAIL_ERROR_VI[status],
+    subject,
+    body_text,
+    sent_at: status === "sent" ? iso(ctx.now) : null,
   });
-  const shopUrl = absUrl(ctx, `/s/${r.shop_id}`);
-  const email = composeDecisionEmail({ shopName, shopUrl, buyerName: r.buyer.full_name, orderCode: r.order_code, lines });
-  (state.outbox ??= []).push({ request_id: r.request_id, to: r.buyer.email, ...email, sent_at: ctx.now });
+  if (r.emails.length > 20) r.emails.splice(0, r.emails.length - 20);
+  if (status === "sent") addLog(r, ctx, "system", "email_sent", `Đã gửi email quyết định cho ${lines.length} sản phẩm.`);
+  if (status === "failed") addLog(r, ctx, "system", "email_failed", `Chưa gửi được email quyết định cho ${lines.length} sản phẩm.`);
 }
 
 /** Endpoint 16: frees every line of the request so the buyer can send a new request for them. */
@@ -235,8 +264,14 @@ export function reopen(state: MockState, ctx: Ctx, shopId: string, requestId: st
   if (r.status === "awaiting_extra") endExtraPhase(state, ctx, r, "cancelled");
   r.status = "reopened";
   const order = state.orders.find((o) => o.shop_id === shopId && o.order_code === r.order_code);
-  for (const i of r.items) if (order && order.active_requests[i.item_id] === requestId) delete order.active_requests[i.item_id];
-  addLog(r, ctx, "seller", "request_reopened", "Người bán mở lại yêu cầu; người mua gửi lại được các món này.");
+  let freed = 0;
+  for (const i of r.items) {
+    if (order && order.active_requests[i.item_id] === requestId) {
+      delete order.active_requests[i.item_id];
+      freed++;
+    }
+  }
+  addLog(r, ctx, "seller", "request_reopened", `Người bán mở lại yêu cầu cho ${freed} sản phẩm của đơn ${r.order_code}.`);
   return requestDetail(state, ctx, shopId, requestId);
 }
 

@@ -98,7 +98,7 @@ describe("VerdictPage", () => {
     expect(screen.queryByTestId("decision-bar")).not.toBeInTheDocument();
   });
 
-  it("sending emails the buyer one message built from the decisions, without the internal note", async () => {
+  it("the bar only says an email will go to the buyer; after sending, each line shows the server's email record", async () => {
     const id = brokenAndMissing();
     renderRoutes([{ path: "/seller/requests/:id", element: <VerdictPage /> }], `/seller/requests/${id}`);
     const card1 = await screen.findByTestId("item-card-i1");
@@ -106,25 +106,82 @@ describe("VerdictPage", () => {
     await userEvent.click(within(card1).getByRole("button", { name: "Hoàn tiền" }));
     await userEvent.type(within(card1).getByLabelText("Ghi chú nội bộ"), "Khách quen");
     await userEvent.click(within(card2).getByRole("button", { name: "Yêu cầu thêm bằng chứng" }));
-    const [l1, l2] = getState().requests[id]!.items;
 
-    const preview = screen.getByTestId("decision-email-preview");
-    expect(preview).toHaveTextContent("Email gửi người mua (minh@example.com)");
-    await waitFor(() => expect(within(preview).getByTestId("decision-email-body")).toHaveTextContent("Gốm Lan Bát Tràng đã xem yêu cầu"));
+    const bar = screen.getByTestId("decision-bar");
+    expect(within(bar).getByTestId("decision-email-note")).toHaveTextContent(
+      "Hệ thống sẽ gửi email kết quả tới minh@example.com sau khi bạn gửi quyết định.",
+    );
+    expect(bar).not.toHaveTextContent(/Chào bạn|Tổng tiền hoàn/);
     await userEvent.click(screen.getByRole("button", { name: "Gửi quyết định cho 2 sản phẩm" }));
 
-    const notice = await screen.findByTestId("decision-email-sent");
-    expect(notice).toHaveTextContent("Đã gửi email kết quả tới minh@example.com.");
-    const outbox = getState().outbox ?? [];
-    expect(outbox).toHaveLength(1);
-    const mail = outbox[0]!;
-    expect(mail).toMatchObject({ request_id: id, to: "minh@example.com", subject: "Kết quả yêu cầu hoàn hàng đơn DH-7K2Q9M" });
-    expect(mail.body).toContain("Chào Minh,");
-    expect(mail.body).toContain(`- ${l1!.product_name} (số lượng ${l1!.quantity}): Đồng ý hoàn tiền`);
-    expect(mail.body).toContain(`- ${l2!.product_name} (số lượng ${l2!.quantity}): Shop cần thêm ảnh.`);
-    expect(mail.body).not.toContain("Khách quen");
-    expect(mail.body).not.toMatch(/điểm|Đáng tin|Nghi giả|tín hiệu/i);
-    expect(within(notice).getByTestId("decision-email-body").textContent).toBe(mail.body);
+    const status1 = await within(card1).findByTestId("email-status-i1");
+    expect(status1).toHaveTextContent("Đã gửi email");
+    const status2 = within(card2).getByTestId("email-status-i2");
+    expect(status2).toHaveTextContent("Đã gửi email");
+    const emails = getState().requests[id]!.emails!;
+    expect(emails).toHaveLength(1);
+    expect(emails[0]).toMatchObject({ email_id: `${id}-1`, item_ids: ["i1", "i2"], status: "sent", error_vi: null });
+
+    // Opening the state shows the subject and the text the server wrote: no order code, buyer name or internal note.
+    await userEvent.click(within(status1).getByText("Đã gửi email"));
+    expect(status1).toHaveTextContent("Gốm Lan Bát Tràng đã xử lý yêu cầu hoàn hàng của bạn");
+    const body = within(status1).getByTestId("email-body");
+    expect(body.textContent).toBe(emails[0]!.body_text);
+    expect(body.textContent).toMatch(/^Chào bạn,/);
+    expect(status1).not.toHaveTextContent(/DH-7K2Q9M|Minh|Khách quen|minh@example\.com/);
+    expect(screen.queryByTestId("decision-email-note")).not.toBeInTheDocument();
+  });
+
+  it("the email state survives a reload of the page (it is read from endpoint 14, not kept in the page)", async () => {
+    const id = brokenAndMissing();
+    const first = renderRoutes([{ path: "/seller/requests/:id", element: <VerdictPage /> }], `/seller/requests/${id}`);
+    const card1 = await screen.findByTestId("item-card-i1");
+    await userEvent.click(within(card1).getByRole("button", { name: "Từ chối" }));
+    await userEvent.click(screen.getByRole("button", { name: "Gửi quyết định cho 1 sản phẩm" }));
+    await within(card1).findByTestId("email-status-i1");
+    first.unmount();
+
+    renderRoutes([{ path: "/seller/requests/:id", element: <VerdictPage /> }], `/seller/requests/${id}`);
+    const again = await screen.findByTestId("item-card-i1");
+    expect(within(again).getByTestId("email-status-i1")).toHaveTextContent("Đã gửi email");
+    expect(within(screen.getByTestId("item-card-i2")).queryByTestId("email-status-i2")).not.toBeInTheDocument();
+  });
+
+  it("a failed email shows 'Chưa gửi được email' with its reason, and the text stays readable", async () => {
+    updateSettings({ emailOutcome: "failed" });
+    const id = brokenAndMissing();
+    renderRoutes([{ path: "/seller/requests/:id", element: <VerdictPage /> }], `/seller/requests/${id}`);
+    const card1 = await screen.findByTestId("item-card-i1");
+    await userEvent.click(within(card1).getByRole("button", { name: "Hoàn tiền" }));
+    await userEvent.click(screen.getByRole("button", { name: "Gửi quyết định cho 1 sản phẩm" }));
+    const status = await within(card1).findByTestId("email-status-i1");
+    expect(status).toHaveTextContent("Chưa gửi được email. Chưa gửi được email. Nội dung vẫn lưu ở đây.");
+    expect(within(status).getByTestId("email-body")).toHaveTextContent(/shop đồng ý hoàn tiền/);
+    const log = getState().requests[id]!.log.map((l) => [l.actor, l.action, l.detail_vi]);
+    expect(log).toContainEqual(["system", "email_failed", "Chưa gửi được email quyết định cho 1 sản phẩm."]);
+  });
+
+  it("each line shows the newest email that holds it: a second round only changes the lines it decides", async () => {
+    const id = brokenAndMissing();
+    renderRoutes([{ path: "/seller/requests/:id", element: <VerdictPage /> }], `/seller/requests/${id}`);
+    const card1 = await screen.findByTestId("item-card-i1");
+    const card2 = screen.getByTestId("item-card-i2");
+    await userEvent.click(within(card1).getByRole("button", { name: "Hoàn tiền" }));
+    await userEvent.click(within(card2).getByRole("button", { name: "Từ chối" }));
+    await userEvent.click(screen.getByRole("button", { name: "Gửi quyết định cho 2 sản phẩm" }));
+    await within(card2).findByTestId("email-status-i2");
+
+    updateSettings({ emailOutcome: "not_sent" });
+    await userEvent.click(within(card2).getByRole("button", { name: "Hoàn tiền" }));
+    await userEvent.click(screen.getByRole("button", { name: "Gửi quyết định cho 1 sản phẩm" }));
+    await waitFor(() => expect(within(card2).getByTestId("email-status-i2")).toHaveTextContent("Chế độ thử: email không được gửi."));
+    expect(within(card1).getByTestId("email-status-i1")).toHaveTextContent("Đã gửi email");
+    const emails = getState().requests[id]!.emails!;
+    expect(emails.map((e) => [e.email_id, e.item_ids, e.status])).toEqual([
+      [`${id}-1`, ["i1", "i2"], "sent"],
+      [`${id}-2`, ["i2"], "not_sent"],
+    ]);
+    expect(emails[1]!.subject).toBe("Gốm Lan Bát Tràng đã cập nhật quyết định cho yêu cầu hoàn hàng của bạn");
   });
 
   it("names a product without its quantity; the card shows the quantity apart and the refund value of the whole line", async () => {
