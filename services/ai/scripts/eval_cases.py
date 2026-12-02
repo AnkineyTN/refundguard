@@ -5,7 +5,8 @@ It reads a manifest in JSON Lines that people prepare. One line is one item to a
     {"case_id": "C-07", "class": "C", "holdout": false, "input": {<AssessInput>},
      "files": {"<s3_key>": "path/to/photo.jpg"}, "note": "..."}
 
-- ``class`` is ``A``, ``B``, ``C`` or ``D`` (genuine; wrong item; edited frames; faked claims, see plan.md section 8).
+- ``class`` is ``A``, ``B``, ``C`` or ``D`` (genuine; staged image shot off a screen; edited frames; wrong object or
+  wrong challenge, see plan.md section 8).
 - Every S3 key of ``input`` (the frames of every attempt, ``reference_image_keys``, ``sibling_closeup_keys``) must be a
   key of ``files``. Relative paths are read from the folder of the manifest.
 - A class C case needs at least one file with ``synthetic`` in its name (the rule of plan.md section 8).
@@ -64,9 +65,9 @@ HOLDOUT_MAX_PCT = 40.0
 
 CLASS_TITLES = {
     "A": "A, hồ sơ thật (không được gắn nghi giả)",
-    "B": "B, giao sai hàng (phải không trusted)",
-    "C": "C, khung hình bị sửa (phải không trusted)",
-    "D": "D, khiếu nại gian (phải không trusted)",
+    "B": "B, ảnh dựng sẵn chụp lại từ màn hình (phải không trusted)",
+    "C": "C, tấn công thích ứng: khung hình bị sửa (phải không trusted)",
+    "D": "D, sai vật hoặc sai thử thách (phải không trusted)",
 }
 
 
