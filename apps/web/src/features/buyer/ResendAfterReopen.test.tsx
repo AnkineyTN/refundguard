@@ -139,7 +139,74 @@ describe("a request sent again after the seller reopened it, in the same tab", (
     expect(getState().sessions[oldId]!.beats.every((b) => b.status === "pending")).toBe(true); // the old one was never touched
   });
 
-  it("a session that really ran out still says so", async () => {
+});
+
+/** The first round on ANOTHER order: the buyer sent line i1 of DH-7K2Q9M and holds its session cookie. */
+function firstRoundOnAnotherOrder(): string {
+  const out = transact((s, c) =>
+    createRequest(s, c, SHOP, {
+      order_code: "DH-7K2Q9M",
+      buyer_name: "Minh",
+      buyer_email: "minh@example.com",
+      consent: true,
+      items: [{ item_id: "i1", complaint_text: "Bình bị nứt ở đáy." }],
+    }),
+  );
+  setBuyerCookie({ request_id: out.requestId, dev: out.dev });
+  return out.requestId;
+}
+
+/**
+ * Prod 03/12 (DH-ZC5H66): no reopen at all. A phone that captured once sends a request for a DIFFERENT order in the
+ * same tab; the cache still holds the earlier session (as a 410 once it ran out, or as its last data).
+ */
+async function captureThenSendAnotherOrder(variant: Variant) {
+  const oldId = firstRoundOnAnotherOrder();
+  const { router, qc } = renderRoutes(routes, "/done");
+  await router.navigate("/done", { state: { captured: true, claimed: [{ product_name: "Bình gốm", quantity: 1 }] } });
+  await waitFor(() => expect(qc.getQueryData(buyerKeys.session)).toBeTruthy());
+  if (variant !== "error") {
+    const status = variant === "error_assessing" ? "assessing" : variant;
+    qc.setQueryData(buyerKeys.session, { ...(qc.getQueryData(buyerKeys.session) as BuyerSession), status });
+  }
+  if (variant === "error" || variant === "error_assessing") {
+    transact((s) => {
+      s.sessions[oldId]!.expires_at = Date.now() - 1000; // the 30 minutes of the earlier session are over
+    });
+    await qc.invalidateQueries({ queryKey: buyerKeys.session }); // (21) answers 410 session_expired
+    expect(qc.getQueryState(buyerKeys.session)?.status).toBe("error");
+  }
+  const text = watchText();
+  await router.navigate(`/s/${SHOP}`);
+  await sendAgain(); // DH-3P8XWA: another order, its first request
+  await waitFor(() => expect(router.state.location.pathname).not.toBe(`/s/${SHOP}`));
+  return { router, oldId, text };
+}
+
+describe("a request for another order, in a tab that captured before", () => {
+  it.each(["error", "error_assessing", "complete", "assessing"] as const)("the capture page shows the new session's intro (cache held: %s)", async (variant) => {
+    const { router, oldId, text } = await captureThenSendAnotherOrder(variant);
+    expect(await screen.findByRole("button", { name: "Bật camera và bắt đầu" })).toBeInTheDocument();
+    expect(router.state.location.pathname).toBe("/capture");
+    expect(text.seen()).not.toContain(EXPIRED);
+    expect(text.seen()).not.toContain(WAITING);
+    const cookie = getBuyerCookie()!;
+    expect(cookie.request_id).not.toBe(oldId);
+    expect(getState().requests[cookie.request_id]!.order_code).toBe("DH-3P8XWA");
+  });
+
+  it("start calls (24) for the new session", async () => {
+    const { oldId } = await captureThenSendAnotherOrder("error");
+    fireEvent.click(await screen.findByRole("button", { name: "Bật camera và bắt đầu" }));
+    expect(await screen.findByTestId("beat-items")).toBeInTheDocument();
+    const fresh = getState().sessions[getBuyerCookie()!.request_id]!;
+    expect(fresh.request_id).not.toBe(oldId);
+    expect(fresh.beats[0]!.status).toBe("issued");
+  });
+});
+
+describe("a session that really ran out", () => {
+  it("still says so", async () => {
     const id = firstRound();
     transact((s) => {
       s.sessions[id]!.expires_at = Date.now() - 1000;
