@@ -1,5 +1,6 @@
 import type { OrderLookupResult } from "@refundguard/contracts/types";
 import { PackageSearch, ShoppingBag } from "lucide-react";
+import { useQueryClient } from "@tanstack/react-query";
 import { useState } from "react";
 import { useNavigate, useParams } from "react-router";
 import { errorMessageVi, isApiError } from "@/api/errors";
@@ -8,7 +9,7 @@ import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Input, Label } from "@/components/ui/form";
 import { formatVnd } from "@/lib/items";
-import { useCreateRequest, useLookupMutation, useShop } from "@/queries/buyer";
+import { forgetBuyerSession, useCreateRequest, useLookupMutation, useShop } from "@/queries/buyer";
 import type { ClaimedState } from "./claimed";
 import { ItemPicker, pickedItems } from "./ItemPicker";
 
@@ -114,6 +115,7 @@ function ClaimStep({
   onOrder: (o: OrderLookupResult | null, notice: string | null) => void;
 }) {
   const navigate = useNavigate();
+  const qc = useQueryClient();
   const create = useCreateRequest(shopId);
   const relookup = useLookupMutation(shopId);
   const [picked, setPicked] = useState<Record<string, string>>(() => {
@@ -140,6 +142,7 @@ function ClaimStep({
         consent: true,
         items,
       });
+      forgetBuyerSession(qc); // a new session replaces the old cookie: nothing of the old one may reach /capture
       const state: ClaimedState = {
         claimed: order.items.filter((i) => i.item_id in picked).map((i) => ({ product_name: i.product_name, quantity: i.quantity })),
       };

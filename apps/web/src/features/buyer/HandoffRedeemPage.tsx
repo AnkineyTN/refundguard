@@ -1,12 +1,15 @@
+import { useQueryClient } from "@tanstack/react-query";
 import { useEffect, useRef, useState } from "react";
 import { useNavigate } from "react-router";
 import { errorMessageVi } from "@/api/errors";
 import { api } from "@/api/http";
 import { Alert } from "@/components/ui/alert";
+import { forgetBuyerSession } from "@/queries/buyer";
 
 /** /h#<token>: the phone side of the QR. The token is dropped from the URL before it is sent anywhere. */
 export default function HandoffRedeemPage() {
   const navigate = useNavigate();
+  const qc = useQueryClient();
   const [error, setError] = useState<string | null>(null);
   const once = useRef(false);
 
@@ -20,9 +23,12 @@ export default function HandoffRedeemPage() {
       return;
     }
     api("buyer.redeemHandoff", { body: { token } })
-      .then(() => navigate("/capture", { replace: true }))
+      .then(() => {
+        forgetBuyerSession(qc);
+        navigate("/capture", { replace: true });
+      })
       .catch((e: unknown) => setError(errorMessageVi(e)));
-  }, [navigate]);
+  }, [navigate, qc]);
 
   if (error) return <Alert tone="error">{error}</Alert>;
   return <p className="p-6 text-center text-sm text-slate-500">Đang chuyển phiên chụp sang điện thoại…</p>;

@@ -1,11 +1,21 @@
 import type { BuyerRequestCreate, BuyerSession } from "@refundguard/contracts/types";
-import { useMutation, useQuery } from "@tanstack/react-query";
+import { useMutation, useQuery, type QueryClient } from "@tanstack/react-query";
 import { api } from "@/api/http";
 
 export const buyerKeys = {
   shop: (shopId: string) => ["buyer", "shop", shopId] as const,
   session: ["buyer", "session"] as const,
 };
+
+/**
+ * The tk_buyer cookie just changed hands (a request sent again after a reopen (20), a session moved by a handoff (23)):
+ * whatever the cache holds under the session key belongs to the old session, as data or as a 410. Drop it before the
+ * capture page mounts, so that it asks (21) for the new session and never builds on the old one.
+ */
+export function forgetBuyerSession(qc: QueryClient): void {
+  void qc.cancelQueries({ queryKey: buyerKeys.session });
+  qc.removeQueries({ queryKey: buyerKeys.session });
+}
 
 export function useShop(shopId: string) {
   return useQuery({ queryKey: buyerKeys.shop(shopId), queryFn: () => api("buyer.shop", { params: { shop_id: shopId } }), retry: false });
