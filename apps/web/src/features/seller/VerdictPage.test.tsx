@@ -168,6 +168,27 @@ describe("VerdictPage", () => {
     expect(log).toContainEqual(["system", "email_failed", "Chưa gửi được email quyết định cho 1 sản phẩm."]);
   });
 
+  it("choosing 'Yêu cầu thêm bằng chứng' says the product will be opened again; once decided it says the buyer can send it again", async () => {
+    const id = brokenAndMissing();
+    renderRoutes([{ path: "/seller/requests/:id", element: <VerdictPage /> }], `/seller/requests/${id}`);
+    const card1 = await screen.findByTestId("item-card-i1");
+    const card2 = screen.getByTestId("item-card-i2");
+    expect(within(card1).queryByTestId("reopen-note")).not.toBeInTheDocument();
+    await userEvent.click(within(card1).getByRole("button", { name: "Hoàn tiền" }));
+    expect(within(card1).queryByTestId("reopen-note")).not.toBeInTheDocument();
+    await userEvent.click(within(card2).getByRole("button", { name: "Yêu cầu thêm bằng chứng" }));
+    expect(within(card2).getByTestId("reopen-note")).toHaveTextContent("Sản phẩm này sẽ được mở lại để người mua gửi yêu cầu mới và chụp lại.");
+    expect(within(card1).queryByTestId("reopen-note")).not.toBeInTheDocument();
+    await userEvent.click(screen.getByRole("button", { name: "Gửi quyết định cho 2 sản phẩm" }));
+
+    await waitFor(() => expect(within(card2).getByTestId("decided")).toHaveTextContent("Yêu cầu thêm bằng chứng"));
+    expect(within(card2).getByTestId("reopened-note")).toHaveTextContent("Người mua đã gửi lại được sản phẩm này. Email gửi người mua có kèm link shop.");
+    expect(within(card1).queryByTestId("reopened-note")).not.toBeInTheDocument();
+    expect(within(card2).queryByTestId("reopen-note")).not.toBeInTheDocument();
+    // The request stays as it was: the other product keeps its decision and nothing reopened the whole request.
+    expect(getState().requests[id]!.status).toBe("ready");
+  });
+
   it("each line shows the newest email that holds it: a second round only changes the lines it decides", async () => {
     const id = brokenAndMissing();
     renderRoutes([{ path: "/seller/requests/:id", element: <VerdictPage /> }], `/seller/requests/${id}`);

@@ -9,6 +9,7 @@ import type {
   RequestStatus,
   RequestSummary,
   SellerDecision,
+  Verdict,
 } from "@refundguard/contracts/types";
 import { composeDecisionEmail, EMAIL_ERROR_VI, type DecidedLine } from "./decisionEmail";
 import { normalizeOrderCode } from "./lookup";
@@ -121,6 +122,13 @@ function own(state: MockState, shopId: string, requestId: string): MockRequest {
   return r;
 }
 
+/** (C2g) The API ends the "request more evidence" draft with ` Link: {shop link}` when it answers; the stored verdict is unchanged. */
+function withShopLink(verdict: Verdict, shopUrl: string): Verdict {
+  const text = verdict.reply_drafts.request_more_evidence;
+  if (text.includes("Link: ")) return verdict;
+  return { ...verdict, reply_drafts: { ...verdict.reply_drafts, request_more_evidence: `${text} Link: ${shopUrl}` } };
+}
+
 function itemView(state: MockState, ctx: Ctx, r: MockRequest, i: MockRequestItem): RequestItemView {
   const product = state.products.find((p) => p.product_id === i.product_id);
   const images = product?.images ?? [];
@@ -150,7 +158,7 @@ function itemView(state: MockState, ctx: Ctx, r: MockRequest, i: MockRequestItem
       product_mismatch: i.product_mismatch,
       product_mismatch_note_vi: null,
     },
-    verdict: i.verdict,
+    verdict: i.verdict ? withShopLink(i.verdict, absUrl(ctx, `/s/${r.shop_id}`)) : null,
     label: i.label,
     trust_score: i.trust_score,
     evidence_images: evidence,
@@ -218,10 +226,21 @@ export function decide(state: MockState, ctx: Ctx, shopId: string, requestId: st
   if (r.status === "awaiting_extra") endExtraPhase(state, ctx, r, "cancelled");
   // "đã cập nhật" subject when a line of this round already had a decision (read before writing, as the API does).
   const updated = body.items.some((d) => r.items.find((i) => i.item_id === d.item_id)!.decision !== null);
+  const order = state.orders.find((o) => o.shop_id === shopId && o.order_code === r.order_code);
   for (const d of body.items) {
     const item = r.items.find((i) => i.item_id === d.item_id)!;
     item.decision = { decision: d.decision, note: d.note, decided_at: iso(ctx.now) };
-    addLog(r, ctx, "seller", "decision_recorded", `Người bán chọn ${DECISION_LOG_VI[d.decision]} cho ${item.product_name}.`);
+    // (C2h) "Yêu cầu thêm bằng chứng" frees only this line, and only if this request still holds its lock: the buyer sends
+    // a new request for it with the same order code. The request keeps its status. Later decisions never lock it again.
+    const opened = d.decision === "request_more_evidence" && order?.active_requests[item.item_id] === requestId;
+    if (opened) delete order!.active_requests[item.item_id];
+    addLog(
+      r,
+      ctx,
+      "seller",
+      "decision_recorded",
+      `Người bán chọn ${DECISION_LOG_VI[d.decision]} cho ${item.product_name}.${opened ? " Sản phẩm được mở lại để người mua gửi yêu cầu mới." : ""}`,
+    );
   }
   recordDecisionEmail(state, ctx, r, body, updated);
   return requestDetail(state, ctx, shopId, requestId);

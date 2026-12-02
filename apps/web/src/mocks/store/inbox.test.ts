@@ -156,6 +156,78 @@ describe("decisions", () => {
     expect(() => reopen(state, ctx, SHOP, SAMPLE)).toThrow(expect.objectContaining({ code: "invalid_state" }));
   });
 
+  describe("\"Yêu cầu thêm bằng chứng\" opens the product again (C2h)", () => {
+    const trialLine = (state: Parameters<typeof lookupOrder>[0], ctx: Parameters<typeof lookupOrder>[1]) => lookupOrder(state, ctx, SHOP, "DH-TRIAL2").items[0]!;
+    const one = (decision: "refund" | "reject" | "request_more_evidence") => ({ items: [{ item_id: "i1", decision, note: null }] });
+
+    it("frees only that line, keeps the request's status, logs it, and the product can be picked again", () => {
+      const { state, ctx } = fixture();
+      expect(trialLine(state, ctx).has_active_request).toBe(true);
+      const d = decide(state, ctx, SHOP, SAMPLE, one("request_more_evidence"));
+      expect(contractErrors("request_detail", d)).toEqual([]);
+      expect(d.status).toBe(state.requests[SAMPLE]!.status);
+      expect(d.status).not.toBe("reopened");
+      expect(trialLine(state, ctx).has_active_request).toBe(false);
+      expect(d.log.filter((l) => l.action === "decision_recorded").at(-1)?.detail_vi).toBe("Người bán chọn Xin thêm bằng chứng cho Bình gốm men lam. Sản phẩm được mở lại để người mua gửi yêu cầu mới.");
+    });
+
+    it("refund and reject keep the lock; in one call only the more-evidence line opens", () => {
+      const { state, ctx } = fixture();
+      const id = createRequest(state, ctx, SHOP, {
+        ...body(),
+        items: [
+          { item_id: "i1", complaint_text: "Bình bị mẻ miệng." },
+          { item_id: "i2", complaint_text: "Tai nghe bị mẻ vỏ." },
+        ],
+      }).requestId;
+      state.requests[id]!.status = "ready";
+      const has = (item_id: string) => lookupOrder(state, ctx, SHOP, "DH-7K2Q9M").items.find((p) => p.item_id === item_id)!.has_active_request;
+      decide(state, ctx, SHOP, id, { items: [{ item_id: "i1", decision: "refund", note: null }, { item_id: "i2", decision: "request_more_evidence", note: null }] });
+      expect(has("i1")).toBe(true);
+      expect(has("i2")).toBe(false);
+      decide(state, ctx, SHOP, id, { items: [{ item_id: "i1", decision: "reject", note: null }] });
+      expect(has("i1")).toBe(true);
+    });
+
+    it("changing it later to refund or reject never locks the line again", () => {
+      const { state, ctx } = fixture();
+      decide(state, ctx, SHOP, SAMPLE, one("request_more_evidence"));
+      decide(state, ctx, SHOP, SAMPLE, one("refund"));
+      expect(trialLine(state, ctx).has_active_request).toBe(false);
+    });
+
+    it("the buyer's new request holds the lock; deciding on the old request does not free it, and the order lists both newest first", () => {
+      const { state, ctx } = fixture();
+      decide(state, ctx, SHOP, SAMPLE, one("request_more_evidence"));
+      ctx.now += 60_000;
+      const again = createRequest(state, ctx, SHOP, {
+        order_code: "DH-TRIAL2",
+        buyer_name: "Lê Thị Hoa",
+        buyer_email: "hoa.le@example.com",
+        consent: true as const,
+        items: [{ item_id: "i1", complaint_text: "Bình vẫn bị mẻ miệng." }],
+      }).requestId;
+      expect(trialLine(state, ctx).has_active_request).toBe(true);
+      decide(state, ctx, SHOP, SAMPLE, one("request_more_evidence"));
+      expect(trialLine(state, ctx).has_active_request).toBe(true);
+      expect(state.orders.find((o) => o.order_code === "DH-TRIAL2")!.active_requests["i1"]).toBe(again);
+      const list = listRequests(state, ctx, SHOP, { order_code: "DH-TRIAL2" });
+      expect(contractErrors("request_list", list)).toEqual([]);
+      expect(list.items.map((r) => r.request_id)).toEqual([again, SAMPLE]);
+    });
+
+    it("the 'request more evidence' draft ends with the shop link when answered; the stored verdict is unchanged", () => {
+      const { state, ctx } = fixture();
+      const drafts = requestDetail(state, ctx, SHOP, SAMPLE).items[0]!.verdict!.reply_drafts;
+      expect(drafts.request_more_evidence).toMatch(/ Link: \S+\/s\/k7m4q2xa$/);
+      expect(drafts.refund).not.toContain("Link:");
+      expect(drafts.reject).not.toContain("Link:");
+      expect(state.requests[SAMPLE]!.items[0]!.verdict!.reply_drafts.request_more_evidence).not.toContain("Link:");
+      // Asked twice, the link is not added twice.
+      expect(requestDetail(state, ctx, SHOP, SAMPLE).items[0]!.verdict!.reply_drafts.request_more_evidence.match(/Link:/g)).toHaveLength(1);
+    });
+  });
+
   it("delete frames empties every attempt's frames", () => {
     const { state, ctx } = fixture();
     const d = deleteFrames(state, ctx, SHOP, SAMPLE);

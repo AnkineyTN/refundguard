@@ -47,6 +47,11 @@ export function DecisionPanel({
           Đã quyết định: <strong>{DECISION_VI[item.decision.decision]}</strong> lúc {new Date(item.decision.decided_at).toLocaleString("vi-VN")}
         </p>
       )}
+      {item.decision?.decision === "request_more_evidence" && (
+        <p className="text-xs text-slate-600 dark:text-slate-400" data-testid="reopened-note">
+          Người mua đã gửi lại được sản phẩm này. Email gửi người mua có kèm link shop.
+        </p>
+      )}
       {email && <EmailStatus email={email} itemId={item.item_id} productName={item.product_name} />}
       <div className="flex flex-wrap gap-2" role="group" aria-label="Quyết định cho sản phẩm này">
         {DECISIONS.map((d) => (
@@ -60,6 +65,11 @@ export function DecisionPanel({
           </Button>
         ))}
       </div>
+      {value?.decision === "request_more_evidence" && (
+        <p className="animate-fade-in text-xs font-medium text-indigo-700 dark:text-indigo-300" data-testid="reopen-note">
+          Sản phẩm này sẽ được mở lại để người mua gửi yêu cầu mới và chụp lại.
+        </p>
+      )}
       {value && (
         <div className="animate-fade-in flex flex-col gap-1">
           <Label htmlFor={`decision-note-${item.item_id}`}>Ghi chú nội bộ</Label>
