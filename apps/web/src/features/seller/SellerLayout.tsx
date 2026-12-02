@@ -5,6 +5,8 @@ import { Button } from "@/components/ui/button";
 import { AssistantProvider } from "@/features/assistant/AssistantProvider";
 import { cn } from "@/lib/utils";
 import { useLogout, useSellerMe } from "@/queries/seller";
+import { ConfirmHost } from "@/webmcp/confirm";
+import { useWebMcp } from "@/webmcp/useWebMcp";
 
 const tab = ({ isActive }: { isActive: boolean }) =>
   cn(
@@ -20,6 +22,7 @@ export default function SellerLayout() {
   const logout = useLogout();
   const navigate = useNavigate();
   const location = useLocation();
+  useWebMcp(me.isSuccess); // P2: tools for the browser's agent, only while the seller is signed in
   if (me.isPending) return <p className="p-6 text-center text-sm text-slate-500 dark:text-slate-400">Đang tải…</p>;
   if (me.isError) {
     if (isApiError(me.error, "unauthenticated")) return <Navigate to="/seller/login" replace state={{ from: location.pathname }} />;
@@ -65,6 +68,7 @@ export default function SellerLayout() {
       <AssistantProvider>
         <Outlet />
       </AssistantProvider>
+      <ConfirmHost />
     </div>
   );
 }
