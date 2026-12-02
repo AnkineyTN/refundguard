@@ -83,6 +83,8 @@ Trạng thái: `todo`, `doing`, `review`, `changes`, `merged`, `cut`.
 
 **GitHub Actions bị chặn từ khoảng 17:55 ngày 02/12:** mọi job báo "recent account payments have failed or your spending limit needs to be increased". Repo private của tài khoản AnkineyTN đã dùng hết phút Actions miễn phí (từ 01/12: 123 lần CI do push vào `main`, phần lớn là commit chỉ sửa BOARD hay tài liệu, và 40 lần do PR; mỗi lần khoảng 20 phút). CI, `deploy`, `seed`, `export-eval` đều không chạy cho tới khi chủ repo mở lại. PR #52 merge khi CI không chạy. Prod vẫn là bản 50d7293 (chưa có khung chat).
 
+**Tối 02/12:** chủ repo đặt ngân sách Actions (khoảng 5 USD), Actions chạy lại. Deploy `prod` run 46880396080 từ `main` (`0e78082`): thêm khung chat trợ lý (PR #49, #52), S2, Q05. `/api/health` ok; bundle web trên link thật có khung chat; endpoint 32 không cookie trả `401`. Chưa thử khung chat với dữ liệu thật vì prod chưa có tài khoản dùng thử (chờ ảnh gốc và `seed`). CI chạy lại cho `0e78082` (run 46870588567): job `changes` mới chạy đúng, chạy đủ 6 job vì commit sửa CI.
+
 ## Phạm vi và thứ tự (Thái chốt lúc 05:10 ngày 01/12)
 
 - **Không cắt tính năng nào.** Bỏ mọi mốc giờ và điều kiện cắt trước đây. Khi hết thời gian, Thái báo dừng; lúc đó bản trên `main` là bản nộp.
