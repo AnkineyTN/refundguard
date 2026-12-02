@@ -134,7 +134,7 @@ def test_a_product_with_the_same_name_is_skipped_and_a_missing_one_is_added(refe
 
     shop_id = shop_of(1)
     rows = db.query_by_shop("products", shop_id)
-    gone = next(row for row in rows if row["name"] == "Bình hoa gốm men rạn")
+    gone = next(row for row in rows if row["name"] == "Chén sứ")
     db.table("products").delete_item(Key={"shop_id": shop_id, "product_id": gone["product_id"]})
     assert run_seed("--accounts", "1", "--references", str(references)) == 0
     assert sorted(row["name"] for row in db.query_by_shop("products", shop_id)) == sorted(row["name"] for row in rows)
@@ -261,9 +261,9 @@ def test_sample_requests_copy_the_quantity_and_the_line_value_and_lock_the_order
             assert item["quantity"] >= 1
             assert item["line_value_vnd"] == item["price_vnd"] * item["quantity"]
     assert [item["quantity"] for item in by_code["MAU-03"]["items"]] == [2]
-    assert by_code["MAU-03"]["items"][0]["line_value_vnd"] == 2 * 250_000
+    assert by_code["MAU-03"]["items"][0]["line_value_vnd"] == 2 * 45_000
     assert [item["quantity"] for item in by_code["MAU-04"]["items"]] == [1, 2]
-    assert by_code["MAU-04"]["items"][1]["line_value_vnd"] == 2 * 480_000
+    assert by_code["MAU-04"]["items"][1]["line_value_vnd"] == 2 * 30_000
     # the lines of the request are the lines of its order
     for code, k in (("MAU-01", 1), ("MAU-02", 2), ("MAU-03", 1), ("MAU-04", 2), ("MAU-05", 1)):
         order = db.get_item("orders", {"shop_id": shop_of(k), "order_code": code})
@@ -275,7 +275,7 @@ def test_sample_requests_copy_the_quantity_and_the_line_value_and_lock_the_order
     listed = {order["order_code"]: order for order in get_json("/api/seller/orders", cookie_of(1))["items"]}
     assert listed["MAU-03"]["has_requests"] is True
     assert [line["quantity"] for line in listed["MAU-03"]["items"]] == [2]
-    assert listed["MAU-03"]["order_value_vnd"] == 500_000
+    assert listed["MAU-03"]["order_value_vnd"] == 90_000
     # sample orders that have no request keep has_requests false
     assert sum(1 for order in listed.values() if not order["has_requests"]) == ORDERS_PER_SHOP
 
@@ -287,7 +287,7 @@ def test_the_inbox_shows_the_quantity_and_the_line_value_of_a_sample_request(ref
     summary = summaries["MAU-04"]
     detail = get_json(f"/api/seller/requests/{summary['request_id']}", cookie)
     for view in (summary["items"], detail["items"]):
-        assert [(line["quantity"], line["line_value_vnd"]) for line in view] == [(1, 250_000), (2, 960_000)]
+        assert [(line["quantity"], line["line_value_vnd"]) for line in view] == [(1, 45_000), (2, 60_000)]
 
 
 def test_the_order_of_a_sample_request_holds_the_lock_of_its_line(references: Path, manifest: Path) -> None:
@@ -351,7 +351,7 @@ def test_a_missing_references_folder_stops_before_writing_anything(tmp_path: Pat
 
 
 def test_only_two_images_is_not_enough(references: Path) -> None:
-    (references / "3-dia.jpg").unlink()
+    (references / "3-binh.jpg").unlink()
     assert run_seed("--accounts", "1", "--references", str(references)) != 0
     assert table_sizes()["accounts"] == 0
 

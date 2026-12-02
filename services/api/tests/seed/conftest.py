@@ -27,7 +27,7 @@ def _seed_env(monkeypatch: pytest.MonkeyPatch, tables: list[str], media_bucket: 
 def references(tmp_path: Path) -> Path:
     folder = tmp_path / "references"
     folder.mkdir()
-    for name in ("1-coc.jpg", "2-binh.jpg", "3-dia.jpg"):
+    for name in ("1-ly.jpg", "2-chen.jpg", "3-binh.jpg"):
         (folder / name).write_bytes(JPEG)
     return folder
 

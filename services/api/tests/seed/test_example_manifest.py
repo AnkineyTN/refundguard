@@ -91,9 +91,9 @@ def test_no_text_lost_its_accents() -> None:
 
 def test_the_complaints_and_the_damage_places_are_real_vietnamese() -> None:
     first = _lines()[0]["items"][0]
-    assert first["complaint_text"] == "Cốc bị mẻ một miếng ở miệng cốc."
-    assert first["classification"]["damage_location_vi"] == "miệng cốc"
-    assert _lines()[1]["items"][0]["complaint_text"] == "Đĩa giao tới có men xanh nhạt hơn ảnh của shop."
+    assert first["complaint_text"] == "Ly bị mẻ một miếng ở miệng ly."
+    assert first["classification"]["damage_location_vi"] == "miệng ly"
+    assert _lines()[1]["items"][0]["complaint_text"] == "Bình nước giao tới có màu nhạt hơn ảnh của shop."
 
 
 def test_the_weights_of_every_signal_are_the_public_ones() -> None:
@@ -131,14 +131,16 @@ def test_the_example_covers_the_three_labels() -> None:
 
 
 def test_the_verdicts_talk_about_the_product_of_their_line() -> None:
-    names = {1: "cốc", 3: "đĩa"}
+    names = {1: r"\bly\b", 3: r"\bbình nước\b"}
     for line in _lines():
         for item in line["items"]:
             if "verdict" not in item:
                 continue
             text = " ".join(text.lower() for _, text in _strings(item["verdict"]))
-            assert names[item["product"]] in text, line["order_code"]
-            assert "bình" not in text, line["order_code"]
+            assert re.search(names[item["product"]], text), line["order_code"]
+            other = [pattern for number, pattern in names.items() if number != item["product"]]
+            assert not any(re.search(pattern, text) for pattern in other), line["order_code"]
+            assert "chén" not in text, line["order_code"]
 
 
 def test_the_classify_prompt_version_of_the_row_is_the_one_of_services_ai() -> None:
