@@ -148,7 +148,7 @@ Chỉ có khi `EXTRA_BEAT_ENABLED` bật (`api.md` mục 6). Tắt thì phiên �
 
 **Trạng thái.**
 
-- Phiên: `open` → `assessing` (đã xong mọi nhịp ban đầu, chờ thẩm định) → `extra_pending` (có nhịp bổ sung chờ chụp) → `complete`, hoặc `assessing` → `complete` (không có nhịp bổ sung nào). `expired` chỉ áp cho phiên còn `open`: phiên đã xong mọi nhịp ban đầu luôn kết thúc ở `complete`, kể cả khi hết hạn chụp thêm.
+- Phiên: `open` → `assessing` (đã xong mọi nhịp ban đầu, chờ thẩm định) → `extra_pending` (có nhịp bổ sung chờ chụp) → `complete`, hoặc `assessing` → `complete` (không có nhịp bổ sung nào). `expired` chỉ áp cho phiên còn `open`: phiên đã xong mọi nhịp ban đầu luôn kết thúc ở `complete`, kể cả khi hết hạn chụp thêm. Ngoại lệ: yêu cầu đã bị người bán mở lại (16) thì phiên của nó, kể cả phiên `complete`, được ghi `expired` ở lần đọc kế tiếp của người mua (`api.md` mục 6, "Hạn").
 - Yêu cầu: `capturing` → `assessing` (thẩm định vòng đầu) → `awaiting_extra` (kèm kết luận, nhãn và điểm vòng đầu) → `assessing` (thẩm định lại) → `ready` hoặc `needs_human`. `awaiting_extra` còn có lối ra thẳng về `ready` (ba lối ra dưới đây).
 - `requests.items[].extra.status`: `pending` (chờ chụp) \| `done` (nhịp đã đóng, đạt hay trượt) \| `expired` (hết hạn chưa chụp) \| `cancelled` (người bán đã quyết định). Món không có nhịp bổ sung thì không có `extra`.
 
