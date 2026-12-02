@@ -165,7 +165,7 @@ export function OrderForm({
                   Bỏ
                 </Button>
               </div>
-              <div className="flex flex-wrap items-center gap-2.5 pl-8">
+              <div className="flex flex-wrap items-center gap-2 sm:gap-2.5 sm:pl-8">
                 <div className="flex items-center gap-1">
                   <span className="mr-0.5 text-xs font-medium text-slate-500 dark:text-slate-400" aria-hidden>
                     Số lượng
@@ -213,7 +213,7 @@ export function OrderForm({
                 </span>
               </div>
               {!validPrice(finalUnit) && (
-                <p className="pl-8 text-xs text-rose-600 dark:text-rose-400">Giá sau giảm phải từ 1 ₫ tới 1.000.000.000 ₫.</p>
+                <p className="text-xs text-rose-600 sm:pl-8 dark:text-rose-400">Giá sau giảm phải từ 1 ₫ tới 1.000.000.000 ₫.</p>
               )}
             </div>
           );

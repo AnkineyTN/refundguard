@@ -104,7 +104,7 @@ function ProductForm({
         type="file"
         accept="image/jpeg,image/png"
         multiple
-        className="text-sm"
+        className="text-sm text-slate-600 file:mr-3 file:cursor-pointer file:rounded-lg file:border-0 file:bg-indigo-50 file:px-3 file:py-1.5 file:text-xs file:font-semibold file:text-indigo-700 hover:file:bg-indigo-100 dark:text-slate-300 dark:file:bg-indigo-950/80 dark:file:text-indigo-300 dark:hover:file:bg-indigo-900"
         onChange={(e) => {
           const list = [...(e.target.files ?? [])];
           const room = MAX_IMAGES - keep.length;
@@ -235,9 +235,11 @@ export default function ProductsPage() {
           />
         </CardContent>
       </Card>
-      {products.data?.items.map((p) => (
-        <ProductCard key={p.product_id} product={p} />
-      ))}
+      <div className="grid items-start gap-4 md:grid-cols-2">
+        {products.data?.items.map((p) => (
+          <ProductCard key={p.product_id} product={p} />
+        ))}
+      </div>
     </div>
   );
 }

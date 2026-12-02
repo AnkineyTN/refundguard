@@ -2,15 +2,23 @@ import type { DecisionEmailView } from "@refundguard/contracts/types";
 import { Mail } from "lucide-react";
 import { cn } from "@/lib/utils";
 
-/** What the seller reads for each state (docs/10-web-guide.md §4.4, E1). not_sent shows its error_vi alone. */
-function summaryOf(email: DecisionEmailView): string {
+const FAILED_VI = "Chưa gửi được email";
+
+/**
+ * What the seller reads for each state (docs/10-web-guide.md §4.4, E1). not_sent shows its error_vi alone. A failed
+ * email says "Chưa gửi được email" and then why, but the server's SMTP sentence already starts that way
+ * ("Chưa gửi được email. Nội dung vẫn lưu ở đây."), while the rate-limit one does not ("Đã chạm giới hạn email hôm nay."):
+ * the words are added only when error_vi lacks them.
+ */
+export function summaryOf(email: DecisionEmailView): string {
   switch (email.status) {
     case "sent":
       return "Đã gửi email";
     case "pending":
       return "Đang gửi email";
     case "failed":
-      return email.error_vi ? `Chưa gửi được email. ${email.error_vi}` : "Chưa gửi được email";
+      if (!email.error_vi) return FAILED_VI;
+      return email.error_vi.startsWith(FAILED_VI) ? email.error_vi : `${FAILED_VI}. ${email.error_vi}`;
     case "not_sent":
       return email.error_vi ?? "Chế độ thử: email không được gửi.";
   }

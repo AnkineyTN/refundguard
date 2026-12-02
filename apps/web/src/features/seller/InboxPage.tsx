@@ -84,7 +84,7 @@ export default function InboxPage() {
     setParams(open === code ? {} : { order: code }, { replace: true });
   return (
     <div className="flex flex-col gap-4">
-      <div className="flex flex-wrap gap-2" role="tablist" aria-label="Lọc yêu cầu">
+      <div className="no-scrollbar flex flex-nowrap gap-2 overflow-x-auto pb-1 sm:flex-wrap sm:overflow-visible sm:pb-0" role="tablist" aria-label="Lọc yêu cầu">
         {TABS.map((t) => (
           <button
             key={t.key}
@@ -92,7 +92,7 @@ export default function InboxPage() {
             aria-selected={tab.key === t.key}
             onClick={() => setTab(t)}
             className={cn(
-              "cursor-pointer rounded-full px-3.5 py-1.5 text-sm font-medium transition-all duration-200",
+              "shrink-0 cursor-pointer whitespace-nowrap rounded-full px-3.5 py-1.5 text-sm font-medium transition-all duration-200",
               tab.key === t.key
                 ? "bg-gradient-to-r from-indigo-600 to-violet-600 text-white shadow-sm shadow-indigo-500/25 dark:from-indigo-500 dark:to-violet-500"
                 : "border border-slate-200 bg-white/80 text-slate-700 hover:border-indigo-300 hover:text-indigo-700 dark:border-slate-700 dark:bg-slate-900/70 dark:text-slate-300 dark:hover:border-indigo-500/50 dark:hover:text-indigo-300",

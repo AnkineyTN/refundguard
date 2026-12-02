@@ -1,3 +1,4 @@
+import { ASSISTANT_OUTCOMES, type AssistantOutcome } from "./assistant";
 import { createRng, type Rng } from "./rng";
 import { seedState } from "./seed";
 import { SCENARIOS, type Ctx, type MockState, type Scenario } from "./state";
@@ -67,7 +68,7 @@ export function updateSettings(patch: Partial<MockState["settings"]>): void {
   save();
 }
 
-/** ?scenario=<key>, ?latency=fast|normal, ?email=sent|failed|not_sent, ?reset=1 on any URL. */
+/** ?scenario=<key>, ?latency=fast|normal, ?email=sent|failed|not_sent, ?assistant=<outcome>, ?reset=1 on any URL. */
 export function applyUrlFlags(search: string): void {
   const q = new URLSearchParams(search);
   if (q.get("reset") === "1") resetStore();
@@ -77,4 +78,6 @@ export function applyUrlFlags(search: string): void {
   if (latency === "fast" || latency === "normal") updateSettings({ latency });
   const email = q.get("email");
   if (email === "sent" || email === "failed" || email === "not_sent") updateSettings({ emailOutcome: email });
+  const assistant = q.get("assistant");
+  if (ASSISTANT_OUTCOMES.some(([key]) => key === assistant)) updateSettings({ assistantOutcome: assistant as AssistantOutcome });
 }

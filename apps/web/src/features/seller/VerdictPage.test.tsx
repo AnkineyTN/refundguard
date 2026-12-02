@@ -162,7 +162,7 @@ describe("VerdictPage", () => {
     await userEvent.click(within(card1).getByRole("button", { name: "Hoàn tiền" }));
     await userEvent.click(screen.getByRole("button", { name: "Gửi quyết định cho 1 sản phẩm" }));
     const status = await within(card1).findByTestId("email-status-i1");
-    expect(status).toHaveTextContent("Chưa gửi được email. Chưa gửi được email. Nội dung vẫn lưu ở đây.");
+    expect(within(status).getByText(/^Chưa gửi được email/).textContent).toBe("Chưa gửi được email. Nội dung vẫn lưu ở đây.");
     expect(within(status).getByTestId("email-body")).toHaveTextContent(/shop đồng ý hoàn tiền/);
     const log = getState().requests[id]!.log.map((l) => [l.actor, l.action, l.detail_vi]);
     expect(log).toContainEqual(["system", "email_failed", "Chưa gửi được email quyết định cho 1 sản phẩm."]);

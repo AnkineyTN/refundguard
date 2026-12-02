@@ -14,8 +14,8 @@ export default defineConfig(({ mode }) => {
 const config = {
   plugins: [react(), tailwindcss()],
   resolve: { alias: { "@": fileURLToPath(new URL("./src", import.meta.url)) } },
-  server: { proxy: { "/api": "http://localhost:3000" } },
-  // Quick tunnels (cloudflared) for phone tests until staging exists.
+  // Quick tunnels (cloudflared) for phone tests until staging exists: both the dev server and `vite preview` accept them.
+  server: { proxy: { "/api": "http://localhost:3000" }, allowedHosts: [".trycloudflare.com"] },
   preview: { allowedHosts: [".trycloudflare.com"] },
   test: {
     globals: true,

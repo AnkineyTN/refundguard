@@ -31,8 +31,14 @@ export function createRouter(mocking: boolean) {
           element: page(() => import("@/features/seller/SellerLayout")),
           children: [
             { index: true, element: <Navigate to="/seller/requests" replace /> },
-            { path: "requests", element: page(() => import("@/features/seller/InboxPage")) },
-            { path: "requests/:id", element: page(() => import("@/features/seller/VerdictPage")) },
+            {
+              // The assistant chat shows on these two pages only; its conversation lives in SellerLayout.
+              element: page(() => import("@/features/assistant/AssistantShell")),
+              children: [
+                { path: "requests", element: page(() => import("@/features/seller/InboxPage")) },
+                { path: "requests/:id", element: page(() => import("@/features/seller/VerdictPage")) },
+              ],
+            },
             { path: "orders", element: page(() => import("@/features/seller/OrdersPage")) },
             { path: "orders/:orderCode", element: page(() => import("@/features/seller/OrderDetailPage")) },
             { path: "products", element: page(() => import("@/features/seller/ProductsPage")) },

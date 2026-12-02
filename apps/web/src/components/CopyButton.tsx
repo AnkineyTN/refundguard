@@ -2,7 +2,8 @@ import { Check, Copy } from "lucide-react";
 import { useState } from "react";
 import { Button, type ButtonProps } from "./ui/button";
 
-export function CopyButton({ text, children = "Sao chép", ...props }: { text: string } & ButtonProps) {
+/** `promptLabel` is the line of the window.prompt shown when the browser refuses to copy. */
+export function CopyButton({ text, children = "Sao chép", promptLabel = "Sao chép link:", ...props }: { text: string; promptLabel?: string } & ButtonProps) {
   const [done, setDone] = useState(false);
   return (
     <Button
@@ -12,7 +13,7 @@ export function CopyButton({ text, children = "Sao chép", ...props }: { text: s
         try {
           await navigator.clipboard.writeText(text);
         } catch {
-          window.prompt("Sao chép link:", text);
+          window.prompt(promptLabel, text);
         }
         setDone(true);
         setTimeout(() => setDone(false), 2000);
