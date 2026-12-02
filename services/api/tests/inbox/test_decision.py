@@ -83,9 +83,29 @@ def test_needs_human_can_be_decided(seller: Seller) -> None:
     assert decide(seller, built.request_id, [entry("i1", "reject")])["statusCode"] == 200
 
 
-@pytest.mark.parametrize("status", ["assessing", "awaiting_extra", "capturing", "capture_expired", "reopened"])
+@pytest.mark.parametrize("status", ["assessing", "awaiting_extra", "capturing", "reopened"])
 def test_other_statuses_are_409_invalid_state_and_nothing_is_written(seller: Seller, status: str) -> None:
     built = three_items(seller, status=status)
+    response = decide(seller, built.request_id, [entry("i1")])
+    assert response["statusCode"] == 409
+    assert error_code(response) == "invalid_state"
+    assert all(item["decision"] is None for item in request_row(built.shop_id, built.request_id)["items"])
+    assert audit_rows(built.request_id) == []
+
+
+def test_f1_capture_expired_with_a_verdict_can_be_decided_and_keeps_its_status(seller: Seller) -> None:
+    built = three_items(seller, status="capture_expired")
+    response = decide(seller, built.request_id, [entry("i1"), entry("i2", "reject")])
+    assert response["statusCode"] == 200, response["body"]
+    assert_matches_schema("request_detail", json_body(response))
+    row = request_row(built.shop_id, built.request_id)
+    assert row["status"] == "capture_expired"
+    decided = [item["decision"]["decision"] if item["decision"] else None for item in row["items"]]
+    assert decided == ["refund", "reject", None]
+
+
+def test_f1_capture_expired_without_any_verdict_is_409_and_nothing_is_written(seller: Seller) -> None:
+    built = build_request(seller, lines=[Line(), Line(group="not_verifiable")], status="capture_expired")
     response = decide(seller, built.request_id, [entry("i1")])
     assert response["statusCode"] == 409
     assert error_code(response) == "invalid_state"

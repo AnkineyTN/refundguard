@@ -98,7 +98,7 @@ Mọi endpoint trừ đăng ký và đăng nhập cần cookie `tk_seller`. Shop
 | 12 | `GET /api/seller/orders` | — | 200 `OrderList` | — |
 | 13 | `GET /api/seller/requests?label=&status=&order_code=` | — | 200 `RequestList` | — |
 | 14 | `GET /api/seller/requests/{request_id}` | — | 200 `RequestDetail` | `not_found` |
-| 15 | `POST /api/seller/requests/{request_id}/decision` | `DecisionRequest` | 200 `RequestDetail` | `invalid_state` khi `status` không phải `ready`, `needs_human` hoặc (P1) `awaiting_extra` |
+| 15 | `POST /api/seller/requests/{request_id}/decision` | `DecisionRequest` | 200 `RequestDetail` | `invalid_state` khi `status` không phải `ready`, `needs_human`, (P1) `awaiting_extra`, hoặc (F1) `capture_expired` mà yêu cầu đã có kết luận (ít nhất một món có `verdict`). `capturing`, `assessing`, `reopened` và `capture_expired` chưa có kết luận vẫn `invalid_state` |
 | 16 | `POST /api/seller/requests/{request_id}/reopen` | — | 200 `RequestDetail` | `invalid_state` (đã mở lại) |
 | 17 | `DELETE /api/seller/requests/{request_id}/frames` | — | 200 `RequestDetail` (`frames_deleted: true`) | — |
 | 28 | `PATCH /api/seller/products/{product_id}` | `ProductUpdateRequest` | 200 `Product` | `product_not_found`, `product_in_use`, `validation_failed` |

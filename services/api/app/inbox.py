@@ -59,6 +59,7 @@ from app.schemas.generated import (
 MAX_LISTED_REQUESTS = 500  # the inbox is not paged: the newest 500 requests that match
 _DECIDE_ROUNDS = 3  # (P1) tries of a decision on an `awaiting_extra` request that keeps losing to another writer
 _DECIDABLE = ("ready", "needs_human")
+_EXPIRED = RequestStatus.capture_expired.value
 _GROUP_C = "not_verifiable"
 _MAX_REFERENCE_IMAGES = 3
 
@@ -181,6 +182,18 @@ def _sort_rank(status: str, label: str | None) -> int:
         # (P1) It already has the label of the first assessment: it sorts by that, like a `ready` request.
         return _SORT_LABEL_BASE + _LABEL_RANK[label]
     return _SORT_OTHER_STATUS.get(status, _SORT_LABEL_BASE + len(_LABEL_RANK))
+
+
+def _has_verdict(row: Mapping[str, Any]) -> bool:
+    """Whether the assessment wrote a verdict for at least one line (a group (c) line never has one)."""
+    return any(item.get("verdict") for item in row.get("items", []))
+
+
+def _plain_decidable(row: Mapping[str, Any]) -> bool:
+    """(F1) The statuses in which a decision is written with one conditional update: `ready`, `needs_human`, and a
+    request whose capture ran out (`capture_expired`) but that already holds a verdict. The seller decides on what
+    the buyer captured (AGENTS.md rule 11); a request with no verdict at all is reopened, not decided."""
+    return row["status"] in _DECIDABLE or (row["status"] == _EXPIRED and _has_verdict(row))
 
 
 def _decision_value(item: Mapping[str, Any]) -> SellerDecision | None:
@@ -531,7 +544,7 @@ def decide(shop_id: str, request_id: str, body: DecisionRequest) -> RequestDetai
     """Endpoint 15: record the seller's decision for each item in the body.
 
     `400 validation_failed` for an `item_id` that repeats or is not in the request; `409 invalid_state` unless the
-    request is `ready` or `needs_human`. All decisions are one `SET items[n].decision, ...` in a single UpdateItem,
+    request is `ready` or `needs_human`, or (F1) `capture_expired` with a verdict, or `awaiting_extra` (below). All decisions are one `SET items[n].decision, ...` in a single UpdateItem,
     conditional on the status and on each position still holding its `item_id`: they are written together or not at
     all, items left out of the body keep their decision, and a request that was reopened a moment ago is not changed.
 
@@ -556,7 +569,7 @@ def decide(shop_id: str, request_id: str, body: DecisionRequest) -> RequestDetai
         raise validation_failed(problems)
     # (P1) By the row, not by the switch: a phase that already began (`extra_deadline_at` is set) always ends.
     awaiting = row["status"] == RequestStatus.awaiting_extra.value and bool(row.get("extra_deadline_at"))
-    if row["status"] not in _DECIDABLE and not awaiting:
+    if not _plain_decidable(row) and not awaiting:
         raise invalid_state("Yêu cầu này chưa có kết luận để quyết định. Bạn quay lại khi kết luận đã sẵn sàng.")
 
     started_at = mailer.monotonic()
@@ -672,7 +685,7 @@ def _decide_while_awaiting(
             continue
         extra_beat.after_end(plan)
         return row, set(opened), email
-    if row["status"] in _DECIDABLE:  # the phase ended meanwhile and the request is `ready` again: a plain decision
+    if _plain_decidable(row):  # the phase ended meanwhile and the request is `ready` again: a plain decision
         opened_plain, email = _write_decisions(shop_id, request_id, row, sets, values, conditions, wanted, plan_email)
         return row, opened_plain, email
     raise invalid_state("Yêu cầu này vừa thay đổi trạng thái. Bạn tải lại trang rồi thử lại.")
@@ -734,8 +747,14 @@ def _write_decisions(
         unlock = _unlock_update(shop_id, request_id, row["order_code"], opened)
         email = plan_email(row)
         names = {"#d": "decision", "#s": "status", "#it": "items", **email.names}
-        expression_values = {**values, **email.values, ":ready": _DECIDABLE[0], ":human": _DECIDABLE[1]}
-        condition = " AND ".join(["#s IN (:ready, :human)", *conditions, *email.conditions])
+        expression_values = {
+            **values,
+            **email.values,
+            ":ready": _DECIDABLE[0],
+            ":human": _DECIDABLE[1],
+            ":expired": _EXPIRED,
+        }
+        condition = " AND ".join(["#s IN (:ready, :human, :expired)", *conditions, *email.conditions])
         update_expression = "SET " + ", ".join([*sets, *email.sets])
         try:
             if unlock is None:
@@ -767,7 +786,7 @@ def _write_decisions(
             if code not in ("ConditionalCheckFailedException", "TransactionCanceledException"):
                 raise
             row = _load(shop_id, request_id)
-            if row["status"] not in _DECIDABLE:
+            if not _plain_decidable(row):
                 raise invalid_state("Yêu cầu này vừa thay đổi trạng thái. Bạn tải lại trang rồi thử lại.") from None
             continue
         return set(opened), email

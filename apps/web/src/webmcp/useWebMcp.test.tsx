@@ -294,6 +294,25 @@ describe("set_decision always asks the seller", () => {
     expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
   });
 
+  it("a capture that ran out after the verdict (F1): the dialog opens like for a ready request", async () => {
+    getState().requests[REQUEST_ID]!.status = "capture_expired";
+    const { start } = await mountWithTools();
+    const pending = start("set_decision", input);
+    const d = await dialog();
+    await userEvent.click(within(d).getByRole("button", { name: "Hủy" }));
+    await pending;
+  });
+
+  it("a capture that ran out with no verdict (F1): an error, no dialog", async () => {
+    const stored = getState().requests[REQUEST_ID]!;
+    stored.status = "capture_expired";
+    for (const item of stored.items) item.verdict = null;
+    const { call } = await mountWithTools();
+    const res = await call("set_decision", input);
+    expect(res.error).toBe("invalid_state");
+    expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
+  });
+
   it("has no parameter that skips the dialog: a `confirm: true` passed anyway changes nothing", async () => {
     const { tools, start } = await mountWithTools();
     const fetchSpy = vi.spyOn(globalThis, "fetch");

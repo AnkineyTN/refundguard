@@ -32,11 +32,25 @@ export function DecisionPanel({
 }) {
   if (status === "assessing") return <Alert tone="info">Đang thẩm định… trang tự cập nhật.</Alert>;
   if (status === "capturing") return <Alert tone="info">Người mua đang chụp.</Alert>;
+  // (F1) A capture that ran out after the verdict is written still has a conclusion: the seller decides on what was captured.
+  // One that ran out with none has nothing to decide on: the seller reopens it.
+  if (status === "capture_expired" && !item.verdict) {
+    return (
+      <Alert tone="info" data-testid="no-verdict-note">
+        Người mua chưa chụp xong nên chưa có kết luận. Bạn có thể mở lại yêu cầu để người mua chụp lại.
+      </Alert>
+    );
+  }
   // (P1) awaiting_extra already has the first verdict, so the seller can decide now (AGENTS rule 11).
-  if (status !== "ready" && status !== "needs_human" && status !== "awaiting_extra") return null;
+  if (status !== "ready" && status !== "needs_human" && status !== "awaiting_extra" && status !== "capture_expired") return null;
   return (
     <div className="flex flex-col gap-3" data-testid={`decision-panel-${item.item_id}`}>
       {status === "needs_human" && <Alert tone="warning">Thẩm định tự động không xong. Bạn xem ảnh và tự quyết định.</Alert>}
+      {status === "capture_expired" && (
+        <p className="text-xs font-medium text-amber-700 dark:text-amber-400" data-testid="expired-note">
+          Người mua chưa chụp xong. Bạn vẫn quyết định được dựa trên các nhịp đã chụp.
+        </p>
+      )}
       {status === "awaiting_extra" && (
         <p className="text-xs font-medium text-amber-700 dark:text-amber-400" data-testid="extra-cancel-note">
           Quyết định bây giờ sẽ hủy nhịp chụp thêm

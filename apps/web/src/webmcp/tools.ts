@@ -1,4 +1,4 @@
-import type { DecisionItem, OrderCreateRequest, RequestLabel, RequestStatus, SellerDecision } from "@refundguard/contracts/types";
+import type { DecisionItem, OrderCreateRequest, RequestDetail, RequestLabel, RequestStatus, SellerDecision } from "@refundguard/contracts/types";
 import type { QueryClient } from "@tanstack/react-query";
 import { ApiError, errorMessageVi } from "@/api/errors";
 import { api } from "@/api/http";
@@ -32,6 +32,8 @@ const LABELS = Object.keys(LABEL_VI) as RequestLabel[];
 const DECISIONS = Object.keys(DECISION_VI) as SellerDecision[];
 /** Statuses in which endpoint 15 accepts a decision (same as DecisionPanel). */
 const DECIDABLE: RequestStatus[] = ["ready", "needs_human", "awaiting_extra"];
+/** (F1) Also a capture that ran out after the verdict was written: the seller decides on what was captured. */
+const canDecide = (d: RequestDetail): boolean => DECIDABLE.includes(d.status) || (d.status === "capture_expired" && d.items.some((i) => i.verdict !== null));
 
 const CONFIRM_NOTE = "Trang sẽ hỏi người bán xác nhận trước khi gửi.";
 const REOPEN_NOTE = "Sản phẩm này sẽ được mở lại để người mua gửi yêu cầu mới và chụp lại.";
@@ -209,7 +211,7 @@ export function createTools(deps: ToolDeps): WebMcpTool[] {
           if (seen.has(it.item_id)) throw new InputError(`item_id ${it.item_id} bị lặp lại.`);
           seen.add(it.item_id);
         }
-        if (!DECIDABLE.includes(detail.status)) {
+        if (!canDecide(detail)) {
           return { error: "invalid_state", message_vi: `Yêu cầu đang ở trạng thái "${REQUEST_STATUS_VI[detail.status]}", chưa quyết định được.` };
         }
 

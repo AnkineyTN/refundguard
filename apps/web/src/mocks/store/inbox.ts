@@ -208,12 +208,14 @@ export function requestDetail(state: MockState, ctx: Ctx, shopId: string, reques
 }
 
 /**
- * Endpoint 15: decisions for one or more items; items not listed keep theirs. Needs a verdict (ready) or
- * needs_human. A repeated or unknown item_id is 400 validation_failed.
+ * Endpoint 15: decisions for one or more items; items not listed keep theirs. Needs a verdict (ready),
+ * needs_human, awaiting_extra, or capture_expired with a verdict (F1). A repeated or unknown item_id is 400 validation_failed.
  */
 export function decide(state: MockState, ctx: Ctx, shopId: string, requestId: string, body: DecisionRequest): RequestDetail {
   const r = own(state, shopId, requestId);
-  if (r.status !== "ready" && r.status !== "needs_human" && r.status !== "awaiting_extra") throw new MockError(409, "invalid_state", "Yêu cầu chưa có kết luận để quyết định.");
+  // (F1) A capture that ran out after the verdict still has a conclusion to decide on (same rule as `_plain_decidable` of the API).
+  const expiredWithVerdict = r.status === "capture_expired" && r.items.some((i) => i.verdict !== null);
+  if (r.status !== "ready" && r.status !== "needs_human" && r.status !== "awaiting_extra" && !expiredWithVerdict) throw new MockError(409, "invalid_state", "Yêu cầu chưa có kết luận để quyết định.");
   const ids = body.items.map((d) => d.item_id);
   const bad = body.items.findIndex((d, n) => ids.indexOf(d.item_id) !== n || !r.items.some((i) => i.item_id === d.item_id));
   if (bad >= 0) {
