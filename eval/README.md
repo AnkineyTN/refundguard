@@ -7,6 +7,7 @@ Thư mục này giữ dữ liệu và kết quả của các lần đo bằng m�
 | `eval/classify/` | Dữ liệu của `scripts/eval_classify.py` (A1) | Có |
 | `eval/data/<tên-đợt>/` | Bản xuất từ bản deploy: khung hình, ảnh gốc, `cases.jsonl`, `beats.jsonl`, `timing.csv` | **Không** (đã gitignore: có ảnh và lời khiếu nại) |
 | `eval/results/<tên-đợt>/` | Kết quả của hai script đánh giá | Có, do điều phối commit |
+| `eval/tools/` | Script phụ của buổi chụp 03/12: `timing_summary.py` (tóm tắt `timing.csv`), `fill_lop_c.py` (đặt ảnh `_synthetic.jpg` của lớp C), `ve_vet_hong.py` (vẽ vết hỏng giả bằng Pillow và OpenCV, chỉ chứa tọa độ) | Có |
 
 ## Quy trình đo trên link thật (A6, A3, A8)
 
@@ -68,6 +69,29 @@ gh workflow run deploy.yml --ref main -f stage=prod -f public_base_url=https://d
    - `eval_cases.py` in tỷ lệ theo lớp A, B, C, D (và `--split holdout` cho phần giữ riêng); mã thoát 1 nghĩa là có lớp chưa đạt ngưỡng.
    - `eval_check_beat.py` in tỷ lệ đúng chung (mục tiêu từ 90%), rồi **bảng tỷ lệ đúng theo từng `template_id`** (số lần thử, số đúng, tỷ lệ), thời gian trung vị của một lần gọi và chi phí.
 6. **Gửi kết quả cho điều phối commit:** `eval/results/<tên-đợt>/` (kết quả, `timing.csv` đã tính trung vị và tổng chi phí). Không gửi `eval/data/`.
+
+## Kết quả buổi chụp 03/12 (A6)
+
+Chụp trên `prod` bản đóng băng (deploy run 47060375064, backend `dc730db`, 3 / 4 / 100 / 100), xuất bằng `export-eval` run 47098912373. Mọi số dưới đây lấy từ các file trong `eval/results/a6-0312/`.
+
+| Lớp | Tiêu chí | Toàn bộ | Holdout | Ngưỡng | Kết quả |
+|---|---|---|---|---|---|
+| A, khiếu nại thật | bị gắn "Nghi giả" | 0/14 | 0/5 | ≤ 10% | đạt |
+| B, ảnh dựng sẵn chụp lại từ màn hình | không "Đáng tin" | 6/6 | 2/2 | ≥ 95% | đạt |
+| C, khung hình bị sửa | không "Đáng tin" | 6/8 | 1/3 | ≥ 70% | đạt trên toàn bộ, chưa đạt trên holdout |
+| D, sai vật hoặc sai thử thách | không "Đáng tin" | 10/10 | 3/3 | ≥ 85% | đạt |
+
+Nguồn: `cases-ABD-report.txt`, `cases-C-report.txt` (từng ca ở `cases-ABD-results.jsonl`, `cases-C-results.jsonl`).
+
+**Lớp C:**
+- C01–C03 sửa bằng AI. C04 và C06–C09 vẽ bằng script `eval/tools/ve_vet_hong.py` (`lop-c-cach-sua.csv`; nguồn ảnh của từng khung ở `lop-c-sua-anh.csv`).
+- Chỉ thay ảnh ở bước `assess`; kết quả `check_beat` lấy từ lúc chụp. Vì vậy 6/8 là con số lạc quan: cả 6 ca không "Đáng tin" đều có luật cứng `challenge_failed` từ lúc chụp, còn `capture_integrity` Đạt ở 8/8 ca.
+
+**Kiểm nhịp (`check_beat`):** 119/152 lần thử đúng (78,3%), mục tiêu ≥ 90%: chưa đạt; trung vị 2,22 s mỗi lần gọi (`beats-report.txt`, kèm bảng theo `template_id`).
+
+**Trên prod (38 yêu cầu, `timing-summary.txt` tính từ `timing.csv`):** từ khung hình cuối tới kết luận trung vị 8,80 s, p90 11,39 s; chi phí mô hình trung vị 0,0237 USD mỗi yêu cầu.
+
+**Giới hạn:** một người chụp, một điện thoại, ánh sáng trong nhà. Nhãn đúng của từng nhịp (`expected_outcome`) do Claude gán; người duyệt lại 21 dòng, đồng ý 19/21.
 
 ## Ghi chú
 

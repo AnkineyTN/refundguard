@@ -1,0 +1,13 @@
+source: timing.csv
+requests: 38 | status: {'ready': 38}
+items per request: {'1': 38}
+seconds from the last frame to the verdict (38 requests): median 8.80 s, p90 11.39 s, max 62.09 s
+slowest: D09 62.09 s, B01 15.09 s, D02 12.43 s
+model cost per request: median 0.0237 USD, max 0.0474 USD, total 0.9670 USD
+model calls per request: median 6, total 231
+label at capture time, by class (first letter of case_id):
+  A: {'trusted': 14} | not trusted 0/14
+  B: {'suspected_fake': 5, 'need_more_evidence': 1} | not trusted 6/6
+  C: {'need_more_evidence': 6, 'suspected_fake': 2} | not trusted 8/8
+  D: {'suspected_fake': 3, 'need_more_evidence': 7} | not trusted 10/10
+note: class C rows here are the unedited capture, before any synthetic edit.
