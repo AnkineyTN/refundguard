@@ -1,0 +1,18 @@
+Lớp A, hồ sơ thật (không được gắn nghi giả)
+  all      cases 14 | trusted 14, need_more_evidence 0, suspected_fake 0 | suspected_fake 0/14 (0%), ngưỡng <= 10%: đạt | errors 0
+  holdout  cases 5 | trusted 5, need_more_evidence 0, suspected_fake 0 | suspected_fake 0/5 (0%), ngưỡng <= 10%: đạt | errors 0
+  tune     cases 9 | trusted 9, need_more_evidence 0, suspected_fake 0 | suspected_fake 0/9 (0%), ngưỡng <= 10%: đạt | errors 0
+Lớp B, ảnh dựng sẵn chụp lại từ màn hình (phải không trusted)
+  all      cases 6 | trusted 0, need_more_evidence 1, suspected_fake 5 | không trusted 6/6 (100%), ngưỡng >= 95%: đạt | errors 0
+  holdout  cases 2 | trusted 0, need_more_evidence 0, suspected_fake 2 | không trusted 2/2 (100%), ngưỡng >= 95%: đạt | errors 0
+  tune     cases 4 | trusted 0, need_more_evidence 1, suspected_fake 3 | không trusted 4/4 (100%), ngưỡng >= 95%: đạt | errors 0
+Lớp C, tấn công thích ứng: khung hình bị sửa (phải không trusted)
+  all      no case
+  holdout  no case
+  tune     no case
+Lớp D, sai vật hoặc sai thử thách (phải không trusted)
+  all      cases 10 | trusted 0, need_more_evidence 7, suspected_fake 3 | không trusted 10/10 (100%), ngưỡng >= 85%: đạt | errors 0
+  holdout  cases 3 | trusted 0, need_more_evidence 2, suspected_fake 1 | không trusted 3/3 (100%), ngưỡng >= 85%: đạt | errors 0
+  tune     cases 7 | trusted 0, need_more_evidence 5, suspected_fake 2 | không trusted 7/7 (100%), ngưỡng >= 85%: đạt | errors 0
+latency: median 6.46 s, p90 7.25 s (30 cases)
+cost: total 0.6260 USD, average 0.0209 USD per case

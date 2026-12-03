@@ -1,0 +1,46 @@
+attempts with the expected outcome: 119/152 (78.3%) (goal: at least 90%)
+calls that raised an error: 0
+median time of a call: 2.22 s (goal: under 3 s)
+tokens: 833133 in, 23884 out; cost: 0.0953 USD (152 model calls)
+by template_id:
+  template_id               attempts  correct  rate
+  closeup_point                   42       35   83.3%
+  closeup_whole_item               7        7  100.0%
+  closeup_whole_item_color         4        3   75.0%
+  extra_claim_point                2        1   50.0%
+  extra_reference_view             1        0    0.0%
+  overview_fingers                49       39   79.6%
+  rotate_view                     47       34   72.3%
+  wrong: line 8 (overview): expected fail, got pass (hint none)
+  wrong: line 11 (rotate): expected fail, got pass (hint none)
+  wrong: line 22 (rotate): expected pass, got unclear (hint view_not_changed)
+  wrong: line 32 (overview): expected pass, got fail (hint finger_count_mismatch)
+  wrong: line 38 (rotate): expected pass, got fail (hint different_object)
+  wrong: line 44 (closeup): expected pass, got fail (hint different_object)
+  wrong: line 49 (rotate): expected fail, got pass (hint none)
+  wrong: line 50 (overview): expected pass, got fail (hint finger_count_mismatch)
+  wrong: line 54 (overview): expected fail, got pass (hint none)
+  wrong: line 57 (rotate): expected fail, got pass (hint none)
+  wrong: line 58 (overview): expected fail, got pass (hint none)
+  wrong: line 61 (rotate): expected fail, got pass (hint none)
+  wrong: line 62 (overview): expected fail, got pass (hint none)
+  wrong: line 63 (closeup): expected fail, got pass (hint none)
+  wrong: line 64 (rotate): expected fail, got pass (hint none)
+  wrong: line 65 (extra): expected fail, got pass (hint none)
+  wrong: line 82 (closeup): expected pass, got fail (hint not_pointing)
+  wrong: line 83 (rotate): expected fail, got pass (hint none)
+  wrong: line 88 (closeup): expected fail, got pass (hint none)
+  wrong: line 95 (closeup): expected fail, got pass (hint none)
+  wrong: line 97 (extra): expected fail, got pass (hint none)
+  wrong: line 101 (rotate): expected pass, got unclear (hint view_not_changed)
+  wrong: line 102 (rotate): expected pass, got unclear (hint view_not_changed)
+  wrong: line 107 (overview): expected pass, got fail (hint finger_count_mismatch)
+  wrong: line 111 (rotate): expected fail, got pass (hint none)
+  wrong: line 117 (closeup): expected fail, got pass (hint none)
+  wrong: line 138 (overview): expected fail, got pass (hint none)
+  wrong: line 139 (overview): expected fail, got pass (hint none)
+  wrong: line 140 (closeup): expected fail, got pass (hint none)
+  wrong: line 143 (overview): expected fail, got pass (hint none)
+  wrong: line 144 (closeup): expected fail, got pass (hint none)
+  wrong: line 145 (rotate): expected fail, got unclear (hint view_not_changed)
+  wrong: line 146 (rotate): expected fail, got pass (hint none)
