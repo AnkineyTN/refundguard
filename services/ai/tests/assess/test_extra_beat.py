@@ -25,6 +25,7 @@ from tests.assess.helpers import (
     fail_beat,
     make_input,
     observations,
+    observed,
     run_assess,
     schema_errors,
 )
@@ -90,7 +91,7 @@ def test_the_prompt_tells_the_model_what_the_extra_photo_is() -> None:
 def test_four_beats_give_the_same_score_and_version_when_all_pass() -> None:
     plain, _c, _r = verdict_of()
     with_extra, _c2, _r2 = verdict_of(add_extra_beat())
-    assert with_extra.scoring_version == plain.scoring_version == SCORING_VERSION == "scoring-v4"
+    assert with_extra.scoring_version == plain.scoring_version == SCORING_VERSION == "scoring-v5"
     assert with_extra.trust_score == plain.trust_score
     assert [s.weight_pct for s in with_extra.signals] == [WEIGHTS_PCT[s.key] for s in with_extra.signals]
     assert status_of(with_extra, SignalKey.challenge_compliance) is SignalStatus.pass_
@@ -171,3 +172,24 @@ def test_two_beats_with_the_role_extra_are_bad_input() -> None:
     with pytest.raises(AssessError) as raised:
         run_assess(make_input(add_extra_beat(), as_extra))
     assert raised.value.code is AiErrorCode.bad_input
+
+
+# F11: a failed claim_match is suspected_fake only after the extra beat ---------------------------------------------
+
+
+def test_f11_a_failed_claim_match_after_the_extra_beat_is_suspected_fake() -> None:
+    """The whole-complaint case: the extra beat is on the item and the model still does not see the damage."""
+    contradicted = observations(claim_match=observed("no", "Miệng bình nguyên vẹn.", [("closeup", "B1")]))
+    verdict, _, _ = run_assess(make_input(add_extra_beat()), contradicted)
+    assert status_of(verdict, SignalKey.claim_match) is SignalStatus.fail
+    assert verdict.hard_rules == []
+    assert verdict.label is VerdictLabel.suspected_fake
+    assert verdict.suggested_action.value == "human_review"
+    assert schema_errors(verdict) == []
+
+
+def test_f11_a_failed_extra_beat_challenge_keeps_the_failed_claim_at_need_more_evidence() -> None:
+    contradicted = observations(claim_match=observed("no", "Miệng bình nguyên vẹn.", [("closeup", "B1")]))
+    verdict, _, _ = run_assess(make_input(add_extra_beat(), fail_beat("extra")), contradicted)
+    assert [rule.code for rule in verdict.hard_rules] == [HardRuleCode.challenge_failed]
+    assert verdict.label is VerdictLabel.need_more_evidence
