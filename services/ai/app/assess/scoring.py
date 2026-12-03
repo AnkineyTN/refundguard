@@ -1,6 +1,6 @@
 """Score, label and suggested action: pure functions of the signal statuses and the hard rules.
 
-The numbers here are the ones written in ``docs/contracts/ai.md`` section 6 (``scoring-v3``). Change a number
+The numbers here are the ones written in ``docs/contracts/ai.md`` section 6 (``scoring-v4``). Change a number
 and the version together, and update the document in the same change.
 """
 
@@ -10,7 +10,7 @@ from collections.abc import Mapping
 
 from app.schemas.generated import HardRuleCode, SignalKey, SignalStatus, SuggestedAction, VerdictLabel
 
-SCORING_VERSION = "scoring-v3"
+SCORING_VERSION = "scoring-v4"
 
 WEIGHTS_PCT: Mapping[SignalKey, int] = {
     SignalKey.challenge_compliance: 25,
@@ -71,6 +71,7 @@ def decide_label(
     *,
     wrong_item: bool = False,
     has_frames: bool = True,
+    claim_must_pass: bool = True,
 ) -> VerdictLabel:
     """Label from the score and the hard rules; the model has no say.
 
@@ -79,17 +80,29 @@ def decide_label(
     - ``virtual_camera``: ``suspected_fake``, whatever the score.
     - no captured frame at all: at most ``need_more_evidence``. Having no photo is not evidence of a fake.
     - score below 45: ``suspected_fake``.
+    - ``claim_match`` is ``fail`` (group (a) or (b)): ``suspected_fake``. The spot of the complaint was seen clearly
+      and does not show what the buyer says, which is evidence against the complaint, not a missing proof. It comes
+      before the rules that only lower the label to ``need_more_evidence``, so they do not hide it.
     - ``challenge_failed``, ``screen_detected`` or ``duplicate_unit``, or any failed signal, or score below 80: ``need_more_evidence``.
     - group (b) (``wrong_item``) with ``reference_match`` other than ``pass``: at most ``need_more_evidence``.
       The reference photo is the only own evidence for a wrong-item complaint and a color is easily "unclear"
       under bad light, so that is not enough for ``trusted``. The score is not changed by this rule.
+    - group (a) or (b) with ``claim_match`` other than ``pass`` (``unclear`` or missing): at most ``need_more_evidence``,
+      so that the extra beat ``extra_claim_point`` can be offered. Four passing signals only prove a real object filmed
+      live, not the claim (prod 03/12: an intact glass, claim "chipped rim", labelled ``trusted`` with 83).
     - otherwise ``trusted``.
+
+    ``claim_must_pass`` is true for items of group (a) and (b), the only groups ``assess`` runs on. Pass false for any
+    other item and the two ``claim_match`` rules do not apply. The score is not changed by these rules.
     """
     if hard_rules & FORCES_SUSPECTED:
         return VerdictLabel.suspected_fake
     if not has_frames:
         return VerdictLabel.need_more_evidence
     if score < NEED_MORE_EVIDENCE_MIN_SCORE:
+        return VerdictLabel.suspected_fake
+    claim = statuses.get(SignalKey.claim_match)
+    if claim_must_pass and claim == SignalStatus.fail:
         return VerdictLabel.suspected_fake
     if hard_rules & BLOCKS_TRUSTED:
         return VerdictLabel.need_more_evidence
@@ -98,6 +111,8 @@ def decide_label(
     if score < TRUSTED_MIN_SCORE:
         return VerdictLabel.need_more_evidence
     if wrong_item and statuses.get(SignalKey.reference_match) != SignalStatus.pass_:
+        return VerdictLabel.need_more_evidence
+    if claim_must_pass and claim != SignalStatus.pass_:
         return VerdictLabel.need_more_evidence
     return VerdictLabel.trusted
 

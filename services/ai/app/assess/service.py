@@ -46,6 +46,9 @@ NO_MODEL_SUMMARY = "Mô hình không mô tả thêm về ảnh chụp."
 MAX_SUMMARY_CHARS = 400
 MAX_DAMAGE_CHARS = 300
 
+CLAIM_MUST_PASS_GROUPS = frozenset({ComplaintGroup.physical_damage, ComplaintGroup.wrong_item})
+"""Groups whose label needs ``claim_match``: ``trusted`` needs ``pass`` and ``fail`` is ``suspected_fake`` (F8)."""
+
 HARD_RULE_MESSAGES: dict[HardRuleCode, str] = {
     HardRuleCode.challenge_failed: "Có nhịp thử thách không đạt sau cả hai lần chụp.",
     HardRuleCode.virtual_camera: "Nhãn camera thuộc phần mềm camera ảo.",
@@ -146,7 +149,14 @@ def _build_verdict(
 
     statuses = {signal.key: signal.status for signal in signals}
     score = trust_score(statuses)
-    label = decide_label(score, statuses, frozenset(codes), wrong_item=is_wrong_item, has_frames=captured > 0)
+    label = decide_label(
+        score,
+        statuses,
+        frozenset(codes),
+        wrong_item=is_wrong_item,
+        has_frames=captured > 0,
+        claim_must_pass=assess_input.group in CLAIM_MUST_PASS_GROUPS,
+    )
 
     if observations is not None:
         summary = limit_sentences(observations.summary_vi, max_chars=MAX_SUMMARY_CHARS) or NO_MODEL_SUMMARY

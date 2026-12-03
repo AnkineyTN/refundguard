@@ -579,6 +579,100 @@ def test_the_prompt_tells_the_model_to_answer_about_the_named_item_only() -> Non
     assert "the same single physical object" in call.user_text
 
 
+# ---------------------------------------------------------------- F8: never trusted without the claim proven
+
+
+def _question(client: Any, key: str) -> str:
+    questions = client.calls[0].user_text.split("Questions:")[1]
+    return next(line for line in questions.splitlines() if line.startswith(f"- {key}:"))
+
+
+def test_f8_intact_glass_with_a_chipped_claim_is_not_trusted_even_when_the_model_is_unsure() -> None:
+    """Prod 03/12: four signals pass, claim_match and damage_consistency unclear: was "trusted", score 83."""
+    unsure = observations(claim_match=observed("unclear"), damage_consistency=observed("unclear"))
+    verdict, _, _ = run_assess(make_input(), unsure)
+    assert signal(verdict, SignalKey.claim_match).status == SignalStatus.unclear
+    assert signal(verdict, SignalKey.damage_consistency).status == SignalStatus.unclear
+    assert verdict.trust_score == 83
+    assert verdict.label == VerdictLabel.need_more_evidence
+    assert verdict.suggested_action.value == "request_more_evidence"
+    assert schema_errors(verdict) == []
+
+
+def test_f8_only_claim_match_unclear_is_not_trusted() -> None:
+    verdict, _, _ = run_assess(make_input(), observations(claim_match=observed("unclear")))
+    assert verdict.trust_score == 90
+    assert verdict.label == VerdictLabel.need_more_evidence
+    assert verdict.suggested_action.value == "request_more_evidence"
+
+
+def test_f8_a_failed_claim_match_is_suspected_fake_in_group_a_and_group_b() -> None:
+    contradicted = observations(
+        claim_match=observed("no", "Miệng ly nguyên vẹn, không có vết mẻ.", [("closeup", "B1")])
+    )
+    group_a, _, _ = run_assess(make_input(), contradicted)
+    assert signal(group_a, SignalKey.claim_match).status == SignalStatus.fail
+    assert group_a.trust_score == 80
+    assert group_a.label == VerdictLabel.suspected_fake
+    assert group_a.suggested_action.value == "human_review"
+    assert schema_errors(group_a) == []
+
+    contradicted_b = observations(
+        reference_match=observed("no", "Màu đĩa nhạt hơn ảnh gốc.", [("reference_1", "B2")]),
+        claim_match=observed("no", "Màu đĩa không khác như người mua nói.", [("closeup", "B2")]),
+    )
+    group_b_verdict, _, _ = run_assess(make_input(group_b("color")), contradicted_b)
+    assert signal(group_b_verdict, SignalKey.claim_match).status == SignalStatus.fail
+    assert group_b_verdict.label == VerdictLabel.suspected_fake
+    assert group_b_verdict.suggested_action.value == "human_review"
+    assert schema_errors(group_b_verdict) == []
+
+
+def test_f8_real_damage_with_every_signal_passing_is_still_trusted() -> None:
+    verdict_a, _, _ = run_assess(make_input(), observations())
+    assert verdict_a.label == VerdictLabel.trusted
+    assert verdict_a.suggested_action.value == "refund"
+    verdict_b, _, _ = run_assess(make_input(group_b("color")), b_yes)
+    assert signal(verdict_b, SignalKey.reference_match).status == SignalStatus.pass_
+    assert signal(verdict_b, SignalKey.claim_match).status == SignalStatus.pass_
+    assert verdict_b.label == VerdictLabel.trusted
+
+
+def test_f8_a_failed_claim_does_not_hide_a_virtual_camera_or_a_missing_frame() -> None:
+    contradicted = observations(claim_match=observed("no", "Không khớp."))
+    camera, _, _ = run_assess(make_input(set_meta(camera_label="OBS Virtual Camera")), contradicted)
+    assert camera.label == VerdictLabel.suspected_fake
+    no_frame, _, _ = run_assess(make_input(_all_late), contradicted)
+    assert signal(no_frame, SignalKey.claim_match).status == SignalStatus.unclear
+    assert no_frame.label == VerdictLabel.need_more_evidence
+
+
+def test_f8_prompt_version_and_the_claim_definition() -> None:
+    assert PROMPT_VERSION == "assess-v6"
+    _, client, _ = run_assess(make_input())
+    claim = _question(client, "claim_match")
+    assert "no = " in claim and "clearly visible and in focus in at least one captured photo" in claim
+    assert "unclear = only when" in claim and "in every captured photo" in claim
+    assert "Ignore the other parts of the item" in claim
+    assert "not a reason for unclear" in claim
+
+
+def test_f8_prompt_damage_definition_looks_only_at_the_complained_spot() -> None:
+    _, client, _ = run_assess(make_input())
+    damage = _question(client, "damage_consistency")
+    assert "only at the spot the buyer complains about" in damage
+    assert "in every captured photo" in damage
+    assert "Ignore the other parts of the item" in damage
+    assert "not a reason for unclear" in damage
+
+
+def test_f8_group_b_uses_the_same_claim_definition() -> None:
+    _, client, _ = run_assess(make_input(group_b("color")), b_yes)
+    claim = _question(client, "claim_match")
+    assert "clearly visible and in focus in at least one captured photo" in claim
+    assert "unclear = only when" in claim
+
+
 def _beat(inp: Any, role: str) -> Any:
     return next(b for b in inp.beats if b.role.value == role)
 

@@ -1,6 +1,6 @@
 # Hợp đồng hàm AI
 
-Cập nhật: 02/12/2026 (T03, A7a1, B6a1, D1). Nguồn: `docs/plan.md` mục 3.4, 3.4.1, 3.6, việc A2–A5 và `tasks/P1-design.md` mục A7a, B6a. Schema nằm ở các file `contracts/{ai-envelope,classification,catalog,challenge,beat-check,verdict,extra-beat,assistant,capture-meta,common}.schema.json`. Lớp gọi mô hình xem `llm.md`.
+Cập nhật: 03/12/2026 (F8, T03, A7a1, B6a1, D1). Nguồn: `docs/plan.md` mục 3.4, 3.4.1, 3.6, việc A2–A5 và `tasks/P1-design.md` mục A7a, B6a. Schema nằm ở các file `contracts/{ai-envelope,classification,catalog,challenge,beat-check,verdict,extra-beat,assistant,capture-meta,common}.schema.json`. Lớp gọi mô hình xem `llm.md`.
 
 ## 1. Vai trò
 
@@ -20,10 +20,10 @@ Cập nhật: 02/12/2026 (T03, A7a1, B6a1, D1). Nguồn: `docs/plan.md` mục 3.
 | `extra_beat` (P1) | `AiExtraBeatRequest` (`input`: `ExtraBeatInput` của một món) | `ExtraBeatResult` | Không gọi mô hình |
 | `assistant` (P1) | `AiAssistantRequest` (`input`: `AssistantTurnInput` của một vòng) | `AssistantStep` | `fast` (Haiku 5.5), một lần gọi mỗi vòng |
 
-- **Phiên bản prompt hiện tại** (`prompt_version` lưu kèm mỗi kết quả; lấy từ `PROMPT_VERSION` trong mã, cập nhật 02/12/2026):
+- **Phiên bản prompt hiện tại** (`prompt_version` lưu kèm mỗi kết quả; lấy từ `PROMPT_VERSION` trong mã, cập nhật 03/12/2026):
   - `classify`: `classify-v4` (`services/ai/app/classify/prompt.py`);
   - `check_beat`: `check-beat-v3` (`services/ai/app/check_beat/prompt.py`);
-  - `assess`: `assess-v5` (`services/ai/app/assess/prompt.py`);
+  - `assess`: `assess-v6` (`services/ai/app/assess/prompt.py`);
   - `extra_beat`: không có `prompt_version`, vì chế độ này không gọi mô hình và không có prompt (mục 6a);
   - `assistant`: `assistant-v2` (`services/ai/app/assistant/prompt.py`).
 
@@ -126,13 +126,13 @@ Cập nhật: 02/12/2026 (T03, A7a1, B6a1, D1). Nguồn: `docs/plan.md` mục 3.
   |---|---|---|
   | `challenge_compliance` | Đáp ứng thử thách | Code, từ kết quả các nhịp của món |
   | `same_object` | Cùng một vật giữa các nhịp | Mô hình quan sát |
-  | `damage_consistency` | Vết hỏng nhất quán và hợp lý | Mô hình quan sát |
+  | `damage_consistency` | Vết hỏng nhất quán và hợp lý | Mô hình quan sát, chỉ xét chỗ người mua khiếu nại |
   | `reference_match` | Khớp ảnh gốc | Mô hình quan sát. Nhóm (b) đọc ngược: khác ảnh gốc ở đúng điểm người mua nêu thì ủng hộ khiếu nại |
-  | `claim_match` | Khớp lời khiếu nại | Mô hình quan sát |
+  | `claim_match` | Khớp lời khiếu nại | Mô hình quan sát, chỉ xét chỗ người mua khiếu nại (định nghĩa bên dưới) |
   | `capture_integrity` | Toàn vẹn phiên chụp | Code: lần thử quá giờ, nhãn camera ảo, `hidden_count`, `camera_restarted`, lệch giờ máy và server; cộng quan sát `screen_or_print_visible` |
 
   `status` gồm `pass` | `fail` | `unclear` | `not_applicable`. Tín hiệu `not_applicable` không tính vào điểm.
-- **Điểm** (`scoring_version` = `scoring-v3`): `trust_score` 0–100 là hàm thuần của 6 trạng thái tín hiệu, do `services/ai/app/assess/scoring.py` tính. Các luật cứng chỉ tác động lên nhãn, không lên điểm. Mô hình không cho điểm và không chọn nhãn.
+- **Điểm** (`scoring_version` = `scoring-v4`): `trust_score` 0–100 là hàm thuần của 6 trạng thái tín hiệu, do `services/ai/app/assess/scoring.py` tính. Các luật cứng chỉ tác động lên nhãn, không lên điểm. Mô hình không cho điểm và không chọn nhãn.
 
   | `key` | Trọng số (`weight_pct`) |
   |---|---|
@@ -145,19 +145,24 @@ Cập nhật: 02/12/2026 (T03, A7a1, B6a1, D1). Nguồn: `docs/plan.md` mục 3.
 
   - Mỗi tín hiệu được tính theo tỷ lệ trọng số: `pass` 100%, `unclear` 50%, `fail` 0%. Tín hiệu `not_applicable` bỏ khỏi cả tử số lẫn mẫu số, nên các trọng số còn lại tự quy về 100; `weight_pct` vẫn ghi trọng số công khai của nó.
   - `trust_score` = tổng (trọng số × tỷ lệ) / tổng trọng số của các tín hiệu được tính, làm tròn nửa lên. Không có tín hiệu nào được tính thì điểm là 0.
-  - `challenge_compliance` (code): `pass` khi mọi nhịp của món có ít nhất một lần thử `pass`; ngược lại `fail`. Không có `unclear`. Nhịp bổ sung (P1) là một nhịp của món như mọi nhịp khác: trượt cả 2 lần thì `challenge_compliance` là `fail` và có luật cứng `challenge_failed` (quy tắc 3 của `AGENTS.md`). Công thức điểm không đổi, nên `scoring_version` giữ `scoring-v3`.
+  - `challenge_compliance` (code): `pass` khi mọi nhịp của món có ít nhất một lần thử `pass`; ngược lại `fail`. Không có `unclear`. Nhịp bổ sung (P1) là một nhịp của món như mọi nhịp khác: trượt cả 2 lần thì `challenge_compliance` là `fail` và có luật cứng `challenge_failed` (quy tắc 3 của `AGENTS.md`). Thêm nhịp này không đổi công thức điểm.
   - `capture_integrity` (code): `fail` khi nhãn camera khớp danh sách camera ảo (`VIRTUAL_CAMERA_PATTERNS`, so khớp không phân biệt hoa thường: `obs`, `manycam`, `xsplit`, `splitcam`, `snap camera`, `camo`, `ndi`, `droidcam`, `iriun`, `epoccam`, `vcam`, `mmhmm`, `streamlabs`, `webcamoid`, `v4l2loopback`, `unity video capture`, `virtual cam`, `virtual camera`, `virtual webcam`; mỗi mẫu khớp theo từ nguyên vẹn, nên "Virtual Reality Headset" không khớp), hoặc có dấu hiệu chụp lại màn hình hay ảnh in (quan sát `screen_or_print_visible` của lời gọi `assess`, hoặc của kiểm tra nhịp ở lần thử có khung hình). Còn lại là `unclear` khi có một trong: từ 2 lần thử quá giờ trở lên, tổng `hidden_count` từ 2 trở lên, `camera_restarted`, giờ máy lệch giờ server quá 60 giây (so `beat_shown_at_client` với `issued_at`), lần thử có khung hình mà thiếu `capture_meta`. Không có điều nào thì `pass`.
   - `same_object` là `not_applicable` khi món có đúng 1 ảnh chụp. `damage_consistency` là `not_applicable` với nhóm (b). Không có ảnh chụp nào thì không gọi mô hình: `same_object`, `reference_match`, `claim_match` và (nhóm (a)) `damage_consistency` là `unclear`, với lời giải thích "Chưa có ảnh chụp nào để đối chiếu".
+  - **Định nghĩa `claim_match` và `damage_consistency`** (`assess-v6`). Cả hai chỉ xét **chỗ người mua khiếu nại** (`damage_location_vi` và lời trong `complaint_text`); phần khác của vật bị ngón tay che hay khuất khi nghiêng không phải lý do để trả `unclear`. `claim_match`: `yes` (`pass`) khi hư hỏng hay khác biệt người mua mô tả hiện ở chỗ đó; `no` (`fail`) khi chỗ đó hiện **rõ, nét trong ít nhất một ảnh** mà không có hư hỏng hay khác biệt như mô tả (ví dụ miệng ly nguyên vẹn dù người mua nói mẻ); `unclear` chỉ khi chỗ đó mờ, bị che hoặc nằm ngoài khung ở **mọi** ảnh. `damage_consistency` dùng cùng phạm vi: `unclear` chỉ khi chỗ khiếu nại mờ, bị che hoặc ngoài khung ở mọi ảnh. Định dạng trả lời (`yes`, `no`, `unclear`, cách map sang `pass`, `fail`, `unclear`) không đổi.
   - Nhóm (b) đọc ngược `reference_match`: mô hình trả "giống ảnh gốc ở điểm người mua nêu" (`yes`) thì tín hiệu là `fail`, "khác" (`no`) thì là `pass`. Nhóm (a) đọc xuôi.
   - **Nhãn**, xét theo thứ tự:
     1. Có luật cứng `virtual_camera`: `suspected_fake`.
     2. Không có khung hình nào được chụp: tối đa `need_more_evidence`. Không có ảnh chưa phải căn cứ là giả.
     3. Điểm dưới 45: `suspected_fake`.
-    4. Có luật cứng `challenge_failed`, `screen_detected` hoặc `duplicate_unit`, hoặc có tín hiệu `fail`, hoặc điểm dưới 80: `need_more_evidence`.
-    5. Nhóm (b) mà `reference_match` khác `pass`: tối đa `need_more_evidence`. Ảnh gốc là căn cứ riêng duy nhất cho khiếu nại nhóm (b), và màu dễ ra "chưa rõ" vì ánh sáng, nên chưa đủ để "Đáng tin". Luật này chỉ đổi nhãn, điểm vẫn tính như cũ.
-    6. Còn lại: `trusted`.
+    4. Nhóm (a) hoặc (b) mà `claim_match` là `fail`: `suspected_fake`. Chỗ khiếu nại hiện rõ mà không khớp lời khiếu nại là bằng chứng ngược, không phải thiếu bằng chứng. Luật này đứng sau `virtual_camera`, "không có khung hình nào" và luật điểm dưới 45, nhưng trước mọi luật chỉ hạ xuống `need_more_evidence`, nên luật cứng như `challenge_failed` không che nó.
+    5. Có luật cứng `challenge_failed`, `screen_detected` hoặc `duplicate_unit`, hoặc có tín hiệu `fail` khác, hoặc điểm dưới 80: `need_more_evidence`.
+    6. Nhóm (b) mà `reference_match` khác `pass`: tối đa `need_more_evidence`. Ảnh gốc là căn cứ riêng duy nhất cho khiếu nại nhóm (b), và màu dễ ra "chưa rõ" vì ánh sáng, nên chưa đủ để "Đáng tin". Luật này chỉ đổi nhãn, điểm vẫn tính như cũ.
+    7. Nhóm (a) hoặc (b) mà `claim_match` khác `pass` (`unclear`, hoặc thiếu): tối đa `need_more_evidence`, để nhịp bổ sung `extra_claim_point` (mục 6a) được mời. Bốn tín hiệu `pass` về thử thách, cùng một vật, toàn vẹn và ảnh gốc chỉ chứng minh có vật thật quay trực tiếp, không chứng minh lời khiếu nại. Luật này chỉ đổi nhãn, điểm vẫn tính như cũ.
+    8. Còn lại: `trusted`.
 
-  Vì vậy `trusted` đòi hỏi điểm từ 80, không tín hiệu `fail`, không luật cứng nào, và với nhóm (b) thì `reference_match` là `pass`. `screen_detected` và `duplicate_unit` chặn `trusted` như hai luật kia nhưng không tự đẩy nhãn xuống `suspected_fake`; nhãn đó chỉ do điểm hoặc camera ảo quyết định. `duplicate_unit` không đẩy xuống `suspected_fake` vì quan sát "cùng một vật" của mô hình chưa đủ chắc để kết luận gian lận (người mua có thể chụp nhầm cùng một đơn vị hai lần), nên để người bán xem lại. Luật chỉ bật khi mô hình trả `yes`; `no` hoặc `unclear` thì không bật, và món không có `sibling_*` thì không hỏi mô hình câu này (từ T03 mọi món đều không có). Đổi trọng số, ngưỡng hay luật nhãn thì đổi `scoring_version`.
+  Vì vậy `trusted` đòi hỏi điểm từ 80, không tín hiệu `fail`, không luật cứng nào, `claim_match` là `pass`, và với nhóm (b) thì `reference_match` là `pass`. Hai luật về `claim_match` (bước 4 và 7) chỉ áp cho món nhóm (a) và (b), là hai nhóm mà `assess` chạy; món nhóm khác không đi qua `assess`.
+
+  **Lý do đổi từ `scoring-v3` và `assess-v5` (thẻ F8, prod 03/12):** ly nguyên, khiếu nại "Ly bị mẻ ở miệng ly", ra "Đáng tin" 83. `claim_match` và `damage_consistency` đều `unclear` (mỗi `unclear` chỉ mất nửa trọng số, điểm vẫn 83 ≥ 80), bốn tín hiệu còn lại `pass`. Giờ `unclear` ở `claim_match` thì không bao giờ ra `trusted`, và mô hình trả `no` khi chỗ khiếu nại hiện rõ mà không có hư hỏng. `screen_detected` và `duplicate_unit` chặn `trusted` như hai luật kia nhưng không tự đẩy nhãn xuống `suspected_fake`; nhãn đó chỉ do điểm hoặc camera ảo quyết định. `duplicate_unit` không đẩy xuống `suspected_fake` vì quan sát "cùng một vật" của mô hình chưa đủ chắc để kết luận gian lận (người mua có thể chụp nhầm cùng một đơn vị hai lần), nên để người bán xem lại. Luật chỉ bật khi mô hình trả `yes`; `no` hoặc `unclear` thì không bật, và món không có `sibling_*` thì không hỏi mô hình câu này (từ T03 mọi món đều không có). Đổi trọng số, ngưỡng hay luật nhãn thì đổi `scoring_version`.
 - **Luật cứng (`hard_rules`):**
 
   | `code` | Điều kiện | Tác động |

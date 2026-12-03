@@ -8,7 +8,7 @@ from collections.abc import Sequence
 from app.assess.frames import SelectedImage
 from app.schemas.generated import AssessInput, ComplaintGroup, ImageSlot
 
-PROMPT_VERSION = "assess-v5"
+PROMPT_VERSION = "assess-v6"
 
 SYSTEM = """\
 You help a shop owner look at photos a buyer took with a phone camera during a guided capture session.
@@ -82,9 +82,12 @@ def _questions(assess_input: AssessInput) -> list[str]:
             "as in the reference photos? Ignore the damage itself. yes = same product, no = clearly a different product."
         )
         damage = (
-            "damage_consistency: Is the damage shown in the same place and with the same look in every captured "
-            "photo where it is visible, and does it look like ordinary physical damage in that place? yes = "
-            "consistent and plausible, no = it moves, changes or looks implausible."
+            "damage_consistency: Look only at the spot the buyer complains about (damage_location_vi and "
+            "complaint_text). Is the damage shown in the same place and with the same look in every captured "
+            "photo where that spot is visible, and does it look like ordinary physical damage in that place? yes = "
+            "consistent and plausible, no = it moves, changes or looks implausible, unclear = that spot is blurry, "
+            "covered or out of the frame in every captured photo. Ignore the other parts of the item: a part that a "
+            "finger covers or that tilting hides is not a reason for unclear."
         )
     same_object = (
         "same_object: Looking only at the item named product_name, do all the captured photos show the same single "
@@ -92,8 +95,13 @@ def _questions(assess_input: AssessInput) -> list[str]:
         "one photo. The overview photo may also show other items of the same order; ignore them."
     )
     claim = (
-        "claim_match: Does what the captured photos show about the item named product_name match what the buyer "
-        "says in complaint_text? yes = it matches, no = it contradicts the complaint."
+        "claim_match: Look only at the spot the buyer complains about on the item named product_name (the "
+        "damage_location_vi and the point in complaint_text). Does what the captured photos show at that spot match "
+        "what the buyer says in complaint_text? yes = the damage or difference the buyer describes is visible there. "
+        "no = that spot is clearly visible and in focus in at least one captured photo and it shows no such damage or "
+        "difference (for example the rim is intact although the buyer says it is chipped). unclear = only when that "
+        "spot is blurry, covered or out of the frame in every captured photo. Ignore the other parts of the item: a "
+        "part that a finger covers or that tilting hides is not a reason for unclear."
     )
     screen = (
         "screen_or_print_visible (true or false): Is there a screen bezel, moire pattern, screen glare or the edge of "
