@@ -122,6 +122,8 @@ Trạng thái: `todo`, `doing`, `review`, `changes`, `merged`, `cut`.
 
 **03/12 14:41:** `main` (`7217bca`) sẵn sàng cho deploy đóng băng 3 / 4 / 100 / 100: F4–F12 (`catalog-2026-12-03c`, `check-beat-v4`, `classify-v4`, `assess-v6`, `scoring-v6`). Từ lúc Thái deploy tới khi chạy xong `export-eval`: không merge gì kéo theo deploy. Sau buổi chụp deploy lại mặc định trước 04/12.
 
+**Deploy đóng băng 03/12 14:44 (giờ VN):** workflow `deploy` run 47060375064 từ `main` (`dc730db`), `prod`, 3 / 4 / 100 / 100 cho buổi chụp bộ kiểm thử, gồm F4–F12. **Đóng băng:** không merge gì kéo theo deploy cho tới khi Thái chạy xong `export-eval`. Sau buổi chụp: deploy lại mặc định trước 04/12; việc nhỏ để sau ghi ở F8 và F10.
+
 ## Phạm vi và thứ tự (Thái chốt lúc 05:10 ngày 01/12)
 
 - **Đóng băng sản phẩm lúc 10:00 ngày 03/12 (Thái chốt 03/12 00:00).** Sau giờ đó chỉ merge sửa lỗi. Rồi deploy `prod` với 3 / 4 / 100 / 100 để chụp bộ kiểm thử, và trả về mặc định trước 04/12. Voice cho trợ lý để sau, chưa làm.
