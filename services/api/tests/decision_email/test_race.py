@@ -116,14 +116,18 @@ def test_two_decisions_at_once_when_one_of_them_reopens_a_line(
     assert all(emails_of(answer) for answer in answers)
 
 
-def test_two_decisions_at_once_on_the_same_line_keep_both_rounds(
+def test_two_decisions_at_once_on_the_same_line_one_wins_and_one_email_goes_out(
     monkeypatch: pytest.MonkeyPatch, seller: Seller, outbox: Outbox
 ) -> None:
+    """(F5) An item is decided once: the loser's condition fails, it reads the row again and answers
+    `409 already_decided`. One decision, one round, one record, one send."""
     built = two_lines(seller)
     answers = race(monkeypatch, seller, built.request_id, {"i1": "refund"}, {"i1": "reject"})
-    assert [answer["statusCode"] for answer in answers] == [200, 200]
+    assert sorted(answer["statusCode"] for answer in answers) == [200, 409]
+    loser = next(answer for answer in answers if answer["statusCode"] == 409)
+    assert json_body(loser)["error"]["code"] == "already_decided"
+    winner = next(answer for answer in answers if answer["statusCode"] == 200)
     row = stored(built)
-    assert row["decision_rounds"] == 2 and len(row["emails"]) == 2 and len(outbox.messages) == 2
-    subjects = sorted(record["subject"] for record in row["emails"])
-    assert subjects[0].endswith("đã cập nhật quyết định cho yêu cầu hoàn hàng của bạn")  # the loser recomposed: round 2
-    assert subjects[1].endswith("đã xử lý yêu cầu hoàn hàng của bạn")
+    assert row["decision_rounds"] == 1 and len(row["emails"]) == 1 and len(outbox.messages) == 1
+    assert row["items"][0]["decision"]["decision"] == json_body(winner)["items"][0]["decision"]["decision"]
+    assert row["items"][1]["decision"] is None

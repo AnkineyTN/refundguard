@@ -221,6 +221,11 @@ def invalid_state() -> HttpError:
     )
 
 
+def already_decided() -> HttpError:
+    """409 at the seller's decision (15): an item of the body already has a decision. Only reopening starts again."""
+    return HttpError(409, ApiErrorCode.already_decided, "Sản phẩm này đã có quyết định. Muốn đổi, hãy mở lại yêu cầu.")
+
+
 def session_expired() -> HttpError:
     return HttpError(410, ApiErrorCode.session_expired, "Phiên chụp đã hết hạn. Bạn gửi lại yêu cầu để chụp lại.")
 

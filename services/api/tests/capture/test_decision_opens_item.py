@@ -44,6 +44,16 @@ def decide(shop: Shop, request_id: str, **decisions: str) -> dict[str, Any]:
     return call("POST", f"/api/seller/requests/{request_id}/decision", body={"items": items}, cookie=shop.seller.cookie)
 
 
+def clear_decision(shop: Shop, request_id: str, item_id: str) -> None:
+    """The row as the submit wrote it (`decision: NULL`) for one line, to try a decision again."""
+    db.table("requests").update_item(
+        Key={"shop_id": shop.shop_id, "request_id": request_id},
+        UpdateExpression=f"SET #it[{int(item_id.removeprefix('i')) - 1}].#d = :none",
+        ExpressionAttributeNames={"#it": "items", "#d": "decision"},
+        ExpressionAttributeValues={":none": None},
+    )
+
+
 def reopen(shop: Shop, request_id: str) -> dict[str, Any]:
     return call("POST", f"/api/seller/requests/{request_id}/reopen", cookie=shop.seller.cookie)
 
@@ -126,22 +136,22 @@ def test_only_the_item_asked_for_more_evidence_is_opened() -> None:
     assert submit(shop, ["i2"])["statusCode"] == 201
 
 
-def test_deciding_again_does_not_lock_the_item_again_nor_touch_the_new_request() -> None:
+def test_deciding_again_is_refused_and_does_not_lock_the_item_again_nor_touch_the_new_request() -> None:
     shop = make_shop(("Cốc", "Bát"))
     old = send(shop, ["i1", "i2"])
     assert decide(shop, old, i2="request_more_evidence")["statusCode"] == 200
-    assert decide(shop, old, i2="refund")["statusCode"] == 200  # before any new request: still not locked
+    refused = decide(shop, old, i2="refund")  # (F5) decided once: still not locked, and no new decision
+    assert refused["statusCode"] == 409 and error_code(refused) == "already_decided"
     assert locks(shop) == {"i1": old}
 
-    assert decide(shop, old, i2="request_more_evidence")["statusCode"] == 200  # nothing to open: no error
     new = send(shop, ["i2"])
     assert locks(shop) == {"i1": old, "i2": new}
-
-    assert decide(shop, old, i2="refund")["statusCode"] == 200
-    assert decide(shop, old, i2="request_more_evidence")["statusCode"] == 200
+    again = decide(shop, old, i2="request_more_evidence")
+    assert again["statusCode"] == 409 and error_code(again) == "already_decided"
     assert locks(shop) == {"i1": old, "i2": new}  # the lock of the new request is not removed
     assert status_of(shop, old) == "ready" and status_of(shop, new) == "ready"
     assert sum(OPENED in line for line in decision_lines(old)) == 1  # only the first decision opened anything
+    assert len(decision_lines(old)) == 1  # the refused calls wrote no line
 
 
 def test_reopening_the_old_request_keeps_the_lock_of_the_new_one() -> None:
@@ -176,7 +186,7 @@ def test_a_needs_human_request_opens_the_item_too() -> None:
     assert status_of(shop, request_id) == "needs_human"
 
 
-def test_two_decisions_at_once_open_the_item_once(monkeypatch: pytest.MonkeyPatch) -> None:
+def test_two_decisions_at_once_open_the_item_once_and_the_other_is_already_decided(monkeypatch: pytest.MonkeyPatch) -> None:
     shop = make_shop(("Cốc",))
     request_id = send(shop, ["i1"])
     answers = together(
@@ -184,10 +194,12 @@ def test_two_decisions_at_once_open_the_item_once(monkeypatch: pytest.MonkeyPatc
         lambda: decide(shop, request_id, i1="request_more_evidence"),
         lambda: decide(shop, request_id, i1="request_more_evidence"),
     )
-    assert [answer["statusCode"] for answer in answers] == [200, 200], [a["body"] for a in answers]
+    assert sorted(answer["statusCode"] for answer in answers) == [200, 409], [a["body"] for a in answers]
+    assert {error_code(answer) for answer in answers if answer["statusCode"] == 409} == {"already_decided"}
     assert locks(shop) == {}
     assert status_of(shop, request_id) == "ready"
     assert sum(OPENED in line for line in decision_lines(request_id)) == 1  # only the writer that removed the lock
+    assert len(decision_lines(request_id)) == 1  # the loser wrote nothing
 
 
 @pytest.mark.parametrize(
@@ -220,6 +232,7 @@ def test_a_decision_racing_a_new_request_never_removes_the_new_lock(monkeypatch:
     old = send(shop, ["i1", "i2"])
     assert decide(shop, old, i2="request_more_evidence")["statusCode"] == 200
     new = send(shop, ["i2"])
+    clear_decision(shop, old, "i2")  # (F5) a line is decided once: this test is about the lock, so start from no decision
 
     real = inbox._still_locked
     calls: list[int] = []
@@ -235,4 +248,4 @@ def test_a_decision_racing_a_new_request_never_removes_the_new_lock(monkeypatch:
     assert response["statusCode"] == 200, response["body"]
     assert len(calls) == 2  # cancelled by the condition, read again
     assert locks(shop) == {"i1": old, "i2": new}
-    assert sum(OPENED in line for line in decision_lines(old)) == 1  # the lock was not ours: nothing was opened
+    assert sum(OPENED in line for line in decision_lines(old)) == 1  # the lock was not ours: nothing was opened again

@@ -14,6 +14,7 @@ import { LabelBadge } from "@/components/LabelBadge";
 import { BEAT_ROLE_VI, DECISION_VI, EXTRA_BEAT_STATUS_VI, LOG_ACTION_VI, REQUEST_STATUS_VI, SIGNAL_VI, slotVi } from "@/lib/sellerLabels";
 import { deviceClock, formatMmSs, useRemainingMs } from "@/lib/time";
 import { useDecide, useDeleteFrames, useReopen, useRequestDetail } from "@/queries/seller";
+import { ConfirmDialog } from "./ConfirmDialog";
 import { DecisionPanel, type DecisionDraft } from "./DecisionPanel";
 import { VerdictSummary } from "./VerdictSummary";
 
@@ -131,13 +132,15 @@ export default function VerdictPage() {
   const reopen = useReopen(id);
   const del = useDeleteFrames(id);
   const [drafts, setDrafts] = useState<Record<string, DecisionDraft>>({});
+  const [confirming, setConfirming] = useState(false);
   const refetch = q.refetch;
   const reload = useCallback(() => void refetch(), [refetch]);
   if (q.isPending) return <p className="p-6 text-center text-sm text-slate-500">Đang tải…</p>;
   if (q.isError) return <Alert tone="error">{errorMessageVi(q.error)}</Alert>;
   const d = q.data;
   const labelOf = (itemId: string) => d.items.find((i) => i.item_id === itemId)?.product_name ?? itemId;
-  const picked = d.items.filter((i) => drafts[i.item_id]);
+  // (F5) An item that got a decision meanwhile (this call lost to another) is not sent again: its draft stays unused.
+  const picked = d.items.filter((i) => drafts[i.item_id] && !i.decision);
   const setDraft = (itemId: string, next: DecisionDraft | null) =>
     setDrafts((cur) => {
       const out = { ...cur };
@@ -145,19 +148,22 @@ export default function VerdictPage() {
       else delete out[itemId];
       return out;
     });
-  /** Endpoint 15: every picked item in one call, in item order. */
-  const send = () =>
+  /** Endpoint 15: every picked item in one call, in item order. Only the dialog's "Gửi" calls it (F5). */
+  const send = () => {
+    setConfirming(false);
     decide.mutate(
       { items: picked.map((i) => ({ item_id: i.item_id, decision: drafts[i.item_id]!.decision, note: drafts[i.item_id]!.note.trim() || null })) },
       {
         // The answer already holds the new email record (E1): each decided line shows its state.
         onSuccess: () => setDrafts({}),
-        // The request may have gone back to assessing (reassessment) just before: read it again, keep the drafts and notes.
+        // The request may have gone back to assessing (reassessment) just before, or an item was decided by another
+        // call (F5): read it again, keep the drafts and notes.
         onError: (e) => {
-          if (isApiError(e, "invalid_state")) reload();
+          if (isApiError(e, "invalid_state") || isApiError(e, "already_decided")) reload();
         },
       },
     );
+  };
   return (
     <div className="animate-fade-in flex flex-col gap-4">
       <Link to={`/seller/requests?order=${encodeURIComponent(d.order.order_code)}`} className="w-fit text-sm font-medium text-indigo-600 underline-offset-4 hover:underline dark:text-indigo-400">
@@ -179,6 +185,11 @@ export default function VerdictPage() {
             Trạng thái: {REQUEST_STATUS_VI[d.status]} · {d.items.length} sản phẩm · gửi lúc {new Date(d.created_at).toLocaleString("vi-VN")}
           </p>
           {d.status === "assessing" && <Alert tone="info">Đang thẩm định… trang tự cập nhật.</Alert>}
+          {decide.isError && isApiError(decide.error, "already_decided") && (
+            <Alert tone="error">
+              <span data-testid="already-decided-alert">{errorMessageVi(decide.error)}</span>
+            </Alert>
+          )}
           {d.status === "awaiting_extra" && <AwaitingExtraBanner deadlineAt={d.extra_deadline_at ?? null} onExpire={reload} />}
           {d.status === "needs_human" && <Alert tone="warning">Cần người xem: thẩm định tự động không xong, bạn xem ảnh và tự quyết định.</Alert>}
           <div className="flex flex-col gap-1.5">
@@ -237,7 +248,9 @@ export default function VerdictPage() {
               </li>
             ))}
           </ul>
-          {decide.isError && <Alert tone="error">{isApiError(decide.error, "invalid_state") ? REASSESSING_VI : errorMessageVi(decide.error)}</Alert>}
+          {decide.isError && !isApiError(decide.error, "already_decided") && (
+            <Alert tone="error">{isApiError(decide.error, "invalid_state") ? REASSESSING_VI : errorMessageVi(decide.error)}</Alert>
+          )}
           <p className="w-full text-sm text-slate-600 dark:text-slate-400" data-testid="decision-email-note">
             Hệ thống sẽ gửi email kết quả tới {d.buyer.email} sau khi bạn gửi quyết định.
           </p>
@@ -245,11 +258,25 @@ export default function VerdictPage() {
             <Button variant="outline" className="shrink-0" onClick={() => setDrafts({})} disabled={decide.isPending}>
               Bỏ chọn tất cả
             </Button>
-            <Button className="h-auto min-h-10 flex-1 whitespace-normal sm:flex-none" onClick={send} disabled={decide.isPending || d.status === "assessing"}>
+            <Button className="h-auto min-h-10 flex-1 whitespace-normal sm:flex-none" onClick={() => setConfirming(true)} disabled={decide.isPending || d.status === "assessing"}>
               {decide.isPending ? "Đang gửi…" : `Gửi quyết định cho ${picked.length} sản phẩm`}
             </Button>
           </span>
         </div>
+      )}
+      {confirming && picked.length > 0 && (
+        <ConfirmDialog title="Gửi quyết định?" confirmLabel="Gửi" cancelLabel="Quay lại" onConfirm={send} onCancel={() => setConfirming(false)}>
+          <p className="text-sm text-slate-800 dark:text-slate-200" data-testid="confirm-decision-text">
+            Quyết định sẽ được gửi email cho người mua và không thay đổi được.
+          </p>
+          <ul className="flex flex-col gap-1.5" data-testid="confirm-decision-list">
+            {picked.map((i) => (
+              <li key={i.item_id} className="rounded-xl bg-slate-50 px-3 py-2 text-sm text-slate-800 dark:bg-slate-800/70 dark:text-slate-200">
+                <span className="font-medium">{i.product_name}</span> · {DECISION_VI[drafts[i.item_id]!.decision]}
+              </li>
+            ))}
+          </ul>
+        </ConfirmDialog>
       )}
       {d.capture.length > 0 && (
         <Card>

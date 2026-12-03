@@ -18,6 +18,7 @@ from tests.decision_email.conftest import (
     Built,
     Outbox,
     assert_no_personal_data,
+    clear_decisions,
     decide,
     emails_of,
     seller_phone_forms,
@@ -44,6 +45,7 @@ class Context:
 
 
 def decide_with(seller: Seller, built: Built, context: object) -> dict[str, Any]:
+    clear_decisions(seller, built.request_id, "i1")  # (F5) the same line is decided in every call of these tests
     body = {"items": [{"item_id": "i1", "decision": "refund", "note": SELLER_NOTE}]}
     event = api_event(
         "POST",

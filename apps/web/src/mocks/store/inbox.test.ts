@@ -75,9 +75,38 @@ describe("decisions", () => {
     const d = decide(state, ctx, SHOP, SAMPLE, one("refund", "Đã chuyển khoản"));
     expect(contractErrors("request_detail", d)).toEqual([]);
     expect(d.items[0]!.decision).toMatchObject({ decision: "refund", note: "Đã chuyển khoản" });
-    const again = decide(state, ctx, SHOP, SAMPLE, one("reject", null));
-    expect(again.items[0]!.decision!.decision).toBe("reject");
-    expect(again.log.filter((l) => l.action === "decision_recorded")).toHaveLength(2);
+  });
+
+  it("an item is decided once: a second decision is 409 already_decided, nothing changes and no email is made (F5)", () => {
+    const { state, ctx } = fixture();
+    const one = (decision: "refund" | "reject", note: string | null) => ({ items: [{ item_id: "i1", decision, note }] });
+    decide(state, ctx, SHOP, SAMPLE, one("refund", "Đã chuyển khoản"));
+    const before = JSON.stringify(state.requests[SAMPLE]);
+    expect(() => decide(state, ctx, SHOP, SAMPLE, one("reject", "Đổi ý"))).toThrow(
+      expect.objectContaining({ status: 409, code: "already_decided", messageVi: "Sản phẩm này đã có quyết định. Muốn đổi, hãy mở lại yêu cầu." }),
+    );
+    expect(JSON.stringify(state.requests[SAMPLE])).toBe(before);
+    expect(state.requests[SAMPLE]!.emails).toHaveLength(1);
+  });
+
+  it("a call with a decided item and an undecided one writes nothing; the undecided one can be decided alone (F5)", () => {
+    const { state, ctx } = fixture();
+    const id = createRequest(state, ctx, SHOP, {
+      ...body(),
+      items: [
+        { item_id: "i1", complaint_text: "Bình bị mẻ miệng." },
+        { item_id: "i2", complaint_text: "Tai nghe bị mẻ vỏ." },
+      ],
+    }).requestId;
+    state.requests[id]!.status = "ready";
+    decide(state, ctx, SHOP, id, { items: [{ item_id: "i1", decision: "refund", note: null }] });
+    const both = { items: [{ item_id: "i2", decision: "reject" as const, note: null }, { item_id: "i1", decision: "reject" as const, note: null }] };
+    expect(() => decide(state, ctx, SHOP, id, both)).toThrow(expect.objectContaining({ status: 409, code: "already_decided" }));
+    expect(state.requests[id]!.items[1]!.decision).toBeNull();
+    expect(state.requests[id]!.emails).toHaveLength(1);
+    const d = decide(state, ctx, SHOP, id, { items: [{ item_id: "i2", decision: "reject", note: null }] });
+    expect(d.items.map((i) => i.decision?.decision)).toEqual(["refund", "reject"]);
+    expect(d.emails).toHaveLength(2);
   });
 
   it("a repeated or unknown item_id is 400 validation_failed", () => {
@@ -185,18 +214,17 @@ describe("decisions", () => {
       decide(state, ctx, SHOP, id, { items: [{ item_id: "i1", decision: "refund", note: null }, { item_id: "i2", decision: "request_more_evidence", note: null }] });
       expect(has("i1")).toBe(true);
       expect(has("i2")).toBe(false);
-      decide(state, ctx, SHOP, id, { items: [{ item_id: "i1", decision: "reject", note: null }] });
       expect(has("i1")).toBe(true);
     });
 
-    it("changing it later to refund or reject never locks the line again", () => {
+    it("deciding it again is already_decided and the line stays open (F5)", () => {
       const { state, ctx } = fixture();
       decide(state, ctx, SHOP, SAMPLE, one("request_more_evidence"));
-      decide(state, ctx, SHOP, SAMPLE, one("refund"));
+      expect(() => decide(state, ctx, SHOP, SAMPLE, one("refund"))).toThrow(expect.objectContaining({ status: 409, code: "already_decided" }));
       expect(trialLine(state, ctx).has_active_request).toBe(false);
     });
 
-    it("the buyer's new request holds the lock; deciding on the old request does not free it, and the order lists both newest first", () => {
+    it("the buyer's new request holds the lock; the old request cannot be decided again, so nothing frees it, and the order lists both newest first", () => {
       const { state, ctx } = fixture();
       decide(state, ctx, SHOP, SAMPLE, one("request_more_evidence"));
       ctx.now += 60_000;
@@ -208,7 +236,7 @@ describe("decisions", () => {
         items: [{ item_id: "i1", complaint_text: "Bình vẫn bị mẻ miệng." }],
       }).requestId;
       expect(trialLine(state, ctx).has_active_request).toBe(true);
-      decide(state, ctx, SHOP, SAMPLE, one("request_more_evidence"));
+      expect(() => decide(state, ctx, SHOP, SAMPLE, one("request_more_evidence"))).toThrow(expect.objectContaining({ code: "already_decided" }));
       expect(trialLine(state, ctx).has_active_request).toBe(true);
       expect(state.orders.find((o) => o.order_code === "DH-TRIAL2")!.active_requests["i1"]).toBe(again);
       const list = listRequests(state, ctx, SHOP, { order_code: "DH-TRIAL2" });

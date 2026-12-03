@@ -209,7 +209,8 @@ export function requestDetail(state: MockState, ctx: Ctx, shopId: string, reques
 
 /**
  * Endpoint 15: decisions for one or more items; items not listed keep theirs. Needs a verdict (ready) or
- * needs_human. A repeated or unknown item_id is 400 validation_failed.
+ * needs_human. A repeated or unknown item_id is 400 validation_failed. (F5) An item is decided once: a body with an
+ * item that already has a decision is 409 already_decided as a whole, nothing is written and no email is made.
  */
 export function decide(state: MockState, ctx: Ctx, shopId: string, requestId: string, body: DecisionRequest): RequestDetail {
   const r = own(state, shopId, requestId);
@@ -222,16 +223,17 @@ export function decide(state: MockState, ctx: Ctx, shopId: string, requestId: st
       fields: [{ field: `items.${bad}.item_id`, message_vi: repeated ? "Sản phẩm này bị lặp lại." : "Sản phẩm này không thuộc yêu cầu." }],
     });
   }
+  if (body.items.some((d) => r.items.find((i) => i.item_id === d.item_id)!.decision !== null)) {
+    throw new MockError(409, "already_decided", "Sản phẩm này đã có quyết định. Muốn đổi, hãy mở lại yêu cầu.");
+  }
   // (P1) Deciding while awaiting_extra ends the extra phase first (exit (c) of data.md): pending lines are cancelled.
   if (r.status === "awaiting_extra") endExtraPhase(state, ctx, r, "cancelled");
-  // "đã cập nhật" subject when a line of this round already had a decision (read before writing, as the API does).
-  const updated = body.items.some((d) => r.items.find((i) => i.item_id === d.item_id)!.decision !== null);
   const order = state.orders.find((o) => o.shop_id === shopId && o.order_code === r.order_code);
   for (const d of body.items) {
     const item = r.items.find((i) => i.item_id === d.item_id)!;
     item.decision = { decision: d.decision, note: d.note, decided_at: iso(ctx.now) };
     // (C2h) "Yêu cầu thêm bằng chứng" frees only this line, and only if this request still holds its lock: the buyer sends
-    // a new request for it with the same order code. The request keeps its status. Later decisions never lock it again.
+    // a new request for it with the same order code. The request keeps its status.
     const opened = d.decision === "request_more_evidence" && order?.active_requests[item.item_id] === requestId;
     if (opened) delete order!.active_requests[item.item_id];
     addLog(
@@ -242,7 +244,7 @@ export function decide(state: MockState, ctx: Ctx, shopId: string, requestId: st
       `Người bán chọn ${DECISION_LOG_VI[d.decision]} cho ${item.product_name}.${opened ? " Sản phẩm được mở lại để người mua gửi yêu cầu mới." : ""}`,
     );
   }
-  recordDecisionEmail(state, ctx, r, body, updated);
+  recordDecisionEmail(state, ctx, r, body);
   return requestDetail(state, ctx, shopId, requestId);
 }
 
@@ -250,14 +252,14 @@ export function decide(state: MockState, ctx: Ctx, shopId: string, requestId: st
  * (E1) One email per call of endpoint 15, saved with the decision as a DecisionEmailView (api.md "Email quyết định
  * cho người mua"). The mock never sends anything: the dev panel picks the outcome (sent by default).
  */
-function recordDecisionEmail(state: MockState, ctx: Ctx, r: MockRequest, body: DecisionRequest, updated: boolean): void {
+function recordDecisionEmail(state: MockState, ctx: Ctx, r: MockRequest, body: DecisionRequest): void {
   const shopName = state.shops.find((s) => s.shop_id === r.shop_id)?.shop_name ?? "Shop";
   const decided = new Map(body.items.map((d) => [d.item_id, d.decision]));
   // In the order of the request's lines (i1, i2, … as the API sorts by item_id).
   const lines: (DecidedLine & { item_id: string })[] = r.items
     .filter((i) => decided.has(i.item_id))
     .map((i) => ({ item_id: i.item_id, product_name: i.product_name, quantity: i.quantity, line_value_vnd: i.line_value_vnd, decision: decided.get(i.item_id)! }));
-  const [subject, body_text] = composeDecisionEmail(shopName, absUrl(ctx, `/s/${r.shop_id}`), lines, updated);
+  const [subject, body_text] = composeDecisionEmail(shopName, absUrl(ctx, `/s/${r.shop_id}`), lines, false); // (F5) a line is decided once, so never an update
   const round = (r.decision_rounds ?? 0) + 1;
   r.decision_rounds = round;
   const status = state.settings.emailOutcome ?? "sent";

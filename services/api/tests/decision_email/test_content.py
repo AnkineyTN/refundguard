@@ -85,30 +85,12 @@ def test_a_reject_only_round_has_no_refund_total(seller: Seller) -> None:
     assert "Tổng tiền hoàn" not in text
 
 
-def test_the_second_decision_on_a_decided_item_is_an_update_with_its_own_email(seller: Seller) -> None:
-    built = two_lines(seller)
-    first = emails_of(decide(seller, built.request_id, i1="refund"))[0]
-    second = emails_of(decide(seller, built.request_id, i1="reject"))
-    assert [record["email_id"] for record in second] == [f"{built.request_id}-1", f"{built.request_id}-2"]
-    assert first["subject"].endswith("đã xử lý yêu cầu hoàn hàng của bạn")
-    assert second[1]["subject"] == "Gốm Lan Bát Tràng đã cập nhật quyết định cho yêu cầu hoàn hàng của bạn"
-    assert second[1]["item_ids"] == ["i1"]
-
-
 def test_a_first_decision_for_another_item_in_round_two_is_still_processed_not_updated(seller: Seller) -> None:
     built = two_lines(seller)
     decide(seller, built.request_id, i1="refund")
     records = emails_of(decide(seller, built.request_id, i2="refund"))
     assert records[1]["subject"].endswith("đã xử lý yêu cầu hoàn hàng của bạn")
     assert "Sản phẩm 1" not in records[1]["body_text"]
-
-
-def test_one_changed_and_one_new_item_in_one_round_is_an_update(seller: Seller) -> None:
-    built = two_lines(seller)
-    decide(seller, built.request_id, i1="refund")
-    records = emails_of(decide(seller, built.request_id, i1="reject", i2="refund"))
-    assert "đã cập nhật quyết định" in records[1]["subject"]
-    assert records[1]["item_ids"] == ["i1", "i2"]
 
 
 def test_a_shop_name_with_line_breaks_and_control_characters_cannot_add_a_header(outbox: Outbox) -> None:

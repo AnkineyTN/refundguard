@@ -20,6 +20,8 @@ test("more evidence: seller asks → buyer sends the product again → the order
   await expect(card.getByTestId("reopen-note")).toHaveText("Sản phẩm này sẽ được mở lại để người mua gửi yêu cầu mới và chụp lại.");
   await shot(page, "c2h-seller-choose");
   await page.getByRole("button", { name: "Gửi quyết định cho 1 sản phẩm" }).click();
+  // F5: every decision is confirmed first; it is sent by email and cannot be changed.
+  await page.getByRole("dialog", { name: "Gửi quyết định?" }).getByRole("button", { name: "Gửi", exact: true }).click();
   await expect(card.getByTestId("decided")).toContainText("Yêu cầu thêm bằng chứng");
   await expect(card.getByTestId("reopened-note")).toHaveText("Người mua đã gửi lại được sản phẩm này. Email gửi người mua có kèm link shop.");
   await expect(card.getByTestId(/^email-status-/)).toContainText("Đã gửi email");

@@ -36,6 +36,24 @@ def decide(seller: Seller, request_id: str, **decisions: str) -> dict[str, Any]:
     return call("POST", f"/api/seller/requests/{request_id}/decision", body={"items": items}, cookie=seller.cookie)
 
 
+def clear_decisions(seller: Seller, request_id: str, *item_ids: str) -> None:
+    """(F5) An item is decided once, so a test that needs many rounds on one line clears its decision first: the row
+    goes back to what the submit wrote (`decision: NULL`), as if the request had been reopened and sent again."""
+    for item_id in item_ids:
+        db.table("requests").update_item(
+            Key={"shop_id": seller.shop_id, "request_id": request_id},
+            UpdateExpression=f"SET #it[{int(item_id.removeprefix('i')) - 1}].#d = :none",
+            ExpressionAttributeNames={"#it": "items", "#d": "decision"},
+            ExpressionAttributeValues={":none": None},
+        )
+
+
+def decide_again(seller: Seller, request_id: str, **decisions: str) -> dict[str, Any]:
+    """`decide` on lines that may already have a decision: it is cleared first (`clear_decisions`)."""
+    clear_decisions(seller, request_id, *decisions)
+    return decide(seller, request_id, **decisions)
+
+
 def two_lines(seller: Seller, **changes: Any) -> Built:
     return build_request(
         seller,
@@ -85,7 +103,9 @@ __all__ = [
     "MailSetup",
     "Outbox",
     "assert_no_personal_data",
+    "clear_decisions",
     "decide",
+    "decide_again",
     "emails_of",
     "set_buyer_email",
     "stored",

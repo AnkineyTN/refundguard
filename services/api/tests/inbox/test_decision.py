@@ -68,14 +68,12 @@ def test_a_decision_for_one_item_leaves_the_decision_of_another_alone(seller: Se
     assert items[1]["decision"]["decision"] == "request_more_evidence"
 
 
-def test_several_items_in_one_body_and_a_later_body_changes_one_of_them(seller: Seller) -> None:
+def test_several_items_in_one_body_and_a_later_body_decides_another_one(seller: Seller) -> None:
     built = three_items(seller)
     assert decide(seller, built.request_id, [entry("i1"), entry("i3", "reject")])["statusCode"] == 200
-    assert (
-        decide(seller, built.request_id, [entry("i1", "request_more_evidence", "Cần thêm ảnh.")])["statusCode"] == 200
-    )
+    assert decide(seller, built.request_id, [entry("i2", "request_more_evidence", "Cần thêm ảnh.")])["statusCode"] == 200
     items = get_detail(seller, built.request_id)["items"]
-    assert [(item["decision"] or {}).get("decision") for item in items] == ["request_more_evidence", None, "reject"]
+    assert [(item["decision"] or {}).get("decision") for item in items] == ["refund", "request_more_evidence", "reject"]
 
 
 def test_needs_human_can_be_decided(seller: Seller) -> None:

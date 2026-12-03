@@ -16,6 +16,7 @@ export interface DecisionDraft {
 /**
  * The seller's choice for one item. It only picks: the verdict page sends every picked item in one call of endpoint 15,
  * and the server emails the buyer once per call (E1). `email` is the newest decision email holding this line.
+ * (F5) An item that has a decision shows it, with the state of its email, and nothing to pick.
  */
 export function DecisionPanel({
   item,
@@ -36,10 +37,12 @@ export function DecisionPanel({
   if (status === "capture_expired") return <Alert tone="info">Người mua không chụp xong trong 30 phút nên không có kết luận.</Alert>;
   // (P1) awaiting_extra already has the first verdict, so the seller can decide now (AGENTS rule 11).
   if (status !== "ready" && status !== "needs_human" && status !== "awaiting_extra") return null;
+  // (F5) An item is decided once: with a decision there are no buttons and no note; only reopening the request starts again.
+  const decided = Boolean(item.decision);
   return (
     <div className="flex flex-col gap-3" data-testid={`decision-panel-${item.item_id}`}>
-      {status === "needs_human" && <Alert tone="warning">Thẩm định tự động không xong. Bạn xem ảnh và tự quyết định.</Alert>}
-      {status === "awaiting_extra" && (
+      {status === "needs_human" && !decided && <Alert tone="warning">Thẩm định tự động không xong. Bạn xem ảnh và tự quyết định.</Alert>}
+      {status === "awaiting_extra" && !decided && (
         <p className="text-xs font-medium text-amber-700 dark:text-amber-400" data-testid="extra-cancel-note">
           Quyết định bây giờ sẽ hủy nhịp chụp thêm
         </p>
@@ -55,24 +58,26 @@ export function DecisionPanel({
         </p>
       )}
       {email && <EmailStatus email={email} itemId={item.item_id} productName={item.product_name} />}
-      <div className="flex flex-wrap gap-2" role="group" aria-label="Quyết định cho sản phẩm này">
-        {DECISIONS.map((d) => (
-          <Button
-            key={d}
-            variant={value?.decision === d ? "default" : "outline"}
-            aria-pressed={value?.decision === d}
-            onClick={() => onChange(value?.decision === d ? null : { decision: d, note: value?.note ?? "" })}
-          >
-            {DECISION_VI[d]}
-          </Button>
-        ))}
-      </div>
-      {value?.decision === "request_more_evidence" && (
+      {!decided && (
+        <div className="flex flex-wrap gap-2" role="group" aria-label="Quyết định cho sản phẩm này">
+          {DECISIONS.map((d) => (
+            <Button
+              key={d}
+              variant={value?.decision === d ? "default" : "outline"}
+              aria-pressed={value?.decision === d}
+              onClick={() => onChange(value?.decision === d ? null : { decision: d, note: value?.note ?? "" })}
+            >
+              {DECISION_VI[d]}
+            </Button>
+          ))}
+        </div>
+      )}
+      {!decided && value?.decision === "request_more_evidence" && (
         <p className="animate-fade-in text-xs font-medium text-indigo-700 dark:text-indigo-300" data-testid="reopen-note">
           Sản phẩm này sẽ được mở lại để người mua gửi yêu cầu mới và chụp lại.
         </p>
       )}
-      {value && (
+      {!decided && value && (
         <div className="animate-fade-in flex flex-col gap-1">
           <Label htmlFor={`decision-note-${item.item_id}`}>Ghi chú nội bộ</Label>
           <Textarea

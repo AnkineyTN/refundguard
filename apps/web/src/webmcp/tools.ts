@@ -34,6 +34,7 @@ const DECISIONS = Object.keys(DECISION_VI) as SellerDecision[];
 const DECIDABLE: RequestStatus[] = ["ready", "needs_human", "awaiting_extra"];
 
 const CONFIRM_NOTE = "Trang sẽ hỏi người bán xác nhận trước khi gửi.";
+const ALREADY_DECIDED_VI = "Sản phẩm này đã có quyết định. Muốn đổi, hãy mở lại yêu cầu.";
 const REOPEN_NOTE = "Sản phẩm này sẽ được mở lại để người mua gửi yêu cầu mới và chụp lại.";
 
 class InputError extends Error {}
@@ -159,7 +160,7 @@ export function createTools(deps: ToolDeps): WebMcpTool[] {
 
   const setDecision: WebMcpTool = {
     name: "set_decision",
-    description: `Đề nghị quyết định (hoàn tiền, từ chối, yêu cầu thêm bằng chứng) cho một hoặc nhiều dòng của một yêu cầu. Chỉ gửi khi người bán đồng ý. ${CONFIRM_NOTE} Hệ thống tự gửi email kết quả cho người mua. Trả trạng thái mới, quyết định từng dòng, dòng nào được mở lại và trạng thái email; nếu người bán hủy thì trả cancelled: true.`,
+    description: `Đề nghị quyết định (hoàn tiền, từ chối, yêu cầu thêm bằng chứng) cho một hoặc nhiều dòng của một yêu cầu. Chỉ gửi khi người bán đồng ý. ${CONFIRM_NOTE} Hệ thống tự gửi email kết quả cho người mua. Mỗi dòng chỉ quyết định một lần: dòng đã có quyết định thì trả lỗi already_decided, muốn đổi thì người bán tự bấm "Mở lại yêu cầu" trên trang. Trả trạng thái mới, quyết định từng dòng, dòng nào được mở lại và trạng thái email; nếu người bán hủy thì trả cancelled: true.`,
     inputSchema: {
       type: "object",
       properties: {
@@ -213,6 +214,10 @@ export function createTools(deps: ToolDeps): WebMcpTool[] {
           return { error: "invalid_state", message_vi: `Yêu cầu đang ở trạng thái "${REQUEST_STATUS_VI[detail.status]}", chưa quyết định được.` };
         }
 
+        // (F5) A line is decided once: no dialog for a body that names one that already has a decision.
+        const decided = items.filter((it) => known.get(it.item_id)!.decision);
+        if (decided.length) return { error: "already_decided", message_vi: ALREADY_DECIDED_VI, item_ids: decided.map((it) => it.item_id) };
+
         const lines: ConfirmLine[] = items.map((it) => {
           const line = known.get(it.item_id)!;
           return {
@@ -230,7 +235,14 @@ export function createTools(deps: ToolDeps): WebMcpTool[] {
         if (answer === "cancelled" || signal.aborted) return cancelled();
 
         // One call, with exactly the body the seller read.
-        const result = await api("seller.decide", { params: { request_id: requestId }, body });
+        let result;
+        try {
+          result = await api("seller.decide", { params: { request_id: requestId }, body });
+        } catch (e) {
+          // (F5) Another call decided a line meanwhile: the page shows the decision it holds now.
+          if (e instanceof ApiError && e.code === "already_decided") void qc.invalidateQueries({ queryKey: sellerKeys.request(requestId) });
+          throw e;
+        }
         afterRequestChanged(qc, requestId, result);
         return summarizeDecisionResult(result, items.map((i) => i.item_id));
       }),

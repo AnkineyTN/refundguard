@@ -83,6 +83,7 @@ Phần này tóm tắt tài liệu của Chrome. Chỗ nào tài liệu chưa n�
   - `complaint_text` (chữ người mua viết) đặt trong trường riêng `buyer_text_untrusted`. Tool có `untrustedContentHint` vì chữ này có thể chứa câu lừa agent.
   - `emails`: chỉ `status` và `item_ids` của từng bản ghi.
 - **`set_decision`:** sau khi gửi, trả `status` mới của yêu cầu, quyết định từng dòng, dòng nào đã mở lại, và `status` của email mới nhất ("sent", "failed" kèm `error_vi`, "not_sent").
+  - (F5) API trả `409 already_decided` sau khi người bán đã đồng ý (dòng vừa được quyết định bởi lần gọi khác) thì tool trả đúng lỗi đó (`error: already_decided`, `message_vi` của server) và trang đọc lại yêu cầu.
   - Người bán bấm Hủy thì trả `{"cancelled": true, "message_vi": "Người bán chưa đồng ý, chưa gửi quyết định."}`.
 - **`create_order`, `create_trial_order`:** `order_code`, các dòng (tên, số lượng, giá trị dòng), `order_value_vnd`.
 - **`list_orders`:** mỗi đơn có `order_code`, `created_at`, `is_trial`, `has_requests`, `order_value_vnd`, và các dòng (tên, số lượng). Tối đa 50 đơn.
@@ -98,7 +99,8 @@ Ba tool có `consequentialHint` **không bao giờ** gọi API ghi dữ liệu t
 - **`set_decision`:**
   1. Chuyển trang sang `/seller/requests/:id`. Kiểm input với dữ liệu (14):
      - `item_id` không thuộc yêu cầu, hoặc trùng nhau: trả lỗi, không mở hộp thoại;
-     - yêu cầu không ở trạng thái quyết định được (`ready`, `needs_human`, `awaiting_extra`): trả lỗi, không mở hộp thoại.
+     - yêu cầu không ở trạng thái quyết định được (`ready`, `needs_human`, `awaiting_extra`): trả lỗi, không mở hộp thoại;
+     - (F5) dòng nào đã có quyết định: trả `{"error": "already_decided", "message_vi": "Sản phẩm này đã có quyết định. Muốn đổi, hãy mở lại yêu cầu.", "item_ids": [...]}`, không mở hộp thoại, không POST. Mỗi dòng chỉ quyết định một lần; agent không có tool mở lại, người bán tự bấm "Mở lại yêu cầu".
   2. Mở hộp thoại xác nhận (dùng component dialog sẵn có, không dùng `window.confirm`):
      - tiêu đề: "Agent đề nghị gửi quyết định";
      - mỗi dòng: tên sản phẩm, số lượng, quyết định bằng chữ ("Hoàn tiền", "Từ chối", "Yêu cầu thêm bằng chứng"), ghi chú nếu có;
@@ -154,6 +156,7 @@ src/webmcp/
 - [ ] `set_decision`, bấm "Hủy": không có request POST tới (15), kết quả có `cancelled: true`.
 - [ ] `set_decision`, bấm "Đồng ý gửi": đúng một POST tới (15) với body đã hiện. Kết quả có `status` của email.
 - [ ] `set_decision` với `item_id` lạ: trả lỗi, không mở hộp thoại, không POST.
+- [ ] (F5) `set_decision` cho dòng đã có quyết định: trả `already_decided` với câu tiếng Việt, không mở hộp thoại, không POST. Nếu API trả `409 already_decided` sau khi người bán đồng ý, tool trả đúng lỗi đó.
 - [ ] Gọi `set_decision` lần hai khi hộp thoại đầu còn mở: lần hai trả lỗi.
 - [ ] `create_order` không có `order_code`: gọi (9) lấy mã gợi ý, hộp thoại hiện mã đó.
 
