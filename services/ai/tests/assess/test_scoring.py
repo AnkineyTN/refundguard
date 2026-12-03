@@ -58,7 +58,7 @@ def test_weights_add_up_to_100_and_cover_every_signal() -> None:
 
 def test_points_table() -> None:
     assert dict(POINTS_PCT) == {P: 100, U: 50, F: 0}
-    assert SCORING_VERSION == "scoring-v5"
+    assert SCORING_VERSION == "scoring-v6"
 
 
 @pytest.mark.parametrize(
@@ -299,3 +299,34 @@ def test_the_bundle_schema_still_has_the_two_ajv_rules() -> None:
 
 CONTRACT_DOC = Path(__file__).resolve().parents[4] / "docs" / "contracts" / "ai.md"
 CONTRACT_EXAMPLE = Path(__file__).resolve().parents[4] / "contracts" / "examples" / "valid" / "verdict.trusted.json"
+
+
+@pytest.mark.parametrize("wrong_item", [False, True], ids=["group-a", "group-b"])
+@pytest.mark.parametrize("after_extra", [False, True], ids=["first-round", "after-extra"])
+def test_f12_a_screen_seen_by_both_checks_is_suspected_fake(wrong_item: bool, after_extra: bool) -> None:
+    """Prod 03/12: an AI image of a broken glass shot off a laptop screen. Haiku and Sonnet both saw the screen."""
+    given = statuses(damage=N if wrong_item else P, integrity=F)
+    score = trust_score(given)
+    assert score >= NEED_MORE_EVIDENCE_MIN_SCORE
+    rules = frozenset({HardRuleCode.screen_detected})
+    label = decide_label(score, given, rules, wrong_item=wrong_item, after_extra=after_extra, screen_by_both=True)
+    assert label == VerdictLabel.suspected_fake
+    assert suggested_action(label) == SuggestedAction.human_review
+
+
+def test_f12_a_screen_seen_by_one_check_is_still_need_more_evidence() -> None:
+    """A TV or a screen behind the object: only one check saw it."""
+    given = statuses(integrity=F)
+    rules = frozenset({HardRuleCode.screen_detected})
+    assert decide_label(trust_score(given), given, rules) == VerdictLabel.need_more_evidence
+
+
+def test_f12_a_failed_capture_integrity_alone_is_still_need_more_evidence() -> None:
+    given = statuses(integrity=F)
+    assert decide_label(trust_score(given), given, frozenset()) == VerdictLabel.need_more_evidence
+
+
+def test_f12_the_screen_rule_comes_after_the_no_frames_rule() -> None:
+    given = statuses(integrity=F)
+    label = decide_label(100, given, frozenset({HardRuleCode.screen_detected}), has_frames=False, screen_by_both=True)
+    assert label == VerdictLabel.need_more_evidence

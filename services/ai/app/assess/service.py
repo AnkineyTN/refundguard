@@ -156,6 +156,7 @@ def _build_verdict(
         frozenset(codes),
         wrong_item=is_wrong_item,
         has_frames=captured > 0,
+        screen_by_both=integrity.screen_by_model and integrity.screen_by_beats,
         claim_must_pass=assess_input.group in CLAIM_MUST_PASS_GROUPS,
         after_extra=any(beat.role == BeatRole.extra for beat in assess_input.beats),
     )
