@@ -126,3 +126,62 @@ describe("InboxPage (Yêu cầu hoàn hàng, by order)", () => {
     await waitFor(() => expect(card.queryByTestId(/^submission-/)).not.toBeInTheDocument());
   });
 });
+
+describe("InboxPage quick search (G1)", () => {
+  const box = () => screen.getByRole("searchbox", { name: "Tìm theo mã đơn" });
+
+  it("has a labelled search field with the placeholder", async () => {
+    open();
+    await screen.findByTestId("inbox-order-DH-TRIAL2");
+    expect(box()).toHaveAttribute("type", "search");
+    expect(box()).toHaveAttribute("placeholder", "Tìm theo mã đơn");
+  });
+
+  it("a part of the code, lower case and with spaces, leaves only the matching orders; clearing brings the list back", async () => {
+    buyerRequest();
+    open();
+    await screen.findByTestId("inbox-order-DH-7K2Q9M");
+    await userEvent.type(box(), "dh 7k2");
+    expect(orderCards()).toEqual(["DH-7K2Q9M"]);
+    await userEvent.clear(box());
+    expect(orderCards()).toEqual(["DH-7K2Q9M", "DH-TRIAL2"]);
+    await userEvent.type(box(), "trial");
+    expect(orderCards()).toEqual(["DH-TRIAL2"]);
+  });
+
+  it("works on top of a label tab and keeps the text when the tab changes", async () => {
+    buyerRequest();
+    open();
+    await screen.findByTestId("inbox-order-DH-7K2Q9M");
+    await userEvent.type(box(), "7k2q");
+    await userEvent.click(screen.getByRole("tab", { name: "Nghi giả" }));
+    expect(box()).toHaveValue("7k2q");
+    // No order has a suspected_fake request at all: the old empty text stays, not "Không tìm thấy".
+    expect(await screen.findByText("Chưa có đơn nào có yêu cầu hoàn hàng.")).toBeInTheDocument();
+    await userEvent.click(screen.getByRole("tab", { name: "Đáng tin" }));
+    await waitFor(() => expect(orderCards()).toEqual(["DH-7K2Q9M"]));
+    expect(box()).toHaveValue("7k2q");
+  });
+
+  it("no match says Không tìm thấy; clearing the box brings the list back", async () => {
+    open();
+    await screen.findByTestId("inbox-order-DH-TRIAL2");
+    await userEvent.type(box(), "zzz");
+    expect(screen.getByText("Không tìm thấy")).toBeInTheDocument();
+    expect(screen.queryByText("Chưa có đơn nào có yêu cầu hoàn hàng.")).not.toBeInTheDocument();
+    expect(screen.queryByTestId(/^inbox-order-/)).not.toBeInTheDocument();
+    await userEvent.clear(box());
+    expect(screen.queryByText("Không tìm thấy")).not.toBeInTheDocument();
+    expect(orderCards()).toEqual(["DH-TRIAL2"]);
+  });
+
+  it("typing calls no API and adds no URL parameter", async () => {
+    buyerRequest();
+    const { router } = open();
+    await screen.findByTestId("inbox-order-DH-7K2Q9M");
+    const before = urls.length;
+    await userEvent.type(box(), "7k2");
+    expect(urls.length).toBe(before);
+    expect(router.state.location.search).toBe("");
+  });
+});

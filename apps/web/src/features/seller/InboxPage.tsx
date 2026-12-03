@@ -8,7 +8,9 @@ import { Alert } from "@/components/ui/alert";
 import { Badge } from "@/components/ui/badge";
 import { Card, CardContent } from "@/components/ui/card";
 import { LineName } from "@/components/LineName";
+import { NOT_FOUND_VI, SearchBox } from "@/components/SearchBox";
 import { ordersByRisk } from "@/lib/orderRisk";
+import { matchOrderCode } from "@/lib/search";
 import { LABEL_VI, REQUEST_STATUS_VI } from "@/lib/sellerLabels";
 import { cn } from "@/lib/utils";
 import { useOrderRequests, useOrders, useProducts, useRequests } from "@/queries/seller";
@@ -79,7 +81,10 @@ export default function InboxPage() {
   const orders = useOrders(5000);
   const products = useProducts();
   const requests = useRequests(tab.label, tab.status);
-  const shown = orders.data && requests.data ? ordersByRisk(orders.data.items, requests.data.items, tab.key !== "all") : [];
+  const [query, setQuery] = useState("");
+  const byTab = orders.data && requests.data ? ordersByRisk(orders.data.items, requests.data.items, tab.key !== "all") : [];
+  // The quick search filters what the tab already shows, on the client: no new request, the order of the list is kept.
+  const shown = byTab.filter((o) => matchOrderCode(o.order_code, query));
   const toggle = (code: string) =>
     setParams(open === code ? {} : { order: code }, { replace: true });
   return (
@@ -102,11 +107,14 @@ export default function InboxPage() {
           </button>
         ))}
       </div>
+      <SearchBox value={query} onChange={setQuery} placeholder="Tìm theo mã đơn" />
       {(orders.isError || requests.isError) && <Alert tone="error">{errorMessageVi(orders.error ?? requests.error)}</Alert>}
       {orders.isPending || requests.isPending ? (
         <p className="p-6 text-center text-sm text-slate-500 dark:text-slate-400">Đang tải…</p>
       ) : (
-        shown.length === 0 && <p className="p-6 text-center text-sm text-slate-500 dark:text-slate-400">Chưa có đơn nào có yêu cầu hoàn hàng.</p>
+        shown.length === 0 && (
+          <p className="p-6 text-center text-sm text-slate-500 dark:text-slate-400">{byTab.length > 0 ? NOT_FOUND_VI : "Chưa có đơn nào có yêu cầu hoàn hàng."}</p>
+        )
       )}
       <ul className="flex flex-col gap-3">
         {shown.map((o) => {

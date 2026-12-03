@@ -6,7 +6,9 @@ import { CopyButton } from "@/components/CopyButton";
 import { Alert } from "@/components/ui/alert";
 import { Button, buttonVariants } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
+import { NOT_FOUND_VI, SearchBox } from "@/components/SearchBox";
 import { deleteOrderDiscountMeta } from "@/lib/orderDiscounts";
+import { matchOrderCode } from "@/lib/search";
 import { useCreateOrder, useCreateTrialOrder, useDeleteOrder, useOrderCodeSuggestion, useOrders, useProducts, useUpdateOrder } from "@/queries/seller";
 import { OrderForm } from "./OrderForm";
 import { OrderLines } from "./OrderLines";
@@ -77,6 +79,9 @@ export default function OrdersPage() {
   const suggestion = useOrderCodeSuggestion();
   const create = useCreateOrder();
   const trial = useCreateTrialOrder();
+  const [query, setQuery] = useState("");
+  const all = orders.data?.items ?? [];
+  const found = all.filter((o) => matchOrderCode(o.order_code, query));
   return (
     <div className="flex flex-col gap-4">
       <div className="flex flex-wrap items-center gap-3 rounded-2xl border border-indigo-200/70 bg-indigo-50/60 p-3 dark:border-indigo-900/50 dark:bg-indigo-950/30">
@@ -108,8 +113,10 @@ export default function OrdersPage() {
           )}
         </CardContent>
       </Card>
+      <SearchBox value={query} onChange={setQuery} placeholder="Tìm theo mã đơn" />
+      {all.length > 0 && found.length === 0 && <p className="p-6 text-center text-sm text-slate-500 dark:text-slate-400">{NOT_FOUND_VI}</p>}
       <div className="grid items-start gap-4 md:grid-cols-2">
-        {orders.data?.items.map((o) => (
+        {found.map((o) => (
           <OrderCard key={o.order_code} order={o} products={products.data?.items ?? []} />
         ))}
       </div>

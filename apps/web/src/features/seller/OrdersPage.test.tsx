@@ -130,3 +130,30 @@ describe("OrdersPage", () => {
     expect(getState().orders.find((o) => o.order_code === "DH-3P8XWA")!.items[0]!.quantity).toBe(1);
   });
 });
+
+describe("OrdersPage quick search (G1)", () => {
+  const box = () => screen.getByRole("searchbox", { name: "Tìm theo mã đơn" });
+  const codes = () => screen.getAllByTestId(/^order-card-/).map((el) => el.dataset["testid"]!.replace("order-card-", ""));
+
+  it("filters the list by a part of the order code, and clearing shows all of it again", async () => {
+    open();
+    await card("DH-CUP2X2");
+    const all = codes();
+    expect(all).toHaveLength(4);
+    expect(box()).toHaveAttribute("placeholder", "Tìm theo mã đơn");
+    await userEvent.type(box(), "dh cup");
+    expect(codes()).toEqual(["DH-CUP2X2"]);
+    await userEvent.clear(box());
+    expect(codes()).toEqual(all);
+  });
+
+  it("no match says Không tìm thấy", async () => {
+    open();
+    await card("DH-CUP2X2");
+    await userEvent.type(box(), "zzzz");
+    expect(screen.getByText("Không tìm thấy")).toBeInTheDocument();
+    expect(screen.queryByTestId(/^order-card-/)).not.toBeInTheDocument();
+    await userEvent.clear(box());
+    expect(screen.queryByText("Không tìm thấy")).not.toBeInTheDocument();
+  });
+});
