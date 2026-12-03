@@ -2,6 +2,7 @@ import type { AssistantHistoryItem, AssistantReply } from "@refundguard/contract
 import { useQueryClient } from "@tanstack/react-query";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { ApiError } from "@/api/errors";
+import { cancelSpeech } from "@/lib/speech";
 import { useAskAssistant } from "@/queries/assistant";
 import { sellerKeys } from "@/queries/seller";
 import { buildHistory, messageToSend } from "./history";
@@ -51,6 +52,9 @@ export interface AssistantChat {
   /** `messages_left_today` of the last 200 reply; null before the first one. */
   left: number | null;
   send: (text?: string) => Promise<void>;
+  /** Read each new answer aloud. Off at the start; kept in memory like the rest of the chat. */
+  readAloud: boolean;
+  setReadAloud: (on: boolean) => void;
 }
 
 /**
@@ -66,6 +70,7 @@ export function useAssistantChat(): AssistantChat {
   const [error, setError] = useState<ChatError | null>(null);
   const [locked, setLocked] = useState(false);
   const [left, setLeft] = useState<number | null>(null);
+  const [readAloud, setReadAloudState] = useState(false);
   const turns = useRef<AssistantHistoryItem[]>([]);
   const nextId = useRef(1);
   const busy = useRef(false);
@@ -78,6 +83,7 @@ export function useAssistantChat(): AssistantChat {
       const message = messageToSend(text ?? draft);
       if (message === null || busy.current || locked) return;
       busy.current = true;
+      cancelSpeech(); // a new question: the old answer stops
       setError(null);
       setPending(message);
       controller.current = new AbortController();
@@ -105,5 +111,10 @@ export function useAssistantChat(): AssistantChat {
     [ask, draft, locked, qc],
   );
 
-  return { messages, pending, draft, setDraft, error, locked, left, send };
+  const setReadAloud = useCallback((on: boolean) => {
+    if (!on) cancelSpeech();
+    setReadAloudState(on);
+  }, []);
+
+  return { messages, pending, draft, setDraft, error, locked, left, send, readAloud, setReadAloud };
 }
