@@ -32,3 +32,4 @@ AI giúp người bán nhỏ biết một yêu cầu hoàn tiền có đáng tin
 - Chụp dở thì tiếp tục được trong 30 phút. AI chỉ gợi ý, người bán quyết định.
 - Đơn từ 1.000.000 ₫ có thêm thử thách mã viết tay: tạo đơn thường, sửa giá để tổng đơn từ 1.000.000 ₫, chuẩn bị giấy bút.
 - Sản phẩm mẫu là đồ thông dụng (ly thủy tinh, chén sứ, bình nước): bạn dùng ly, chén hay bình bất kỳ đang có để chụp. Nếu vật của bạn khác mẫu trong ảnh gốc của shop, hệ thống có thể báo khác mẫu. Đó là hành vi đúng: hệ thống so vật được chụp với ảnh gốc.
+- Trợ lý nhận câu hỏi bằng giọng nói và đọc câu trả lời (dùng tốt nhất trên Chrome); giọng nói được trình duyệt gửi tới dịch vụ nhận dạng của trình duyệt.
