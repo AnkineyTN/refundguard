@@ -157,6 +157,7 @@ Số endpoint theo bảng ở `docs/contracts/api.md`.
   - nhóm khiếu nại; cờ `product_mismatch` hiện như cảnh báo nhẹ;
   - nhãn: Đáng tin, Cần thêm bằng chứng, Nghi giả, hoặc Chưa xác thực bằng ảnh (với món nhóm c);
   - điểm 0–100;
+  - dòng lý do nhỏ dưới nhãn (`data-testid="label-reason"`), chỉ khi nhãn khác "Đáng tin" mà điểm ≥ 80 (hằng `TRUSTED_MIN_SCORE` trong `sellerLabels.ts`, cùng giá trị với `scoring.py`), để người bán không thấy "Cần thêm bằng chứng · 83" mà không hiểu vì sao. Chỉ hiện dòng đầu tiên khớp: (1) `claim_match` là `unclear`: "Chưa xác nhận được lời khiếu nại qua ảnh, nên chưa thể đánh giá là đáng tin."; (2) `claim_match` là `fail`: "Ảnh không khớp với lời khiếu nại."; (3) nhóm "Sai mẫu, màu, cỡ" và `reference_match` khác `pass`: "Chưa xác nhận được sản phẩm khác với ảnh gốc, nên chưa thể đánh giá là đáng tin." Các trường hợp còn lại (luật cứng, tín hiệu khác trượt) không có dòng, vì danh sách luật cứng đã hiện. Danh sách yêu cầu và dòng tóm tắt đầu trang không đổi;
   - (P1) khi món có `extra_beat`: dòng "Đã mời chụp thêm để làm rõ: {tên tín hiệu}" (`extra_beat.target_signal`, hiện bằng tên tín hiệu) và trạng thái nhịp bổ sung: `pending` "Đang chờ", `done` "Đã chụp", `expired` "Hết hạn, người mua không chụp", `cancelled` "Đã hủy vì bạn đã quyết định". Tín hiệu này chỉ người bán thấy;
   - bảng 6 tín hiệu: trạng thái, câu giải thích, và ô lưới liên quan;
   - ảnh căn cứ (`overview`, `closeup`, `rotate`, `extra` khi có, `reference_1..3`), phủ lưới 4 × 4 (A1–D4) và tô các ô trong `grid_refs` khi người bán bấm vào một tín hiệu;
