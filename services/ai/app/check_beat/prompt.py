@@ -1,4 +1,4 @@
-"""The prompt of the check_beat task (``prompt_version`` ``check-beat-v3``).
+"""The prompt of the check_beat task (``prompt_version`` ``check-beat-v4``).
 
 Rules it follows (AGENTS.md rules 2, 3 and 6, docs/contracts/ai.md section 5):
 
@@ -20,7 +20,7 @@ from collections.abc import Sequence
 
 from app.schemas.generated import BeatCheckInput
 
-PROMPT_VERSION = "check-beat-v3"
+PROMPT_VERSION = "check-beat-v4"
 
 SYSTEM_PROMPT = """\
 You look at photos taken by a buyer during one step of a photo challenge for a refund request, and you report \
@@ -55,10 +55,12 @@ never null. finger_count is how many fingers are clearly extended on it (0 to 5,
 extended), null when no hand is visible.
 - hand_side: "left" or "right", the side of the listed units the hand is on, as seen from the camera (the left \
 of the image is "left"). null when no hand is visible or the units are not visible.
-- pointing_from: the direction an index finger comes from toward the target: "top" (from above), "left" (from the \
-left of the image) or "right" (from the right of the image). null when no finger points at anything.
+- pointing_from: the edge of the image the index finger enters from, as seen in the image on the screen: "top" (the \
+finger enters from the top edge of the image), "left" (from the left edge of the image) or "right" (from the right \
+edge of the image). It is about the frame, not about the object or the buyer's body. null when no finger is seen.
 - points_at_damage: an index finger points at the damaged or different spot described in <items>. null when the \
-step is not a closeup or an extra step that asks for pointing.
+step is not a closeup or an extra step that asks for pointing, or when <problem_location> is none (the step shows \
+the whole item and names no spot).
 - damage_visible, damage_location: for a closeup step, or an extra step that asks for pointing or that asks to \
 show the damaged spot on the whole item, damage_visible is \
 true or false, never null: true when the damaged or different spot is visible and sharp, false when it is not. For \

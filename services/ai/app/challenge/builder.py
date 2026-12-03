@@ -135,7 +135,15 @@ def build_challenge(
     plans: list[tuple[BeatTemplate, list[ChallengeItem]]] = []
     for group in split_groups(items):
         plans.append((default_template(catalog, BeatRole.overview), group))
-        plans.extend((closeup_template(catalog, item.wrong_item_kind), [item]) for item in group)
+        plans.extend(
+            (
+                closeup_template(
+                    catalog, item.wrong_item_kind, has_location=bool((item.damage_location_vi or "").strip())
+                ),
+                [item],
+            )
+            for item in group
+        )
     rotated = items[generator.randrange(len(items))]
     plans.append((default_template(catalog, BeatRole.rotate), [rotated]))
 

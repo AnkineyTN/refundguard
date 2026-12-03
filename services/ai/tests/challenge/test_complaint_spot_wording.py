@@ -21,8 +21,8 @@ PARAMS = BeatParams(fingers=2, hand_side=HandSide.right, point_from=PointDirecti
 
 # template id -> the sentence with "{L}" where the damage location goes (the product is "Chén sứ")
 EXPECTED = {
-    "closeup_point": "Đưa máy lại gần Chén sứ, đặt đầu ngón trỏ sát cạnh {L} (không che nó), từ phía trên.",
-    "extra_claim_point": "Đưa máy lại gần Chén sứ, đặt đầu ngón trỏ sát cạnh {L} (không che nó), từ phía trên.",
+    "closeup_point": "Đưa máy lại gần Chén sứ, đặt đầu ngón trỏ sát cạnh {L} (không che nó), từ mép trên khung hình.",
+    "extra_claim_point": "Đưa máy lại gần Chén sứ, đặt đầu ngón trỏ sát cạnh {L} (không che nó), từ mép trên khung hình.",
     "rotate_view": "Nhấc Chén sứ lên và nghiêng sang trái để thấy thân hoặc đáy, vẫn giữ {L} trong khung.",
     "extra_damage_angle": "Nhấc Chén sứ lên và nghiêng sang trái để thấy {L} từ một góc khác, vẫn giữ vật trong khung.",
     "extra_same_object": "Để cả Chén sứ trong khung, thấy rõ {L}, giơ 2 ngón tay bên phải.",
@@ -45,7 +45,7 @@ def _render(template_id: str, location: str | None, product: str = PRODUCT) -> s
 
 
 def test_the_catalog_version_is_the_one_of_this_change() -> None:
-    assert CATALOG.catalog_version == "catalog-2026-12-03b"
+    assert CATALOG.catalog_version == "catalog-2026-12-03c"
 
 
 def test_the_long_location_is_as_long_as_the_contract_allows() -> None:
@@ -121,7 +121,7 @@ def test_the_two_pointing_templates_use_the_very_same_sentence() -> None:
 @pytest.mark.parametrize("template_id", ["closeup_point", "extra_claim_point"])
 def test_without_a_location_the_pointing_sentence_says_the_spot_you_complain_about(template_id: str) -> None:
     assert _render(template_id, None) == (
-        "Đưa máy lại gần Chén sứ, đặt đầu ngón trỏ sát cạnh chỗ bạn khiếu nại (không che nó), từ phía trên."
+        "Đưa máy lại gần Chén sứ, đặt đầu ngón trỏ sát cạnh chỗ bạn khiếu nại (không che nó), từ mép trên khung hình."
     )
     assert _render(template_id, "   ") == _render(template_id, None)
 

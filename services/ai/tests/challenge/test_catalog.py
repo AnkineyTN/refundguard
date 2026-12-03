@@ -28,6 +28,12 @@ def raw_catalog() -> dict[str, Any]:
     return data
 
 
+def make_room(data: dict[str, Any]) -> dict[str, Any]:
+    """The catalog has the 10 templates the contract allows: take one unrelated template out to add another."""
+    data["templates"].remove(template(data, "extra_reference_view"))
+    return data
+
+
 def problems_of(data: dict[str, Any]) -> list[str]:
     return catalog_problems(BeatCatalog.model_validate(data))
 
@@ -65,8 +71,8 @@ def test_every_measured_accuracy_is_still_unknown() -> None:
 def test_closeup_template_follows_the_wrong_item_kind() -> None:
     catalog = load_catalog()
     assert closeup_template(catalog, WrongItemKind.size).id == SIZE_LABEL_TEMPLATE_ID
-    assert closeup_template(catalog, WrongItemKind.color).id == "closeup_point"
-    assert closeup_template(catalog, WrongItemKind.model).id == "closeup_point"
+    assert closeup_template(catalog, WrongItemKind.color).id == "closeup_whole_item_color"
+    assert closeup_template(catalog, WrongItemKind.model).id == "closeup_whole_item"
     assert closeup_template(catalog, None).id == "closeup_point"
 
 
@@ -98,7 +104,7 @@ def test_the_catalog_has_the_four_extra_templates() -> None:
         assert t.measured_accuracy_pct is None
         assert t.random_params
         assert set(t.random_params) <= {"fingers", "hand_side", "point_from", "rotate"}
-    assert [t.target_signal for t in catalog.templates if t.role is not BeatRole.extra] == [None] * 4
+    assert [t.target_signal for t in catalog.templates if t.role is not BeatRole.extra] == [None] * 6
 
 
 def test_every_template_passes_the_contract_and_its_target_rule() -> None:
@@ -139,7 +145,7 @@ def test_extra_template_finds_the_template_of_a_signal() -> None:
             "has no extra beat",
         ),
         (
-            lambda d: d["templates"].append({**template(d, "extra_claim_point"), "id": "extra_claim_two"}),
+            lambda d: make_room(d)["templates"].append({**template(d, "extra_claim_point"), "id": "extra_claim_two"}),
             "more than one default extra template for target_signal claim_match",
         ),
         (
@@ -165,11 +171,12 @@ def test_extra_template_edits_that_break_a_rule_are_found(edit: Any, expected: s
 
 
 def test_a_kind_specific_extra_template_is_allowed_next_to_the_default() -> None:
-    data = raw_catalog()
+    data = make_room(raw_catalog())
     data["templates"].append(
         {**template(data, "extra_claim_point"), "id": "extra_claim_color", "wrong_item_kind": "color"}
     )
     assert problems_of(data) == []
+    data["templates"].remove(template(data, "extra_damage_angle"))
     data["templates"].append(
         {**template(data, "extra_claim_point"), "id": "extra_claim_color2", "wrong_item_kind": "color"}
     )
@@ -189,10 +196,10 @@ def test_more_than_ten_templates_is_refused() -> None:
 @pytest.mark.parametrize(
     ("edit", "expected"),
     [
-        (lambda d: d["templates"].append({**template(d, "closeup_point")}), "duplicate template id"),
+        (lambda d: make_room(d)["templates"].append({**template(d, "closeup_point")}), "duplicate template id"),
         (lambda d: d["templates"].remove(template(d, "rotate_view")), "role rotate needs exactly one default"),
         (
-            lambda d: d["templates"].append({**template(d, "rotate_view"), "id": "rotate_two"}),
+            lambda d: make_room(d)["templates"].append({**template(d, "rotate_view"), "id": "rotate_two"}),
             "role rotate needs exactly one default",
         ),
         (lambda d: d["templates"].remove(template(d, "size_label")), "no 'size_label' template"),

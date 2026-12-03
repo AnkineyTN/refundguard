@@ -166,7 +166,7 @@ def test_default_generator_is_the_operating_system_one() -> None:
 def test_closeup_template_follows_the_wrong_item_kind() -> None:
     challenge = build(4, kinds={1: WrongItemKind.size, 2: WrongItemKind.color})
     closeups = [beat.template_id for beat in challenge.beats if beat.role is BeatRole.closeup]
-    assert closeups == ["closeup_point", "size_label", "closeup_point", "closeup_point"]
+    assert closeups == ["closeup_point", "size_label", "closeup_whole_item_color", "closeup_point"]
     assert [b.template_id for b in challenge.beats if b.role is not BeatRole.closeup] == [
         "overview_fingers",
         "rotate_view",
@@ -249,7 +249,10 @@ def test_instructions_name_the_items_and_the_spot() -> None:
 def test_a_missing_location_is_said_in_plain_words() -> None:
     item = ChallengeItem("i1", "Áo thun", ComplaintGroup.physical_damage, None, None)
     challenge = build_challenge([item], order_value_vnd=None, catalog=CATALOG, rng=random.Random(3))
-    assert all("chỗ bạn khiếu nại" in v.instruction_vi for v in challenge.beats[1].variants)
+    # no location: the close-up is of the whole item (F10), which does not name a spot at all
+    assert challenge.beats[1].template_id == "closeup_whole_item"
+    assert all("chỗ bạn khiếu nại" not in v.instruction_vi for v in challenge.beats[1].variants)
+    assert all("sát cạnh sản phẩm từ mép " in v.instruction_vi for v in challenge.beats[1].variants)
 
 
 def test_long_product_names_are_shortened_to_fit_300_characters() -> None:

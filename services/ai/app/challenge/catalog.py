@@ -47,6 +47,14 @@ NO_EXTRA_TEMPLATE_SIGNALS = frozenset({SignalKey.challenge_compliance, SignalKey
 SIZE_LABEL_TEMPLATE_ID = "size_label"
 """The template that photographs the size label; a size complaint (b) uses it (docs/contracts/ai.md section 4)."""
 
+WHOLE_ITEM_TEMPLATE_ID = "closeup_whole_item"
+"""The close-up for a complaint about the whole item with no spot to point at (wrong model, or no location)."""
+
+WHOLE_ITEM_COLOR_TEMPLATE_ID = "closeup_whole_item_color"
+"""The same close-up for a wrong-colour complaint: it asks to see the colour (F10)."""
+
+WHOLE_ITEM_TEMPLATE_IDS = frozenset({WHOLE_ITEM_TEMPLATE_ID, WHOLE_ITEM_COLOR_TEMPLATE_ID})
+
 EXTRA_SAME_OBJECT_TEMPLATE_ID = "extra_same_object"
 """The extra template that also asks for the whole item and, for a group (a) item, the damage in one frame."""
 
@@ -117,13 +125,30 @@ def default_template(catalog: BeatCatalog, role: BeatRole) -> BeatTemplate:
     raise CatalogError(f"the catalog has no default template for role {role.value}")
 
 
-def closeup_template(catalog: BeatCatalog, wrong_item_kind: WrongItemKind | None) -> BeatTemplate:
-    """The closeup template for an item: the one of its ``wrong_item_kind`` when the catalog has it, else the default."""
+def closeup_template(
+    catalog: BeatCatalog, wrong_item_kind: WrongItemKind | None, *, has_location: bool = True
+) -> BeatTemplate:
+    """The closeup template for an item.
+
+    The one of its ``wrong_item_kind`` when the catalog has it (``size_label`` for a size, the whole-item close-up
+    for a colour or a model: the complaint is about the whole item, so there is no spot to point at). An item of
+    no ``wrong_item_kind`` and no damage location (``has_location`` false) has the whole-item close-up too. Else the
+    default, which points at the location.
+    """
     if wrong_item_kind is not None:
         for template in catalog.templates:
             if template.role is BeatRole.closeup and template.wrong_item_kind is wrong_item_kind:
                 return template
+    if not has_location:
+        return _closeup_by_id(catalog, WHOLE_ITEM_TEMPLATE_ID)
     return default_template(catalog, BeatRole.closeup)
+
+
+def _closeup_by_id(catalog: BeatCatalog, template_id: str) -> BeatTemplate:
+    for template in catalog.templates:
+        if template.id == template_id and template.role is BeatRole.closeup:
+            return template
+    raise CatalogError(f"the catalog has no closeup template {template_id!r}")
 
 
 def extra_template(
@@ -250,6 +275,16 @@ def _role_problems(catalog: BeatCatalog) -> list[str]:
         problems.append(f"the catalog has no {SIZE_LABEL_TEMPLATE_ID!r} template")
     elif size[0].role is not BeatRole.closeup or size[0].wrong_item_kind is not WrongItemKind.size:
         problems.append(f"template {SIZE_LABEL_TEMPLATE_ID!r} must be a closeup with wrong_item_kind size")
+    by_id = {t.id: t for t in catalog.templates}
+    for template_id, kind in (
+        (WHOLE_ITEM_TEMPLATE_ID, WrongItemKind.model),
+        (WHOLE_ITEM_COLOR_TEMPLATE_ID, WrongItemKind.color),
+    ):
+        found = by_id.get(template_id)
+        if found is None:
+            problems.append(f"the catalog has no {template_id!r} template")
+        elif found.role is not BeatRole.closeup or found.wrong_item_kind is not kind:
+            problems.append(f"template {template_id!r} must be a closeup with wrong_item_kind {kind.value}")
     return problems
 
 

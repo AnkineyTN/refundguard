@@ -18,7 +18,7 @@ ANGLE_TEMPLATES = ["rotate_view", "extra_damage_angle"]
 
 
 def test_the_catalog_version_is_the_one_of_this_change() -> None:
-    assert CATALOG.catalog_version == "catalog-2026-12-03b"
+    assert CATALOG.catalog_version == "catalog-2026-12-03c"
 
 
 @pytest.mark.parametrize("template_id", ANGLE_TEMPLATES)
