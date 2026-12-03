@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from "react";
-import { isFinalResult, recognitionCtor, SPEECH_LANG, transcriptOf, type RecognitionLike } from "@/lib/speech";
+import { cancelSpeech, isFinalResult, recognitionCtor, SPEECH_LANG, transcriptOf, type RecognitionLike } from "@/lib/speech";
 
 export const VOICE_ERROR_VI = "Không nghe được, bạn thử lại hoặc gõ câu hỏi.";
 
@@ -63,6 +63,8 @@ export function useVoiceInput({ draft, setDraft, send, disabled }: VoiceOptions)
   }, []);
 
   const start = useCallback(() => {
+    // An answer being read aloud would reach the microphone: stop it before listening (G2b).
+    cancelSpeech();
     const Ctor = recognitionCtor();
     if (!Ctor) return;
     const rec = new Ctor();

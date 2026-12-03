@@ -358,4 +358,22 @@ describe("reading the answer aloud", () => {
     await userEvent.click(readToggle());
     expect(synth.speak).not.toHaveBeenCalled();
   });
+
+  it("pressing the microphone while an answer is read stops the voice first, then starts listening (G2b)", async () => {
+    installRecognition();
+    server.use(answerWith(reply()));
+    renderChat();
+    await userEvent.click(readToggle());
+    await ask("Một");
+    await screen.findByText("Đây là câu trả lời.");
+    expect(synth.speak).toHaveBeenCalledTimes(1);
+    synth.cancel.mockClear();
+    await userEvent.click(mic());
+    expect(synth.cancel).toHaveBeenCalledTimes(1);
+    expect(rec().start).toHaveBeenCalledTimes(1);
+    // The voice would reach the microphone: it stops before the recognizer starts.
+    expect(synth.cancel.mock.invocationCallOrder[0]!).toBeLessThan(rec().start.mock.invocationCallOrder[0]!);
+    expect(mic()).toHaveAttribute("aria-pressed", "true");
+    expect(readToggle()).toHaveAttribute("aria-pressed", "true");
+  });
 });
