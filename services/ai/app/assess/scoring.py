@@ -1,6 +1,6 @@
 """Score, label and suggested action: pure functions of the signal statuses and the hard rules.
 
-The numbers here are the ones written in ``docs/contracts/ai.md`` section 6 (``scoring-v5``). Change a number
+The numbers here are the ones written in ``docs/contracts/ai.md`` section 6 (``scoring-v6``). Change a number
 and the version together, and update the document in the same change.
 """
 
@@ -10,7 +10,7 @@ from collections.abc import Mapping
 
 from app.schemas.generated import HardRuleCode, SignalKey, SignalStatus, SuggestedAction, VerdictLabel
 
-SCORING_VERSION = "scoring-v5"
+SCORING_VERSION = "scoring-v6"
 
 WEIGHTS_PCT: Mapping[SignalKey, int] = {
     SignalKey.challenge_compliance: 25,
@@ -86,6 +86,9 @@ def decide_label(
       show what the buyer says. In the first round the same ``fail`` is only ``need_more_evidence``: a faint dent is
       hard to see and an honest buyer must get the extra beat ``extra_claim_point`` (prod 03/12). Without an extra beat
       (switched off, expired, not offered) there is no re-assessment, so the first-round label stays.
+    - ``screen_detected`` and ``capture_integrity`` is ``fail``: ``suspected_fake``. The screen was seen by two
+      independent checks (the beat check and the integrity check). Only one of them is the next rule (a TV or a
+      screen behind the object must not be reported as a fake). Applies to every group (F12).
     - ``challenge_failed``, ``screen_detected`` or ``duplicate_unit``, or any failed signal (this includes a
       ``claim_match`` ``fail`` that did not reach the rule above), or score below 80: ``need_more_evidence``.
     - group (b) (``wrong_item``) with ``reference_match`` other than ``pass``: at most ``need_more_evidence``.
@@ -111,6 +114,11 @@ def decide_label(
         and claim == SignalStatus.fail
         and after_extra
         and HardRuleCode.challenge_failed not in hard_rules
+    ):
+        return VerdictLabel.suspected_fake
+    if (
+        HardRuleCode.screen_detected in hard_rules
+        and statuses.get(SignalKey.capture_integrity) == SignalStatus.fail
     ):
         return VerdictLabel.suspected_fake
     if hard_rules & BLOCKS_TRUSTED:

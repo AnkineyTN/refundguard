@@ -91,7 +91,7 @@ def test_the_prompt_tells_the_model_what_the_extra_photo_is() -> None:
 def test_four_beats_give_the_same_score_and_version_when_all_pass() -> None:
     plain, _c, _r = verdict_of()
     with_extra, _c2, _r2 = verdict_of(add_extra_beat())
-    assert with_extra.scoring_version == plain.scoring_version == SCORING_VERSION == "scoring-v5"
+    assert with_extra.scoring_version == plain.scoring_version == SCORING_VERSION == "scoring-v6"
     assert with_extra.trust_score == plain.trust_score
     assert [s.weight_pct for s in with_extra.signals] == [WEIGHTS_PCT[s.key] for s in with_extra.signals]
     assert status_of(with_extra, SignalKey.challenge_compliance) is SignalStatus.pass_

@@ -151,14 +151,14 @@ SCENARIOS = [
     Scenario(
         "screen-seen-by-the-model",
         obs=observations(screen_or_print_visible=True),
-        label=VerdictLabel.need_more_evidence,
+        label=VerdictLabel.suspected_fake,
         hard_rules=[HardRuleCode.screen_detected],
         score=90,
     ),
     Scenario(
         "screen-seen-by-the-beat-check",
         [_attempt_check("closeup", screen_or_print_visible=True)],
-        label=VerdictLabel.need_more_evidence,
+        label=VerdictLabel.suspected_fake,
         hard_rules=[HardRuleCode.screen_detected],
         score=90,
     ),
