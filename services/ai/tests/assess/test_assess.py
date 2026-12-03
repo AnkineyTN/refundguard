@@ -606,15 +606,15 @@ def test_f8_only_claim_match_unclear_is_not_trusted() -> None:
     assert verdict.suggested_action.value == "request_more_evidence"
 
 
-def test_f8_a_failed_claim_match_is_suspected_fake_in_group_a_and_group_b() -> None:
+def test_f11_a_failed_claim_match_in_the_first_round_asks_for_more_evidence_in_group_a_and_group_b() -> None:
     contradicted = observations(
         claim_match=observed("no", "Miệng ly nguyên vẹn, không có vết mẻ.", [("closeup", "B1")])
     )
     group_a, _, _ = run_assess(make_input(), contradicted)
     assert signal(group_a, SignalKey.claim_match).status == SignalStatus.fail
     assert group_a.trust_score == 80
-    assert group_a.label == VerdictLabel.suspected_fake
-    assert group_a.suggested_action.value == "human_review"
+    assert group_a.label == VerdictLabel.need_more_evidence
+    assert group_a.suggested_action.value == "request_more_evidence"
     assert schema_errors(group_a) == []
 
     contradicted_b = observations(
@@ -623,8 +623,8 @@ def test_f8_a_failed_claim_match_is_suspected_fake_in_group_a_and_group_b() -> N
     )
     group_b_verdict, _, _ = run_assess(make_input(group_b("color")), contradicted_b)
     assert signal(group_b_verdict, SignalKey.claim_match).status == SignalStatus.fail
-    assert group_b_verdict.label == VerdictLabel.suspected_fake
-    assert group_b_verdict.suggested_action.value == "human_review"
+    assert group_b_verdict.label == VerdictLabel.need_more_evidence
+    assert group_b_verdict.suggested_action.value == "request_more_evidence"
     assert schema_errors(group_b_verdict) == []
 
 

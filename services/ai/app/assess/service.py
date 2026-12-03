@@ -30,6 +30,7 @@ from app.llm.types import ImageInput
 from app.schemas.generated import (
     AiErrorCode,
     AssessInput,
+    BeatRole,
     ComplaintGroup,
     EvidenceImage,
     HardRule,
@@ -156,6 +157,7 @@ def _build_verdict(
         wrong_item=is_wrong_item,
         has_frames=captured > 0,
         claim_must_pass=assess_input.group in CLAIM_MUST_PASS_GROUPS,
+        after_extra=any(beat.role == BeatRole.extra for beat in assess_input.beats),
     )
 
     if observations is not None:

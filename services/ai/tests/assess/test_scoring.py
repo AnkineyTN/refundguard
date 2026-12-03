@@ -58,7 +58,7 @@ def test_weights_add_up_to_100_and_cover_every_signal() -> None:
 
 def test_points_table() -> None:
     assert dict(POINTS_PCT) == {P: 100, U: 50, F: 0}
-    assert SCORING_VERSION == "scoring-v4"
+    assert SCORING_VERSION == "scoring-v5"
 
 
 @pytest.mark.parametrize(
@@ -160,14 +160,50 @@ def test_an_unclear_claim_match_alone_is_not_trusted_either() -> None:
 
 
 @pytest.mark.parametrize("wrong_item", [False, True], ids=["group-a", "group-b"])
-def test_a_failed_claim_match_is_suspected_fake_in_groups_a_and_b(wrong_item: bool) -> None:
+def test_f11_a_failed_claim_match_in_the_first_round_asks_for_more_evidence(wrong_item: bool) -> None:
+    """Thai on prod: a faint dent near the bottom, every beat passed, claim_match fail. The buyer must get the extra beat."""
     given = statuses(damage=N if wrong_item else P, claim=F)
     score = trust_score(given)
     assert score >= NEED_MORE_EVIDENCE_MIN_SCORE
     label = decide_label(score, given, frozenset(), wrong_item=wrong_item)
+    assert label == VerdictLabel.need_more_evidence
+    assert suggested_action(label) == SuggestedAction.request_more_evidence
+    assert trust_score(given) == score
+
+
+@pytest.mark.parametrize("wrong_item", [False, True], ids=["group-a", "group-b"])
+def test_f11_a_failed_claim_match_after_the_extra_beat_is_suspected_fake(wrong_item: bool) -> None:
+    given = statuses(damage=N if wrong_item else P, claim=F)
+    score = trust_score(given)
+    label = decide_label(score, given, frozenset(), wrong_item=wrong_item, after_extra=True)
     assert label == VerdictLabel.suspected_fake
     assert suggested_action(label) == SuggestedAction.human_review
-    assert trust_score(given) == score
+
+
+def test_f11_without_the_extra_beat_a_failed_claim_match_is_never_suspected_fake() -> None:
+    """The extra beat off or expired: there is no re-assessment, so the first-round label stays."""
+    for score in range(NEED_MORE_EVIDENCE_MIN_SCORE, 101):
+        for rules in (
+            frozenset(),
+            frozenset({HardRuleCode.challenge_failed}),
+            frozenset({HardRuleCode.screen_detected}),
+        ):
+            assert decide_label(score, statuses(claim=F), rules) == VerdictLabel.need_more_evidence
+
+
+@pytest.mark.parametrize("after_extra", [False, True], ids=["first-round", "after-extra"])
+def test_f11_challenge_failed_keeps_a_failed_claim_match_at_need_more_evidence(after_extra: bool) -> None:
+    given = statuses(claim=F, challenge=F)
+    rules = frozenset({HardRuleCode.challenge_failed})
+    score = trust_score(given)
+    assert score >= NEED_MORE_EVIDENCE_MIN_SCORE
+    assert decide_label(score, given, rules, after_extra=after_extra) == VerdictLabel.need_more_evidence
+
+
+def test_f11_after_the_extra_beat_other_failures_and_unclear_claims_are_unchanged() -> None:
+    assert decide_label(85, statuses(same=F), frozenset(), after_extra=True) == VerdictLabel.need_more_evidence
+    assert decide_label(90, statuses(claim=U), frozenset(), after_extra=True) == VerdictLabel.need_more_evidence
+    assert decide_label(100, statuses(), frozenset(), after_extra=True) == VerdictLabel.trusted
 
 
 @pytest.mark.parametrize("wrong_item", [False, True], ids=["group-a", "group-b"])
@@ -178,10 +214,15 @@ def test_every_signal_passing_including_claim_match_is_still_trusted(wrong_item:
 
 def test_a_failed_claim_match_keeps_the_rules_that_come_before_it() -> None:
     given = statuses(claim=F)
-    assert decide_label(90, given, frozenset({HardRuleCode.virtual_camera})) == VerdictLabel.suspected_fake
-    assert decide_label(90, given, frozenset(), has_frames=False) == VerdictLabel.need_more_evidence
-    # Below 45 it was already suspected_fake; a hard rule that only blocks trusted does not hide the failed claim.
-    assert decide_label(60, given, frozenset({HardRuleCode.challenge_failed})) == VerdictLabel.suspected_fake
+    for after_extra in (False, True):
+        assert decide_label(90, given, frozenset({HardRuleCode.virtual_camera}), after_extra=after_extra) == (
+            VerdictLabel.suspected_fake
+        )
+        assert decide_label(90, given, frozenset(), has_frames=False, after_extra=after_extra) == (
+            VerdictLabel.need_more_evidence
+        )
+        # Below 45 it is suspected_fake in either round.
+        assert decide_label(44, given, frozenset(), after_extra=after_extra) == VerdictLabel.suspected_fake
 
 
 def test_a_failed_signal_other_than_claim_match_still_gives_need_more_evidence() -> None:
