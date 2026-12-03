@@ -114,7 +114,7 @@ Trạng thái: `todo`, `doing`, `review`, `changes`, `merged`, `cut`.
 
 **Deploy 03/12 khoảng 11:05 (giờ VN):** workflow `deploy` run 47032109967 từ `main` (`994f451`), `prod`, mặc định. Thêm F8 (PR #70, `assess-v6`, `scoring-v4`). `/api/health` ok. Chờ Thái thử lại ca ly nguyên khiếu nại mẻ (mong đợi "Nghi giả", tối thiểu "Cần thêm bằng chứng", không bao giờ "Đáng tin"), rồi mới tới buổi chụp bộ kiểm thử.
 
-**03/12 khoảng 12:45:** `main` (`e3fed50`) sẵn sàng cho deploy đóng băng 3 / 4 / 100 / 100 của buổi chụp: có F4–F6, F8, F9, F10 (`catalog-2026-12-03c`, `check-beat-v4`, `classify-v4`, `assess-v6`, `scoring-v4`). Không merge gì kéo theo deploy cho tới khi Thái chạy xong `export-eval`; sau buổi chụp deploy lại mặc định trước 04/12.
+**03/12 khoảng 12:45:** `main` (`e3fed50`) sẵn sàng cho deploy đóng băng 3 / 4 / 100 / 100 của buổi chụp: có F4–F6, F8, F9, F10 (`catalog-2026-12-03c`, `check-beat-v4`, `classify-v4`, `assess-v6`, `scoring-v4`). Không merge gì kéo theo deploy cho tới khi Thái chạy xong `export-eval`; sau buổi chụp deploy lại mặc định trước 04/12. **Cập nhật:** Thái hoãn deploy đóng băng để thử thêm các trường hợp khác; Thái sẽ báo khi cần. Prod hiện chạy bản F8 (`994f451`), chưa có F9, F10.
 
 ## Phạm vi và thứ tự (Thái chốt lúc 05:10 ngày 01/12)
 
