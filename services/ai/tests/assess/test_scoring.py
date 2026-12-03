@@ -58,7 +58,7 @@ def test_weights_add_up_to_100_and_cover_every_signal() -> None:
 
 def test_points_table() -> None:
     assert dict(POINTS_PCT) == {P: 100, U: 50, F: 0}
-    assert SCORING_VERSION == "scoring-v3"
+    assert SCORING_VERSION == "scoring-v4"
 
 
 @pytest.mark.parametrize(
@@ -138,6 +138,60 @@ def test_group_b_is_trusted_only_when_reference_match_passes(
 
 def test_group_a_is_not_held_back_by_an_unclear_reference_match() -> None:
     assert decide_label(91, statuses(reference=U), frozenset()) == VerdictLabel.trusted
+
+
+def test_thai_case_clear_glass_with_a_chipped_claim_is_never_trusted() -> None:
+    """Prod 03/12: intact glass, claim "chipped rim", four signals pass, claim_match and damage unclear: was trusted 83."""
+    given = statuses(damage=U, claim=U)
+    score = trust_score(given)
+    assert score == 83
+    assert score >= TRUSTED_MIN_SCORE
+    label = decide_label(score, given, frozenset())
+    assert label == VerdictLabel.need_more_evidence
+    assert suggested_action(label) == SuggestedAction.request_more_evidence
+
+
+def test_an_unclear_claim_match_alone_is_not_trusted_either() -> None:
+    given = statuses(claim=U)
+    score = trust_score(given)
+    assert score == 90
+    assert decide_label(score, given, frozenset()) == VerdictLabel.need_more_evidence
+    assert decide_label(score, given, frozenset(), wrong_item=True) == VerdictLabel.need_more_evidence
+
+
+@pytest.mark.parametrize("wrong_item", [False, True], ids=["group-a", "group-b"])
+def test_a_failed_claim_match_is_suspected_fake_in_groups_a_and_b(wrong_item: bool) -> None:
+    given = statuses(damage=N if wrong_item else P, claim=F)
+    score = trust_score(given)
+    assert score >= NEED_MORE_EVIDENCE_MIN_SCORE
+    label = decide_label(score, given, frozenset(), wrong_item=wrong_item)
+    assert label == VerdictLabel.suspected_fake
+    assert suggested_action(label) == SuggestedAction.human_review
+    assert trust_score(given) == score
+
+
+@pytest.mark.parametrize("wrong_item", [False, True], ids=["group-a", "group-b"])
+def test_every_signal_passing_including_claim_match_is_still_trusted(wrong_item: bool) -> None:
+    given = statuses(damage=N if wrong_item else P)
+    assert decide_label(trust_score(given), given, frozenset(), wrong_item=wrong_item) == VerdictLabel.trusted
+
+
+def test_a_failed_claim_match_keeps_the_rules_that_come_before_it() -> None:
+    given = statuses(claim=F)
+    assert decide_label(90, given, frozenset({HardRuleCode.virtual_camera})) == VerdictLabel.suspected_fake
+    assert decide_label(90, given, frozenset(), has_frames=False) == VerdictLabel.need_more_evidence
+    # Below 45 it was already suspected_fake; a hard rule that only blocks trusted does not hide the failed claim.
+    assert decide_label(60, given, frozenset({HardRuleCode.challenge_failed})) == VerdictLabel.suspected_fake
+
+
+def test_a_failed_signal_other_than_claim_match_still_gives_need_more_evidence() -> None:
+    assert decide_label(85, statuses(same=F), frozenset()) == VerdictLabel.need_more_evidence
+    assert decide_label(85, statuses(damage=F), frozenset()) == VerdictLabel.need_more_evidence
+
+
+def test_the_claim_rules_do_not_apply_to_an_item_outside_groups_a_and_b() -> None:
+    assert decide_label(90, statuses(claim=U), frozenset(), claim_must_pass=False) == VerdictLabel.trusted
+    assert decide_label(80, statuses(claim=F), frozenset(), claim_must_pass=False) == VerdictLabel.need_more_evidence
 
 
 def test_no_captured_frame_caps_the_label_at_need_more_evidence_except_for_a_virtual_camera() -> None:
