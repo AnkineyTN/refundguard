@@ -73,6 +73,7 @@ def decide_label(
     has_frames: bool = True,
     claim_must_pass: bool = True,
     after_extra: bool = False,
+    screen_by_both: bool = False,
 ) -> VerdictLabel:
     """Label from the score and the hard rules; the model has no say.
 
@@ -86,8 +87,8 @@ def decide_label(
       show what the buyer says. In the first round the same ``fail`` is only ``need_more_evidence``: a faint dent is
       hard to see and an honest buyer must get the extra beat ``extra_claim_point`` (prod 03/12). Without an extra beat
       (switched off, expired, not offered) there is no re-assessment, so the first-round label stays.
-    - ``screen_detected`` and ``capture_integrity`` is ``fail``: ``suspected_fake``. The screen was seen by two
-      independent checks (the beat check and the integrity check). Only one of them is the next rule (a TV or a
+    - ``screen_by_both``: ``suspected_fake``. The screen was seen by two independent checks (a beat check and the
+      assessment model). Only one of them is ``screen_detected`` in the next rule (a TV or a
       screen behind the object must not be reported as a fake). Applies to every group (F12).
     - ``challenge_failed``, ``screen_detected`` or ``duplicate_unit``, or any failed signal (this includes a
       ``claim_match`` ``fail`` that did not reach the rule above), or score below 80: ``need_more_evidence``.
@@ -116,10 +117,7 @@ def decide_label(
         and HardRuleCode.challenge_failed not in hard_rules
     ):
         return VerdictLabel.suspected_fake
-    if (
-        HardRuleCode.screen_detected in hard_rules
-        and statuses.get(SignalKey.capture_integrity) == SignalStatus.fail
-    ):
+    if screen_by_both:
         return VerdictLabel.suspected_fake
     if hard_rules & BLOCKS_TRUSTED:
         return VerdictLabel.need_more_evidence

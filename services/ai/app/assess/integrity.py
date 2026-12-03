@@ -78,7 +78,8 @@ def challenge_facts(beats: list[AssessBeat]) -> ChallengeFacts:
 @dataclass(frozen=True)
 class IntegrityFacts:
     virtual_camera: bool = False
-    screen_seen: bool = False
+    screen_by_model: bool = False
+    screen_by_beats: bool = False
     late_attempts: int = 0
     hidden_count: int = 0
     camera_restarted: bool = False
@@ -86,6 +87,11 @@ class IntegrityFacts:
     missing_meta: bool = False
     reasons: list[str] = field(default_factory=list)
     """Why the signal is unclear, as short Vietnamese phrases (empty when fail or pass)."""
+
+    @property
+    def screen_seen(self) -> bool:
+        """A screen was seen by the model or by a beat check (drives ``screen_detected`` and the integrity signal)."""
+        return self.screen_by_model or self.screen_by_beats
 
     @property
     def unclear(self) -> bool:
@@ -113,7 +119,7 @@ def integrity_facts(beats: list[AssessBeat], *, model_screen_visible: bool) -> I
     # An attempt that sent frames must have capture_meta. A late attempt has neither.
     missing = any(a.frame_keys and a.capture_meta is None for a in attempts)
     # The beat checks look at the frames of the attempt too; one that saw a screen counts as seen.
-    screen = model_screen_visible or any(
+    screen_by_beats = any(
         a.check is not None and a.check.observations.screen_or_print_visible for a in attempts if a.frame_keys
     )
     reasons: list[str] = []
@@ -129,7 +135,8 @@ def integrity_facts(beats: list[AssessBeat], *, model_screen_visible: bool) -> I
         reasons.append("thiếu dữ liệu phiên chụp")
     return IntegrityFacts(
         virtual_camera=virtual,
-        screen_seen=screen,
+        screen_by_model=model_screen_visible,
+        screen_by_beats=screen_by_beats,
         late_attempts=late,
         hidden_count=hidden,
         camera_restarted=restarted,

@@ -304,22 +304,21 @@ CONTRACT_EXAMPLE = Path(__file__).resolve().parents[4] / "contracts" / "examples
 @pytest.mark.parametrize("wrong_item", [False, True], ids=["group-a", "group-b"])
 @pytest.mark.parametrize("after_extra", [False, True], ids=["first-round", "after-extra"])
 def test_f12_a_screen_seen_by_both_checks_is_suspected_fake(wrong_item: bool, after_extra: bool) -> None:
-    """Prod 03/12: an AI image of a broken glass shot off a laptop screen. screen_detected and capture_integrity fail."""
+    """Prod 03/12: an AI image of a broken glass shot off a laptop screen. Haiku and Sonnet both saw the screen."""
     given = statuses(damage=N if wrong_item else P, integrity=F)
     score = trust_score(given)
     assert score >= NEED_MORE_EVIDENCE_MIN_SCORE
     rules = frozenset({HardRuleCode.screen_detected})
-    label = decide_label(score, given, rules, wrong_item=wrong_item, after_extra=after_extra)
+    label = decide_label(score, given, rules, wrong_item=wrong_item, after_extra=after_extra, screen_by_both=True)
     assert label == VerdictLabel.suspected_fake
     assert suggested_action(label) == SuggestedAction.human_review
 
 
-def test_f12_a_screen_alone_is_still_need_more_evidence() -> None:
-    """A TV or a screen behind the object: only the beat check saw it."""
-    for integrity in (P, U, N):
-        given = statuses(integrity=integrity)
-        label = decide_label(trust_score(given), given, frozenset({HardRuleCode.screen_detected}))
-        assert label == VerdictLabel.need_more_evidence
+def test_f12_a_screen_seen_by_one_check_is_still_need_more_evidence() -> None:
+    """A TV or a screen behind the object: only one check saw it."""
+    given = statuses(integrity=F)
+    rules = frozenset({HardRuleCode.screen_detected})
+    assert decide_label(trust_score(given), given, rules) == VerdictLabel.need_more_evidence
 
 
 def test_f12_a_failed_capture_integrity_alone_is_still_need_more_evidence() -> None:
@@ -329,5 +328,5 @@ def test_f12_a_failed_capture_integrity_alone_is_still_need_more_evidence() -> N
 
 def test_f12_the_screen_rule_comes_after_the_no_frames_rule() -> None:
     given = statuses(integrity=F)
-    label = decide_label(100, given, frozenset({HardRuleCode.screen_detected}), has_frames=False)
+    label = decide_label(100, given, frozenset({HardRuleCode.screen_detected}), has_frames=False, screen_by_both=True)
     assert label == VerdictLabel.need_more_evidence
