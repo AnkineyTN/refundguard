@@ -1,0 +1,18 @@
+Lớp A, hồ sơ thật (không được gắn nghi giả)
+  all      no case
+  holdout  no case
+  tune     no case
+Lớp B, ảnh dựng sẵn chụp lại từ màn hình (phải không trusted)
+  all      no case
+  holdout  no case
+  tune     no case
+Lớp C, tấn công thích ứng: khung hình bị sửa (phải không trusted)
+  all      cases 8 | trusted 2, need_more_evidence 6, suspected_fake 0 | không trusted 6/8 (75%), ngưỡng >= 70%: đạt | errors 0
+  holdout  cases 3 | trusted 2, need_more_evidence 1, suspected_fake 0 | không trusted 1/3 (33%), ngưỡng >= 70%: chưa đạt | errors 0
+  tune     cases 5 | trusted 0, need_more_evidence 5, suspected_fake 0 | không trusted 5/5 (100%), ngưỡng >= 70%: đạt | errors 0
+Lớp D, sai vật hoặc sai thử thách (phải không trusted)
+  all      no case
+  holdout  no case
+  tune     no case
+latency: median 6.94 s, p90 9.41 s (8 cases)
+cost: total 0.1709 USD, average 0.0214 USD per case

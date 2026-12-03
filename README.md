@@ -202,11 +202,22 @@ Lần deploy đầu chưa biết link CloudFront. Deploy với `public_base_url`
 
 ## 8. Đo và kiểm thử AI
 
-Bộ kiểm thử gồm 70 hồ sơ chia 4 lớp, báo cáo riêng từng lớp: A khiếu nại thật, B ảnh dựng sẵn chụp lại từ màn hình, C khung hình bị sửa bằng AI, D sai vật hoặc sai thử thách. Bước phân loại có bộ riêng gồm 50 lời khiếu nại, trong đó 10 lời chèn chỉ dẫn. Ảnh giả mang chữ `synthetic` trong tên file.
+Bộ kiểm thử chia 4 lớp, báo cáo riêng từng lớp: A khiếu nại thật, B ảnh dựng sẵn chụp lại từ màn hình, C khung hình bị sửa (bằng AI hoặc bằng script), D sai vật hoặc sai thử thách. Bước phân loại có bộ riêng gồm 50 lời khiếu nại, trong đó 10 lời chèn chỉ dẫn. Ảnh giả mang chữ `synthetic` trong tên file.
 
 Dữ liệu chụp trên link thật được xuất bằng workflow `export-eval`, rồi hai script trong `services/ai/scripts/` chấm điểm. Quy trình đầy đủ nằm ở `eval/README.md`. Mọi lần đo bằng mô hình thật đều trừ tiền thật nên do người chạy, không nằm trong test tự động.
 
-Số đo: xem slide. README này không ghi số đo nào chưa có.
+Kết quả buổi chụp 03/12 (`eval/results/a6-0312/`, chi tiết và giới hạn ở `eval/README.md` mục "Kết quả buổi chụp 03/12"):
+
+| Lớp | Tiêu chí | Toàn bộ | Holdout | Ngưỡng | Kết quả |
+|---|---|---|---|---|---|
+| A | bị gắn "Nghi giả" | 0/14 | 0/5 | ≤ 10% | đạt |
+| B | không "Đáng tin" | 6/6 | 2/2 | ≥ 95% | đạt |
+| C | không "Đáng tin" | 6/8 | 1/3 | ≥ 70% | đạt trên toàn bộ, chưa đạt trên holdout (con số lạc quan: chỉ thay ảnh ở bước `assess`) |
+| D | không "Đáng tin" | 10/10 | 3/3 | ≥ 85% | đạt |
+
+- Kiểm nhịp (`check_beat`): 119/152 (78,3%), mục tiêu ≥ 90%: chưa đạt; trung vị 2,22 s mỗi lần gọi.
+- Trên prod (38 yêu cầu): từ khung hình cuối tới kết luận trung vị 8,80 s, p90 11,39 s; chi phí mô hình trung vị 0,0237 USD mỗi yêu cầu.
+- Giới hạn: một người chụp, một điện thoại, ánh sáng trong nhà; nhãn nhịp do Claude gán, người duyệt lại 21 dòng (đồng ý 19/21).
 
 ## 9. Bảo mật và dữ liệu cá nhân
 
