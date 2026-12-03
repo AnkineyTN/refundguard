@@ -107,3 +107,32 @@ describe("ProductsPage", () => {
     expect(within(await screen.findByTestId(`product-card-${idOf("Đĩa gốm men ngọc")}`)).getByRole("alert")).toHaveTextContent(PRODUCT_LOCKED_VI);
   });
 });
+
+describe("ProductsPage quick search (G1)", () => {
+  const box = () => screen.getByRole("searchbox", { name: "Tìm theo tên sản phẩm" });
+  const cards = () => screen.getAllByTestId(/^product-card-/);
+
+  it("matches without accents or case: chen finds Bộ 6 chén men rạn", async () => {
+    open();
+    await card("Bộ 6 chén men rạn");
+    expect(box()).toHaveAttribute("type", "search");
+    expect(box()).toHaveAttribute("placeholder", "Tìm theo tên sản phẩm");
+    await userEvent.type(box(), "CHEN");
+    expect(cards()).toHaveLength(1);
+    expect(cards()[0]).toHaveTextContent("Bộ 6 chén men rạn");
+    await userEvent.clear(box());
+    await userEvent.type(box(), "dia gom");
+    expect(cards()).toHaveLength(1);
+    expect(cards()[0]).toHaveTextContent("Đĩa gốm men ngọc");
+    await userEvent.clear(box());
+    expect(cards()).toHaveLength(6);
+  });
+
+  it("no match says Không tìm thấy", async () => {
+    open();
+    await card("Bộ 6 chén men rạn");
+    await userEvent.type(box(), "xyz");
+    expect(screen.getByText("Không tìm thấy")).toBeInTheDocument();
+    expect(screen.queryByTestId(/^product-card-/)).not.toBeInTheDocument();
+  });
+});

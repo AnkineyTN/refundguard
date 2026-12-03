@@ -11,7 +11,7 @@ test("B3 seller: demo login → product with price and photo → order with thre
   await expect(page).toHaveURL(/\/seller\/requests$/);
 
   await page.getByRole("link", { name: "Sản phẩm" }).click();
-  await page.getByLabel("Tên sản phẩm").fill("Lọ hoa men xanh");
+  await page.getByLabel("Tên sản phẩm", { exact: true }).fill("Lọ hoa men xanh");
   await page.getByLabel("Giá (VND)").fill("320000");
   await page.getByLabel(/Ảnh gốc/).setInputFiles({ name: "lo-hoa.jpg", mimeType: "image/jpeg", buffer: JPEG });
   await page.getByRole("button", { name: "Thêm sản phẩm" }).click();
@@ -19,7 +19,7 @@ test("B3 seller: demo login → product with price and photo → order with thre
   await expect(page.getByText("320.000 ₫").first()).toBeVisible();
 
   await page.getByRole("link", { name: "Đơn hàng" }).click();
-  const code = await page.getByLabel("Mã đơn").inputValue();
+  const code = await page.getByLabel("Mã đơn", { exact: true }).inputValue();
   expect(code).toMatch(/^DH-[A-Z0-9]{6}$/);
   const form = page.getByTestId("order-form");
   await form.getByLabel("Sản phẩm dòng 1").selectOption({ label: "Lọ hoa men xanh" });

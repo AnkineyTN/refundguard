@@ -6,8 +6,10 @@ import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Input, Label } from "@/components/ui/form";
+import { NOT_FOUND_VI, SearchBox } from "@/components/SearchBox";
 import { formatVnd, validPrice } from "@/lib/items";
 import { toReferenceJpeg } from "@/lib/referenceImage";
+import { matchProductName } from "@/lib/search";
 import { useCreateProduct, useDeleteProduct, useProducts, useUpdateProduct } from "@/queries/seller";
 
 export const PRODUCT_LOCKED_VI = "Sản phẩm đã có trong đơn hàng nên không sửa hay xóa được.";
@@ -220,6 +222,9 @@ export default function ProductsPage() {
   const products = useProducts();
   const create = useCreateProduct();
   const [formKey, setFormKey] = useState(0);
+  const [query, setQuery] = useState("");
+  const all = products.data?.items ?? [];
+  const found = all.filter((p) => matchProductName(p.name, query));
   return (
     <div className="flex flex-col gap-4">
       <Card>
@@ -235,8 +240,10 @@ export default function ProductsPage() {
           />
         </CardContent>
       </Card>
+      <SearchBox value={query} onChange={setQuery} placeholder="Tìm theo tên sản phẩm" />
+      {all.length > 0 && found.length === 0 && <p className="p-6 text-center text-sm text-slate-500 dark:text-slate-400">{NOT_FOUND_VI}</p>}
       <div className="grid items-start gap-4 md:grid-cols-2">
-        {products.data?.items.map((p) => (
+        {found.map((p) => (
           <ProductCard key={p.product_id} product={p} />
         ))}
       </div>
