@@ -10,7 +10,7 @@
     "params": {
       "point_from": "top"
     },
-    "instruction_vi": "Đưa máy lại gần, dùng ngón trỏ chỉ vào miệng bình từ phía trên.",
+    "instruction_vi": "Đưa máy lại gần, dùng ngón trỏ chỉ vào miệng bình từ mép trên khung hình.",
     "items": [
       {
         "item_id": "i1",

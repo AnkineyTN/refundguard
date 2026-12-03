@@ -223,6 +223,7 @@ Chỉ ghi những gì đã có trong mã hoặc hợp đồng (`docs/contracts/`
 - Trần chi phí theo ngày: mặc định trần mềm 0,9 USD (vượt thì thẩm định bằng Haiku), trần cứng 1,2 USD (chạm thì từ chối yêu cầu mới, `503 daily_cap_reached`). Giới hạn tần suất theo ngày UTC: 20 yêu cầu mỗi IP, 40 phiên chụp mỗi shop, 30 câu hỏi trợ lý mỗi shop, 50 email quyết định mỗi shop và 5 email mỗi địa chỉ nhận.
 - AI chỉ gợi ý, người bán quyết định. Kết luận "Nghi giả" luôn do người quyết định. Luật cứng của code: trượt thử thách hoặc gặp camera ảo thì không thể "Đáng tin".
 - Giới hạn đã biết: số điện thoại người bán không được xác minh (không có OTP) và chưa có cách khôi phục mật khẩu.
+- Nhịp bổ sung `extra_claim_point` của sản phẩm khiếu nại sai màu hoặc sai mẫu (lỗi nằm ở cả sản phẩm, không có vị trí) vẫn đọc "đặt ngón trỏ sát cạnh chỗ bạn khiếu nại". Luật chấm nhịp này đã đúng (chỉ kiểm ngón trỏ, hướng chỉ và sản phẩm rõ nét), chỉ câu chỉ dẫn chưa hợp. Không sửa trước hạn nộp vì bộ kiểm thử đã đo trên bản backend `dc730db`; sửa câu này là việc sau.
 
 ## 10. Tài sản có sẵn, dữ liệu và căn cứ sử dụng
 

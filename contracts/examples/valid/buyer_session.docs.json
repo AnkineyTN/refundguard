@@ -36,7 +36,7 @@
     "item_quantities": [
       1
     ],
-    "instruction_vi": "Đưa máy lại gần, dùng ngón trỏ chỉ vào miệng bình từ phía trên.",
+    "instruction_vi": "Đưa máy lại gần, dùng ngón trỏ chỉ vào miệng bình từ mép trên khung hình.",
     "time_limit_s": 20,
     "issued_at": "2026-11-29T08:02:00.000Z",
     "deadline_at": "2026-11-29T08:02:20.000Z",
