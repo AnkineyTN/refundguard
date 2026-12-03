@@ -107,6 +107,8 @@ Trạng thái: `todo`, `doing`, `review`, `changes`, `merged`, `cut`.
 
 **03/12 khoảng 07:40:** F4 (PR #66), F5 (PR #67), F6 (PR #68) đã ở `main`. Điều phối chạy trên `main` ghép (`912c4f5`): AI 1562, web 406, API (inbox, decision_email, capture, gateway, seed, hợp đồng) 657 đạt; CI `main` xanh. Chờ Thái deploy. Sau deploy: Thái chạy lại `eval_classify.py` (`classify-v4`, cần ≥ 36/40 và 10/10), thử nhịp 2 và nhịp 3 với chén, ly, bình; nhịp 3 vẫn trượt oan thì merge PR dự phòng F7.
 
+**Deploy 03/12 khoảng 09:30 (giờ VN):** workflow `deploy` run 47020084677 từ `main` (`dc6d1e9`), `prod`, mặc định. Thêm F4 (PR #66), F5 (PR #67), F6 (PR #68). `/api/health` ok, API `cache-control: no-store`; bundle web có hộp xác nhận quyết định và `already_decided`. Chờ Thái: `eval_classify.py` với `classify-v4`, thử nhịp 2 và nhịp 3 với chén, ly, bình, thử quyết định một lần. PR #69 (F7) chỉ merge nếu nhịp 3 vẫn trượt oan.
+
 ## Phạm vi và thứ tự (Thái chốt lúc 05:10 ngày 01/12)
 
 - **Đóng băng sản phẩm lúc 10:00 ngày 03/12 (Thái chốt 03/12 00:00).** Sau giờ đó chỉ merge sửa lỗi. Rồi deploy `prod` với 3 / 4 / 100 / 100 để chụp bộ kiểm thử, và trả về mặc định trước 04/12. Voice cho trợ lý để sau, chưa làm.
