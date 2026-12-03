@@ -14,7 +14,7 @@ from tests.seed.helpers import EXAMPLE_MANIFEST, REPO_ROOT
 # A question mark between two letters is what a lost accent leaves behind ("C?c b? m?").
 LOST_ACCENT = re.compile(r"[^\W\d_]\?[^\W\d_]")
 
-# docs/contracts/ai.md section 6 (`scoring-v3`), as in services/ai/app/assess/scoring.py. services/api does not import
+# docs/contracts/ai.md section 6 (`scoring-v6`), as in services/ai/app/assess/scoring.py. services/api does not import
 # services/ai, so the numbers are written again here. Change both together with `scoring_version`.
 WEIGHTS_PCT = {
     "challenge_compliance": 25,
@@ -60,17 +60,86 @@ def trust_score(statuses: Mapping[str, str]) -> int:
     return 0 if counted == 0 else (2 * earned + counted) // (2 * counted)
 
 
-def label(score: int, statuses: Mapping[str, str], hard_rules: set[str], *, wrong_item: bool) -> str:
-    """The label rules of ai.md section 6, in order. The example verdicts all have frames."""
+def label(
+    score: int,
+    statuses: Mapping[str, str],
+    hard_rules: set[str],
+    *,
+    wrong_item: bool,
+    after_extra: bool = False,
+    screen_by_both: bool = False,
+) -> str:
+    """The label rules of ai.md section 6 (`scoring-v6`), in order, as `decide_label` in services/ai.
+
+    The example verdicts all have frames and belong to group (a) or (b), so `claim_match` must pass for `trusted`.
+    None of them has an extra beat or a screen seen by both checks, so the two flags stay false for them.
+    """
     if "virtual_camera" in hard_rules:
         return "suspected_fake"
     if score < 45:
+        return "suspected_fake"
+    claim = statuses.get("claim_match")
+    if claim == "fail" and after_extra and "challenge_failed" not in hard_rules:
+        return "suspected_fake"
+    if screen_by_both:
         return "suspected_fake"
     if hard_rules & BLOCKS_TRUSTED or "fail" in statuses.values() or score < 80:
         return "need_more_evidence"
     if wrong_item and statuses["reference_match"] != "pass":
         return "need_more_evidence"
+    if claim != "pass":
+        return "need_more_evidence"
     return "trusted"
+
+
+def _constant(relative: str, name: str) -> str:
+    source = (REPO_ROOT / relative).read_text(encoding="utf-8")
+    found = re.search(rf'^{name}\s*=\s*"([^"]+)"', source, re.MULTILINE)
+    if found is None:
+        pytest.fail(f"{name} not found in {relative}")
+    return found.group(1)
+
+
+ALL_PASS = {key: "pass" for key in WEIGHTS_PCT}
+
+
+@pytest.mark.parametrize(
+    ("statuses", "hard_rules", "after_extra", "screen_by_both", "expected"),
+    [
+        (ALL_PASS, set(), False, False, "trusted"),
+        # F8: four passing signals prove a real object filmed live, not the claim.
+        ({**ALL_PASS, "claim_match": "unclear"}, set(), False, False, "need_more_evidence"),
+        # F11: a failed claim asks for the extra beat first, and is a fake only after it.
+        ({**ALL_PASS, "claim_match": "fail"}, set(), False, False, "need_more_evidence"),
+        ({**ALL_PASS, "claim_match": "fail"}, set(), True, False, "suspected_fake"),
+        ({**ALL_PASS, "claim_match": "fail"}, {"challenge_failed"}, True, False, "need_more_evidence"),
+        # F12: a screen seen by both checks.
+        (ALL_PASS, set(), False, True, "suspected_fake"),
+    ],
+)
+def test_the_copied_label_rules_are_those_of_scoring_v6(
+    statuses: dict[str, str], hard_rules: set[str], after_extra: bool, screen_by_both: bool, expected: str
+) -> None:
+    score = trust_score(statuses)
+    found = label(score, statuses, hard_rules, wrong_item=False, after_extra=after_extra, screen_by_both=screen_by_both)
+    assert found == expected
+
+
+def test_the_versions_of_every_verdict_are_the_ones_of_services_ai() -> None:
+    scoring = _constant("services/ai/app/assess/scoring.py", "SCORING_VERSION")
+    prompt = _constant("services/ai/app/assess/prompt.py", "PROMPT_VERSION")
+    # The label rules above are a copy of this scoring version: change them together.
+    assert (scoring, prompt) == ("scoring-v6", "assess-v6")
+    seen = 0
+    for line in _lines():
+        for item in line["items"]:
+            verdict = item.get("verdict")
+            if verdict is None:
+                continue
+            seen += 1
+            assert verdict["scoring_version"] == scoring, line["order_code"]
+            assert verdict["prompt_version"] == prompt, line["order_code"]
+    assert seen == 5
 
 
 def test_the_file_is_utf_8_without_a_bom() -> None:

@@ -190,7 +190,7 @@
             "params": {
               "point_from": "top"
             },
-            "instruction_vi": "Đưa máy lại gần, dùng ngón trỏ chỉ vào miệng bình từ phía trên.",
+            "instruction_vi": "Đưa máy lại gần, dùng ngón trỏ chỉ vào miệng bình từ mép trên khung hình.",
             "outcome": "pass",
             "frame_keys": [
               "frames/k7m4q2xa/01KB2Y3J6Q8W4N5T7V9XAC0DEF/b2-a1-f0.jpg",

@@ -436,7 +436,7 @@
       "attempts": [
         {
           "attempt": 1,
-          "instruction_vi": "Đưa máy lại gần Bình gốm men lam, dùng ngón trỏ chỉ vào miệng bình từ phía trên.",
+          "instruction_vi": "Đưa máy lại gần Bình gốm men lam, dùng ngón trỏ chỉ vào miệng bình từ mép trên khung hình.",
           "outcome": "pass",
           "hint_vi": null,
           "frames": [
