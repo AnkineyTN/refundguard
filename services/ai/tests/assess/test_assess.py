@@ -127,19 +127,15 @@ SCENARIOS = [
         score=100,
     ),
     Scenario(
-        "rotate-fails-both-times",
+        "rotate-fails-both-times",  # F7: an angle beat only lowers the signal to unclear, no hard rule
         [fail_beat("rotate")],
-        label=VerdictLabel.need_more_evidence,
-        hard_rules=[HardRuleCode.challenge_failed],
-        score=75,
+        score=88,
     ),
     Scenario(
         "rotate-late-both-times",
         [fail_beat("rotate", "late")],
-        label=VerdictLabel.need_more_evidence,
-        hard_rules=[HardRuleCode.challenge_failed],
         slots=[ImageSlot.overview, ImageSlot.closeup, ImageSlot.reference_1, ImageSlot.reference_2],
-        score=70,
+        score=83,  # compliance unclear (-12.5) and integrity unclear for two late attempts (-5)
     ),
     Scenario(
         "virtual-camera",
@@ -249,14 +245,14 @@ def test_fast_tier_runs_on_the_fast_model() -> None:
 @pytest.mark.parametrize(
     "mutations",
     [
-        [fail_beat("rotate")],
         [fail_beat("closeup")],
         [fail_beat("overview")],
-        [fail_beat("rotate", "late")],
+        [fail_beat("closeup"), fail_beat("rotate")],
+        [fail_beat("closeup", "late")],
         [set_meta(camera_label="ManyCam Virtual Webcam")],
         [fail_beat("closeup"), set_meta(camera_label="OBS Virtual Camera")],
     ],
-    ids=["rotate-fail", "closeup-fail", "overview-fail", "rotate-late", "virtual-camera", "both"],
+    ids=["closeup-fail", "overview-fail", "closeup-and-rotate-fail", "closeup-late", "virtual-camera", "both"],
 )
 def test_a_failed_challenge_or_a_virtual_camera_is_never_trusted_even_when_the_model_sees_nothing_wrong(
     mutations: list[Mutation],

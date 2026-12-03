@@ -9,7 +9,7 @@ from __future__ import annotations
 import re
 from dataclasses import dataclass, field
 
-from app.schemas.generated import AssessAttempt, AssessBeat, BeatAttemptOutcome
+from app.schemas.generated import AssessAttempt, AssessBeat, BeatAttemptOutcome, BeatRole
 
 # Camera labels that name a virtual camera or a phone-as-webcam app. Fixed in code, matched on lower-case text.
 VIRTUAL_CAMERA_PATTERNS: tuple[re.Pattern[str], ...] = tuple(
@@ -51,28 +51,44 @@ def beat_passed(beat: AssessBeat) -> bool:
     return any(attempt.outcome == BeatAttemptOutcome.pass_ for attempt in beat.attempts)
 
 
+def is_angle_beat(beat: AssessBeat) -> bool:
+    """A beat that changes the angle: role ``rotate``, or an ``extra`` beat with a ``rotate`` param on any attempt."""
+    if beat.role == BeatRole.rotate:
+        return True
+    return beat.role == BeatRole.extra and any(attempt.params.rotate is not None for attempt in beat.attempts)
+
+
 @dataclass(frozen=True)
 class ChallengeFacts:
     total_beats: int
     failed_beats: list[int]
-    """Indexes of the beats with no passing attempt."""
+    """Indexes of the beats with no passing attempt, angle beats excluded: these keep the hard rule."""
     retaken_beats: list[int]
     """Indexes of the beats that passed only on the second attempt."""
+    angle_failed_beats: list[int] = field(default_factory=list)
+    """Indexes of the angle beats with no passing attempt: they lower the signal to unclear, no hard rule."""
 
     @property
     def failed(self) -> bool:
+        """Some beat other than an angle beat failed: the signal fails and ``challenge_failed`` applies."""
         return bool(self.failed_beats)
+
+    @property
+    def angle_only(self) -> bool:
+        """Only angle beats failed."""
+        return bool(self.angle_failed_beats) and not self.failed_beats
 
 
 def challenge_facts(beats: list[AssessBeat]) -> ChallengeFacts:
     failed: list[int] = []
+    angle_failed: list[int] = []
     retaken: list[int] = []
     for beat in sorted(beats, key=lambda b: b.index):
         if not beat_passed(beat):
-            failed.append(beat.index)
+            (angle_failed if is_angle_beat(beat) else failed).append(beat.index)
         elif not any(a.attempt == 1 and a.outcome == BeatAttemptOutcome.pass_ for a in beat.attempts):
             retaken.append(beat.index)
-    return ChallengeFacts(len(beats), failed, retaken)
+    return ChallengeFacts(len(beats), failed, retaken, angle_failed)
 
 
 @dataclass(frozen=True)

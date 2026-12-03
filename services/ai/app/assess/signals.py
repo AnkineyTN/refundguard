@@ -21,11 +21,19 @@ def _numbers(indexes: list[int]) -> str:
 
 
 def challenge_signal(facts: ChallengeFacts) -> Signal:
-    """Pass when every beat of the item has a passing attempt; fail otherwise. Never ``unclear``."""
+    """Fail when a beat other than an angle beat has no passing attempt; unclear when only angle beats failed.
+
+    A failed angle beat (rotate, or extra with the ``rotate`` param) is hard to judge on round things, so it only
+    lowers the signal to ``unclear`` and does not bring the ``challenge_failed`` hard rule.
+    """
     if facts.failed:
-        passed = facts.total_beats - len(facts.failed_beats)
-        text = f"Nhịp {_numbers(facts.failed_beats)} không đạt. Có {passed}/{facts.total_beats} nhịp đạt."
+        not_passed = sorted(facts.failed_beats + facts.angle_failed_beats)
+        passed = facts.total_beats - len(not_passed)
+        text = f"Nhịp {_numbers(not_passed)} không đạt. Có {passed}/{facts.total_beats} nhịp đạt."
         status = SignalStatus.fail
+    elif facts.angle_only:
+        text = f"Nhịp {_numbers(facts.angle_failed_beats)} (đổi góc) chưa đạt; với đồ tròn, góc chụp khó phân biệt."
+        status = SignalStatus.unclear
     else:
         text = f"Cả {facts.total_beats} nhịp đều đạt."
         if facts.retaken_beats:
