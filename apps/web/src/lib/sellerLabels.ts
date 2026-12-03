@@ -1,4 +1,4 @@
-import type { ComplaintGroup, ExtraBeatStatus, ImageSlot, LogAction, RequestLabel, RequestStatus, SellerDecision, SignalKey, SignalStatus, SuggestedAction } from "@refundguard/contracts/types";
+import type { ComplaintGroup, ExtraBeatStatus, ImageSlot, LogAction, RequestItemView, RequestLabel, RequestStatus, SellerDecision, SignalKey, SignalStatus, SuggestedAction } from "@refundguard/contracts/types";
 
 /** UI copy for contract enums (docs/plan.md §3.6). AI only suggests; the seller decides. */
 export const LABEL_VI: Record<RequestLabel, string> = {
@@ -70,6 +70,29 @@ export const EXTRA_BEAT_STATUS_VI: Record<ExtraBeatStatus, string> = {
   expired: "Hết hạn, người mua không chụp",
   cancelled: "Đã hủy vì bạn đã quyết định",
 };
+
+/** Same value as TRUSTED_MIN_SCORE in services/ai/app/assess/scoring.py: from this score up an item can be "Đáng tin". Keep the two in step. */
+export const TRUSTED_MIN_SCORE = 80;
+
+export const LABEL_REASON_CLAIM_UNCLEAR_VI = "Chưa xác nhận được lời khiếu nại qua ảnh, nên chưa thể đánh giá là đáng tin.";
+export const LABEL_REASON_CLAIM_FAIL_VI = "Ảnh không khớp với lời khiếu nại.";
+export const LABEL_REASON_REFERENCE_VI = "Chưa xác nhận được sản phẩm khác với ảnh gốc, nên chưa thể đánh giá là đáng tin.";
+
+/**
+ * Why an item scores TRUSTED_MIN_SCORE or more but is not labelled "Đáng tin" (the claim_match gate of decide_label in scoring.py).
+ * Returns the first matching sentence, or null when there is nothing to add (hard rules and other failed signals already show on the card).
+ */
+export function labelReasonVi(item: RequestItemView): string | null {
+  if (!item.label || item.label === "trusted") return null;
+  if (item.trust_score == null || item.trust_score < TRUSTED_MIN_SCORE) return null;
+  const signals = item.verdict?.signals;
+  if (!signals) return null;
+  const status = (key: SignalKey) => signals.find((s) => s.key === key)?.status;
+  if (status("claim_match") === "unclear") return LABEL_REASON_CLAIM_UNCLEAR_VI;
+  if (status("claim_match") === "fail") return LABEL_REASON_CLAIM_FAIL_VI;
+  if (item.classification.group === "wrong_item" && status("reference_match") !== "pass") return LABEL_REASON_REFERENCE_VI;
+  return null;
+}
 
 /** Fallback names of the log actions added for P1, when an entry has no detail_vi. */
 export const LOG_ACTION_VI: Partial<Record<LogAction, string>> = {
