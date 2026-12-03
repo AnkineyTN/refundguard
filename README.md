@@ -2,8 +2,6 @@
 
 Trợ lý AI xác thực bằng chứng hình ảnh cho yêu cầu hoàn tiền. Bài dự thi MoMo Tech Contest 2026 (repo: `refundguard`).
 
-> Bản nháp do coding agent viết ngày 02/12/2026. Chỗ có `TODO Thái` là chỗ chưa chắc: Thái điền hoặc sửa trước khi nộp.
-
 ## 1. Thật Không? là gì
 
 Công cụ sửa ảnh bằng AI tạo được ảnh "hàng hỏng" trong khoảng một phút. Người bán nhỏ không có đội tra soát, nên hoặc hoàn tiền oan, hoặc từ chối cả khiếu nại thật.
@@ -239,11 +237,11 @@ Chỉ ghi những gì đã có trong mã hoặc hợp đồng (`docs/contracts/`
 ## 10. Tài sản có sẵn, dữ liệu và căn cứ sử dụng
 
 - **Ảnh và dữ liệu mẫu:** ảnh sản phẩm mẫu và ảnh trong bộ kiểm thử do nhóm tự chụp, từ đồ của nhóm. Ảnh có người chỉ dùng khi người đó đồng ý. Ảnh giả của bộ kiểm thử không gửi lên sàn thật.
-- **Dữ liệu mẫu trong repo:** `infra/seed/` (script và dữ liệu nạp tài khoản, sản phẩm, đơn mẫu; `requests.example.jsonl` chỉ dùng cho test offline). Ảnh gốc của 3 sản phẩm mẫu đặt ở `infra/seed/references/`. <!-- TODO Thái: trong repo mới có README của thư mục này, chưa có ảnh. Xác nhận 3 ảnh do nhóm tự chụp rồi thêm vào; ghi ngày chụp và người chụp nếu cần. -->
+- **Dữ liệu mẫu trong repo:** `infra/seed/` (script và dữ liệu nạp tài khoản, sản phẩm, đơn mẫu; `requests.example.jsonl` chỉ dùng cho test offline). Ảnh gốc của 3 sản phẩm mẫu đặt ở `infra/seed/references/`. Ba ảnh `1-ly.jpg`, `2-chen.jpg`, `3-binh.jpg` do Phạm Văn Thái tự chụp.
 - **Ảnh trong test:** ba file `services/ai/tests/eval_cases/images/*.jpg` là ảnh màu đơn sinh bằng mã, chỉ để test chạy offline. Các hình trong `apps/web/public/mock-assets/` là SVG minh họa vẽ bằng mã cho chế độ mock.
 - **Không dùng dữ liệu của bên thứ ba:** không có tập dữ liệu công khai nào, không cào web. Khung hình do người dùng dùng thử chụp được lưu tối đa 7 ngày (mục 9).
 - **Nguồn bối cảnh** ở `docs/plan.md` mục 11 (bài báo, trang giá, tài liệu AWS và Anthropic) chỉ để dẫn chứng cho bài toán và chi phí, không phải dữ liệu huấn luyện hay kiểm thử. Không fine-tune mô hình nào.
-- <!-- TODO Thái: xác nhận ảnh giả của lớp B có do nhóm tự tạo không (plan dự kiến ChatGPT, Gemini, Qwen), và có ảnh người nào cần ghi chú đồng ý không. -->
+- **Ảnh giả của bộ kiểm thử (`eval/`):** lớp B là ảnh hàng hỏng tạo bằng Gemini, mở trên laptop rồi chụp lại bằng điện thoại; lớp C sửa khung hình bằng Antigravity (C01–C03) và bằng script `eval/tools/ve_vet_hong.py` (C04, C06–C09). Ảnh giả chỉ dùng để đo và không nằm trong repo (`eval/data/` đã gitignore).
 
 ## 11. Công cụ AI đã dùng
 
@@ -252,8 +250,9 @@ Chỉ ghi những gì đã có trong mã hoặc hợp đồng (`docs/contracts/`
   - Claude Code: phiên điều phối chạy Claude Opus 5.5 (cắt thẻ việc, review, merge), worker `sonnet-dev` chạy Claude Sonnet 5.5 và viết mã trong worktree riêng; subagent `reviewer` kiểm độc lập trước khi merge.
   - Kiro (CLI): worker chính cho phần lớn thẻ việc ở phía API, AI và hạ tầng (phân loại và dựng thử thách, kiểm nhịp, thẩm định, API, nhịp bổ sung, trợ lý, email quyết định). Thẻ nào Kiro trượt review hai lần thì chuyển cho `sonnet-dev`.
   - Cách phối hợp, quyền và cổng review: `docs/09-agent-workflow.md`, trạng thái từng thẻ: `tasks/BOARD.md`. Mọi thay đổi đều qua pull request và CI.
-  - Phần web (`apps/web`) do thành viên phụ trách web làm bằng công cụ của bạn ấy. <!-- TODO Thái: ghi tên công cụ bạn làm web đã dùng. -->
-- **Công cụ tạo ảnh giả cho lớp B và C của bộ kiểm thử:** <!-- TODO Thái: tên công cụ -->
+  - Phần web (`apps/web`) do Nguyễn Thanh Nhã làm, dùng Claude và Antigravity.
+  - Claude (ứng dụng chat): gán nhãn đúng cho 152 lần thử nhịp của bộ kiểm thử (người duyệt lại 21 dòng), viết script vẽ vết hỏng cho lớp C và dựng slide.
+- **Công cụ tạo ảnh giả cho lớp B và C của bộ kiểm thử:** Gemini (lớp B); Antigravity và script `eval/tools/ve_vet_hong.py` (lớp C).
 
 ## 12. Thư viện mã nguồn mở và giấy phép
 
@@ -277,4 +276,5 @@ Thư viện chỉ dùng khi phát triển và test (Vite, Vitest, Tailwind, ESLi
 
 ## 13. Nhóm
 
-<!-- TODO Thái: tên thành viên, vai trò -->
+- Phạm Văn Thái (trưởng nhóm): AI, backend.
+- Nguyễn Thanh Nhã: frontend.
