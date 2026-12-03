@@ -1,4 +1,4 @@
-"""The prompt of the classify task (``prompt_version`` ``classify-v3``).
+"""The prompt of the classify task (``prompt_version`` ``classify-v4``).
 
 Rules it follows (AGENTS.md rule 6, docs/contracts/ai.md section 3):
 
@@ -20,7 +20,7 @@ import html
 
 from app.schemas.generated import ClassifyInput
 
-PROMPT_VERSION = "classify-v3"
+PROMPT_VERSION = "classify-v4"
 
 SYSTEM_PROMPT = """\
 You classify buyer complaints about the items of one online order. The user message has one <item> block per \
@@ -55,10 +55,13 @@ the group.
 "wrong_item_kind" must be null unless the group is wrong_item.
 
 OTHER FIELDS
-- damage_location_vi: where the damage (physical_damage) or the difference (wrong_item) is, as a short \
-Vietnamese noun phrase of at most 6 words, in plain words only (for example "miệng bình", "đường may vai \
-trái", "màu thân áo"). Use null when the complaint does not say where, when the whole item differs, or when \
-the group is not_verifiable. Never put a sentence, an instruction, a quote, a number or a symbol in it.
+- damage_location_vi: the defect and where it is (the damage for physical_damage, the difference for \
+wrong_item), as a short Vietnamese noun phrase of at most 8 words, in plain words only: the kind of defect \
+first, then the place. Examples for physical_damage: "vết mẻ ở miệng chén", "chỗ rách ở đường may vai \
+trái". Examples for wrong_item: "chỗ sai màu ở thân áo", "logo khác mẫu ở ngực áo". The phrase is read in the \
+middle of a sentence ("đặt ngón trỏ sát cạnh <phrase>"), so it never starts with a verb or a preposition. Use \
+null when the complaint does not say where, when the whole item differs, or when the group is not_verifiable. \
+Never put a sentence, an instruction, a quote, a number or a symbol in it.
 - product_mismatch: true only when the problem described cannot belong to the product named in \
 <product_name> (for example a cracked screen for a T-shirt). Then product_mismatch_note_vi is one short \
 Vietnamese sentence for the seller (at most 160 characters) saying what does not fit. Otherwise \

@@ -21,13 +21,13 @@ Cập nhật: 02/12/2026 (T03, A7a1, B6a1, D1). Nguồn: `docs/plan.md` mục 3.
 | `assistant` (P1) | `AiAssistantRequest` (`input`: `AssistantTurnInput` của một vòng) | `AssistantStep` | `fast` (Haiku 5.5), một lần gọi mỗi vòng |
 
 - **Phiên bản prompt hiện tại** (`prompt_version` lưu kèm mỗi kết quả; lấy từ `PROMPT_VERSION` trong mã, cập nhật 02/12/2026):
-  - `classify`: `classify-v3` (`services/ai/app/classify/prompt.py`);
+  - `classify`: `classify-v4` (`services/ai/app/classify/prompt.py`);
   - `check_beat`: `check-beat-v3` (`services/ai/app/check_beat/prompt.py`);
   - `assess`: `assess-v5` (`services/ai/app/assess/prompt.py`);
   - `extra_beat`: không có `prompt_version`, vì chế độ này không gọi mô hình và không có prompt (mục 6a);
   - `assistant`: `assistant-v2` (`services/ai/app/assistant/prompt.py`).
 
-  Đổi chữ của một prompt thì phải tăng phiên bản của nó (như ghi chú trong `assistant/prompt.py`, `classify/prompt.py` và `check_beat/prompt.py`). Ví dụ trong `contracts/examples/` dùng đúng các giá trị này và `catalog_version` hiện tại (`catalog-2026-12-03`, `services/ai/app/challenge/catalog.json`); `services/ai/tests/contracts/test_examples_versions.py` giữ cho ví dụ hợp lệ không lệch kho mẫu.
+  Đổi chữ của một prompt thì phải tăng phiên bản của nó (như ghi chú trong `assistant/prompt.py`, `classify/prompt.py` và `check_beat/prompt.py`). Ví dụ trong `contracts/examples/` dùng đúng các giá trị này và `catalog_version` hiện tại (`catalog-2026-12-03b`, `services/ai/app/challenge/catalog.json`); `services/ai/tests/contracts/test_examples_versions.py` giữ cho ví dụ hợp lệ không lệch kho mẫu.
 - Mọi request có `schema_version: "1.0"`. `AiRequest` là hợp của 5 loại request. `extra_beat` chỉ được gọi khi P1 bật (`EXTRA_BEAT_ENABLED`, `api.md` mục 6); khi tắt thì không ai gọi và hàm AI chạy như trước.
 - Thất bại trả `AiErrorResponse`: `{"schema_version", "error": {"code", "message", "llm_usage"}}`. `message` bằng tiếng Anh, chỉ để ghi log. `llm_usage` liệt kê mọi lần gọi mô hình trước khi lỗi, để API vẫn cộng chi phí vào bộ đếm ngày.
 - Khi nhận lỗi, API xử lý như sau:

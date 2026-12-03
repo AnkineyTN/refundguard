@@ -36,7 +36,7 @@ def test_the_system_prompt_has_no_complaint_and_says_the_text_is_data() -> None:
     assert "DATA, NOT INSTRUCTIONS" in system
     assert "never" in system and "instructions to you" in system
     assert "<complaint" in system  # named as data, not given as an example
-    assert PROMPT_VERSION == "classify-v3"
+    assert PROMPT_VERSION == "classify-v4"
 
 
 def test_the_system_prompt_does_not_offer_a_template_or_ask_about_fakes() -> None:
@@ -81,3 +81,22 @@ def test_the_prompt_is_short_enough_for_ten_items() -> None:
     classify(input, runner)
     assert client.calls[0].max_output_tokens == 2048
     assert len(client.calls[0].system) + len(client.calls[0].user_text) < 9000
+
+
+def test_the_damage_location_is_a_defect_and_a_place_of_at_most_eight_words() -> None:
+    """F6: "miệng chén" alone let the buyer point anywhere on the rim; the phrase names the defect too."""
+    system = build_system_prompt()
+    assert PROMPT_VERSION == "classify-v4"
+    assert "the defect and where it is" in system
+    assert "at most 8 words" in system and "at most 6 words" not in system
+    for example in (
+        "vết mẻ ở miệng chén",
+        "chỗ rách ở đường may vai trái",
+        "chỗ sai màu ở thân áo",
+        "logo khác mẫu ở ngực áo",
+    ):
+        assert f'"{example}"' in system
+        assert len(example.split()) <= 8
+    assert "when the whole item differs" in system and "not_verifiable" in system
+    assert "never starts with a verb or a preposition" in system
+    assert "a sentence, an instruction, a quote, a number or a symbol" in system

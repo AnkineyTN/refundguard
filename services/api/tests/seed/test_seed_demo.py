@@ -234,7 +234,7 @@ def test_a_sample_request_row_follows_data_md(references: Path, manifest: Path) 
     # the personal data of a sample is a placeholder, and the IP is a hash
     assert row["buyer_email"] == "nguoi-mua-mau@example.com"
     assert len(row["client_ip_hash"]) == 32
-    assert row["prompt_version"] == "classify-v3"
+    assert row["prompt_version"] == "classify-v4"
 
 
 def test_the_order_list_shows_the_locked_lines(references: Path, manifest: Path) -> None:

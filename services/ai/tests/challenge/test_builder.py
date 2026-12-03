@@ -318,6 +318,6 @@ def test_a_blank_product_name_is_called_this_item(name: str) -> None:
     item = ChallengeItem("i1", name, ComplaintGroup.physical_damage, None, "miệng")
     challenge = build_challenge([item], order_value_vnd=None, catalog=CATALOG, rng=random.Random(3))
     texts = [v.instruction_vi for beat in challenge.beats for v in beat.variants]
-    assert any(t.startswith("Đưa máy lại gần sản phẩm này, dùng") for t in texts)
+    assert any(t.startswith("Đưa máy lại gần sản phẩm này, đặt đầu ngón trỏ") for t in texts)
     assert not any(" ," in t or "gần ," in t or "  " in t for t in texts)
     assert model_errors("challenge", challenge) == []
