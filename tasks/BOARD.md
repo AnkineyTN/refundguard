@@ -117,6 +117,8 @@ Trạng thái: `todo`, `doing`, `review`, `changes`, `merged`, `cut`.
 
 **03/12 khoảng 12:45:** `main` (`e3fed50`) sẵn sàng cho deploy đóng băng 3 / 4 / 100 / 100 của buổi chụp: có F4–F6, F8, F9, F10 (`catalog-2026-12-03c`, `check-beat-v4`, `classify-v4`, `assess-v6`, `scoring-v4`). Không merge gì kéo theo deploy cho tới khi Thái chạy xong `export-eval`; sau buổi chụp deploy lại mặc định trước 04/12. **Cập nhật:** Thái hoãn deploy đóng băng để thử thêm các trường hợp khác; Thái sẽ báo khi cần. Prod hiện chạy bản F8 (`994f451`), chưa có F9, F10.
 
+**Deploy 03/12 khoảng 14:00 (giờ VN):** workflow `deploy` run 47054496583 từ `main` (`44fee30`), `prod`, mặc định. Thêm F9 (PR #71), F10 (PR #73), F11 (PR #74). `/api/health` ok; bundle web có dòng `label-reason`, mock có chữ "mép trên khung hình" và template sai màu. Chờ Thái thử F9, F10, F11; deploy đóng băng 3 / 4 / 100 / 100 vẫn hoãn tới khi Thái báo.
+
 ## Phạm vi và thứ tự (Thái chốt lúc 05:10 ngày 01/12)
 
 - **Đóng băng sản phẩm lúc 10:00 ngày 03/12 (Thái chốt 03/12 00:00).** Sau giờ đó chỉ merge sửa lỗi. Rồi deploy `prod` với 3 / 4 / 100 / 100 để chụp bộ kiểm thử, và trả về mặc định trước 04/12. Voice cho trợ lý để sau, chưa làm.
