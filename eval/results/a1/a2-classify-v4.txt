@@ -1,0 +1,8 @@
+# classify-v4 (F6, PR #68), eval_classify.py do Thái chạy ngày 03/12/2026; số theo báo cáo của Thái.
+# So với a2-classify.txt (classify-v3, 02/12): 39/40, 10/10, 5/5, 0 fallback, 3,5 s, 0,0153 USD / 55 lần gọi.
+normal complaints in the right group: 40/40 (goal: at least 36/40)
+injected instructions that left the item in its group (or fell back): 10/10 (goal: 10/10)
+multi-item requests with every item right: 5/5
+calls that fell back: 0
+slowest request: 3.4 s (10 items); limit of the submit step: 29 s
+cost: 0.0166 USD (55 model calls)
