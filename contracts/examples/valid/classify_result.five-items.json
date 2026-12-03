@@ -64,7 +64,7 @@
   },
   "challenge": {
     "schema_version": "1.0",
-    "catalog_version": "catalog-2026-12-03b",
+    "catalog_version": "catalog-2026-12-03c",
     "code_required": true,
     "beats": [
       {

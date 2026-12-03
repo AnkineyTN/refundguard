@@ -170,14 +170,16 @@ def test_rules_that_belong_to_other_params_are_not_applied() -> None:
     assert result.outcome is BeatCheckOutcome.pass_
 
 
-def test_damage_is_not_asked_for_a_wrong_item_but_pointing_still_is() -> None:
+def test_neither_damage_nor_a_spot_is_asked_for_a_wrong_item_but_the_direction_still_is() -> None:
     wrong_item = item(1, group="wrong_item", wrong_item_kind="color", damage_location_vi=None)
     beat_input = make_extra("extra_claim_point", items=[wrong_item])
     result, _c, _f = run_check(beat_input, passing_extra("extra_claim_point", damage_visible=False))
     assert result.outcome is BeatCheckOutcome.pass_
     result, _c, _f = run_check(beat_input, passing_extra("extra_claim_point", points_at_damage=False))
+    assert result.outcome is BeatCheckOutcome.pass_
+    result, _c, _f = run_check(beat_input, passing_extra("extra_claim_point", pointing_from="left"))
     assert result.outcome is BeatCheckOutcome.fail
-    assert result.hint_code is HintCode.not_pointing
+    assert result.hint_code is HintCode.wrong_point_direction
 
 
 def test_a_physical_damage_item_needs_the_damage_to_be_visible() -> None:

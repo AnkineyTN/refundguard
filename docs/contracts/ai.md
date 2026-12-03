@@ -22,12 +22,12 @@ Cập nhật: 03/12/2026 (F8, T03, A7a1, B6a1, D1). Nguồn: `docs/plan.md` mụ
 
 - **Phiên bản prompt hiện tại** (`prompt_version` lưu kèm mỗi kết quả; lấy từ `PROMPT_VERSION` trong mã, cập nhật 03/12/2026):
   - `classify`: `classify-v4` (`services/ai/app/classify/prompt.py`);
-  - `check_beat`: `check-beat-v3` (`services/ai/app/check_beat/prompt.py`);
+  - `check_beat`: `check-beat-v4` (`services/ai/app/check_beat/prompt.py`);
   - `assess`: `assess-v6` (`services/ai/app/assess/prompt.py`);
   - `extra_beat`: không có `prompt_version`, vì chế độ này không gọi mô hình và không có prompt (mục 6a);
   - `assistant`: `assistant-v2` (`services/ai/app/assistant/prompt.py`).
 
-  Đổi chữ của một prompt thì phải tăng phiên bản của nó (như ghi chú trong `assistant/prompt.py`, `classify/prompt.py` và `check_beat/prompt.py`). Ví dụ trong `contracts/examples/` dùng đúng các giá trị này và `catalog_version` hiện tại (`catalog-2026-12-03b`, `services/ai/app/challenge/catalog.json`); `services/ai/tests/contracts/test_examples_versions.py` giữ cho ví dụ hợp lệ không lệch kho mẫu.
+  Đổi chữ của một prompt thì phải tăng phiên bản của nó (như ghi chú trong `assistant/prompt.py`, `classify/prompt.py` và `check_beat/prompt.py`). Ví dụ trong `contracts/examples/` dùng đúng các giá trị này và `catalog_version` hiện tại (`catalog-2026-12-03c`, `services/ai/app/challenge/catalog.json`); `services/ai/tests/contracts/test_examples_versions.py` giữ cho ví dụ hợp lệ không lệch kho mẫu.
 - Mọi request có `schema_version: "1.0"`. `AiRequest` là hợp của 5 loại request. `extra_beat` chỉ được gọi khi P1 bật (`EXTRA_BEAT_ENABLED`, `api.md` mục 6); khi tắt thì không ai gọi và hàm AI chạy như trước.
 - Thất bại trả `AiErrorResponse`: `{"schema_version", "error": {"code", "message", "llm_usage"}}`. `message` bằng tiếng Anh, chỉ để ghi log. `llm_usage` liệt kê mọi lần gọi mô hình trước khi lỗi, để API vẫn cộng chi phí vào bộ đếm ngày.
 - Khi nhận lỗi, API xử lý như sau:
@@ -73,11 +73,11 @@ Cập nhật: 03/12/2026 (F8, T03, A7a1, B6a1, D1). Nguồn: `docs/plan.md` mụ
   |---|---|---|
   | `fingers` | 1–5 | Giơ ngón tay ở nhịp toàn cảnh |
   | `hand_side` | `left` \| `right` | Tay ở bên trái hay bên phải của các món, nhìn từ camera (bên trái của ảnh là bên trái) |
-  | `point_from` | `top` \| `left` \| `right` | Hướng chỉ vào chỗ hỏng hoặc nhãn cỡ |
+  | `point_from` | `top` \| `left` \| `right` | Mép khung hình mà ngón trỏ đi vào (đọc theo ảnh trên màn hình: "mép trên / trái / phải khung hình"); chỉ vào chỗ hỏng, nhãn cỡ hoặc đặt sát cạnh cả sản phẩm |
   | `rotate` | `left` \| `right` | Hướng xoay món ở nhịp đổi góc |
   | `code` | 3 chữ số | Mã viết tay, chỉ ở nhịp toàn cảnh đầu tiên, khi `order_value_vnd` ≥ `HIGH_VALUE_ORDER_VND` (mặc định 1.000.000đ); khi đó `code_required: true` |
 
-- **Chọn mẫu nhịp do code làm, không phải mô hình.** Mỗi nhịp lấy mẫu có đúng `role`. Nhịp cận cảnh của món có `wrong_item_kind` thì lấy mẫu khớp loại đó nếu kho có (ví dụ `size_label` cho `size`); còn lại lấy mẫu mặc định của `role` (`wrong_item_kind: null`): `overview_fingers` (số ngón và bên), `closeup_point` (hướng chỉ), `rotate_view` (hướng xoay).
+- **Chọn mẫu nhịp do code làm, không phải mô hình.** Mỗi nhịp lấy mẫu có đúng `role`. Nhịp cận cảnh của món có `wrong_item_kind` thì lấy mẫu khớp loại đó nếu kho có (ví dụ `size_label` cho `size`, `closeup_whole_item_color` cho `color`, `closeup_whole_item` cho `model`); món không có vị trí hỏng (`damage_location_vi` rỗng) và không thuộc loại nào ở trên cũng lấy `closeup_whole_item`. Hai mẫu `closeup_whole_item*` dành cho lỗi nằm ở cả sản phẩm: chỉ đòi một đầu ngón trỏ sát cạnh sản phẩm, vào từ đúng mép khung hình, không đòi chỉ vào một chỗ. Còn lại lấy mẫu mặc định của `role` (`wrong_item_kind: null`): `overview_fingers` (số ngón và bên), `closeup_point` (hướng chỉ), `rotate_view` (hướng xoay).
 - Với 1 món, phần ngẫu nhiên cho 5 × 2 × 3 × 2 = 60 tổ hợp. Mỗi món thêm nhân 3 (hướng chỉ), mỗi nhóm toàn cảnh thêm nhân 10, và việc chọn món đổi góc nhân thêm n.
 - Kho mẫu (`catalog.schema.json`) có tối đa 10 mẫu. Mỗi mẫu gồm `id`, `role`, `wrong_item_kind`, `random_params`, `instruction_vi`, `must_see_en`, `measured_accuracy_pct`. Mẫu nào A1 đo dưới 90% thì không vào kho.
 - `instruction_vi` dùng các chỗ trống `{fingers}`, `{hand_side_vi}`, `{point_from_vi}`, `{rotate_vi}`, `{damage_location_vi}`, `{product_name}` (cận cảnh, đổi góc) và `{product_names}` (toàn cảnh); hai chỗ trống này nhận `item_label` của đơn vị, nay bằng tên sản phẩm. `code_instruction_vi` là phần nối thêm, có chỗ trống `{code}`.

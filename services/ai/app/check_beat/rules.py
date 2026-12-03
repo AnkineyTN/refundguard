@@ -15,9 +15,10 @@ from __future__ import annotations
 from collections.abc import Callable, Collection, Sequence
 from dataclasses import dataclass
 
-from app.challenge import EXTRA_SAME_OBJECT_TEMPLATE_ID, SIZE_LABEL_TEMPLATE_ID
+from app.challenge import EXTRA_SAME_OBJECT_TEMPLATE_ID, SIZE_LABEL_TEMPLATE_ID, WHOLE_ITEM_TEMPLATE_IDS
 from app.schemas.generated import (
     BeatCheckInput,
+    BeatCheckItem,
     BeatCheckOutcome,
     BeatObservations,
     BeatParamKey,
@@ -25,6 +26,7 @@ from app.schemas.generated import (
     ComplaintGroup,
     HintCode,
     ImageQuality,
+    WrongItemKind,
 )
 
 _QUALITY_HINT: dict[ImageQuality, HintCode] = {
@@ -120,7 +122,8 @@ def _checks(
         ]
         if beat_input.template_id == SIZE_LABEL_TEMPLATE_ID:
             checks.append((HintCode.label_not_visible, lambda: _label_read(seen.label_text)))
-        else:
+        elif beat_input.template_id not in WHOLE_ITEM_TEMPLATE_IDS:
+            # A whole-item close-up has no spot: only the finger's direction is asked, not that it points at a place.
             checks.append((HintCode.not_pointing, lambda: seen.points_at_damage))
             checks.append((HintCode.damage_not_visible, lambda: seen.damage_visible))
         checks.append((HintCode.different_object, lambda: _false_only(seen.same_object_as_compare)))
@@ -162,15 +165,34 @@ def _extra_checks(
     if BeatParamKey.hand_side in random_params:
         checks.append((HintCode.wrong_hand_side, lambda: _equals(seen.hand_side, params.hand_side)))
     if points:
-        checks.append((HintCode.not_pointing, lambda: seen.points_at_damage))
+        whole_item = _whole_item_complaint(beat_input.items)
+        if not whole_item:
+            checks.append((HintCode.not_pointing, lambda: seen.points_at_damage))
         checks.append((HintCode.wrong_point_direction, lambda: _equals(seen.pointing_from, params.point_from)))
-        if has_damage_to_see:
+        if has_damage_to_see and not whole_item:
             checks.append((HintCode.damage_not_visible, lambda: seen.damage_visible))
     if BeatParamKey.rotate in random_params:
         checks.append((HintCode.view_not_changed, lambda: seen.view_changed))
         checks.append((HintCode.wrong_rotation, lambda: _equals(seen.rotation, params.rotate)))
     checks.append((HintCode.different_object, lambda: _false_only(seen.same_object_as_compare)))
     return checks
+
+
+def _whole_item_complaint(items: Sequence[BeatCheckItem]) -> bool:
+    """True when the complaint is about the whole item, so there is no spot to point at or to see.
+
+    Every item of the beat is either a wrong colour or model (group (b)), or has no damage location. This reads
+    the data of the beat, like the template of a closeup does, so an ``extra_claim_point`` beat for such an item
+    asks for the finger's direction only (F10).
+    """
+    return bool(items) and all(
+        not (item.damage_location_vi or "").strip()
+        or (
+            item.group is ComplaintGroup.wrong_item
+            and item.wrong_item_kind in (WrongItemKind.color, WrongItemKind.model)
+        )
+        for item in items
+    )
 
 
 def _equals(seen: object | None, wanted: object) -> bool | None:

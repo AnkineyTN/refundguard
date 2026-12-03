@@ -64,7 +64,7 @@
               "hint_code": "finger_count_mismatch",
               "hint_vi": "Số ngón tay chưa đúng yêu cầu. Giơ lại đúng số ngón tay.",
               "best_frame_index": 0,
-              "prompt_version": "check-beat-v3",
+              "prompt_version": "check-beat-v4",
               "llm_usage": [
                 {
                   "task": "check_beat",
@@ -141,7 +141,7 @@
               "hint_code": null,
               "hint_vi": null,
               "best_frame_index": 1,
-              "prompt_version": "check-beat-v3",
+              "prompt_version": "check-beat-v4",
               "llm_usage": [
                 {
                   "task": "check_beat",
@@ -224,7 +224,7 @@
               "hint_code": null,
               "hint_vi": null,
               "best_frame_index": 2,
-              "prompt_version": "check-beat-v3",
+              "prompt_version": "check-beat-v4",
               "llm_usage": [
                 {
                   "task": "check_beat",
@@ -320,7 +320,7 @@
               "hint_code": null,
               "hint_vi": null,
               "best_frame_index": 0,
-              "prompt_version": "check-beat-v3",
+              "prompt_version": "check-beat-v4",
               "llm_usage": [
                 {
                   "task": "check_beat",

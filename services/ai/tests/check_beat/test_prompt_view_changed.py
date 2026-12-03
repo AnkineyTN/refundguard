@@ -1,4 +1,4 @@
-"""The check_beat prompt tells the model how to judge a change of view (F4, ``check-beat-v3``)."""
+"""The check_beat prompt tells the model how to judge a change of view (F4, ``check-beat-v4``)."""
 
 from __future__ import annotations
 
@@ -13,7 +13,7 @@ def _view_changed_definition() -> str:
 
 
 def test_the_prompt_version_moved_on() -> None:
-    assert PROMPT_VERSION == "check-beat-v3"
+    assert PROMPT_VERSION == "check-beat-v4"
 
 
 def test_true_when_the_perspective_differs_clearly() -> None:

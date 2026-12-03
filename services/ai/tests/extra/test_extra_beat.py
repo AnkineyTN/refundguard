@@ -202,7 +202,7 @@ def test_the_catalog_has_the_four_extra_templates_with_their_signals() -> None:
         "extra_claim_point": "claim_match",
     }
     assert all(t.wrong_item_kind is None and t.measured_accuracy_pct is None for t in extra.values())
-    assert len(CATALOG.templates) == 8
+    assert len(CATALOG.templates) == 10
 
 
 def test_a_wrong_item_kind_template_is_chosen_when_the_catalog_has_one() -> None:

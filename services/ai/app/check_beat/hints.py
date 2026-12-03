@@ -16,7 +16,7 @@ HINT_VI: Mapping[HintCode, str] = {
     HintCode.finger_count_mismatch: "Số ngón tay chưa đúng. Hãy giơ đúng số ngón tay theo hướng dẫn.",
     HintCode.wrong_hand_side: "Tay chưa ở đúng bên. Hãy đặt tay ở bên trái hoặc phải của sản phẩm theo hướng dẫn.",
     HintCode.not_pointing: "Chưa thấy ngón trỏ chỉ vào đúng chỗ. Hãy chỉ thẳng vào vị trí được yêu cầu.",
-    HintCode.wrong_point_direction: "Hướng chỉ chưa đúng. Hãy đưa ngón trỏ vào từ đúng hướng theo hướng dẫn.",
+    HintCode.wrong_point_direction: "Hướng chỉ chưa đúng. Hãy đưa ngón trỏ vào từ đúng mép khung hình theo hướng dẫn.",
     HintCode.damage_not_visible: "Chưa thấy rõ chỗ cần chụp. Hãy đưa máy lại gần và giữ cho chỗ đó rõ nét.",
     HintCode.view_not_changed: "Góc chụp chưa thay đổi. Hãy xoay sản phẩm để thấy một mặt khác.",
     HintCode.wrong_rotation: "Hướng xoay chưa đúng. Hãy xoay sản phẩm sang đúng phía theo hướng dẫn.",

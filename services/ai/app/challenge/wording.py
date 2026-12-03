@@ -50,11 +50,11 @@ DEFAULT_LOCATION_VI = "chỗ bạn khiếu nại"
 HAND_SIDE_VI: Mapping[HandSide, str] = {HandSide.left: "trái", HandSide.right: "phải"}
 """Read after "bên": "giơ 3 ngón tay bên trái"."""
 POINT_FROM_VI: Mapping[PointDirection, str] = {
-    PointDirection.top: "phía trên",
-    PointDirection.left: "bên trái",
-    PointDirection.right: "bên phải",
+    PointDirection.top: "mép trên khung hình",
+    PointDirection.left: "mép trái khung hình",
+    PointDirection.right: "mép phải khung hình",
 }
-"""Read after "từ": "chỉ vào miệng bình từ phía trên"."""
+"""Read after "từ", against the frame on the screen: "đặt ngón trỏ sát cạnh vết mẻ, từ mép trên khung hình"."""
 ROTATE_VI: Mapping[RotateDirection, str] = {RotateDirection.left: "trái", RotateDirection.right: "phải"}
 """Read after "sang": "xoay sang phải"."""
 

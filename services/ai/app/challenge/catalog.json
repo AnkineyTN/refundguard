@@ -1,5 +1,5 @@
 {
-  "catalog_version": "catalog-2026-12-03b",
+  "catalog_version": "catalog-2026-12-03c",
   "code_instruction_vi": "Viết số {code} lên một tờ giấy và đặt tờ giấy trong khung.",
   "templates": [
     {
@@ -18,6 +18,24 @@
       "random_params": ["point_from"],
       "instruction_vi": "Đưa máy lại gần {product_name}, đặt đầu ngón trỏ sát cạnh {damage_location_vi} (không che nó), từ {point_from_vi}.",
       "must_see_en": "Close-up of one item. One index fingertip is right next to the spot the buyer complains about, without covering it, coming from the requested direction; the spot is sharp and fully visible.",
+      "measured_accuracy_pct": null
+    },
+    {
+      "id": "closeup_whole_item_color",
+      "role": "closeup",
+      "wrong_item_kind": "color",
+      "random_params": ["point_from"],
+      "instruction_vi": "Đưa máy lại gần {product_name}, đặt đầu ngón trỏ sát cạnh sản phẩm từ {point_from_vi}, để thấy rõ màu sản phẩm.",
+      "must_see_en": "Close-up of the whole item, sharp, its color and shape clearly visible. One index fingertip is right next to the item, coming from the requested edge of the frame.",
+      "measured_accuracy_pct": null
+    },
+    {
+      "id": "closeup_whole_item",
+      "role": "closeup",
+      "wrong_item_kind": "model",
+      "random_params": ["point_from"],
+      "instruction_vi": "Đưa máy lại gần {product_name}, đặt đầu ngón trỏ sát cạnh sản phẩm từ {point_from_vi}, để thấy rõ cả sản phẩm.",
+      "must_see_en": "Close-up of the whole item, sharp, its color and shape clearly visible. One index fingertip is right next to the item, coming from the requested edge of the frame.",
       "measured_accuracy_pct": null
     },
     {
